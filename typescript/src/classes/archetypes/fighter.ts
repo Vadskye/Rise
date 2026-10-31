@@ -507,7 +507,7 @@ export function tactician(): RankAbility[] {
       isMagical: false,
       rank: 4,
       description: `
-        \\begin{sustainability}{Shifting Stance}{\\glossterm{Minor action}}
+        \\begin{sustainability}{Shifting Stance}{\\glossterm{Free action} once per turn}
           \\abilitytags \\abilitytag{Sustain} (free)
           \\rankline
           You gain one of the following benefits:
