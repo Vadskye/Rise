@@ -742,6 +742,12 @@ def universal_abilities() -> str:
                 """,
             ),
             universal_ability_button(
+                "Total defense",
+                """
+                    You are briefly braced (+2 to all defenses).
+                 """,
+            ),
+            universal_ability_button(
                 "Trip",
                 """
                     Make a brawling attack vs. Brawn with a free hand against an adjacent creature.
