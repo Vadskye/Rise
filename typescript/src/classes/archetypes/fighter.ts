@@ -368,7 +368,7 @@ export function tactician(): RankAbility[] {
         You can initiate a \\textit{battle tactic} as a \\glossterm{minor action}.
         When you initiate a battle tactic, you choose whether to use visual cues like gestures, auditory cues like shouts, or both to communicate your tactic with your allies.
         Your \\textit{battle tactics} can affect yourself and your \\glossterm{allies} who can either see or hear your efforts.
-        Most battle tactics will only affect a limited number of targets.
+        Some battle tactics will only affect a limited number of targets.
         You choose the targets whenever you initiate or sustain the battle tactic.
 
         All \\textit{battle tactics} have the \\abilitytag{Sustain} (free) tag, so they last as long as you \\glossterm{sustain} them (see \\pcref{Sustained Abilities}).
@@ -378,7 +378,7 @@ export function tactician(): RankAbility[] {
         \\begin{sustainability}{Dogpile}{\\glossterm{Minor action}}
           \\abilitytags \\abilitytag{Sustain} (free)
           \\rankline
-          Two targets each gain a \\plus2 accuracy bonus with the \\ability{grapple} ability and a \\plus2 bonus to their Brawn defense against \\atBrawling abilities (see \\pcref{Universal Combat Abilities}).
+          Each target gains a \\plus2 accuracy bonus with the \\ability{grapple} ability and a \\plus2 bonus to their Brawn defense against \\atBrawling abilities (see \\pcref{Universal Combat Abilities}).
 
           \\rankline
           \\rank{4} The bonuses increases to \\plus3.
@@ -388,7 +388,6 @@ export function tactician(): RankAbility[] {
         \\begin{sustainability}{Duck and Cover}{\\glossterm{Minor action}}
           \\abilitytags \\abilitytag{Sustain} (free)
           \\rankline
-          Choose two targets.
           Each target gains a \\plus1 bonus to its defenses against ranged \\glossterm{strikes}.
 
           \\rankline
@@ -411,10 +410,10 @@ export function tactician(): RankAbility[] {
         \\begin{sustainability}{Group Up}{\\glossterm{Minor action}}
           \\abilitytags \\abilitytag{Sustain} (free)
           \\rankline
-          Two targets each gain a \\plus1 bonus to their Armor defense if they are adjacent to each other.
+          Each target gains a \\plus1 bonus to their Armor defense if it is adjacent to another target.
 
           \\rankline
-          \\rank{4} Both targets also gain a \\plus1 bonus to their Mental defense if they are adjacent to each other.
+          \\rank{4} Each target also gains a \\plus1 bonus to their Mental defense if they are adjacent to each other.
           \\rank{7} The bonuses increase to \\plus2.
         \\end{sustainability}
 
@@ -432,7 +431,6 @@ export function tactician(): RankAbility[] {
         \\begin{sustainability}{Keep Moving}{\\glossterm{Minor action}}
           \\abilitytags \\abilitytag{Sustain} (free)
           \\rankline
-          Choose two targets.
           Whenever a target ends a \\glossterm{move action} at least twenty feet away from where it started the move action, it \\glossterm{briefly} gains a \\plus1 bonus to its Armor defense.
 
           \\rankline
@@ -443,7 +441,7 @@ export function tactician(): RankAbility[] {
         \\begin{sustainability}{Lead From the Front}{\\glossterm{Minor action}}
           \\abilitytags \\abilitytag{Sustain} (free)
           \\rankline
-          One \\glossterm{ally} gains a \\plus1 bonus to all defenses against \\glossterm{enemies} that you are adjacent to.
+          One target gains a \\plus1 bonus to all defenses against \\glossterm{enemies} that you are adjacent to.
 
           \\rankline
           \\rank{4} The bonus also applies against \\glossterm{enemies} within 15 feet of you.
@@ -463,7 +461,6 @@ export function tactician(): RankAbility[] {
         \\begin{sustainability}{Stand Your Ground}{\\glossterm{Minor action}}
           \\abilitytags \\abilitytag{Sustain} (free)
           \\rankline
-          Choose two targets.
           At the end of each target's turn, if it did not change its location during that turn, it gains a \\plus1 bonus to its Armor defense until its location changes.
 
           \\rankline
