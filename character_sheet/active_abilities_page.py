@@ -351,6 +351,9 @@ def strike_based_attack() -> str:
                         option({"value": "2"}, "x2"),
                         option({"value": "3"}, "x3"),
                         option({"value": "4"}, "x4"),
+                        option({"value": "5"}, "x5"),
+                        option({"value": "6"}, "x6"),
+                        option({"value": "8"}, "x8"),
                     ],
                 )
             ),
