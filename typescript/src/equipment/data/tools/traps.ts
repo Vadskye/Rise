@@ -39,21 +39,21 @@ export function traps(): Tool[] {
       {
         name: 'Foothold Trap',
         rank: 1,
-        short_description: 'Temporarily immobilizes',
+        short_description: 'Temporarily slows',
         description: `
           ${ground_deployment(1)}
 
           When the trap is activated, it makes a $accuracy \\glossterm{reactive attack} vs. Reflex against the source of that activation.
           After the trap triggers, it must be manually deployed again.
           \\hit The target is \\slowed until it breaks free of the trap.
-          Breaking free of the trap requires making a DV 10 Strength or Devices check as a standard action.
+          Breaking free of the trap requires making a DV 10 Might or Devices check as a standard action.
         `,
         upgrades: [
           {
             rank: 3,
-            short_description: 'Temporarily immobilizes',
+            short_description: 'Temporarily slows',
             description: `
-              The accuracy increases to $accuracy, and the Awareness DV increases to ${awareness_dv(3)}.
+              The accuracy increases to $accuracy, the Might or Devices DV increases to 12, and the Awareness DV increases to ${awareness_dv(3)}.
             `,
           },
         ],
@@ -64,29 +64,28 @@ export function traps(): Tool[] {
       {
         name: 'Bear Trap',
         rank: 2,
-        short_description: 'Deals $dr4l damage and immobilizes',
+        short_description: 'Deals $dr4l damage and slows',
         description: `
           ${ground_deployment(2)}
 
           When the trap is activated, it makes a $accuracy \\glossterm{reactive attack} vs. Armor and Reflex against the source of that activation.
           After the trap triggers, it must be manually deployed again.
-          \\hit $dr4l piercing damage.
-          If the target takes damage, it is \\slowed until it breaks free of the trap.
+          \\hit $dr4l piercing damage, and the target is \\slowed until it breaks free of the trap.
           Breaking free of the trap requires making a DV 10 Might or Devices check as a standard action.
         `,
         upgrades: [
           {
             rank: 4,
-            short_description: 'Deals $dr6l damage and immobilizes',
+            short_description: 'Deals $dr6l damage and slows',
             description: `
-              The accuracy increases to $accuracy, the Awareness DV increases to ${awareness_dv(4)}, and the damage increases to $dr6l.
+              The accuracy increases to $accuracy, the Might or Devices DV increases to 13, the Awareness DV increases to ${awareness_dv(4)}, and the damage increases to $dr6l.
             `,
           },
           {
             rank: 6,
             short_description: 'Deals $dr8l damage and immobilizes',
             description: `
-              The accuracy increases to $accuracy, the Awareness DV increases to ${awareness_dv(6)}, and the damage increases to $dr8l.
+              The accuracy increases to $accuracy, the Might or Devices DV increases to 15, Awareness DV increases to ${awareness_dv(6)}, and the damage increases to $dr8l.
             `,
           },
         ],
