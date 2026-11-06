@@ -3156,7 +3156,7 @@ function handleVitalWounds() {
   );
 }
 
-const DICE_INCREMENT_ORDER = [
+const STANDARD_DICE_INCREMENT_ORDER = [
   '1d2',
   '1d3',
   '1d4',
@@ -3171,29 +3171,51 @@ const DICE_INCREMENT_ORDER = [
   '4d10',
 ];
 
+const DUAL_WIELD_DICE_INCREMENT_ORDER = [
+  '2d2',
+  '2d3',
+  '2d4',
+  '2d6',
+  '2d8',
+  '2d10',
+  '4d6',
+  '4d8',
+  '4d10',
+  '8d6',
+  '8d8',
+  '8d10',
+];
+
 function addDiceIncrementString(diceStr: string, increments: number): string {
   if (increments === 0 || !diceStr) {
     return diceStr;
   }
-  const match = diceStr.trim().match(/^(\d+)d(\d+)(.*)$/);
+  const match = diceStr.trim().match(/^(\d+)?d(\d+)(.*)$/);
   if (!match) {
     return diceStr;
   }
-  const count = Number(match[1]);
+  const count = Number(match[1] || 1);
   const size = Number(match[2]);
   const rest = match[3] || '';
   const key = `${count}d${size}`;
-  const currentIndex = DICE_INCREMENT_ORDER.indexOf(key);
-  if (currentIndex === -1) {
+
+  let incrementPattern = null;
+  if (STANDARD_DICE_INCREMENT_ORDER.includes(key)) {
+    incrementPattern = STANDARD_DICE_INCREMENT_ORDER;
+  } else if (DUAL_WIELD_DICE_INCREMENT_ORDER.includes(key)) {
+    incrementPattern = DUAL_WIELD_DICE_INCREMENT_ORDER;
+  } else  {
+    console.warn(`Couldn't match dice increment string ${diceStr}`);
     return diceStr;
   }
+  const currentIndex = incrementPattern.indexOf(key);
   let targetIndex = currentIndex + increments;
   if (targetIndex < 0) {
     targetIndex = 0;
-  } else if (targetIndex >= DICE_INCREMENT_ORDER.length) {
-    targetIndex = DICE_INCREMENT_ORDER.length - 1;
+  } else if (targetIndex >= incrementPattern.length) {
+    targetIndex = incrementPattern.length - 1;
   }
-  return `${DICE_INCREMENT_ORDER[targetIndex]}${rest}`;
+  return `${incrementPattern[targetIndex]}${rest}`;
 }
 
 function calcMonsterWeaponDiceIncrementBonus(level: number): number {
