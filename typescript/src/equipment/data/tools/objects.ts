@@ -210,6 +210,7 @@ export function objects(): Tool[] {
       {
         name: 'Bag of Shrinking',
         rank: 1,
+        magical: true,
         short_description: 'Shrinks items by one size category',
         description: `
           This bag appears to be a common Small cloth sack.
@@ -235,6 +236,7 @@ export function objects(): Tool[] {
       {
         name: 'Bag of Holding',
         rank: 4,
+        magical: true,
         short_description: 'Shrinks items by one size and weight category',
         description: `
           This bag appears to be a bulky Medium cloth sack.
@@ -260,6 +262,7 @@ export function objects(): Tool[] {
         name: 'Sending Stones',
         rank: 3,
         short_description: 'Allows distant communication',
+        magical: true,
         description: `
           This is a set of two paired stones.
           Each stone is about six inches in diameter and smooth to the touch.
@@ -276,6 +279,7 @@ export function objects(): Tool[] {
         name: 'Endless Wineskin',
         rank: 2,
         short_description: 'Refills itself with wine',
+        magical: true,
         description: `
           This wineskin contains enough wine to fill two bottles.
           Whenever it is depleted and its opening is resealed, it refills itself over a period of 8 hours.
@@ -291,6 +295,7 @@ export function objects(): Tool[] {
         name: 'Endless Tankard',
         rank: 2,
         short_description: 'Refills itself with beer',
+        magical: true,
         description: `
           Whenever this tankard rests upright on a stable surface, it fills itself with beer, ale, or a similar substance over a period of 10 minutes.
           Different endless tankards fill themselves with different drinks, and their flavor profile can differ greatly.
@@ -305,6 +310,7 @@ export function objects(): Tool[] {
         name: 'Soul Barometer',
         rank: 4,
         short_description: 'Measures the emotional resonance of a place',
+        magical: true,
         description: `
           This intricate brass barometer does not react to air pressure.
           Instead, its needle indicates the general emotional mood of the current location, and the strength of that mood.
@@ -322,6 +328,7 @@ export function objects(): Tool[] {
         name: 'Stable Kite',
         rank: 2,
         short_description: 'Flies without wind',
+        magical: true,
         description: `
           This simple-looking kite can be flown in any weather short of a tornado or windstorm.
           As a standard action, you can tug on its string in a pattern to lock it in place.
@@ -339,6 +346,7 @@ export function objects(): Tool[] {
         name: 'Dowsing Rod',
         rank: 1,
         short_description: 'Finds underground water',
+        magical: true,
         description: `
           This forked wooden rod will gently tug downwards when you pass over a source of fresh, drinkable water within 50 feet of the surface.
           It can be used to find springs, wells, or underground rivers.
@@ -354,6 +362,7 @@ export function objects(): Tool[] {
         name: 'Amphora of Endless Water',
         rank: 1,
         short_description: 'Creates a gallon of fresh water once per day',
+        magical: true,
         description: `
           This small clay amphora is decorated with images of waves.
           Once per day, you can speak a command word to cause it to fill with one gallon of clean, fresh drinking water.
@@ -368,6 +377,7 @@ export function objects(): Tool[] {
         name: 'Orb of Isolation',
         rank: 1,
         short_description: 'When thrown, avoids creatures',
+        magical: true,
         description: `
           You can throw this small iron orb up to 90 feet as a standard action.
           The orb treats any space occupied by a Tiny or larger creature as being an impassible barrier.
@@ -382,6 +392,7 @@ export function objects(): Tool[] {
         name: 'Homebound Stone',
         rank: 2,
         short_description: 'Points the way to a bonded location',
+        magical: true,
         description: `
           This Diminutive stone bonds itself to its current location whenever it rests on the ground for an hour.
           When you drop the stone, it curves in the air to fall towards its most recently bonded location, regardless of distance or intervening obstacles.
@@ -396,6 +407,7 @@ export function objects(): Tool[] {
         name: 'Soul Compass',
         rank: 5,
         short_description: 'Points to souls',
+        magical: true,
         description: `
           This compass does not point to the magnetic north pole.
           Instead, its needle points to the largest concentration of souls on your current plane.
@@ -411,6 +423,7 @@ export function objects(): Tool[] {
         name: 'Mirrored Window',
         rank: 4,
         short_description: 'See through a window elsewhere',
+        magical: true,
         description: `
           This is a window with an ornate frame.
           It is paired with another mirrored window that has identical but mirrored details in the frame.
@@ -429,6 +442,7 @@ export function objects(): Tool[] {
         name: 'Journal of Days to Be',
         rank: 3,
         short_description: 'Predicts minor events for the next day',
+        magical: true,
         description: `
           This leather-bound journal always contains a journal entry for tomorrow, written by someone reflecting on that day.
           The author of the entries changes each day, but they are always real journal entries written by a local inhabitant of the journal's home plane.
@@ -449,6 +463,7 @@ export function objects(): Tool[] {
         name: 'Radiant Sundial',
         rank: 1,
         short_description: 'Shows the approximate time during the day',
+        magical: true,
         description: `
           This is a stone sundial.
           Most radiant sundials are Small size and portable, though larger static structures can also exist.
