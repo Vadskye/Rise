@@ -479,6 +479,7 @@ export function objects(): Tool[] {
       {
         name: 'Stasis Box',
         rank: 4,
+        magical: true,
         short_description: 'Holds contained objects in stasis',
         description: `
           This Small wooden box holds any \\glossterm{mundane} object placed entirely within the box in stasis.
@@ -496,6 +497,7 @@ export function objects(): Tool[] {
       {
         name: 'Coldstone',
         rank: 1,
+        magical: true,
         short_description: 'Always stays cold',
         description: `
           This Diminutive stone is always just below freezing, regardless of the ambient temperature.
@@ -510,6 +512,7 @@ export function objects(): Tool[] {
       {
         name: 'Charged Lodestone',
         rank: 2,
+        magical: true,
         short_description: 'Weakly attract or repel a small metal object',
         description: `
           This Small lodestone is naturally slightly magnetic.
@@ -526,6 +529,7 @@ export function objects(): Tool[] {
       {
         name: 'Orb of Storms',
         rank: 2,
+        magical: true,
         short_description: 'Flashes with lightning before a storm',
         description: `
           This glass orb is filled with a swirling grey mist.
