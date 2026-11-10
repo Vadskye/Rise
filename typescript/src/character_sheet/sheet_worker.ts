@@ -110,8 +110,8 @@ const BASE_CLASS_MODIFIERS: Record<string, BaseClassModifier> = {
   // CLASSES
   barbarian: {
     armor_defense: 0,
-    brawn: 3,
-    fortitude: 5,
+    brawn: 4,
+    fortitude: 4,
     reflex: 3,
     mental: 3,
     attunement_points: 4,
