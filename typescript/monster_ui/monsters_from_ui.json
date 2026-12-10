@@ -5945,8 +5945,7 @@
         }
       ],
       "knowledge": {
-        "normal": "Fire elementals are native to Ignis, the fire planet.\n          They tend to be fast and agile, and they burn their opponents to ash in combat.",
-        "hard": "Fire elementals burn fast and bright, with little insulation from their surroundings.\n          This makes them vulnerable to cold attacks, which can chill their very core."
+        "normal": "Fire elementals are native to Ignis, the fire planet.\n          They tend to be fast and agile, and they burn their opponents to ash in combat."
       },
       "traits": [
         "simple-minded"
