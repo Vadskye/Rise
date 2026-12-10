@@ -372,18 +372,18 @@ export const magicUnrestrictedWeapons = (): MagicWeapon[] => [
   unrestricted({
     name: 'Mystic',
     rank: 1,
-    short_description: 'Use \\magical power for damage',
+    short_description: 'Make magical strikes',
     description:
-      'You use your \\glossterm{magical power} to determine your damage with strikes using this weapon instead of your \\glossterm{mundane power}.',
+      'All of your strikes with this weapon are \\magical abilities. This means that you use your \\glossterm{magical power} to determine your damage instead of your \\glossterm{mundane power} (see \\pcref{Power}).',
     upgrades: [
       {
         rank: 4,
-        short_description: 'Use \\magical power for damage, +2 damage',
+        short_description: 'Make magical strikes, +2 damage',
         description: 'This weapon also deals 2 \\glossterm{extra damage}.',
       },
       {
         rank: 6,
-        short_description: 'Use \\magical power for damage, +1d6 damage',
+        short_description: 'Make magical strikes, +1d6 damage',
         description: 'This weapon also deals 1d6 \\glossterm{extra damage}.',
       },
     ],
