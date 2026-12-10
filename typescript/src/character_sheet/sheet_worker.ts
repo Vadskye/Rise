@@ -116,7 +116,7 @@ const BASE_CLASS_MODIFIERS: Record<string, BaseClassModifier> = {
     mental: 3,
     attunement_points: 4,
     insight_points: 1,
-    class_skill_count: 3,
+    class_skill_count: 4,
     maximum_stamina: 3,
     proficiencies: 'Light and medium armor, and non-exotic weapons',
   },
@@ -154,7 +154,7 @@ const BASE_CLASS_MODIFIERS: Record<string, BaseClassModifier> = {
     attunement_points: 4,
     maximum_stamina: 3,
     insight_points: 1,
-    class_skill_count: 3,
+    class_skill_count: 4,
     proficiencies: 'All armor and non-exotic weapons',
   },
   monk: {
