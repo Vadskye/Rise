@@ -592,19 +592,18 @@ export const magicUnrestrictedWeapons = (): MagicWeapon[] => [
       As a standard action, you can make a mundane \\glossterm{strike} using this weapon that is imbued with psychic power.
       The strike is made against the target's Mental defense instead of its Armor defense.
       It loses the \\atPhysical tag and gains the \\atCompulsion tag.
-      After you use this ability, you \\glossterm{briefly} cannot do so again.
     `,
     tags: ['Compulsion'],
     upgrades: [
       {
         rank: 4,
         short_description: 'Can attack Mental defense',
-        description: 'The strike deals double damage',
+        description: 'The strike deals double damage.',
       },
       {
         rank: 6,
         short_description: 'Can attack Mental defense',
-        description: 'The strike deals triple damage',
+        description: 'The strike deals triple damage.',
       },
     ],
   }),
@@ -644,7 +643,6 @@ export const magicUnrestrictedWeapons = (): MagicWeapon[] => [
     description: `
       As a standard action, you can make a mundane \\glossterm{strike} using this weapon that transforms the striking surface to poison.
       The strike is made against the target's Fortitude defense instead of its Armor defense, and it gains the \\atPoison tag.
-      After you use this ability, you \\glossterm{briefly} cannot do so again.
     `,
     tags: ['Poison'],
     upgrades: [
