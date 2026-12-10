@@ -697,13 +697,13 @@ def universal_abilities() -> str:
                     Make a brawling attack with a free hand against the Brawn and Reflex defenses of an adjacent creature.
                     On a hit against both defenses, you and the target are grappled by each other.
                 """,
-                attack={"accuracy": "@{brawling_accuracy}", "defense": "Fort and Ref", "tags": ["Brawling", "Size-Based"]},
+                attack={"accuracy": "@{brawling_accuracy}", "defense": "Brawn and Ref", "tags": ["Brawling", "Size-Based"]},
             ),
             universal_ability_button(
                 "Jump",
                 f"""
                     As part of movement, you can jump up to [[@{{jump_distance}}]] feet horizontally, and half that distance vertically.
-                    You cannot jump farther than your speed.
+                    You cannot jump farther than your available movement.
                 """,
             ),
             universal_ability_button(
@@ -735,7 +735,7 @@ def universal_abilities() -> str:
                     Choose either one adjacent creature or all creatures grappling you. Make a brawling attack with a free hand against each target.
                     On a hit, you can move up to half your speed in a straight line, pushing each target as you move.
                  """,
-                attack={"accuracy": "@{brawling_accuracy}", "defense": "Fort", "tags": ["Brawling", "Size-Based"]},
+                attack={"accuracy": "@{brawling_accuracy}", "defense": "Brawn", "tags": ["Brawling", "Size-Based"]},
             ),
             universal_ability_button(
                 "Sprint",
@@ -756,7 +756,7 @@ def universal_abilities() -> str:
                     Make a brawling attack vs. Brawn with a free hand against an adjacent creature.
                     On a hit, the target becomes prone.
                  """,
-                attack={"accuracy": "@{accuracy}", "defense": "Fort", "tags": ["Brawling"]},
+                attack={"accuracy": "@{accuracy}", "defense": "Brawn", "tags": ["Brawling"]},
             ),
         ],
     )
