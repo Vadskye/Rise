@@ -502,7 +502,7 @@ export const magicUnrestrictedWeapons = (): MagicWeapon[] => [
   unrestricted({
     name: 'Bloodfuel',
     rank: 3,
-    short_description: 'Can spend 4 HP for +1d6 damage',
+    short_description: 'Can spend 4 HP for +1d4 damage',
     description: `
       You can feed this weapon your blood as a \\glossterm{minor action}.
       When you do, you lose 4 \\glossterm{hit points}.
@@ -512,12 +512,12 @@ export const magicUnrestrictedWeapons = (): MagicWeapon[] => [
     upgrades: [
       {
         rank: 5,
-        short_description: 'Can spend 8 HP for +1d10 damage',
+        short_description: 'Can spend 8 HP for +1d8 damage',
         description: 'The HP loss increases to 8, and the extra damage increases to 1d8.',
       },
       {
         rank: 7,
-        short_description: 'Can spend 16 HP for +2d8 damage',
+        short_description: 'Can spend 16 HP for +2d6 damage',
         description: 'The HP loss increases to 16, and the extra damage increases to 2d6.',
       },
     ],
