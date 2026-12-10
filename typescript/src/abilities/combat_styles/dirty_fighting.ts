@@ -159,7 +159,7 @@ export const dirtyFighting: CombatStyle = {
           The weapon creature takes damage equal to the damage dealt by the strike, ignoring any damage increase from critical hits.
         `,
         targeting: `
-          Make an \\glossterm{brawling attack} against the Brawn defense of a Medium or larger creature you are \\glossterm{grappling}.
+          Make a \\glossterm{brawling attack} against the Brawn defense of a Medium or larger creature you are \\glossterm{grappling}.
         `,
       },
       rank: 3,
