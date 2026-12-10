@@ -31,7 +31,7 @@ function bracers(): RawApparel[] {
           {
             rank: 7,
             short_description: 'Surrounds you in armor',
-            description: 'The Armor defense bonus increases to +3.',
+            description: 'The durability bonus increases to +3.',
           },
         ],
         tags: [],
