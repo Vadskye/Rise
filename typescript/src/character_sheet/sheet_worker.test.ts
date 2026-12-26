@@ -126,8 +126,8 @@ t.test('can calculate injury point', (t) => {
     setStandardFighter();
     getAttrs(['injury_point', 'injury_point_explanation'], (attrs) => {
       t.match(attrs, {
-        injury_point: 30,
-        injury_point_explanation: '+10 (base)  +20 (half (4 * level))',
+        injury_point: 25,
+        injury_point_explanation: '+5 (base)  +20 (half (4 * level))',
       });
       t.end();
     });
@@ -137,8 +137,8 @@ t.test('can calculate injury point', (t) => {
     setStandardWizard();
     getAttrs(['injury_point', 'injury_point_explanation'], (attrs) => {
       t.match(attrs, {
-        injury_point: 30,
-        injury_point_explanation: '+10 (base)  +20 (half (4 * level))',
+        injury_point: 25,
+        injury_point_explanation: '+5 (base)  +20 (half (4 * level))',
       });
       t.end();
     });
