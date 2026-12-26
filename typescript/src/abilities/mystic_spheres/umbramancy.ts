@@ -57,7 +57,7 @@ export const umbramancy: MysticSphere = {
         The dimming effect from this spell makes you appear less colorful to observers, but it is insufficient to grant you \\glossterm{concealment}.
       `,
       rank: 1,
-      roles: ['narrative'],
+      roles: ['attune', 'narrative'],
       type: 'Attune',
     },
 
