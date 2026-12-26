@@ -3,6 +3,7 @@ import {
   getCharacterSheet,
   createCharacterSheet,
 } from '@src/character_sheet/current_character_sheet';
+import type { RiseCharacterClass } from '@src/character_sheet/rise_data';
 import { addBarbarians } from '@src/character_sheet/stock_characters/barbarians';
 import { addClerics } from '@src/character_sheet/stock_characters/clerics';
 import { addDruids } from '@src/character_sheet/stock_characters/druids';
@@ -18,13 +19,20 @@ import { addMisc } from '@src/character_sheet/stock_characters/misc';
 
 type CharacterInitializer = (creature: Creature) => void;
 
+export interface StockCharacterMetadata {
+  baseClass: RiseCharacterClass;
+  level?: number;
+}
+
 export class StockCharacters {
   private characters: Record<string, Creature>;
   private pending: Record<string, CharacterInitializer>;
+  private metadata: Record<string, StockCharacterMetadata>;
 
   constructor() {
     this.characters = {};
     this.pending = {};
+    this.metadata = {};
   }
 
   addAllCharacters() {
@@ -42,16 +50,23 @@ export class StockCharacters {
     addMisc(this);
   }
 
-  addCharacter(name: string, initializer: CharacterInitializer) {
+  addCharacter(name: string, initializer: CharacterInitializer, metadata?: StockCharacterMetadata) {
     if (this.characters[name] || this.pending[name]) {
       throw new Error(`Can't add a duplicate character with '${name}'.`);
     }
     this.pending[name] = initializer;
+    if (metadata !== undefined) {
+      this.metadata[name] = metadata;
+    }
   }
 
-  getCharacter(name: string): Creature | null {
+  getCharacterMetadata(name: string): StockCharacterMetadata | undefined {
+    return this.metadata[name];
+  }
+
+  getCharacterReadOnly(name: string): Creature | null {
     if (this.characters[name]) {
-      return this.characters[name].autoClone();
+      return this.characters[name];
     }
 
     const sheet = getCharacterSheet(name);
@@ -60,7 +75,7 @@ export class StockCharacters {
     if (sheet) {
       delete this.pending[name];
       this.characters[name] = new Creature(sheet);
-      return this.characters[name].autoClone();
+      return this.characters[name];
     }
 
     const initializer = this.pending[name];
@@ -79,7 +94,11 @@ export class StockCharacters {
 
     newSheet.triggerRecalculation();
 
-    return creature.autoClone();
+    return creature;
+  }
+
+  getCharacter(name: string): Creature | null {
+    return this.getCharacterReadOnly(name)?.autoClone() ?? null;
   }
 
   getCharacterNames(): string[] {

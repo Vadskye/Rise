@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   evaluateComparison,
   evaluateCreatureDamageScaling,
@@ -6,6 +6,14 @@ import {
 } from './determine_damage_scaling';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
+
+let stock: StockCharacters;
+
+beforeAll(() => {
+  clearAllCharacterSheets();
+  stock = new StockCharacters();
+  stock.addAllCharacters();
+});
 
 describe('evaluateComparison', () => {
   it('should return null if X - Y <= 0', () => {
@@ -15,14 +23,8 @@ describe('evaluateComparison', () => {
 });
 
 describe('evaluateCreatureDamageScaling', () => {
-  beforeEach(() => {
-    clearAllCharacterSheets();
-  });
-
   it('should evaluate all valid Y values for a creature', () => {
-    const stock = new StockCharacters();
-    stock.addAllCharacters();
-    const sorc = stock.getCharacter('Sorcerer 7');
+    const sorc = stock.getCharacterReadOnly('Sorcerer 7');
     expect(sorc).toBeTruthy();
     if (sorc) {
       const results = evaluateCreatureDamageScaling(sorc);
@@ -35,22 +37,12 @@ describe('evaluateCreatureDamageScaling', () => {
 });
 
 describe('runDamageScalingAnalysis', () => {
-  beforeEach(() => {
-    clearAllCharacterSheets();
-  });
-
   it('should support DRL low-power scaling analysis', () => {
-    const stock = new StockCharacters();
-    stock.addAllCharacters();
-
     const comparisons = runDamageScalingAnalysis(stock, { className: 'sorcerer', drl: true });
     expect(comparisons.length > 0).toBeTruthy();
   });
 
   it('should sort comparisons by Alt Rank when sortByAltRank is true', () => {
-    const stock = new StockCharacters();
-    stock.addAllCharacters();
-
     const comparisons = runDamageScalingAnalysis(stock, {
       className: 'sorcerer',
       sortByAltRank: true,
@@ -75,9 +67,6 @@ describe('runDamageScalingAnalysis', () => {
   });
 
   it('should throw error for unknown class', () => {
-    const stock = new StockCharacters();
-    stock.addAllCharacters();
-
     expect(() => {
       runDamageScalingAnalysis(stock, { className: 'nonexistent_class' });
     }).toThrow();

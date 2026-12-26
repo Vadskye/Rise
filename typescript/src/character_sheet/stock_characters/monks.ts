@@ -8,9 +8,12 @@ import {
 } from '@src/classes/archetypes/monk';
 
 export function addMonks(stock: StockCharacters) {
-  stock.addCharacter('Monk', (c) => applyMonkBase(c, 1));
+  stock.addCharacter('Monk', (c) => applyMonkBase(c, 1), { baseClass: 'monk' });
   for (let level = 1; level <= 21; level++) {
-    stock.addCharacter(`Monk ${level}`, (c) => applyMonkBase(c, level));
+    stock.addCharacter(`Monk ${level}`, (c) => applyMonkBase(c, level), {
+      baseClass: 'monk',
+      level,
+    });
   }
 }
 

@@ -8,9 +8,12 @@ import {
 } from '@src/classes/archetypes/cleric';
 
 export function addClerics(stock: StockCharacters) {
-  stock.addCharacter('Cleric', (c) => applyClericBase(c, 1));
+  stock.addCharacter('Cleric', (c) => applyClericBase(c, 1), { baseClass: 'cleric' });
   for (let level = 1; level <= 21; level++) {
-    stock.addCharacter(`Cleric ${level}`, (c) => applyClericBase(c, level));
+    stock.addCharacter(`Cleric ${level}`, (c) => applyClericBase(c, level), {
+      baseClass: 'cleric',
+      level,
+    });
   }
 }
 

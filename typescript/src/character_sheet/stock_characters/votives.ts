@@ -8,9 +8,12 @@ import {
 } from '@src/classes/archetypes/votive';
 
 export function addVotives(stock: StockCharacters) {
-  stock.addCharacter('Votive', (c) => applyVotiveBase(c, 1));
+  stock.addCharacter('Votive', (c) => applyVotiveBase(c, 1), { baseClass: 'votive' });
   for (let level = 1; level <= 21; level++) {
-    stock.addCharacter(`Votive ${level}`, (c) => applyVotiveBase(c, level));
+    stock.addCharacter(`Votive ${level}`, (c) => applyVotiveBase(c, level), {
+      baseClass: 'votive',
+      level,
+    });
   }
 }
 

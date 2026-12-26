@@ -8,9 +8,12 @@ import {
 } from '@src/classes/archetypes/ranger';
 
 export function addRangers(stock: StockCharacters) {
-  stock.addCharacter('Ranger', (c) => applyRangerBase(c, 1));
+  stock.addCharacter('Ranger', (c) => applyRangerBase(c, 1), { baseClass: 'ranger' });
   for (let level = 1; level <= 21; level++) {
-    stock.addCharacter(`Ranger ${level}`, (c) => applyRangerBase(c, level));
+    stock.addCharacter(`Ranger ${level}`, (c) => applyRangerBase(c, level), {
+      baseClass: 'ranger',
+      level,
+    });
   }
 }
 

@@ -8,9 +8,12 @@ import {
 } from '@src/classes/archetypes/paladin';
 
 export function addPaladins(stock: StockCharacters) {
-  stock.addCharacter('Paladin', (c) => applyPaladinBase(c, 1));
+  stock.addCharacter('Paladin', (c) => applyPaladinBase(c, 1), { baseClass: 'paladin' });
   for (let level = 1; level <= 21; level++) {
-    stock.addCharacter(`Paladin ${level}`, (c) => applyPaladinBase(c, level));
+    stock.addCharacter(`Paladin ${level}`, (c) => applyPaladinBase(c, level), {
+      baseClass: 'paladin',
+      level,
+    });
   }
 }
 

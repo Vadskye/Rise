@@ -8,9 +8,12 @@ import {
 import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
 
 export function addFighters(stock: StockCharacters) {
-  stock.addCharacter('Fighter', (c) => applyFighterBase(c, 1));
+  stock.addCharacter('Fighter', (c) => applyFighterBase(c, 1), { baseClass: 'fighter' });
   for (let level = 1; level <= 21; level++) {
-    stock.addCharacter(`Fighter ${level}`, (c) => applyFighterBase(c, level));
+    stock.addCharacter(`Fighter ${level}`, (c) => applyFighterBase(c, level), {
+      baseClass: 'fighter',
+      level,
+    });
   }
 }
 

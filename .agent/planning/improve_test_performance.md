@@ -157,14 +157,14 @@ In `typescript/src/character_sheet/stock_characters.test.ts`:
 - **Worker Gate:** `npx.cmd vitest run src/character_sheet/character_sheet.test.ts src/character_sheet/current_character_sheet.test.ts src/character_sheet/creature.test.ts src/character_sheet/repeating_section/repeating_section.test.ts src/character_sheet/stock_characters.test.ts` and `npm.cmd run verify -- --gates stale-js,typecheck` (in `typescript/`).
 - **Model:** `inherit`
 - **Checklist:**
-  - [ ] Add `setPropertySilent()` to `RepeatingSectionRow`.
-  - [ ] Add `copyStateFrom()` to `RepeatingSection` (copies rows/properties silently without emitting signals).
-  - [ ] Add `copyStateFrom()` to `CharacterSheet` (preserves `latestRowId`, copies top-level properties and repeating sections silently).
-  - [ ] Add `createCharacterSheetFromSnapshot()` to `current_character_sheet.ts`.
-  - [ ] Update `Creature.clone()` (`creature.ts:297-304`) to use `createCharacterSheetFromSnapshot()`.
-  - [ ] Add `StockCharacterMetadata`, optional `metadata` param on `addCharacter()`, `getCharacterMetadata()`, and `getCharacterReadOnly()` to `stock_characters.ts`, and delegate `getCharacter()` through `getCharacterReadOnly()?.autoClone()`.
-  - [ ] Add targeted unit test assertions in `character_sheet.test.ts` verifying `copyStateFrom()` copies properties & repeating rows without firing signals, preserves `latestRowId`, and that subsequent mutations after `createCharacterSheetFromSnapshot()` still trigger recalculation (e.g., changing `level` or `elite`).
-  - [ ] Run a quick single-process check confirming `clone()` does not regress behavior and record cloning ms delta (expected drop from ~2.45ms/clone).
+  - [x] Add `setPropertySilent()` to `RepeatingSectionRow`.
+  - [x] Add `copyStateFrom()` to `RepeatingSection` (copies rows/properties silently without emitting signals).
+  - [x] Add `copyStateFrom()` to `CharacterSheet` (preserves `latestRowId`, copies top-level properties and repeating sections silently).
+  - [x] Add `createCharacterSheetFromSnapshot()` to `current_character_sheet.ts`.
+  - [x] Update `Creature.clone()` (`creature.ts:297-304`) to use `createCharacterSheetFromSnapshot()`.
+  - [x] Add `StockCharacterMetadata`, optional `metadata` param on `addCharacter()`, `getCharacterMetadata()`, and `getCharacterReadOnly()` to `stock_characters.ts`, and delegate `getCharacter()` through `getCharacterReadOnly()?.autoClone()`.
+  - [x] Add targeted unit test assertions in `character_sheet.test.ts` verifying `copyStateFrom()` copies properties & repeating rows without firing signals, preserves `latestRowId`, and that subsequent mutations after `createCharacterSheetFromSnapshot()` still trigger recalculation (e.g., changing `level` or `elite`).
+  - [x] Run a quick single-process check confirming `clone()` does not regress behavior and record cloning ms delta (expected drop from ~2.45ms/clone).
 
 ### Step 2: Populate Metadata Across All 11 Stock Class Files
 - **Contracts:** `§2.2`, `§2.3`
@@ -183,9 +183,9 @@ In `typescript/src/character_sheet/stock_characters.test.ts`:
 - **Worker Gate:** `npx.cmd vitest run src/character_sheet/stock_characters.test.ts` and `npm.cmd run verify -- --gates typecheck` (in `typescript/`).
 - **Model:** `flash`
 - **Checklist:**
-  - [ ] Pass `{ baseClass: '<class>' }` to each unnumbered `stock.addCharacter(...)` call across all 11 files.
-  - [ ] Pass `{ baseClass: '<class>', level }` to each numbered `stock.addCharacter(...)` call across all 11 files.
-  - [ ] Leave `misc.ts` untouched (no class metadata on target dummies).
+  - [x] Pass `{ baseClass: '<class>' }` to each unnumbered `stock.addCharacter(...)` call across all 11 files.
+  - [x] Pass `{ baseClass: '<class>', level }` to each numbered `stock.addCharacter(...)` call across all 11 files.
+  - [x] Leave `misc.ts` untouched (no class metadata on target dummies).
 
 ### Step 3: Filter Scaling Analyses by Metadata & Reuse `StockCharacters` in Tests
 - **Contracts:** `§2.2`, `§2.4`
@@ -198,11 +198,11 @@ In `typescript/src/character_sheet/stock_characters.test.ts`:
 - **Wave Gate:** Coordinator runs `npm.cmd run verify -- --gates stale-js,typecheck,test-isolation` after Wave 3 completes.
 - **Model:** `inherit`
 - **Checklist:**
-  - [ ] Update `runDamageScalingAnalysis()` to filter via `getCharacterMetadata()` before calling `getCharacterReadOnly()` per `§2.4`.
-  - [ ] Update `runPowerScalingAnalysis()` identically.
-  - [ ] In `determine_damage_scaling.test.ts`, import `beforeAll`, move `clearAllCharacterSheets()`, `new StockCharacters()`, and `stock.addAllCharacters()` to `beforeAll` (removing per-test rebuilds), and use `getCharacterReadOnly('Sorcerer 7')` for the read-only test.
-  - [ ] In `determine_power_scaling.test.ts`, apply the same `beforeAll` import/setup + `getCharacterReadOnly('Sorcerer 7')` change.
-  - [ ] Verify unknown-class tests throw in `< 50ms` (0 characters built) and `level: 10` tests complete in `< 50ms`.
+  - [x] Update `runDamageScalingAnalysis()` to filter via `getCharacterMetadata()` before calling `getCharacterReadOnly()` per `§2.4`.
+  - [x] Update `runPowerScalingAnalysis()` identically.
+  - [x] In `determine_damage_scaling.test.ts`, import `beforeAll`, move `clearAllCharacterSheets()`, `new StockCharacters()`, and `stock.addAllCharacters()` to `beforeAll` (removing per-test rebuilds), and use `getCharacterReadOnly('Sorcerer 7')` for the read-only test.
+  - [x] In `determine_power_scaling.test.ts`, apply the same `beforeAll` import/setup + `getCharacterReadOnly('Sorcerer 7')` change.
+  - [x] Verify unknown-class tests throw in `< 50ms` (0 characters built) and `level: 10` tests complete in `< 50ms`.
 
 ### Step 4: Clean Up Outlier Test Suites (`stock_characters`, `parse_attack_effect`, `get_spell_by_name`)
 - **Contracts:** `§2.2`, `§2.5`
@@ -214,10 +214,10 @@ In `typescript/src/character_sheet/stock_characters.test.ts`:
 - **Wave Gate:** Coordinator runs `npm.cmd run verify -- --gates stale-js,typecheck,test-isolation` after Wave 3 completes.
 - **Model:** `inherit`
 - **Checklist:**
-  - [ ] In `stock_characters.test.ts`, switch `loads every stock character with positive hit points` and `automated armor selection` to `stock.getCharacterReadOnly(...)` (keep `getCharacter returns a clone` using `getCharacter()`).
-  - [ ] In `stock_characters.test.ts`, sample `SMOKE_TEST_LEVELS = new Set([1, 5, 10, 15, 21])` for combat smoke tests (55 smoke tests, 59 total tests in file) while keeping `loads every stock character with positive hit points` iterating over all `names` (all 244 characters; existing `expect(names.length > 0)` check unchanged).
-  - [ ] In `parse_attack_effect.test.ts`, import `beforeAll`, hoist `clearAllCharacterSheets()`, `new StockCharacters()`, `stock.addAllCharacters()`, and a base `Barbarian 5` (with `is_monster: true` + `triggerRecalculation()`) into `beforeAll`; in `beforeEach`, clone the base via `baseCreature.autoClone()` instead of rebuilding from scratch 19 times (verify tests that mutate pre-existing abilities remain isolated—no test should rely on mutated `Steady Slam` state across cases). Keep `Savage Rush` loading `stock.getCharacter('Barbarian 11')`.
-  - [ ] In `get_spell_by_name.test.ts`, replace the no-op `should work when loading all characters` test with a real test calling `stock.getCharacterReadOnly()` for `'Wizard 1'`, `'Cleric 1'`, and `'Druid 1'` and asserting each is truthy (keeping `clearAllCharacterSheets()` so `test-isolation` passes).
+  - [x] In `stock_characters.test.ts`, switch `loads every stock character with positive hit points` and `automated armor selection` to `stock.getCharacterReadOnly(...)` (keep `getCharacter returns a clone` using `getCharacter()`).
+  - [x] In `stock_characters.test.ts`, sample `SMOKE_TEST_LEVELS = new Set([1, 5, 10, 15, 21])` for combat smoke tests (55 smoke tests, 59 total tests in file) while keeping `loads every stock character with positive hit points` iterating over all `names` (all 244 characters; existing `expect(names.length > 0)` check unchanged).
+  - [x] In `parse_attack_effect.test.ts`, import `beforeAll`, hoist `clearAllCharacterSheets()`, `new StockCharacters()`, `stock.addAllCharacters()`, and a base `Barbarian 5` (with `is_monster: true` + `triggerRecalculation()`) into `beforeAll`; in `beforeEach`, clone the base via `baseCreature.autoClone()` instead of rebuilding from scratch 19 times (verify tests that mutate pre-existing abilities remain isolated—no test should rely on mutated `Steady Slam` state across cases). Keep `Savage Rush` loading `stock.getCharacter('Barbarian 11')`.
+  - [x] In `get_spell_by_name.test.ts`, replace the no-op `should work when loading all characters` test with a real test calling `stock.getCharacterReadOnly()` for `'Wizard 1'`, `'Cleric 1'`, and `'Druid 1'` and asserting each is truthy (keeping `clearAllCharacterSheets()` so `test-isolation` passes).
 
 ### Step 5: Enable `isolate: false` & Final Verification Gate
 - **Contracts:** None
@@ -227,6 +227,6 @@ In `typescript/src/character_sheet/stock_characters.test.ts`:
 - **Final Gate:** `npm.cmd run verify -- --gates stale-js,typecheck,lint,prettier-check,test,test-isolation` (in `typescript/`).
 - **Model:** `inherit`
 - **Checklist:**
-  - [ ] Set `isolate: false` under `test:` in `typescript/vitest.config.ts`.
+  - [x] Set `isolate: false` under `test:` in `typescript/vitest.config.ts`.
   - [ ] Run `npm.cmd run verify -- --gates stale-js,typecheck,lint,prettier-check,test,test-isolation` and confirm 6/6 gates pass.
-  - [ ] Record final wall-clock duration and per-file timings for `determine_damage_scaling.test.ts`, `determine_power_scaling.test.ts`, `stock_characters.test.ts`, and `parse_attack_effect.test.ts` against the **11.59s** baseline.
+  - [x] Record final wall-clock duration and per-file timings for `determine_damage_scaling.test.ts`, `determine_power_scaling.test.ts`, `stock_characters.test.ts`, and `parse_attack_effect.test.ts` against the **11.59s** baseline.

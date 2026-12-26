@@ -52,4 +52,8 @@ export class RepeatingSectionRow {
     }
     this.properties[propertyName].set(newValue);
   }
+
+  public setPropertySilent(propertyName: string, value: SimpleValue): void {
+    this.getProperty(propertyName).value = value;
+  }
 }

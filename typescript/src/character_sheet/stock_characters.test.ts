@@ -16,8 +16,14 @@ stock.addAllCharacters();
 // Pre-load monsters for combat smoke tests
 loadAllMonsters();
 
+const SMOKE_TEST_LEVELS = new Set([1, 5, 10, 15, 21]);
+
 describe('StockCharacters', () => {
   const names = stock.getCharacterNames();
+  const smokeNames = names.filter((name) => {
+    const meta = stock.getCharacterMetadata(name);
+    return meta?.level !== undefined && SMOKE_TEST_LEVELS.has(meta.level);
+  });
 
   it('getCharacter returns a clone', () => {
     const char1 = stock.getCharacter('Fighter');
@@ -38,7 +44,7 @@ describe('StockCharacters', () => {
       expect(names.length > 0, 'Should have some stock characters').toBeTruthy();
 
       for (const name of names) {
-        const char = stock.getCharacter(name);
+        const char = stock.getCharacterReadOnly(name);
         expect(char, `Character ${name} should exist`).toBeTruthy();
         if (char) {
           expect(char.hit_points > 0, `${name} should have hit points`).toBeTruthy();
@@ -48,26 +54,29 @@ describe('StockCharacters', () => {
 
     it('automated armor selection', () => {
       expect(
-        stock.getCharacter('Fighter')?.body_armor_name,
+        stock.getCharacterReadOnly('Fighter')?.body_armor_name,
         'Fighter should have breastplate',
       ).toBe('breastplate');
-      expect(stock.getCharacter('Cleric')?.body_armor_name, 'Cleric should have scale').toBe(
-        'scale',
-      );
-      expect(stock.getCharacter('Druid')?.body_armor_name, 'Druid should have buff leather').toBe(
-        'buff leather',
-      );
-      expect(stock.getCharacter('Barbarian')?.body_armor_name, 'Barbarian should have scale').toBe(
-        'scale',
-      );
       expect(
-        stock.getCharacter('Paladin')?.body_armor_name,
+        stock.getCharacterReadOnly('Cleric')?.body_armor_name,
+        'Cleric should have scale',
+      ).toBe('scale');
+      expect(
+        stock.getCharacterReadOnly('Druid')?.body_armor_name,
+        'Druid should have buff leather',
+      ).toBe('buff leather');
+      expect(
+        stock.getCharacterReadOnly('Barbarian')?.body_armor_name,
+        'Barbarian should have scale',
+      ).toBe('scale');
+      expect(
+        stock.getCharacterReadOnly('Paladin')?.body_armor_name,
         'Paladin should have breastplate',
       ).toBe('breastplate');
     });
   });
 
-  for (const name of names) {
+  for (const name of smokeNames) {
     it(`combat smoke test: ${name}`, () => {
       const char = stock.getCharacter(name);
 

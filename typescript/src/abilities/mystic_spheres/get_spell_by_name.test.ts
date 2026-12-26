@@ -9,11 +9,12 @@ describe('getSpellByName', () => {
     clearAllCharacterSheets();
   });
 
-  it('should work when loading all characters', () => {
+  it('resolves spells when loading representative spellcaster characters', () => {
     const stock = new StockCharacters();
-    expect(() => {
-      stock.addAllCharacters();
-    }, 'Should not throw when adding all characters').not.toThrow();
+    stock.addAllCharacters();
+    for (const name of ['Wizard 1', 'Cleric 1', 'Druid 1']) {
+      expect(stock.getCharacterReadOnly(name), `Should load ${name}`).toBeTruthy();
+    }
   });
 
   it('should find nonsphere spells', () => {

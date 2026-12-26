@@ -170,12 +170,17 @@ export function runDamageScalingAnalysis(
   const matchingCharacters: Creature[] = [];
 
   for (const name of characterNames) {
-    // Only process numbered level characters (e.g. "Sorcerer 1")
-    if (!/\s\d+$/.test(name)) {
+    const meta = stock.getCharacterMetadata(name);
+    if (
+      !meta ||
+      meta.level === undefined ||
+      meta.baseClass.toLowerCase() !== targetClass ||
+      (options.level !== undefined && meta.level !== options.level)
+    ) {
       continue;
     }
 
-    const char = stock.getCharacter(name);
+    const char = stock.getCharacterReadOnly(name);
     if (!char) {
       continue;
     }

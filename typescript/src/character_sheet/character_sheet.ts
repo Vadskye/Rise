@@ -253,4 +253,19 @@ export class CharacterSheet {
 
     return allProperties;
   }
+
+  public copyStateFrom(source: CharacterSheet): void {
+    this.latestRowId = source.latestRowId;
+
+    for (const propertyName in source.properties) {
+      const value = source.properties[propertyName].value;
+      if (value !== undefined) {
+        this.getProperty(propertyName).value = value;
+      }
+    }
+
+    for (const sectionName in source.repeatingSections) {
+      this.getRepeatingSection(sectionName).copyStateFrom(source.repeatingSections[sectionName]);
+    }
+  }
 }

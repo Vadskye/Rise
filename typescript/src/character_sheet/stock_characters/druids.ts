@@ -8,9 +8,12 @@ import {
 } from '@src/classes/archetypes/druid';
 
 export function addDruids(stock: StockCharacters) {
-  stock.addCharacter('Druid', (c) => applyDruidBase(c, 1));
+  stock.addCharacter('Druid', (c) => applyDruidBase(c, 1), { baseClass: 'druid' });
   for (let level = 1; level <= 21; level++) {
-    stock.addCharacter(`Druid ${level}`, (c) => applyDruidBase(c, level));
+    stock.addCharacter(`Druid ${level}`, (c) => applyDruidBase(c, level), {
+      baseClass: 'druid',
+      level,
+    });
   }
 }
 

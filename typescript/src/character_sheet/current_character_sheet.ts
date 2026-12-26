@@ -42,6 +42,21 @@ export function createCharacterSheet(characterName: string): CharacterSheet {
   return characters[characterName];
 }
 
+export function createCharacterSheetFromSnapshot(
+  characterName: string,
+  sourceSheet: CharacterSheet,
+): CharacterSheet {
+  if (characterSheetExists(characterName)) {
+    throw new Error(`Character sheet ${characterName} already exists.`);
+  }
+  const sheet = new CharacterSheet(characterName);
+  sheet.copyStateFrom(sourceSheet);
+  characters[characterName] = sheet;
+  setCurrentCharacterSheet(characterName);
+  runHandleEverything();
+  return sheet;
+}
+
 export function characterSheetExists(characterName: string) {
   return characters[characterName] !== undefined;
 }

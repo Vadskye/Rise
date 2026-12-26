@@ -8,9 +8,12 @@ import {
 } from '@src/classes/archetypes/sorcerer';
 
 export function addSorcerers(stock: StockCharacters) {
-  stock.addCharacter('Sorcerer', (c) => applySorcererBase(c, 1));
+  stock.addCharacter('Sorcerer', (c) => applySorcererBase(c, 1), { baseClass: 'sorcerer' });
   for (let level = 1; level <= 21; level++) {
-    stock.addCharacter(`Sorcerer ${level}`, (c) => applySorcererBase(c, level));
+    stock.addCharacter(`Sorcerer ${level}`, (c) => applySorcererBase(c, level), {
+      baseClass: 'sorcerer',
+      level,
+    });
   }
 }
 

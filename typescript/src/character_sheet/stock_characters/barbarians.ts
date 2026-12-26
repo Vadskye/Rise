@@ -8,9 +8,12 @@ import {
 import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
 
 export function addBarbarians(stock: StockCharacters) {
-  stock.addCharacter('Barbarian', (c) => applyBarbarianBase(c, 1));
+  stock.addCharacter('Barbarian', (c) => applyBarbarianBase(c, 1), { baseClass: 'barbarian' });
   for (let level = 1; level <= 21; level++) {
-    stock.addCharacter(`Barbarian ${level}`, (c) => applyBarbarianBase(c, level));
+    stock.addCharacter(`Barbarian ${level}`, (c) => applyBarbarianBase(c, level), {
+      baseClass: 'barbarian',
+      level,
+    });
   }
 }
 

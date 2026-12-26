@@ -162,6 +162,16 @@ export class RepeatingSection {
     });
   }
 
+  public copyStateFrom(source: RepeatingSection): void {
+    for (const rowId in source.rows) {
+      const targetRow = this.getRow(rowId);
+      const rowProperties = source.rows[rowId].getAllProperties();
+      for (const propertyName in rowProperties) {
+        targetRow.setPropertySilent(propertyName, rowProperties[propertyName]);
+      }
+    }
+  }
+
   private getRow(rowId: string) {
     if (!this.rows[rowId]) {
       this.rows[rowId] = this.createRow(rowId);

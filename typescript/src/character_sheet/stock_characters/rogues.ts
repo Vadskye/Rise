@@ -8,9 +8,12 @@ import {
 } from '@src/classes/archetypes/rogue';
 
 export function addRogues(stock: StockCharacters) {
-  stock.addCharacter('Rogue', (c) => applyRogueBase(c, 1));
+  stock.addCharacter('Rogue', (c) => applyRogueBase(c, 1), { baseClass: 'rogue' });
   for (let level = 1; level <= 21; level++) {
-    stock.addCharacter(`Rogue ${level}`, (c) => applyRogueBase(c, level));
+    stock.addCharacter(`Rogue ${level}`, (c) => applyRogueBase(c, level), {
+      baseClass: 'rogue',
+      level,
+    });
   }
 }
 

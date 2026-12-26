@@ -3,7 +3,7 @@ import {
   getCurrentCharacterSheet,
   setCurrentCharacterSheet,
   resetDefaultCharacterSheet,
-  createCharacterSheet,
+  createCharacterSheetFromSnapshot,
 } from '@src/character_sheet/current_character_sheet';
 import { MonsterAttackUsageTime } from '@src/character_sheet/sheet_worker';
 import {
@@ -295,8 +295,7 @@ export class Creature implements CreaturePropertyMap {
   }
 
   public clone(newName: string): Creature {
-    const newSheet = createCharacterSheet(newName);
-    newSheet.setProperties(this.sheet.getAllProperties());
+    const newSheet = createCharacterSheetFromSnapshot(newName, this.sheet);
     const newCreature = new Creature(newSheet);
     newCreature.activeAbilities = { ...this.activeAbilities };
     newCreature.targetPreference = this.targetPreference;

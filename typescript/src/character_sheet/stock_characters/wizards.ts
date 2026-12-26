@@ -8,9 +8,12 @@ import {
 } from '@src/classes/archetypes/wizard';
 
 export function addWizards(stock: StockCharacters) {
-  stock.addCharacter('Wizard', (c) => applyWizardBase(c, 1));
+  stock.addCharacter('Wizard', (c) => applyWizardBase(c, 1), { baseClass: 'wizard' });
   for (let level = 1; level <= 21; level++) {
-    stock.addCharacter(`Wizard ${level}`, (c) => applyWizardBase(c, level));
+    stock.addCharacter(`Wizard ${level}`, (c) => applyWizardBase(c, level), {
+      baseClass: 'wizard',
+      level,
+    });
   }
 }
 

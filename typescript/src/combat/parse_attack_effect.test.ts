@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { parseAttackEffect } from './parse_attack_effect';
 import { Creature } from '@src/character_sheet/creature';
@@ -6,15 +6,20 @@ import { clearAllCharacterSheets } from '@src/character_sheet/current_character_
 
 describe('parseAttackEffect', () => {
   let creature: Creature;
+  let baseCreature: Creature;
   let stock: StockCharacters;
 
-  beforeEach(() => {
+  beforeAll(() => {
     clearAllCharacterSheets();
     stock = new StockCharacters();
     stock.addAllCharacters();
-    creature = stock.getCharacter('Barbarian 5')!;
-    creature.setProperties({ is_monster: true });
-    creature.getSheetForTesting().triggerRecalculation();
+    baseCreature = stock.getCharacter('Barbarian 5')!;
+    baseCreature.setProperties({ is_monster: true });
+    baseCreature.getSheetForTesting().triggerRecalculation();
+  });
+
+  beforeEach(() => {
+    creature = baseCreature.autoClone();
   });
 
   it('Fireball', () => {
@@ -175,7 +180,7 @@ describe('parseAttackEffect', () => {
     const barb11 = stock.getCharacter('Barbarian 11')!;
     const ability = barb11.getActiveAbility('Savage Rush')!;
     expect(ability, 'should have Savage Rush ability').toBeTruthy();
-    const parsed = parseAttackEffect(ability, barb11);
+    const parsed = parseAttackEffect({ ...ability }, barb11);
     expect(parsed, 'should parse Savage Rush').toBeTruthy();
     expect(parsed?.name).toBe('Savage Rush');
     expect(parsed?.defenses, 'should target Armor').toEqual(['armor_defense']);
@@ -185,7 +190,7 @@ describe('parseAttackEffect', () => {
   });
 
   it('Steady Slam (Maneuver)', () => {
-    const ability = creature.getActiveAbility('Steady Slam')!;
+    const ability = { ...creature.getActiveAbility('Steady Slam')! };
     const parsed = parseAttackEffect(ability, creature);
     expect(parsed, 'should parse Steady Slam').toBeTruthy();
     expect(parsed?.debuffsToApply, 'should parse briefly dazed with injury requirement').toEqual([

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   evaluatePowerComparison,
   evaluateCreaturePowerScaling,
@@ -6,6 +6,14 @@ import {
 } from './determine_power_scaling';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
+
+let stock: StockCharacters;
+
+beforeAll(() => {
+  clearAllCharacterSheets();
+  stock = new StockCharacters();
+  stock.addAllCharacters();
+});
 
 describe('evaluatePowerComparison', () => {
   it('should calculate diff and pctDiff correctly for rank 3 sorcerer', () => {
@@ -25,14 +33,8 @@ describe('evaluatePowerComparison', () => {
 });
 
 describe('evaluateCreaturePowerScaling', () => {
-  beforeEach(() => {
-    clearAllCharacterSheets();
-  });
-
   it('should evaluate power scaling for a stock creature', () => {
-    const stock = new StockCharacters();
-    stock.addAllCharacters();
-    const sorc = stock.getCharacter('Sorcerer 7');
+    const sorc = stock.getCharacterReadOnly('Sorcerer 7');
     expect(sorc).toBeTruthy();
     if (sorc) {
       const result = evaluateCreaturePowerScaling(sorc);
@@ -44,14 +46,7 @@ describe('evaluateCreaturePowerScaling', () => {
 });
 
 describe('runPowerScalingAnalysis', () => {
-  beforeEach(() => {
-    clearAllCharacterSheets();
-  });
-
   it('should run power scaling analysis for sorcerer across levels', () => {
-    const stock = new StockCharacters();
-    stock.addAllCharacters();
-
     const comparisons = runPowerScalingAnalysis(stock, { className: 'sorcerer' });
     expect(comparisons.length).toBe(21);
     expect(comparisons[0].level).toBe(1);
@@ -59,18 +54,12 @@ describe('runPowerScalingAnalysis', () => {
   });
 
   it('should filter by level when specified', () => {
-    const stock = new StockCharacters();
-    stock.addAllCharacters();
-
     const comparisons = runPowerScalingAnalysis(stock, { className: 'sorcerer', level: 10 });
     expect(comparisons.length).toBe(1);
     expect(comparisons[0].level).toBe(10);
   });
 
   it('should throw error for unknown class', () => {
-    const stock = new StockCharacters();
-    stock.addAllCharacters();
-
     expect(() => {
       runPowerScalingAnalysis(stock, { className: 'nonexistent_class' });
     }).toThrow();
