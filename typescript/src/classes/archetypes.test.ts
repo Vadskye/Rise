@@ -1,4 +1,4 @@
-import t from 'tap';
+import { describe, expect, it } from 'vitest';
 import {
   getArchetypeClass,
   getArchetypeName,
@@ -7,21 +7,19 @@ import {
 } from './archetypes';
 import { RankAbility } from './types';
 
-t.test('Archetypes', (t) => {
-  t.test('getArchetypeClass returns expected class', (t) => {
-    t.equal(getArchetypeClass('Battlerager'), 'Barbarian');
-    t.equal(getArchetypeClass('Alchemist'), 'Wizard');
-    t.equal(getArchetypeClass('Dragon'), 'Dragon');
-    t.end();
+describe('Archetypes', () => {
+  it('getArchetypeClass returns expected class', () => {
+    expect(getArchetypeClass('Battlerager')).toBe('Barbarian');
+    expect(getArchetypeClass('Alchemist')).toBe('Wizard');
+    expect(getArchetypeClass('Dragon')).toBe('Dragon');
   });
 
-  t.test('getArchetypeName returns title case name', (t) => {
-    t.equal(getArchetypeName('BattleforgedResilience'), 'Battleforged Resilience');
-    t.equal(getArchetypeName('DivineSpellMastery'), 'Divine Spell Mastery');
-    t.end();
+  it('getArchetypeName returns title case name', () => {
+    expect(getArchetypeName('BattleforgedResilience')).toBe('Battleforged Resilience');
+    expect(getArchetypeName('DivineSpellMastery')).toBe('Divine Spell Mastery');
   });
 
-  t.test('latexClassFeature matches Rust format', (t) => {
+  it('latexClassFeature matches Rust format', () => {
     const ability: RankAbility = {
       complexity: 2,
       name: 'Test Ability',
@@ -30,19 +28,15 @@ t.test('Archetypes', (t) => {
       description: 'Ability description.',
     };
     const output = latexClassFeature(ability, 'Bbn');
-    t.match(output, '\\cf{Bbn}[3]{Test Ability}[\\sparkle]');
-    t.match(output, 'Ability description.');
-    t.end();
+    expect(output).toContain('\\cf{Bbn}[3]{Test Ability}[\\sparkle]');
+    expect(output).toContain('Ability description.');
   });
 
-  t.test('latexArchetypeDescription matches Rust format', (t) => {
+  it('latexArchetypeDescription matches Rust format', () => {
     const output = latexArchetypeDescription('Totemist');
-    t.match(output, '\\archetypedef{Bbn}{Totemist}');
-    t.match(output, 'This archetype allows you to embody the spirits of apex predators');
-    t.match(output, '\\cf{Bbn}[1]{Totem Animal}');
-    t.match(output, 'You choose a totem animal that represents you.');
-    t.end();
+    expect(output).toContain('\\archetypedef{Bbn}{Totemist}');
+    expect(output).toContain('This archetype allows you to embody the spirits of apex predators');
+    expect(output).toContain('\\cf{Bbn}[1]{Totem Animal}');
+    expect(output).toContain('You choose a totem animal that represents you.');
   });
-
-  t.end();
 });

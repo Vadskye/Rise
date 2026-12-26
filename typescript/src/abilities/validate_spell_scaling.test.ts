@@ -1,10 +1,10 @@
-import t from 'tap';
+import { describe, expect, it } from 'vitest';
 import { validateSpellScaling } from './validate_spells';
 import { MysticSphere, allMysticSpheres } from './mystic_spheres';
 
-t.test('validateSpellScaling', (t) => {
-  t.test('unit tests on mock spheres', (t) => {
-    t.test('flags missing damage scaling on damaging spells', (t) => {
+describe('validateSpellScaling', () => {
+  describe('unit tests on mock spheres', () => {
+    it('flags missing damage scaling on damaging spells', () => {
       const mockSphere: MysticSphere = {
         name: 'Pyromancy',
         shortDescription: 'Test',
@@ -23,14 +23,13 @@ t.test('validateSpellScaling', (t) => {
       };
 
       const issues = validateSpellScaling([mockSphere]);
-      t.equal(issues.length, 1);
-      t.equal(issues[0].type, 'missing_damage_scaling');
-      t.equal(issues[0].spellName, 'Unscaled Firebolt');
-      t.equal(issues[0].expectedScaling, 'damage');
-      t.end();
+      expect(issues.length).toBe(1);
+      expect(issues[0].type).toBe('missing_damage_scaling');
+      expect(issues[0].spellName).toBe('Unscaled Firebolt');
+      expect(issues[0].expectedScaling).toBe('damage');
     });
 
-    t.test('flags missing damage scaling on functionsLike spells with damage overrides', (t) => {
+    it('flags missing damage scaling on functionsLike spells with damage overrides', () => {
       const mockSphere: MysticSphere = {
         name: 'Pyromancy',
         shortDescription: 'Test',
@@ -49,13 +48,12 @@ t.test('validateSpellScaling', (t) => {
       };
 
       const issues = validateSpellScaling([mockSphere]);
-      t.equal(issues.length, 1);
-      t.equal(issues[0].type, 'missing_damage_scaling');
-      t.equal(issues[0].spellName, 'Mighty Blast');
-      t.end();
+      expect(issues.length).toBe(1);
+      expect(issues[0].type).toBe('missing_damage_scaling');
+      expect(issues[0].spellName).toBe('Mighty Blast');
     });
 
-    t.test('accepts damaging spell with scaling: damage', (t) => {
+    it('accepts damaging spell with scaling: damage', () => {
       const mockSphere: MysticSphere = {
         name: 'Pyromancy',
         shortDescription: 'Test',
@@ -75,11 +73,10 @@ t.test('validateSpellScaling', (t) => {
       };
 
       const issues = validateSpellScaling([mockSphere]);
-      t.equal(issues.length, 0);
-      t.end();
+      expect(issues.length).toBe(0);
     });
 
-    t.test('flags inconsistent scaling when a damaging spell has accuracy scaling', (t) => {
+    it('flags inconsistent scaling when a damaging spell has accuracy scaling', () => {
       const mockSphere: MysticSphere = {
         name: 'Pyromancy',
         shortDescription: 'Test',
@@ -99,13 +96,12 @@ t.test('validateSpellScaling', (t) => {
       };
 
       const issues = validateSpellScaling([mockSphere]);
-      t.equal(issues.length, 1);
-      t.equal(issues[0].type, 'inconsistent_scaling');
-      t.equal(issues[0].spellName, 'Miscalibrated Firebolt');
-      t.end();
+      expect(issues.length).toBe(1);
+      expect(issues[0].type).toBe('inconsistent_scaling');
+      expect(issues[0].spellName).toBe('Miscalibrated Firebolt');
     });
 
-    t.test('flags missing healing scaling on healing spells', (t) => {
+    it('flags missing healing scaling on healing spells', () => {
       const mockSphere: MysticSphere = {
         name: 'Vivimancy',
         shortDescription: 'Test',
@@ -121,13 +117,12 @@ t.test('validateSpellScaling', (t) => {
       };
 
       const issues = validateSpellScaling([mockSphere]);
-      t.equal(issues.length, 1);
-      t.equal(issues[0].type, 'missing_healing_scaling');
-      t.equal(issues[0].spellName, 'Unscaled Heal');
-      t.end();
+      expect(issues.length).toBe(1);
+      expect(issues[0].type).toBe('missing_healing_scaling');
+      expect(issues[0].spellName).toBe('Unscaled Heal');
     });
 
-    t.test('flags missing accuracy scaling on non-damaging attack spells', (t) => {
+    it('flags missing accuracy scaling on non-damaging attack spells', () => {
       const mockSphere: MysticSphere = {
         name: 'Enchantment',
         shortDescription: 'Test',
@@ -146,13 +141,12 @@ t.test('validateSpellScaling', (t) => {
       };
 
       const issues = validateSpellScaling([mockSphere]);
-      t.equal(issues.length, 1);
-      t.equal(issues[0].type, 'missing_accuracy_scaling');
-      t.equal(issues[0].spellName, 'Unscaled Charm');
-      t.end();
+      expect(issues.length).toBe(1);
+      expect(issues[0].type).toBe('missing_accuracy_scaling');
+      expect(issues[0].spellName).toBe('Unscaled Charm');
     });
 
-    t.test('does not flag utility spells without attacks or damage', (t) => {
+    it('does not flag utility spells without attacks or damage', () => {
       const mockSphere: MysticSphere = {
         name: 'Fabrication',
         shortDescription: 'Test',
@@ -168,11 +162,10 @@ t.test('validateSpellScaling', (t) => {
       };
 
       const issues = validateSpellScaling([mockSphere]);
-      t.equal(issues.length, 0);
-      t.end();
+      expect(issues.length).toBe(0);
     });
 
-    t.test('does not flag rank 7 spells missing scaling (rank 7 spells do not scale)', (t) => {
+    it('does not flag rank 7 spells missing scaling (rank 7 spells do not scale)', () => {
       const mockSphere: MysticSphere = {
         name: 'Pyromancy',
         shortDescription: 'Test',
@@ -191,22 +184,15 @@ t.test('validateSpellScaling', (t) => {
       };
 
       const issues = validateSpellScaling([mockSphere]);
-      t.equal(issues.length, 0);
-      t.end();
+      expect(issues.length).toBe(0);
     });
-
-    t.end();
   });
 
-  t.test('all live mystic spheres have valid scaling with 0 issues', (t) => {
+  it('all live mystic spheres have valid scaling with 0 issues', () => {
     const issues = validateSpellScaling(allMysticSpheres);
-    t.equal(
+    expect(
       issues.length,
-      0,
       `Expected 0 scaling issues, but found: ${JSON.stringify(issues, null, 2)}`,
-    );
-    t.end();
+    ).toBe(0);
   });
-
-  t.end();
 });

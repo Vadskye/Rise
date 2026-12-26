@@ -1,4 +1,4 @@
-import t from 'tap';
+import { describe, expect, it } from 'vitest';
 import { inferExpectedRoles, validateSpellRoles } from './validate_roles';
 import { buildSpellProfile, stripGlossterm } from './spell_profile';
 import { SpellDefinition } from './active_abilities';
@@ -7,29 +7,27 @@ import { telekinesis } from './mystic_spheres/telekinesis';
 import { umbramancy } from './mystic_spheres/umbramancy';
 import { vivimancy } from './mystic_spheres/vivimancy';
 
-t.test('validate_roles', (t) => {
-  t.test('stripGlossterm', (t) => {
-    t.equal(
-      stripGlossterm('The target is \\dazed as a \\glossterm{condition}.'),
-      'The target is \\dazed as a condition.',
-      'should strip single glossterm',
-    );
-    t.equal(
-      stripGlossterm('\\glossterm{allies} and \\glossterm{enemies} in the \\glossterm{zone}'),
-      'allies and enemies in the zone',
-      'should strip multiple glossterms',
-    );
-    t.equal(
-      stripGlossterm('plain text without wrappers'),
-      'plain text without wrappers',
-      'should leave plain text unchanged',
-    );
-    t.equal(stripGlossterm(''), '', 'should handle empty string');
-    t.end();
+describe('validate_roles', () => {
+  describe('stripGlossterm', () => {
+    it('strips glossterm wrappers', () => {
+      expect(
+        stripGlossterm('The target is \\dazed as a \\glossterm{condition}.'),
+        'should strip single glossterm',
+      ).toBe('The target is \\dazed as a condition.');
+      expect(
+        stripGlossterm('\\glossterm{allies} and \\glossterm{enemies} in the \\glossterm{zone}'),
+        'should strip multiple glossterms',
+      ).toBe('allies and enemies in the zone');
+      expect(
+        stripGlossterm('plain text without wrappers'),
+        'should leave plain text unchanged',
+      ).toBe('plain text without wrappers');
+      expect(stripGlossterm(''), 'should handle empty string').toBe('');
+    });
   });
 
-  t.test('inferExpectedRoles', (t) => {
-    t.test('should infer burst for short-range single-target damage', (t) => {
+  describe('inferExpectedRoles', () => {
+    it('should infer burst for short-range single-target damage', () => {
       const spell: SpellDefinition = {
         name: 'Firebolt',
         rank: 1,
@@ -41,13 +39,12 @@ t.test('validate_roles', (t) => {
       };
       const profile = buildSpellProfile(spell, 'Aeromancy');
       const roles = inferExpectedRoles(spell, profile);
-      t.ok(roles.has('burst'), 'Should infer burst');
-      t.notOk(roles.has('snipe'), 'Should not infer snipe');
-      t.notOk(roles.has('clear'), 'Should not infer clear');
-      t.end();
+      expect(roles.has('burst'), 'Should infer burst').toBeTruthy();
+      expect(roles.has('snipe'), 'Should not infer snipe').toBeFalsy();
+      expect(roles.has('clear'), 'Should not infer clear').toBeFalsy();
     });
 
-    t.test('should infer clear for area damage', (t) => {
+    it('should infer clear for area damage', () => {
       const spell: SpellDefinition = {
         name: 'Fireball',
         rank: 3,
@@ -60,12 +57,11 @@ t.test('validate_roles', (t) => {
       };
       const profile = buildSpellProfile(spell, 'Aeromancy');
       const roles = inferExpectedRoles(spell, profile);
-      t.ok(roles.has('clear'), 'Should infer clear');
-      t.notOk(roles.has('burst'), 'Should not infer burst');
-      t.end();
+      expect(roles.has('clear'), 'Should infer clear').toBeTruthy();
+      expect(roles.has('burst'), 'Should not infer burst').toBeFalsy();
     });
 
-    t.test('should infer snipe for long range and distant range damage', (t) => {
+    it('should infer snipe for long range and distant range damage', () => {
       const spellLong: SpellDefinition = {
         name: 'Windslash',
         rank: 3,
@@ -77,8 +73,8 @@ t.test('validate_roles', (t) => {
       };
       const profileLong = buildSpellProfile(spellLong, 'Aeromancy');
       const rolesLong = inferExpectedRoles(spellLong, profileLong);
-      t.ok(rolesLong.has('snipe'), 'Should infer snipe for long range');
-      t.ok(rolesLong.has('clear'), 'Should infer clear for multi-target');
+      expect(rolesLong.has('snipe'), 'Should infer snipe for long range').toBeTruthy();
+      expect(rolesLong.has('clear'), 'Should infer clear for multi-target').toBeTruthy();
 
       const spellDist: SpellDefinition = {
         name: 'Windsnipe',
@@ -91,11 +87,10 @@ t.test('validate_roles', (t) => {
       };
       const profileDist = buildSpellProfile(spellDist, 'Aeromancy');
       const rolesDist = inferExpectedRoles(spellDist, profileDist);
-      t.ok(rolesDist.has('snipe'), 'Should infer snipe for distant range');
-      t.end();
+      expect(rolesDist.has('snipe'), 'Should infer snipe for distant range').toBeTruthy();
     });
 
-    t.test('should infer burn for single-target delayed attacks (like Boulder Heave)', (t) => {
+    it('should infer burn for single-target delayed attacks (like Boulder Heave)', () => {
       const boulderHeave: SpellDefinition = {
         name: 'Boulder Heave',
         rank: 2,
@@ -112,36 +107,37 @@ t.test('validate_roles', (t) => {
       };
       const profile = buildSpellProfile(boulderHeave, 'Terramancy');
       const roles = inferExpectedRoles(boulderHeave, profile);
-      t.ok(roles.has('burn'), 'Should infer burn for delayed single-target reactive attack');
-      t.notOk(roles.has('burst'), 'Should not infer burst for delayed attack');
-      t.end();
+      expect(
+        roles.has('burn'),
+        'Should infer burn for delayed single-target reactive attack',
+      ).toBeTruthy();
+      expect(roles.has('burst'), 'Should not infer burst for delayed attack').toBeFalsy();
     });
 
-    t.test(
-      'should infer softener for persistent conditions across areas (like Dust Storm)',
-      (t) => {
-        const spell: SpellDefinition = {
-          name: 'Dust Storm',
-          rank: 5,
-          roles: ['softener'],
-          type: 'Sustain (standard)',
-          attack: {
-            crit: 'The target is also \\briefly \\blinded.',
-            hit: 'The target is \\dazzled as a \\glossterm{condition}.',
-            targeting:
-              'You create a dust storm in a \\glossterm{zone} around you. When you cast this spell, and during each of your subsequent actions, make an attack vs. Reflex against all \\glossterm{enemies} in the area.',
-          },
-        };
-        const profile = buildSpellProfile(spell, 'Aeromancy');
-        const roles = inferExpectedRoles(spell, profile);
-        t.ok(roles.has('softener'), 'Should infer softener for area persistent condition');
-        t.notOk(roles.has('flash'), 'Should not infer flash for persistent condition');
-        t.notOk(roles.has('hazard'), 'Should not infer hazard for sustain (standard)');
-        t.end();
-      },
-    );
+    it('should infer softener for persistent conditions across areas (like Dust Storm)', () => {
+      const spell: SpellDefinition = {
+        name: 'Dust Storm',
+        rank: 5,
+        roles: ['softener'],
+        type: 'Sustain (standard)',
+        attack: {
+          crit: 'The target is also \\briefly \\blinded.',
+          hit: 'The target is \\dazzled as a \\glossterm{condition}.',
+          targeting:
+            'You create a dust storm in a \\glossterm{zone} around you. When you cast this spell, and during each of your subsequent actions, make an attack vs. Reflex against all \\glossterm{enemies} in the area.',
+        },
+      };
+      const profile = buildSpellProfile(spell, 'Aeromancy');
+      const roles = inferExpectedRoles(spell, profile);
+      expect(
+        roles.has('softener'),
+        'Should infer softener for area persistent condition',
+      ).toBeTruthy();
+      expect(roles.has('flash'), 'Should not infer flash for persistent condition').toBeFalsy();
+      expect(roles.has('hazard'), 'Should not infer hazard for sustain (standard)').toBeFalsy();
+    });
 
-    t.test('should infer hazard for sustain (minor) persistent zone', (t) => {
+    it('should infer hazard for sustain (minor) persistent zone', () => {
       const spell: SpellDefinition = {
         name: 'Wind Tunnel',
         rank: 3,
@@ -155,11 +151,10 @@ t.test('validate_roles', (t) => {
       };
       const profile = buildSpellProfile(spell, 'Aeromancy');
       const roles = inferExpectedRoles(spell, profile);
-      t.ok(roles.has('hazard'), 'Should infer hazard for sustain (minor) zone');
-      t.end();
+      expect(roles.has('hazard'), 'Should infer hazard for sustain (minor) zone').toBeTruthy();
     });
 
-    t.test('should infer hazard for attunable zone effects (like Fog Cloud)', (t) => {
+    it('should infer hazard for attunable zone effects (like Fog Cloud)', () => {
       const fogCloud: SpellDefinition = {
         name: 'Fog Cloud',
         rank: 3,
@@ -172,8 +167,8 @@ t.test('validate_roles', (t) => {
       };
       const profile = buildSpellProfile(fogCloud, 'Aquamancy');
       const roles = inferExpectedRoles(fogCloud, profile);
-      t.ok(roles.has('attune'), 'Should infer attune for attunable sustain spell');
-      t.ok(roles.has('hazard'), 'Should infer hazard for attunable zone spell');
+      expect(roles.has('attune'), 'Should infer attune for attunable sustain spell').toBeTruthy();
+      expect(roles.has('hazard'), 'Should infer hazard for attunable zone spell').toBeTruthy();
 
       const persistentFog: SpellDefinition = {
         name: 'Persistent Fog Cloud',
@@ -187,11 +182,13 @@ t.test('validate_roles', (t) => {
       };
       const profilePersistent = buildSpellProfile(persistentFog, 'Aquamancy');
       const rolesPersistent = inferExpectedRoles(persistentFog, profilePersistent);
-      t.ok(rolesPersistent.has('hazard'), 'Should infer hazard for minor sustain attunable zone');
-      t.end();
+      expect(
+        rolesPersistent.has('hazard'),
+        'Should infer hazard for minor sustain attunable zone',
+      ).toBeTruthy();
     });
 
-    t.test('should infer flash for brief multi-target debuffs', (t) => {
+    it('should infer flash for brief multi-target debuffs', () => {
       const spell: SpellDefinition = {
         name: 'Windseal',
         rank: 4,
@@ -203,12 +200,11 @@ t.test('validate_roles', (t) => {
       };
       const profile = buildSpellProfile(spell, 'Aeromancy');
       const roles = inferExpectedRoles(spell, profile);
-      t.ok(roles.has('flash'), 'Should infer flash for brief multi-target debuff');
-      t.notOk(roles.has('softener'), 'Should not infer softener for brief debuff');
-      t.end();
+      expect(roles.has('flash'), 'Should infer flash for brief multi-target debuff').toBeTruthy();
+      expect(roles.has('softener'), 'Should not infer softener for brief debuff').toBeFalsy();
     });
 
-    t.test('should infer trip for brief single-target debuffs', (t) => {
+    it('should infer trip for brief single-target debuffs', () => {
       const spell: SpellDefinition = {
         name: 'Single Dazzle',
         rank: 1,
@@ -220,12 +216,11 @@ t.test('validate_roles', (t) => {
       };
       const profile = buildSpellProfile(spell, 'Aeromancy');
       const roles = inferExpectedRoles(spell, profile);
-      t.ok(roles.has('trip'), 'Should infer trip');
-      t.notOk(roles.has('flash'), 'Should not infer flash');
-      t.end();
+      expect(roles.has('trip'), 'Should infer trip').toBeTruthy();
+      expect(roles.has('flash'), 'Should not infer flash').toBeFalsy();
     });
 
-    t.test('should infer maim for injury debuffs', (t) => {
+    it('should infer maim for injury debuffs', () => {
       const spell: SpellDefinition = {
         name: 'Buffet',
         rank: 2,
@@ -237,35 +232,30 @@ t.test('validate_roles', (t) => {
       };
       const profile = buildSpellProfile(spell, 'Aeromancy');
       const roles = inferExpectedRoles(spell, profile);
-      t.ok(roles.has('maim'), 'Should infer maim');
-      t.notOk(roles.has('trip'), 'Should not infer trip');
-      t.end();
+      expect(roles.has('maim'), 'Should infer maim').toBeTruthy();
+      expect(roles.has('trip'), 'Should not infer trip').toBeFalsy();
     });
 
-    t.test(
-      'should infer maim and burst (not trip) for functionsLike spell scaling injury debuff (like Mighty Drowning Grasp)',
-      (t) => {
-        const mightyDrowning: SpellDefinition = {
-          name: 'Mighty Drowning Grasp',
-          rank: 6,
-          roles: ['burst', 'maim'],
-          scaling: 'damage',
-          functionsLike: {
-            name: 'drowning grasp',
-            exceptThat:
-              'the damage increases to \\damageranksix, any \\glossterm{extra damage} is doubled.',
-          },
-        };
-        const profile = buildSpellProfile(mightyDrowning, 'Aquamancy');
-        const roles = inferExpectedRoles(mightyDrowning, profile);
-        t.ok(roles.has('burst'), 'Should infer burst');
-        t.ok(roles.has('maim'), 'Should infer maim');
-        t.notOk(roles.has('trip'), 'Should not infer trip for injury-only debuff');
-        t.end();
-      },
-    );
+    it('should infer maim and burst (not trip) for functionsLike spell scaling injury debuff (like Mighty Drowning Grasp)', () => {
+      const mightyDrowning: SpellDefinition = {
+        name: 'Mighty Drowning Grasp',
+        rank: 6,
+        roles: ['burst', 'maim'],
+        scaling: 'damage',
+        functionsLike: {
+          name: 'drowning grasp',
+          exceptThat:
+            'the damage increases to \\damageranksix, any \\glossterm{extra damage} is doubled.',
+        },
+      };
+      const profile = buildSpellProfile(mightyDrowning, 'Aquamancy');
+      const roles = inferExpectedRoles(mightyDrowning, profile);
+      expect(roles.has('burst'), 'Should infer burst').toBeTruthy();
+      expect(roles.has('maim'), 'Should infer maim').toBeTruthy();
+      expect(roles.has('trip'), 'Should not infer trip for injury-only debuff').toBeFalsy();
+    });
 
-    t.test('should infer clear and turtle for multi-role attack + shield spell', (t) => {
+    it('should infer clear and turtle for multi-role attack + shield spell', () => {
       const spell: SpellDefinition = {
         name: 'Shielding Windblast',
         rank: 2,
@@ -278,12 +268,11 @@ t.test('validate_roles', (t) => {
       };
       const profile = buildSpellProfile(spell, 'Aeromancy');
       const roles = inferExpectedRoles(spell, profile);
-      t.ok(roles.has('clear'), 'Should infer clear');
-      t.ok(roles.has('turtle'), 'Should infer turtle');
-      t.end();
+      expect(roles.has('clear'), 'Should infer clear').toBeTruthy();
+      expect(roles.has('turtle'), 'Should infer turtle').toBeTruthy();
     });
 
-    t.test('should ignore crit effects when determining roles', (t) => {
+    it('should ignore crit effects when determining roles', () => {
       const spell: SpellDefinition = {
         name: 'Crit Condition Attack',
         rank: 1,
@@ -296,12 +285,11 @@ t.test('validate_roles', (t) => {
       };
       const profile = buildSpellProfile(spell, 'Aeromancy');
       const roles = inferExpectedRoles(spell, profile);
-      t.ok(roles.has('burst'), 'Should infer burst');
-      t.notOk(roles.has('softener'), 'Should not infer softener from crit text');
-      t.end();
+      expect(roles.has('burst'), 'Should infer burst').toBeTruthy();
+      expect(roles.has('softener'), 'Should not infer softener from crit text').toBeFalsy();
     });
 
-    t.test('should infer trip for movement-impeding debuffs (like Interposing Force)', (t) => {
+    it('should infer trip for movement-impeding debuffs (like Interposing Force)', () => {
       const spell: SpellDefinition = {
         name: 'Interposing Force',
         rank: 2,
@@ -313,44 +301,45 @@ t.test('validate_roles', (t) => {
       };
       const profile = buildSpellProfile(spell, 'Telekinesis');
       const roles = inferExpectedRoles(spell, profile);
-      t.ok(roles.has('trip'), 'Should infer trip for unable to move closer');
-      t.end();
+      expect(roles.has('trip'), 'Should infer trip for unable to move closer').toBeTruthy();
     });
 
-    t.test(
-      'should infer narrative for object manipulation and weight reduction (like Distant Hand and Telekinetic Lift)',
-      (t) => {
-        const distantHand: SpellDefinition = {
-          name: 'Distant Hand',
-          rank: 1,
-          roles: ['narrative'],
-          effect: `
-            Choose one Medium or smaller \\glossterm{unattended} object within \\medrange.
-            You can telekinetically control the target object.
-            You can carry a small object normally or push a medium object at half speed.
-          `,
-        };
-        const profileHand = buildSpellProfile(distantHand, 'Telekinesis');
-        const rolesHand = inferExpectedRoles(distantHand, profileHand);
-        t.ok(rolesHand.has('narrative'), 'Should infer narrative for object manipulation');
+    it('should infer narrative for object manipulation and weight reduction (like Distant Hand and Telekinetic Lift)', () => {
+      const distantHand: SpellDefinition = {
+        name: 'Distant Hand',
+        rank: 1,
+        roles: ['narrative'],
+        effect: `
+          Choose one Medium or smaller \\glossterm{unattended} object within \\medrange.
+          You can telekinetically control the target object.
+          You can carry a small object normally or push a medium object at half speed.
+        `,
+      };
+      const profileHand = buildSpellProfile(distantHand, 'Telekinesis');
+      const rolesHand = inferExpectedRoles(distantHand, profileHand);
+      expect(
+        rolesHand.has('narrative'),
+        'Should infer narrative for object manipulation',
+      ).toBeTruthy();
 
-        const teleLift: SpellDefinition = {
-          name: 'Telekinetic Lift',
-          rank: 1,
-          roles: ['narrative'],
-          effect: `
-            Choose yourself or one Medium or smaller \\glossterm{unattended} object within \\medrange.
-            The target's weight is reduced by one \\glossterm{weight category}.
-          `,
-        };
-        const profileLift = buildSpellProfile(teleLift, 'Telekinesis');
-        const rolesLift = inferExpectedRoles(teleLift, profileLift);
-        t.ok(rolesLift.has('narrative'), 'Should infer narrative for weight reduction');
-        t.end();
-      },
-    );
+      const teleLift: SpellDefinition = {
+        name: 'Telekinetic Lift',
+        rank: 1,
+        roles: ['narrative'],
+        effect: `
+          Choose yourself or one Medium or smaller \\glossterm{unattended} object within \\medrange.
+          The target's weight is reduced by one \\glossterm{weight category}.
+        `,
+      };
+      const profileLift = buildSpellProfile(teleLift, 'Telekinesis');
+      const rolesLift = inferExpectedRoles(teleLift, profileLift);
+      expect(
+        rolesLift.has('narrative'),
+        'Should infer narrative for weight reduction',
+      ).toBeTruthy();
+    });
 
-    t.test('should infer maim and softener for difficult terrain debuffs', (t) => {
+    it('should infer maim and softener for difficult terrain debuffs', () => {
       const darkGrasp: SpellDefinition = {
         name: 'Dark Grasp',
         rank: 1,
@@ -364,8 +353,11 @@ t.test('validate_roles', (t) => {
       };
       const profileGrasp = buildSpellProfile(darkGrasp, 'Umbramancy');
       const rolesGrasp = inferExpectedRoles(darkGrasp, profileGrasp);
-      t.ok(rolesGrasp.has('burst'), 'Should infer burst for damage');
-      t.ok(rolesGrasp.has('maim'), 'Should infer maim for difficult terrain on injury');
+      expect(rolesGrasp.has('burst'), 'Should infer burst for damage').toBeTruthy();
+      expect(
+        rolesGrasp.has('maim'),
+        'Should infer maim for difficult terrain on injury',
+      ).toBeTruthy();
 
       const effGrasp: SpellDefinition = {
         name: 'Efficient Dark Grasp',
@@ -378,12 +370,14 @@ t.test('validate_roles', (t) => {
       };
       const profileEff = buildSpellProfile(effGrasp, 'Umbramancy');
       const rolesEff = inferExpectedRoles(effGrasp, profileEff);
-      t.ok(rolesEff.has('burst'), 'Should infer burst');
-      t.ok(rolesEff.has('softener'), 'Should infer softener for uninjured difficult terrain');
-      t.end();
+      expect(rolesEff.has('burst'), 'Should infer burst').toBeTruthy();
+      expect(
+        rolesEff.has('softener'),
+        'Should infer softener for uninjured difficult terrain',
+      ).toBeTruthy();
     });
 
-    t.test('should infer burn for injury damage over time without expecting execute', (t) => {
+    it('should infer burn for injury damage over time without expecting execute', () => {
       const spell: SpellDefinition = {
         name: 'The Shadows Cut Deep',
         rank: 1,
@@ -397,12 +391,11 @@ t.test('validate_roles', (t) => {
       };
       const profile = buildSpellProfile(spell, 'Umbramancy');
       const roles = inferExpectedRoles(spell, profile);
-      t.ok(roles.has('burn'), 'Should infer burn for bleed');
-      t.notOk(roles.has('execute'), 'Should not infer execute for bleed DoT');
-      t.end();
+      expect(roles.has('burn'), 'Should infer burn for bleed').toBeTruthy();
+      expect(roles.has('execute'), 'Should not infer execute for bleed DoT').toBeFalsy();
     });
 
-    t.test('should infer execute (and not burst) for injury-only damage', (t) => {
+    it('should infer execute (and not burst) for injury-only damage', () => {
       const bloodCalls: SpellDefinition = {
         name: 'Blood Calls to Blood',
         rank: 3,
@@ -414,8 +407,8 @@ t.test('validate_roles', (t) => {
       };
       const profile = buildSpellProfile(bloodCalls, 'Vivimancy');
       const roles = inferExpectedRoles(bloodCalls, profile);
-      t.ok(roles.has('execute'), 'Should infer execute');
-      t.notOk(roles.has('burst'), 'Should not infer burst for injury-only damage');
+      expect(roles.has('execute'), 'Should infer execute').toBeTruthy();
+      expect(roles.has('burst'), 'Should not infer burst for injury-only damage').toBeFalsy();
 
       const exsanguinate: SpellDefinition = {
         name: 'Exsanguinate',
@@ -428,11 +421,13 @@ t.test('validate_roles', (t) => {
       };
       const profileEx = buildSpellProfile(exsanguinate, 'Vivimancy');
       const rolesEx = inferExpectedRoles(exsanguinate, profileEx);
-      t.ok(rolesEx.has('execute'), 'Should infer execute for HP-based injury damage');
-      t.end();
+      expect(
+        rolesEx.has('execute'),
+        'Should infer execute for HP-based injury damage',
+      ).toBeTruthy();
     });
 
-    t.test('should infer payoff for corpse requirement', (t) => {
+    it('should infer payoff for corpse requirement', () => {
       const corpseExplosion: SpellDefinition = {
         name: 'Corpse Explosion',
         rank: 3,
@@ -445,16 +440,13 @@ t.test('validate_roles', (t) => {
       };
       const profile = buildSpellProfile(corpseExplosion, 'Vivimancy');
       const roles = inferExpectedRoles(corpseExplosion, profile);
-      t.ok(roles.has('clear'), 'Should infer clear');
-      t.ok(roles.has('payoff'), 'Should infer payoff for corpse requirement');
-      t.end();
+      expect(roles.has('clear'), 'Should infer clear').toBeTruthy();
+      expect(roles.has('payoff'), 'Should infer payoff for corpse requirement').toBeTruthy();
     });
-
-    t.end();
   });
 
-  t.test('validateSpellRoles', (t) => {
-    t.test('should flag missing and unexpected roles', (t) => {
+  describe('validateSpellRoles', () => {
+    it('should flag missing and unexpected roles', () => {
       const mockSphere: MysticSphere = {
         name: 'Aeromancy',
         shortDescription: 'Test',
@@ -485,7 +477,7 @@ t.test('validate_roles', (t) => {
       };
 
       const issues = validateSpellRoles([mockSphere]);
-      t.ok(
+      expect(
         issues.some(
           (i) =>
             i.spellName === 'Mismatched Dust Storm' &&
@@ -493,8 +485,8 @@ t.test('validate_roles', (t) => {
             i.role === 'softener',
         ),
         'Should flag missing softener on Mismatched Dust Storm',
-      );
-      t.ok(
+      ).toBeTruthy();
+      expect(
         issues.some(
           (i) =>
             i.spellName === 'Mismatched Dust Storm' &&
@@ -502,8 +494,8 @@ t.test('validate_roles', (t) => {
             i.role === 'flash',
         ),
         'Should flag unexpected flash on Mismatched Dust Storm',
-      );
-      t.ok(
+      ).toBeTruthy();
+      expect(
         issues.some(
           (i) =>
             i.spellName === 'Incomplete Shield Blast' &&
@@ -511,11 +503,10 @@ t.test('validate_roles', (t) => {
             i.role === 'turtle',
         ),
         'Should flag missing turtle on Incomplete Shield Blast',
-      );
-      t.end();
+      ).toBeTruthy();
     });
 
-    t.test('should accept hazard role on attunable zone spells like Fog Cloud', (t) => {
+    it('should accept hazard role on attunable zone spells like Fog Cloud', () => {
       const mockSphere: MysticSphere = {
         name: 'Aquamancy',
         shortDescription: 'Test',
@@ -536,25 +527,18 @@ t.test('validate_roles', (t) => {
       };
 
       const issues = validateSpellRoles([mockSphere]);
-      t.notOk(
+      expect(
         issues.some((i) => i.spellName === 'Fog Cloud' && i.role === 'hazard'),
         'Should not flag hazard as unexpected or invalid on Fog Cloud',
-      );
-      t.end();
+      ).toBeFalsy();
     });
 
-    t.test('should validate Telekinesis, Umbramancy, and Vivimancy with zero role issues', (t) => {
+    it('should validate Telekinesis, Umbramancy, and Vivimancy with zero role issues', () => {
       const issues = validateSpellRoles([telekinesis, umbramancy, vivimancy]);
-      t.equal(
+      expect(
         issues.length,
-        0,
         `Expected 0 role issues, but found: ${JSON.stringify(issues, null, 2)}`,
-      );
-      t.end();
+      ).toBe(0);
     });
-
-    t.end();
   });
-
-  t.end();
 });

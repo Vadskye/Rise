@@ -1,4 +1,4 @@
-import t, { type Test } from 'tap';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   calculateStrikeDamage,
   standardizeModifierSign,
@@ -63,17 +63,17 @@ function makeStrikeAbility(
   };
 }
 
-t.test('reformatAttackTargeting', (t) => {
+describe('reformatAttackTargeting', () => {
   let simpleCreature: Creature;
 
-  t.beforeEach(() => {
+  beforeEach(() => {
     simpleCreature = Creature.new();
     simpleCreature.setProperties({
       level: 10,
     });
   });
 
-  function testTargeting(localT: Test, original: string, expected: string) {
+  function testTargeting(original: string, expected: string) {
     const mockSpell = makeAbility({
       attack: {
         hit: 'stuff',
@@ -82,52 +82,43 @@ t.test('reformatAttackTargeting', (t) => {
     });
     const reformatted = structuredClone(mockSpell);
     reformatAttackTargeting(simpleCreature, reformatted);
-    localT.matchStrict(reformatted.attack, {
+    expect(reformatted.attack).toMatchObject({
       hit: 'stuff',
       targeting: expected,
     });
   }
 
-  t.test('Calculating accuracy', (t) => {
-    t.test('With a numeric accuracy bonus', (t) => {
+  describe('Calculating accuracy', () => {
+    it('With a numeric accuracy bonus', () => {
       testTargeting(
-        t,
         `Make an attack vs. Mental with a +4 accuracy bonus against something.`,
         `The $name makes a $accuracy+4 attack vs. Mental against something.`,
       );
-      t.end();
     });
 
-    t.test('With a numeric accuracy penalty', (t) => {
+    it('With a numeric accuracy penalty', () => {
       testTargeting(
-        t,
         `Make an attack vs. Mental with a -8 accuracy penalty against something.`,
         `The $name makes a $accuracy-8 attack vs. Mental against something.`,
       );
-      t.end();
     });
 
-    t.test('With a \\plus accuracy bonus', (t) => {
+    it('With a \\plus accuracy bonus', () => {
       testTargeting(
-        t,
         `Make an attack vs. Mental with a \\plus2 accuracy bonus against something.`,
         `The $name makes a $accuracy+2 attack vs. Mental against something.`,
       );
-      t.end();
     });
 
-    t.test('With a \\minus accuracy penalty', (t) => {
+    it('With a \\minus accuracy penalty', () => {
       testTargeting(
-        t,
         `Make an attack vs. Mental with a \\minus3 accuracy bonus against something.`,
         `The $name makes a $accuracy-3 attack vs. Mental against something.`,
       );
-      t.end();
     });
 
-    t.test('With a \\glossterm{accuracy} bonus', (t) => {
+    it('With a \\glossterm{accuracy} bonus', () => {
       testTargeting(
-        t,
         `
           Make an attack vs. Mental with a +4 \\glossterm{accuracy} bonus against something.
         `,
@@ -135,10 +126,9 @@ t.test('reformatAttackTargeting', (t) => {
           The $name makes a $accuracy+4 attack vs. Mental against something.
         `,
       );
-      t.end();
     });
 
-    t.test('With accuracy scaling', (t) => {
+    it('With accuracy scaling', () => {
       const mockSpell = makeAbility({
         attack: {
           hit: 'stuff',
@@ -149,33 +139,26 @@ t.test('reformatAttackTargeting', (t) => {
       });
       const reformatted = structuredClone(mockSpell);
       reformatAttackTargeting(simpleCreature, reformatted);
-      t.matchStrict(reformatted.attack, {
+      expect(reformatted.attack).toMatchObject({
         hit: 'stuff',
         // 10th level, so rank 4, vs rank 1 spell
         targeting: 'The $name makes a $accuracy+3 attack vs. Mental against something.',
       });
-      t.end();
     });
-
-    t.end();
   });
-
-  t.end();
 });
 
-t.test('standardizeModifierSign', (t) => {
-  t.equal(standardizeModifierSign('-'), '-');
-  t.equal(standardizeModifierSign('\\minus'), '-');
-  t.equal(standardizeModifierSign('+'), '+');
-  t.equal(standardizeModifierSign('\\plus'), '+');
-  t.throws(
-    () => standardizeModifierSign('invalid'),
+it('standardizeModifierSign', () => {
+  expect(standardizeModifierSign('-')).toBe('-');
+  expect(standardizeModifierSign('\\minus')).toBe('-');
+  expect(standardizeModifierSign('+')).toBe('+');
+  expect(standardizeModifierSign('\\plus')).toBe('+');
+  expect(() => standardizeModifierSign('invalid')).toThrow(
     new Error("Unable to parse LaTeX modifier sign 'invalid'"),
   );
-  t.end();
 });
 
-t.test('calculateStrikeDamage', (t) => {
+describe('calculateStrikeDamage', () => {
   const mockCreature = createStubCreature(
     {},
     {
@@ -183,101 +166,91 @@ t.test('calculateStrikeDamage', (t) => {
     },
   );
 
-  t.test('with no damage multiplier', (t) => {
+  it('with no damage multiplier', () => {
     const ability = makeAbility({
       weapon: 'bite',
       effect: 'Make a strike.',
     });
-    t.equal(calculateStrikeDamage(mockCreature, ability, false).toString(), '1d8+10');
-    t.end();
+    expect(calculateStrikeDamage(mockCreature, ability, false).toString()).toBe('1d8+10');
   });
 
-  t.test('with double damage multiplier', (t) => {
+  it('with double damage multiplier', () => {
     const ability = makeAbility({
       weapon: 'claws',
       effect: 'Make a strike that deals double damage.',
     });
-    t.equal(calculateStrikeDamage(mockCreature, ability, false).toString(), '4d4+10');
-    t.end();
+    expect(calculateStrikeDamage(mockCreature, ability, false).toString()).toBe('4d4+10');
   });
 
-  t.test('with extra damage', (t) => {
+  it('with extra damage', () => {
     const ability = makeAbility({
       weapon: 'bite',
       effect: 'Make a strike that deals 7 \\glossterm{extra damage}.',
     });
-    t.equal(calculateStrikeDamage(mockCreature, ability, false).toString(), '1d8+17');
-    t.end();
+    expect(calculateStrikeDamage(mockCreature, ability, false).toString()).toBe('1d8+17');
   });
 
-  t.test('with double weapon damage and extra damage', (t) => {
+  it('with double weapon damage and extra damage', () => {
     const ability = makeAbility({
       weapon: 'bite',
       effect: 'Make a strike that deals double weapon damage and 13 extra damage.',
     });
-    t.equal(calculateStrikeDamage(mockCreature, ability, false).toString(), '2d8+23');
-    t.end();
+    expect(calculateStrikeDamage(mockCreature, ability, false).toString()).toBe('2d8+23');
   });
 
-  t.test('with triple damage multiplier', (t) => {
+  it('with triple damage multiplier', () => {
     const ability = makeAbility({
       weapon: 'tentacle',
       effect: 'Make a \\glossterm{strike} that deals triple damage.',
     });
     // Lower because this is a magical strike and tentacle has 0.5 power multiplier
-    t.equal(calculateStrikeDamage(mockCreature, ability, true).toString(), '3d6+6');
-    t.end();
+    expect(calculateStrikeDamage(mockCreature, ability, true).toString()).toBe('3d6+6');
   });
 
-  t.test('with quadruple damage multiplier', (t) => {
+  it('with quadruple damage multiplier', () => {
     const ability = makeAbility({
       weapon: 'bite',
       effect: 'Make a \\glossterm{strike} that deals quadruple damage.',
     });
-    t.equal(calculateStrikeDamage(mockCreature, ability, false).toString(), '4d8+40');
-    t.end();
+    expect(calculateStrikeDamage(mockCreature, ability, false).toString()).toBe('4d8+40');
   });
 
-  t.test('with a 8x weapon damage multiplier', (t) => {
+  it('with a 8x weapon damage multiplier', () => {
     const ability = makeAbility({
       weapon: 'claws',
       effect: 'Make a \\glossterm{strike} that deals eight times weapon damage.',
     });
-    t.equal(calculateStrikeDamage(mockCreature, ability, false).toString(), '16d4+5');
-    t.end();
+    expect(calculateStrikeDamage(mockCreature, ability, false).toString()).toBe('16d4+5');
   });
 
-  t.test('with a 8x weapon damage multiplier and extra damage', (t) => {
+  it('with a 8x weapon damage multiplier and extra damage', () => {
     const ability = makeAbility({
       weapon: 'claws',
       effect: 'Make a \\glossterm{strike} that deals eight times weapon damage and 3 extra damage.',
     });
-    t.equal(calculateStrikeDamage(mockCreature, ability, false).toString(), '16d4+8');
-    t.end();
+    expect(calculateStrikeDamage(mockCreature, ability, false).toString()).toBe('16d4+8');
   });
 
-  t.test('with a double damage multiplier and extra damage', (t) => {
+  it('with a double damage multiplier and extra damage', () => {
     const ability = makeAbility({
       weapon: 'bite',
       effect: 'Make a \\glossterm{strike} that deals double damage and 7 extra damage.',
     });
-    t.equal(calculateStrikeDamage(mockCreature, ability, false).toString(), '2d8+34');
-    t.end();
+    expect(calculateStrikeDamage(mockCreature, ability, false).toString()).toBe('2d8+34');
   });
 
   // Note that ignoring extranous *conditional* text may cause problems, and this test may
   // need to be updated later.
-  t.test('With extraneous text and a double weapon damage multiplier', (t) => {
+  it('With extraneous text and a double weapon damage multiplier', () => {
     const ability = makeAbility({
       weapon: 'bite',
       effect:
         'Make a strike using exactly one turkey leg wrapped around a longsword that deals double weapon damage if it is Tuesday.',
     });
-    t.equal(calculateStrikeDamage(mockCreature, ability, false).toString(), '2d8+10');
-    t.end();
+    expect(calculateStrikeDamage(mockCreature, ability, false).toString()).toBe('2d8+10');
   });
 
-  t.test('with negative power', (t) => {
+  it('with negative power', () => {
     const creatureWithNegativePower = createStubCreature(
       {},
       {
@@ -288,20 +261,20 @@ t.test('calculateStrikeDamage', (t) => {
       weapon: 'bite',
       effect: 'Make a strike.',
     });
-    t.equal(calculateStrikeDamage(creatureWithNegativePower, ability, false).toString(), '1d8-5');
-    t.end();
+    expect(calculateStrikeDamage(creatureWithNegativePower, ability, false).toString()).toBe(
+      '1d8-5',
+    );
   });
 
-  t.test('with extra damage equal to power', (t) => {
+  it('with extra damage equal to power', () => {
     const ability = makeAbility({
       weapon: 'bite',
       effect: 'Make a strike that deals extra damage equal to your power.',
     });
-    t.equal(calculateStrikeDamage(mockCreature, ability, false).toString(), '1d8+20');
-    t.end();
+    expect(calculateStrikeDamage(mockCreature, ability, false).toString()).toBe('1d8+20');
   });
 
-  t.test('with damage scaling and excess rank', (t) => {
+  it('with damage scaling and excess rank', () => {
     const rank4Creature = createStubCreature(
       {},
       {
@@ -316,11 +289,10 @@ t.test('calculateStrikeDamage', (t) => {
       effect: 'Make a strike.',
     });
     // bite base 1d8 + 10 power + 2 * (4 - 1) scaling = +16 flat
-    t.equal(calculateStrikeDamage(rank4Creature, ability, false).toString(), '1d8+16');
-    t.end();
+    expect(calculateStrikeDamage(rank4Creature, ability, false).toString()).toBe('1d8+16');
   });
 
-  t.test('with damage scaling and global damage multiplier', (t) => {
+  it('with damage scaling and global damage multiplier', () => {
     const rank3Creature = createStubCreature(
       {},
       {
@@ -335,11 +307,10 @@ t.test('calculateStrikeDamage', (t) => {
       effect: 'Make a strike that deals double damage.',
     });
     // (10 power + 2 * (3 - 1)) * 2 = 14 * 2 = +28 flat, 2d8 dice
-    t.equal(calculateStrikeDamage(rank3Creature, ability, false).toString(), '2d8+28');
-    t.end();
+    expect(calculateStrikeDamage(rank3Creature, ability, false).toString()).toBe('2d8+28');
   });
 
-  t.test('with weapon dice increments for singular weapons', (t) => {
+  it('with weapon dice increments for singular weapons', () => {
     const creatureInc1 = createStubCreature(
       { weapon_dice_increment: 1 },
       { getRelevantPower: () => 10 },
@@ -359,13 +330,12 @@ t.test('calculateStrikeDamage', (t) => {
     });
 
     // Bite is 1d8 base. Inc 1 -> 1d10, Inc 2 -> 2d6, Inc 3 -> 2d8
-    t.equal(calculateStrikeDamage(creatureInc1, ability, false).toString(), '1d10+10');
-    t.equal(calculateStrikeDamage(creatureInc2, ability, false).toString(), '2d6+10');
-    t.equal(calculateStrikeDamage(creatureInc3, ability, false).toString(), '2d8+10');
-    t.end();
+    expect(calculateStrikeDamage(creatureInc1, ability, false).toString()).toBe('1d10+10');
+    expect(calculateStrikeDamage(creatureInc2, ability, false).toString()).toBe('2d6+10');
+    expect(calculateStrikeDamage(creatureInc3, ability, false).toString()).toBe('2d8+10');
   });
 
-  t.test('with weapon dice increments for plural weapons', (t) => {
+  it('with weapon dice increments for plural weapons', () => {
     const creatureInc1 = createStubCreature(
       { weapon_dice_increment: 1 },
       { getRelevantPower: () => 10 },
@@ -388,13 +358,12 @@ t.test('calculateStrikeDamage', (t) => {
     // Inc 1: 1d4 -> 1d6, plural 2d6+5
     // Inc 2: 1d4 -> 1d8, plural 2d8+5
     // Inc 3: 1d4 -> 1d10, plural 2d10+5
-    t.equal(calculateStrikeDamage(creatureInc1, ability, false).toString(), '2d6+5');
-    t.equal(calculateStrikeDamage(creatureInc2, ability, false).toString(), '2d8+5');
-    t.equal(calculateStrikeDamage(creatureInc3, ability, false).toString(), '2d10+5');
-    t.end();
+    expect(calculateStrikeDamage(creatureInc1, ability, false).toString()).toBe('2d6+5');
+    expect(calculateStrikeDamage(creatureInc2, ability, false).toString()).toBe('2d8+5');
+    expect(calculateStrikeDamage(creatureInc3, ability, false).toString()).toBe('2d10+5');
   });
 
-  t.test('monster Creature instance automatically scales weapon dice increment by level', (t) => {
+  it('monster Creature instance automatically scales weapon dice increment by level', () => {
     for (const { level, expectedDice } of [
       { level: 6, expectedDice: '1d8+4' }, // rank 2 (no mult), bite 1d8
       { level: 7, expectedDice: '2d10+4' }, // rank 3 = double weapon damage, bite 1d8->1d10 (+1 inc), 2*1d10 = 2d10
@@ -414,23 +383,19 @@ t.test('calculateStrikeDamage', (t) => {
       monster.setProperties({ name: 'Test Beast' });
       monster.addWeaponMult('bite');
       const strikeAbility = monster.getActiveAbilities()[0];
-      t.equal(
+      expect(
         calculateStrikeDamage(monster, strikeAbility, false).toString(),
-        expectedDice,
         `Level ${level} monster has expected damage`,
-      );
+      ).toBe(expectedDice);
     }
-    t.end();
   });
-
-  t.end();
 });
 
 // These are effectively change detector integration tests, so don't add many here.
-t.test('convertAbilityToMonsterLatex', (t) => {
+describe('convertAbilityToMonsterLatex', () => {
   let simpleCreature: Creature;
 
-  t.beforeEach(() => {
+  beforeEach(() => {
     simpleCreature = Creature.new();
     simpleCreature.setProperties({
       name: 'Simple Creature',
@@ -439,12 +404,11 @@ t.test('convertAbilityToMonsterLatex', (t) => {
     });
   });
 
-  t.test('Weapon mult x2', (t) => {
+  it('Weapon mult x2', () => {
     // Lazy way to define the ability, but it works
     simpleCreature.addWeaponMult('bite');
     const ability = simpleCreature.getActiveAbilities()[0];
-    t.matchOnlyStrict(
-      convertAbilityToMonsterLatex(simpleCreature, ability),
+    expect(convertAbilityToMonsterLatex(simpleCreature, ability)).toStrictEqual(
       `\\begin{activeability}*{Bite}{Standard action}
       \\abilitytags \\abilitytag{Versatile Stance}
       \\rankline
@@ -457,16 +421,13 @@ t.test('convertAbilityToMonsterLatex', (t) => {
       \\vspace{0.1em}%
     \\end{activeability}`,
     );
-
-    t.end();
   });
 
-  t.test('Grapple', (t) => {
+  it('Grapple', () => {
     // Lazy way to define the ability, but it works
     simpleCreature.addManeuver('Grapple');
     const ability = simpleCreature.getActiveAbilities()[0];
-    t.equal(
-      convertAbilityToMonsterLatex(simpleCreature, ability),
+    expect(convertAbilityToMonsterLatex(simpleCreature, ability)).toBe(
       `\\begin{activeability}*{Grapple}{Standard action}
       \\abilitytags \\abilitytag{Brawling}, \\abilitytag{Physical}, \\abilitytag{Size-Based}
       \\rankline
@@ -481,15 +442,12 @@ t.test('convertAbilityToMonsterLatex', (t) => {
       \\vspace{0.1em}%
     \\end{activeability}`,
     );
-
-    t.end();
   });
 
-  t.test('Piledriver', (t) => {
+  it('Piledriver', () => {
     simpleCreature.addManeuver('Piledriver');
     const ability = simpleCreature.getActiveAbilities()[0];
-    t.equal(
-      convertAbilityToMonsterLatex(simpleCreature, ability),
+    expect(convertAbilityToMonsterLatex(simpleCreature, ability)).toBe(
       `\\begin{activeability}*{Piledriver}{Standard action}
       \\abilitytags \\abilitytag{Brawling}, \\abilitytag{Physical}
       \\rankline
@@ -502,31 +460,25 @@ t.test('convertAbilityToMonsterLatex', (t) => {
       \\vspace{0.1em}%
     \\end{activeability}`,
     );
-
-    t.end();
   });
 
-  t.test('Steady Slam (Mundane)', (t) => {
+  it('Steady Slam (Mundane)', () => {
     simpleCreature.addManeuver('Steady Slam', { weapon: 'bite' });
     const ability = simpleCreature.getActiveAbilities()[0];
-    t.match(convertAbilityToMonsterLatex(simpleCreature, ability), /\\hit 1d8\+16 damage\./);
-    t.end();
+    expect(convertAbilityToMonsterLatex(simpleCreature, ability)).toMatch(/\\hit 1d8\+16 damage\./);
   });
 
-  t.test('Steady Slam (Magical Maneuver)', (t) => {
+  it('Steady Slam (Magical Maneuver)', () => {
     simpleCreature.addManeuver('Steady Slam', { weapon: 'bite', isMagical: true });
     const ability = simpleCreature.getActiveAbilities()[0];
-    t.match(convertAbilityToMonsterLatex(simpleCreature, ability), /\\hit 1d8\+11 damage\./);
-    t.end();
+    expect(convertAbilityToMonsterLatex(simpleCreature, ability)).toMatch(/\\hit 1d8\+11 damage\./);
   });
-
-  t.end();
 });
 
-t.test('reformatAsMonsterAbility', (t) => {
+describe('reformatAsMonsterAbility', () => {
   let simpleCreature: Creature;
 
-  t.beforeEach(() => {
+  beforeEach(() => {
     simpleCreature = Creature.new();
     simpleCreature.setProperties({
       name: 'Simple Creature',
@@ -534,16 +486,18 @@ t.test('reformatAsMonsterAbility', (t) => {
     });
   });
 
-  t.test('throws appropriate errors', (t) => {
-    t.throws(() => {
+  it('throws appropriate errors', () => {
+    expect(() => {
       const ability = makeAbility({
         name: 'Test Ability',
         effect: 'Make a strike.',
       });
       reformatAsMonsterAbility(simpleCreature, ability);
-    }, new Error('Monster ability Simple Creature.Test Ability: Strike ability has no weapon'));
+    }).toThrow(
+      new Error('Monster ability Simple Creature.Test Ability: Strike ability has no weapon'),
+    );
 
-    t.throws(() => {
+    expect(() => {
       const ability = makeAbility({
         name: 'Test Ability',
         weapon: 'bite',
@@ -551,18 +505,18 @@ t.test('reformatAsMonsterAbility', (t) => {
         attack: { hit: 'damage', targeting: 'target' },
       });
       reformatAsMonsterAbility(simpleCreature, ability);
-    }, new Error('Monster ability Simple Creature.Test Ability: Strike ability already makes an explicit attack'));
-
-    t.end();
+    }).toThrow(
+      new Error(
+        'Monster ability Simple Creature.Test Ability: Strike ability already makes an explicit attack',
+      ),
+    );
   });
-
-  t.end();
 });
 
-t.test('restructureStrikeAbility', (t) => {
+describe('restructureStrikeAbility', () => {
   let mockCreature: Creature;
 
-  t.beforeEach(() => {
+  beforeEach(() => {
     mockCreature = createStubCreature(
       { name: 'Simple Creature' },
       {
@@ -573,23 +527,22 @@ t.test('restructureStrikeAbility', (t) => {
     );
   });
 
-  t.test('custom circumstances', (t) => {
-    t.test('with no accuracy modifier', (t) => {
+  describe('custom circumstances', () => {
+    it('with no accuracy modifier', () => {
       const ability = makeStrikeAbility({
         name: 'Test Ability',
         weapon: 'bite',
         effect: 'Make a strike.',
       });
       restructureStrikeAbility(mockCreature, ability);
-      t.matchStrict(ability.attack, {
+      expect(ability.attack).toMatchObject({
         hit: '1d8+10 damage.',
         targeting: 'The $name makes a $accuracy melee strike vs. Armor with its bite.',
       });
-      t.matchStrict(ability.tags, ['Versatile Stance', 'Sweeping (1)']);
-      t.end();
+      expect(ability.tags).toMatchObject(['Versatile Stance', 'Sweeping (1)']);
     });
 
-    t.test('with an extra effect after the strike', (t) => {
+    it('with an extra effect after the strike', () => {
       const ability = makeStrikeAbility({
         name: 'Test Ability',
         weapon: 'bite',
@@ -597,15 +550,14 @@ t.test('restructureStrikeAbility', (t) => {
           'Make a strike. Then, you are \\briefly \\empowered. At the end of your next turn, you are \\briefly \\braced.',
       });
       restructureStrikeAbility(mockCreature, ability);
-      t.matchStrict(ability.attack, {
+      expect(ability.attack).toMatchObject({
         hit: '1d8+10 damage.',
         targeting:
           'The $name makes a $accuracy melee strike vs. Armor with its bite. Then, it is \\briefly \\buff{empowered} \\reminder{\\plus3 damage}. At the end of its next turn, it is \\briefly \\braced.',
       });
-      t.end();
     });
 
-    t.test('with an accuracy modifier and an extra effect after the strike', (t) => {
+    it('with an accuracy modifier and an extra effect after the strike', () => {
       const ability = makeStrikeAbility({
         name: 'Test Ability',
         weapon: 'talons',
@@ -613,29 +565,27 @@ t.test('restructureStrikeAbility', (t) => {
           'Make a strike with a +1 accuracy bonus. Then, you are \\briefly \\empowered. At the end of your next turn, you are \\briefly \\braced.',
       });
       restructureStrikeAbility(mockCreature, ability);
-      t.matchStrict(ability.attack, {
+      expect(ability.attack).toMatchObject({
         hit: '2d4+5 damage.',
         targeting:
           'The $name makes a $accuracy+1 melee strike vs. Armor with its talons. Then, it is \\briefly \\buff{empowered} \\reminder{\\plus3 damage}. At the end of its next turn, it is \\briefly \\braced.',
       });
-      t.end();
     });
 
-    t.test('with a +accuracy bonus', (t) => {
+    it('with a +accuracy bonus', () => {
       const ability = makeStrikeAbility({
         name: 'Test Ability',
         weapon: 'claws',
         effect: 'Make a strike with a +4 accuracy bonus.',
       });
       restructureStrikeAbility(mockCreature, ability);
-      t.matchStrict(ability.attack, {
+      expect(ability.attack).toMatchObject({
         hit: '2d4+5 damage.',
         targeting: 'The $name makes a $accuracy+4 melee strike vs. Armor with its claws.',
       });
-      t.end();
     });
 
-    t.test('with extraneous text and double damage', (t) => {
+    it('with extraneous text and double damage', () => {
       const ability = makeStrikeAbility({
         name: 'Test Ability',
         weapon: 'bite',
@@ -643,56 +593,52 @@ t.test('restructureStrikeAbility', (t) => {
           'Make a strike using a longsword with a +4 accuracy bonus that deals double damage.',
       });
       restructureStrikeAbility(mockCreature, ability);
-      t.matchStrict(ability.attack, {
+      expect(ability.attack).toMatchObject({
         hit: '2d8+20 damage.',
         targeting: 'The $name makes a $accuracy+4 melee strike vs. Armor with its bite.',
       });
-      t.end();
     });
 
-    t.test('with a -accuracy penalty', (t) => {
+    it('with a -accuracy penalty', () => {
       const ability = makeStrikeAbility({
         name: 'Test Ability',
         weapon: 'stinger',
         effect: 'Make a strike with a -2 accuracy penalty.',
       });
       restructureStrikeAbility(mockCreature, ability);
-      t.matchStrict(ability.attack, {
+      expect(ability.attack).toMatchObject({
         hit: '1d6+10 damage.',
         targeting: 'The $name makes a $accuracy-2 melee strike vs. Armor with its stinger.',
       });
-      t.end();
     });
 
-    t.test('with a \\plus accuracy bonus', (t) => {
+    it('with a \\plus accuracy bonus', () => {
       const ability = makeStrikeAbility({
         name: 'Test Ability',
         weapon: 'bite',
         effect: 'Make a strike with a \\plus3 accuracy bonus.',
       });
       restructureStrikeAbility(mockCreature, ability);
-      t.matchStrict(ability.attack, {
+      expect(ability.attack).toMatchObject({
         hit: '1d8+10 damage.',
         targeting: 'The $name makes a $accuracy+3 melee strike vs. Armor with its bite.',
       });
-      t.end();
     });
 
-    t.test('with a \\minus accuracy penalty', (t) => {
+    it('with a \\minus accuracy penalty', () => {
       const ability = makeStrikeAbility({
         name: 'Test Ability',
         weapon: 'bite',
         effect: 'Make a strike with a \\minus1 accuracy penalty.',
       });
       restructureStrikeAbility(mockCreature, ability);
-      t.matchStrict(ability.attack, {
+      expect(ability.attack).toMatchObject({
         hit: '1d8+10 damage.',
         targeting: 'The $name makes a $accuracy-1 melee strike vs. Armor with its bite.',
       });
-      t.end();
     });
 
-    t.test('with conditional double damage', (t) => {
+    it('with conditional double damage', () => {
       const ability = makeStrikeAbility({
         name: 'Test Ability',
         weapon: 'bite',
@@ -702,26 +648,23 @@ t.test('restructureStrikeAbility', (t) => {
         `,
       });
       restructureStrikeAbility(mockCreature, ability);
-      t.matchStrict(ability.attack, {
+      expect(ability.attack).toMatchObject({
         hit: '2d8+20 damage.',
         targeting:
           'The $name makes a $accuracy melee strike vs. Armor with its bite. If the target is \\prone, the strike deals double damage.',
       });
-      t.end();
     });
-
-    t.end();
   });
 
-  t.test('standard maneuvers', (t) => {
-    t.test('Mighty Charge', (t) => {
+  describe('standard maneuvers', () => {
+    it('Mighty Charge', () => {
       const maneuver = standardizeManeuver({
         ...getManeuverByName('Mighty Charge'),
         weapon: 'bite',
       }) as StrikeActiveAbility;
       restructureStrikeAbility(mockCreature, maneuver);
 
-      t.matchOnlyStrict(maneuver, {
+      expect(maneuver).toStrictEqual({
         attack: {
           crit: undefined,
           hit: '2d8+10 damage.',
@@ -739,17 +682,11 @@ t.test('restructureStrikeAbility', (t) => {
         tags: ['Versatile Stance', 'Sweeping (1)'],
         weapon: 'bite',
       });
-
-      t.end();
     });
-
-    t.end();
   });
-
-  t.end();
 });
 
-t.test('reformatAttackConsequences', (t) => {
+describe('reformatAttackConsequences', () => {
   const simpleCreature = createStubCreature(
     { name: 'Test Monster' },
     {
@@ -758,7 +695,7 @@ t.test('reformatAttackConsequences', (t) => {
     },
   );
 
-  t.test('replaces damage rank in hit, crit, and injury', (t) => {
+  it('replaces damage rank in hit, crit, and injury', () => {
     const ability = makeAbility({
       rank: 3,
       isMagical: false,
@@ -770,13 +707,12 @@ t.test('reformatAttackConsequences', (t) => {
       },
     });
     reformatAttackConsequences(simpleCreature, ability);
-    t.equal(ability.attack?.hit, '1d8+10 damage.');
-    t.equal(ability.attack?.crit, 'Also deals 2d6+10 damage.');
-    t.equal(ability.attack?.injury, 'And 6d6 damage.');
-    t.end();
+    expect(ability.attack?.hit).toBe('1d8+10 damage.');
+    expect(ability.attack?.crit).toBe('Also deals 2d6+10 damage.');
+    expect(ability.attack?.injury).toBe('And 6d6 damage.');
   });
 
-  t.test('replaces non-power damage scaling', (t) => {
+  it('replaces non-power damage scaling', () => {
     const ability = makeAbility({
       rank: 3,
       isMagical: false,
@@ -786,11 +722,10 @@ t.test('reformatAttackConsequences', (t) => {
       },
     });
     reformatAttackConsequences(simpleCreature, ability);
-    t.equal(ability.attack?.hit, '3d8 damage.');
-    t.end();
+    expect(ability.attack?.hit).toBe('3d8 damage.');
   });
 
-  t.test('replaces non-power damage scaling with excess rank', (t) => {
+  it('replaces non-power damage scaling with excess rank', () => {
     const ability = makeAbility({
       rank: 1,
       isMagical: false,
@@ -801,11 +736,10 @@ t.test('reformatAttackConsequences', (t) => {
     });
     reformatAttackConsequences(simpleCreature, ability);
     // +6d6 from excess rank
-    t.equal(ability.attack?.hit, '13d6 damage.');
-    t.end();
+    expect(ability.attack?.hit).toBe('13d6 damage.');
   });
 
-  t.test('removes extraneous damage text', (t) => {
+  it('removes extraneous damage text', () => {
     const ability = makeAbility({
       rank: 3,
       isMagical: false,
@@ -815,11 +749,10 @@ t.test('reformatAttackConsequences', (t) => {
       },
     });
     reformatAttackConsequences(simpleCreature, ability);
-    t.equal(ability.attack?.hit, 'Deals 1d8+10 damage.');
-    t.end();
+    expect(ability.attack?.hit).toBe('Deals 1d8+10 damage.');
   });
 
-  t.test('clears ability.scaling to undefined if it was "damage"', (t) => {
+  it('clears ability.scaling to undefined if it was "damage"', () => {
     const ability = makeAbility({
       scaling: 'damage',
       attack: {
@@ -828,11 +761,10 @@ t.test('reformatAttackConsequences', (t) => {
       },
     });
     reformatAttackConsequences(simpleCreature, ability);
-    t.equal(ability.scaling, undefined);
-    t.end();
+    expect(ability.scaling).toBe(undefined);
   });
 
-  t.test('does not clear ability.scaling if it was not "damage"', (t) => {
+  it('does not clear ability.scaling if it was not "damage"', () => {
     const ability = makeAbility({
       scaling: 'accuracy',
       attack: {
@@ -841,14 +773,11 @@ t.test('reformatAttackConsequences', (t) => {
       },
     });
     reformatAttackConsequences(simpleCreature, ability);
-    t.equal(ability.scaling, 'accuracy');
-    t.end();
+    expect(ability.scaling).toBe('accuracy');
   });
-
-  t.end();
 });
 
-t.test('calculateDamage', (t) => {
+describe('calculateDamage', () => {
   const rank3Creature = createStubCreature(
     {},
     {
@@ -865,50 +794,43 @@ t.test('calculateDamage', (t) => {
     },
   );
 
-  t.test('dr3 as a rank 3 creature', (t) => {
+  it('dr3 as a rank 3 creature', () => {
     const ability = makeAbility({ rank: 3, isMagical: false });
-    t.equal(calculateDamage(rank3Creature, ability, 3, false).toString(), '1d8+10');
-    t.end();
+    expect(calculateDamage(rank3Creature, ability, 3, false).toString()).toBe('1d8+10');
   });
 
-  t.test('dr3 as a rank 3 creature using a rank 1 ability', (t) => {
+  it('dr3 as a rank 3 creature using a rank 1 ability', () => {
     const ability = makeAbility({ rank: 1, isMagical: false });
     // +6 from scaling
-    t.equal(calculateDamage(rank3Creature, ability, 3, false).toString(), '2d6+1d8+10');
-    t.end();
+    expect(calculateDamage(rank3Creature, ability, 3, false).toString()).toBe('2d6+1d8+10');
   });
 
-  t.test('dr3 as a rank 6 creature', (t) => {
+  it('dr3 as a rank 6 creature', () => {
     const ability = makeAbility({ rank: 3, isMagical: false });
     // +9 from scaling
-    t.equal(calculateDamage(rank6Creature, ability, 3, false).toString(), '3d6+1d8+10');
-    t.end();
+    expect(calculateDamage(rank6Creature, ability, 3, false).toString()).toBe('3d6+1d8+10');
   });
 
-  t.test('dr4 as a rank 6 creature', (t) => {
+  it('dr4 as a rank 6 creature', () => {
     const ability = makeAbility({ rank: 4, isMagical: false });
     // +6d6 from scaling
-    t.equal(calculateDamage(rank6Creature, ability, 4, false).toString(), '6d6+10');
-    t.end();
+    expect(calculateDamage(rank6Creature, ability, 4, false).toString()).toBe('6d6+10');
   });
-
-  t.end();
 });
 
-t.test('convertLatexToWebText', (t) => {
-  t.equal(convertLatexToWebText('\\glossterm{stamina}'), 'stamina');
-  t.equal(convertLatexToWebText('\\weapontag{Heavy}'), 'Heavy');
-  t.equal(convertLatexToWebText('\\reminder{plus 2}'), '(plus 2)');
-  t.equal(convertLatexToWebText('\\buff{empowered}'), 'empowered');
-  t.equal(convertLatexToWebText('\\plus2'), '+2');
-  t.equal(convertLatexToWebText('\\minus3'), '-3');
-  t.equal(convertLatexToWebText('\\sparkle'), '✨');
-  t.equal(convertLatexToWebText('Hello \\\\ world'), 'Hello\nworld');
-  t.equal(convertLatexToWebText('Ends with percent%'), 'Ends with percent');
-  t.end();
+it('convertLatexToWebText', () => {
+  expect(convertLatexToWebText('\\glossterm{stamina}')).toBe('stamina');
+  expect(convertLatexToWebText('\\weapontag{Heavy}')).toBe('Heavy');
+  expect(convertLatexToWebText('\\reminder{plus 2}')).toBe('(plus 2)');
+  expect(convertLatexToWebText('\\buff{empowered}')).toBe('empowered');
+  expect(convertLatexToWebText('\\plus2')).toBe('+2');
+  expect(convertLatexToWebText('\\minus3')).toBe('-3');
+  expect(convertLatexToWebText('\\sparkle')).toBe('✨');
+  expect(convertLatexToWebText('Hello \\\\ world')).toBe('Hello\nworld');
+  expect(convertLatexToWebText('Ends with percent%')).toBe('Ends with percent');
 });
 
-t.test('prepareActiveAbilitiesForPreview', (t) => {
+it('prepareActiveAbilitiesForPreview', () => {
   const creature = Creature.new();
   creature.setProperties({
     name: 'Goblin Skirmisher',
@@ -925,17 +847,16 @@ t.test('prepareActiveAbilitiesForPreview', (t) => {
   });
 
   const prepared = prepareActiveAbilitiesForWebPreview(creature, [rawAbility]);
-  t.equal(prepared.length, 1);
+  expect(prepared.length).toBe(1);
   const ability = prepared[0];
-  t.equal(ability.name, 'Spear Strike');
-  t.ok(ability.attack);
+  expect(ability.name).toBe('Spear Strike');
+  expect(ability.attack).toBeTruthy();
 
   // Verify that placeholders and LaTeX tags are correctly formatted
-  t.equal(
-    ability.attack?.targeting,
+  expect(ability.attack?.targeting).toBe(
     'The goblin skirmisher makes a +0 strike vs. Armor with its spear.',
   );
-  t.equal(ability.attack?.hit, '1d6 damage.');
+  expect(ability.attack?.hit).toBe('1d6 damage.');
 
   const rawAbilityWithBonus = makeAbility({
     name: 'Talon Strike',
@@ -946,9 +867,7 @@ t.test('prepareActiveAbilitiesForPreview', (t) => {
   });
   const preparedWithBonus = prepareActiveAbilitiesForWebPreview(creature, [rawAbilityWithBonus]);
   // Base creature accuracy (0) + weapon accuracy (2) + strike bonus (1) = +3
-  t.equal(
-    preparedWithBonus[0].attack?.targeting,
+  expect(preparedWithBonus[0].attack?.targeting).toBe(
     'The goblin skirmisher makes a +3 melee strike vs. Armor with its talons.',
   );
-  t.end();
 });

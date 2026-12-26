@@ -1,12 +1,11 @@
-import t from 'tap';
+import { expect, it } from 'vitest';
 import { textNumber } from './text_number';
 
-t.test('textNumber', (t) => {
-  t.equal(textNumber(0), 'zero');
-  t.equal(textNumber(1), 'one');
-  t.equal(textNumber(5), 'five');
-  t.equal(textNumber(10), 'ten');
-  t.throws(() => textNumber(11), /Invalid number/);
-  t.throws(() => textNumber(-1), /Invalid number/);
-  t.end();
+it('textNumber', () => {
+  expect(textNumber(0)).toBe('zero');
+  expect(textNumber(1)).toBe('one');
+  expect(textNumber(5)).toBe('five');
+  expect(textNumber(10)).toBe('ten');
+  expect(() => textNumber(11)).toThrow(/Invalid number/);
+  expect(() => textNumber(-1)).toThrow(/Invalid number/);
 });

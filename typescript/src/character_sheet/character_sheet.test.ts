@@ -1,24 +1,21 @@
 import { CharacterSheet } from './character_sheet';
-import t from 'tap';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-t.test('CharacterSheet', (t) => {
-  t.beforeEach(async (t) => {
-    const characterSheet = new CharacterSheet('Test Character');
-    t.context = { characterSheet };
+describe('CharacterSheet', () => {
+  let characterSheet: CharacterSheet;
+
+  beforeEach(() => {
+    characterSheet = new CharacterSheet('Test Character');
   });
 
-  t.test('constructor initializes characterName', (t) => {
-    const { characterSheet } = t.context;
-    t.equal(characterSheet.characterName, 'Test Character', 'characterName should be initialized');
-    t.end();
+  it('constructor initializes characterName', () => {
+    expect(characterSheet.characterName, 'characterName should be initialized').toBe(
+      'Test Character',
+    );
   });
 
-  t.test('getRepeatingSection returns a RepeatingSection instance', (t) => {
-    const { characterSheet } = t.context;
+  it('getRepeatingSection returns a RepeatingSection instance', () => {
     const section = characterSheet.getRepeatingSection('trainedskills');
-    t.ok(section, 'should return a repeating section');
-    t.end();
+    expect(section, 'should return a repeating section').toBeTruthy();
   });
-
-  t.end();
 });

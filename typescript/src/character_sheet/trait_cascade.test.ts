@@ -1,7 +1,7 @@
-import t from 'tap';
+import { expect, it } from 'vitest';
 import { Creature } from './creature';
 
-t.test('creature type overrides origin traits', (t) => {
+it('creature type overrides origin traits', () => {
   const creature = Creature.new();
   // Undead origin normally has 'corporeal'
   // Ghost type has 'incorporeal'
@@ -17,12 +17,11 @@ t.test('creature type overrides origin traits', (t) => {
   });
 
   const traits = creature.getStandardTraits();
-  t.ok(traits.includes('incorporeal'), 'Should have incorporeal');
-  t.notOk(traits.includes('corporeal'), 'Should NOT have corporeal');
-  t.end();
+  expect(traits.includes('incorporeal'), 'Should have incorporeal').toBeTruthy();
+  expect(traits.includes('corporeal'), 'Should NOT have corporeal').toBeFalsy();
 });
 
-t.test('individual monster overrides type/origin traits', (t) => {
+it('individual monster overrides type/origin traits', () => {
   const creature = Creature.new();
   // Add incorporeal explicitly
   creature.addTrait('incorporeal');
@@ -39,12 +38,14 @@ t.test('individual monster overrides type/origin traits', (t) => {
   });
 
   const traits = creature.getStandardTraits();
-  t.ok(traits.includes('incorporeal'), 'Should have incorporeal');
-  t.notOk(traits.includes('corporeal'), 'Should NOT have corporeal (overridden by individual)');
-  t.end();
+  expect(traits.includes('incorporeal'), 'Should have incorporeal').toBeTruthy();
+  expect(
+    traits.includes('corporeal'),
+    'Should NOT have corporeal (overridden by individual)',
+  ).toBeFalsy();
 });
 
-t.test('vampires (undead humanoids) get both origin and type traits', (t) => {
+it('vampires (undead humanoids) get both origin and type traits', () => {
   const creature = Creature.new();
   // Undead origin: bloodless, corporeal, dynamic, immortal, nonliving
   // Humanoid type: ensouled
@@ -60,10 +61,9 @@ t.test('vampires (undead humanoids) get both origin and type traits', (t) => {
   });
 
   const traits = creature.getStandardTraits();
-  t.ok(traits.includes('bloodless'), 'Should have bloodless (from undead)');
-  t.ok(traits.includes('ensouled'), 'Should have ensouled (from humanoid)');
-  t.ok(traits.includes('immortal'), 'Should have immortal (from undead)');
-  t.ok(traits.includes('nonliving'), 'Should have nonliving (from undead)');
-  t.ok(traits.includes('corporeal'), 'Should have corporeal (from undead)');
-  t.end();
+  expect(traits.includes('bloodless'), 'Should have bloodless (from undead)').toBeTruthy();
+  expect(traits.includes('ensouled'), 'Should have ensouled (from humanoid)').toBeTruthy();
+  expect(traits.includes('immortal'), 'Should have immortal (from undead)').toBeTruthy();
+  expect(traits.includes('nonliving'), 'Should have nonliving (from undead)').toBeTruthy();
+  expect(traits.includes('corporeal'), 'Should have corporeal (from undead)').toBeTruthy();
 });

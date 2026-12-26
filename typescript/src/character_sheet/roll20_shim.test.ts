@@ -1,7 +1,7 @@
-import t from 'tap';
+import { expect, it, vi } from 'vitest';
 import { on, getAttrs, setAttrs } from './roll20_shim';
 
-t.test('can get and set properties', (t) => {
+it('can get and set properties', () => {
   const expected = {
     level: 3,
     name: 'Warrior',
@@ -10,12 +10,13 @@ t.test('can get and set properties', (t) => {
 
   setAttrs(expected);
   getAttrs(['level', 'name', 'dazed'], (attrs) => {
-    t.matchOnly(attrs, expected);
-    t.end();
+    expect(attrs).toEqual(expected);
   });
 });
 
-t.test('can create listeners', (t) => {
-  on('change:level', () => t.end());
+it('can create listeners', () => {
+  const listener = vi.fn();
+  on('change:level', listener);
   setAttrs({ level: 5 });
+  expect(listener).toHaveBeenCalled();
 });

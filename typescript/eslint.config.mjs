@@ -6,7 +6,6 @@ export default [
   {
     ignores: [
       'dist/**',
-      'dist-test/**',
       'node_modules/**',
       'monster_ui/**',
       'src/generated/**',

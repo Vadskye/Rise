@@ -185,13 +185,19 @@ function gateEol(changedTs: Set<string>): GateResult {
 }
 
 function gateTypecheck(): GateResult {
-  const res = runCommand(bin('npx'), ['tsc', '--noEmit', '-p', 'tsconfig.json'], TS_ROOT);
-  if (res.status !== 0) {
-    console.error(res.stdout);
-    console.error(res.stderr);
-    return { gate: 'typecheck', ok: false, summary: 'tsc --noEmit failed' };
+  const main = runCommand(bin('npx'), ['tsc', '--noEmit', '-p', 'tsconfig.json'], TS_ROOT);
+  if (main.status !== 0) {
+    console.error(main.stdout);
+    console.error(main.stderr);
+    return { gate: 'typecheck', ok: false, summary: 'tsc --noEmit -p tsconfig.json failed' };
   }
-  return { gate: 'typecheck', ok: true, summary: 'tsc --noEmit clean' };
+  const test = runCommand(bin('npx'), ['tsc', '--noEmit', '-p', 'tsconfig.test.json'], TS_ROOT);
+  if (test.status !== 0) {
+    console.error(test.stdout);
+    console.error(test.stderr);
+    return { gate: 'typecheck', ok: false, summary: 'tsc --noEmit -p tsconfig.test.json failed' };
+  }
+  return { gate: 'typecheck', ok: true, summary: 'tsc --noEmit clean (tsconfig & tsconfig.test)' };
 }
 
 interface EslintFileResult {
@@ -331,20 +337,14 @@ function gateTestIsolation(): GateResult {
 }
 
 function gateTest(): GateResult {
-  const build = runCommand(bin('npm'), ['run', 'build:test'], TS_ROOT);
-  if (build.status !== 0) {
-    console.error(build.stdout);
-    console.error(build.stderr);
-    return { gate: 'test', ok: false, summary: 'build:test failed' };
+  const vitest = runCommand(bin('npx'), ['vitest', 'run', '--reporter=minimal'], TS_ROOT);
+  if (vitest.status !== 0) {
+    console.error(vitest.stdout.slice(-4000));
+    console.error(vitest.stderr.slice(-2000));
+    return { gate: 'test', ok: false, summary: 'vitest test suite failed' };
   }
-  const tap = runCommand(bin('npx'), ['tap', 'dist-test/**/*.test.js'], TS_ROOT);
-  if (tap.status !== 0) {
-    console.error(tap.stdout.slice(-4000));
-    console.error(tap.stderr.slice(-2000));
-    return { gate: 'test', ok: false, summary: 'tap test suite failed' };
-  }
-  const tail = tap.stdout.trim().split(/\r?\n/).slice(-5).join(' | ');
-  return { gate: 'test', ok: true, summary: tail || 'tap tests passed' };
+  const tail = vitest.stdout.trim().split(/\r?\n/).slice(-5).join(' | ');
+  return { gate: 'test', ok: true, summary: tail || 'vitest tests passed' };
 }
 
 function gateValidate(): GateResult {

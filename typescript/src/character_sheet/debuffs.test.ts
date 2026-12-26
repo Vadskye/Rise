@@ -1,12 +1,12 @@
-import t from 'tap';
+import { beforeEach, expect, it } from 'vitest';
 import { getAttrs, setAttrs } from './roll20_shim';
 import { resetDefaultCharacterSheet } from '@src/character_sheet/current_character_sheet';
 
-t.beforeEach(() => {
+beforeEach(() => {
   resetDefaultCharacterSheet();
 });
 
-t.test('midair debuff', (t) => {
+it('midair debuff', () => {
   setAttrs({
     level: 10,
     dexterity_at_creation: 0,
@@ -20,24 +20,21 @@ t.test('midair debuff', (t) => {
       // 10 level -> +5 defense
       // Fighter -> +1 armor defense, +3 reflex
       // Midair -> -4 armor defense, -4 reflex
-      t.equal(attrs.armor_defense, 5 + 1 - 4, 'Armor defense should be 2');
-      t.equal(attrs.reflex, 5 + 3 - 4, 'Reflex defense should be 4');
-      t.equal(
+      expect(attrs.armor_defense, 'Armor defense should be 2').toBe(5 + 1 - 4);
+      expect(attrs.reflex, 'Reflex defense should be 4').toBe(5 + 3 - 4);
+      expect(
         attrs.armor_defense_debuff_explanation,
-        '-4 (midair)',
         'Armor defense explanation should mention midair',
-      );
-      t.equal(
+      ).toBe('-4 (midair)');
+      expect(
         attrs.reflex_debuff_explanation,
-        '-4 (midair)',
         'Reflex defense explanation should mention midair',
-      );
-      t.end();
+      ).toBe('-4 (midair)');
     },
   );
 });
 
-t.test('midair and grappled together', (t) => {
+it('midair and grappled together', () => {
   setAttrs({
     level: 10,
     dexterity_at_creation: 0,
@@ -54,17 +51,16 @@ t.test('midair and grappled together', (t) => {
       // Midair -> -4 armor defense, -4 reflex
       // Grappled -> -2 armor defense, -2 reflex
       // Total debuff -> -6
-      t.equal(attrs.armor_defense, 5 + 1 - 6, 'Armor defense should be 0');
-      t.equal(attrs.reflex, 5 + 3 - 6, 'Reflex defense should be 2');
+      expect(attrs.armor_defense, 'Armor defense should be 0').toBe(5 + 1 - 6);
+      expect(attrs.reflex, 'Reflex defense should be 2').toBe(5 + 3 - 6);
       // Explanations are comma-separated in alphabetical order of the cause usually,
       // but the code uses namedModifierMap.generateExplanation which might have its own order.
       // In sheet_worker.ts:
       // minus2('grappled', ...)
       // minus4('midair', ...)
       // They are added in that order.
-      t.match(attrs.armor_defense_debuff_explanation, /midair/, 'Should contain midair');
-      t.match(attrs.armor_defense_debuff_explanation, /grappled/, 'Should contain grappled');
-      t.end();
+      expect(attrs.armor_defense_debuff_explanation, 'Should contain midair').toMatch(/midair/);
+      expect(attrs.armor_defense_debuff_explanation, 'Should contain grappled').toMatch(/grappled/);
     },
   );
 });

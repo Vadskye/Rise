@@ -1,19 +1,15 @@
-import t from 'tap';
+import { describe, expect, it } from 'vitest';
 import { getClassName, getClassShorthand } from './metadata';
 
-t.test('Classes Metadata', (t) => {
-  t.test('getClassName returns lowercase name', (t) => {
-    t.equal(getClassName('Barbarian'), 'barbarian');
-    t.equal(getClassName('Wizard'), 'wizard');
-    t.end();
+describe('Classes Metadata', () => {
+  it('getClassName returns lowercase name', () => {
+    expect(getClassName('Barbarian')).toBe('barbarian');
+    expect(getClassName('Wizard')).toBe('wizard');
   });
 
-  t.test('getClassShorthand returns expected shorthand', (t) => {
-    t.equal(getClassShorthand('Barbarian'), 'Bbn');
-    t.equal(getClassShorthand('Cleric'), 'Clr');
-    t.equal(getClassShorthand('Wizard'), 'Wiz');
-    t.end();
+  it('getClassShorthand returns expected shorthand', () => {
+    expect(getClassShorthand('Barbarian')).toBe('Bbn');
+    expect(getClassShorthand('Cleric')).toBe('Clr');
+    expect(getClassShorthand('Wizard')).toBe('Wiz');
   });
-
-  t.end();
 });

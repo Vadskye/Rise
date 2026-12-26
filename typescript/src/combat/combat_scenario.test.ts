@@ -1,4 +1,4 @@
-import t, { Test } from 'tap';
+import { expect, it } from 'vitest';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
 import {
@@ -12,26 +12,21 @@ import {
   CombatSimulationResult,
 } from '@src/combat/combat_scenario';
 
-function assertExpectedWinRate(
-  tap: Test,
-  result: CombatSimulationResult,
-  teamName: string,
-  expected: number,
-) {
+function assertExpectedWinRate(result: CombatSimulationResult, teamName: string, expected: number) {
   const actual = result.winRates[teamName];
-  tap.ok(
+  expect(
     Math.abs(actual - expected) <= 20,
     `${teamName} win rate should be ~${expected}% (actual: ${actual.toFixed(2)}%)`,
-  );
+  ).toBeTruthy();
 }
 
-function assertExpectedTurnsCount(tap: Test, result: CombatSimulationResult, expected: number) {
+function assertExpectedTurnsCount(result: CombatSimulationResult, expected: number) {
   const actual = result.averageTurns;
   const tolerance = Math.max(expected * 0.2, 1.0);
-  tap.ok(
+  expect(
     Math.abs(actual - expected) <= tolerance,
     `Average turns should be ~${expected} (actual: ${actual.toFixed(2)}, tolerance: ${tolerance.toFixed(2)})`,
-  );
+  ).toBeTruthy();
 }
 
 loadAllMonsters();
@@ -40,21 +35,19 @@ clearAllCharacterSheets();
 const stock = new StockCharacters();
 stock.addAllCharacters();
 
-t.test('Can create a monster', (t) => {
+it('Can create a monster', () => {
   const ankheg = getMonster('Ankheg');
-  t.equal(ankheg.name, 'Ankheg');
-  t.end();
+  expect(ankheg.name).toBe('Ankheg');
 });
 
-t.test('Can create a custom character', (t) => {
+it('Can create a custom character', () => {
   const hero = createCharacter('Hero', 5, 'fighter');
-  t.equal(hero.name, 'Hero');
-  t.equal(hero.level, 5);
-  t.equal(hero.base_class, 'fighter');
-  t.end();
+  expect(hero.name).toBe('Hero');
+  expect(hero.level).toBe(5);
+  expect(hero.base_class).toBe('fighter');
 });
 
-t.test('CombatScenario can simulate a fight and report statistics', (t) => {
+it('CombatScenario can simulate a fight and report statistics', () => {
   const ankheg = getMonster('Ankheg');
   const wasp = getMonster('Giant Wasp');
 
@@ -64,13 +57,12 @@ t.test('CombatScenario can simulate a fight and report statistics', (t) => {
   const scenario = createScenario([team1, team2]);
   const result = scenario.simulate(50);
 
-  assertExpectedTurnsCount(t, result, 1.5);
-  assertExpectedWinRate(t, result, 'Ankheg Team', 100);
-  assertExpectedWinRate(t, result, 'Wasp Team', 0);
-  t.end();
+  assertExpectedTurnsCount(result, 1.5);
+  assertExpectedWinRate(result, 'Ankheg Team', 100);
+  assertExpectedWinRate(result, 'Wasp Team', 0);
 });
 
-t.test('CombatScenario can simulate 1 Ankheg vs 10 Carrion Crows', (t) => {
+it('CombatScenario can simulate 1 Ankheg vs 10 Carrion Crows', () => {
   const ankheg = getMonster('Ankheg');
   const crows = [];
 
@@ -84,13 +76,12 @@ t.test('CombatScenario can simulate 1 Ankheg vs 10 Carrion Crows', (t) => {
   const scenario = createScenario([crowTeam, ankhegTeam]);
   const result = scenario.simulate(50);
 
-  assertExpectedTurnsCount(t, result, 2);
-  assertExpectedWinRate(t, result, 'Ankheg', 5);
-  assertExpectedWinRate(t, result, 'Crows', 95);
-  t.end();
+  assertExpectedTurnsCount(result, 2);
+  assertExpectedWinRate(result, 'Ankheg', 5);
+  assertExpectedWinRate(result, 'Crows', 95);
 });
 
-t.test('CombatScenario can simulate 1 Ankheg vs 1 Ankheg', (t) => {
+it('CombatScenario can simulate 1 Ankheg vs 1 Ankheg', () => {
   const ankheg = getMonster('Ankheg');
   const ankhegs = [];
 
@@ -104,13 +95,12 @@ t.test('CombatScenario can simulate 1 Ankheg vs 1 Ankheg', (t) => {
   const scenario = createScenario([ankhegTeam, ankhegTeam2]);
   const result = scenario.simulate(50);
 
-  assertExpectedTurnsCount(t, result, 4.28);
-  assertExpectedWinRate(t, result, 'Ankheg Team 1', 50.0);
-  assertExpectedWinRate(t, result, 'Ankheg Team 2', 50.0);
-  t.end();
+  assertExpectedTurnsCount(result, 4.28);
+  assertExpectedWinRate(result, 'Ankheg Team 1', 50.0);
+  assertExpectedWinRate(result, 'Ankheg Team 2', 50.0);
 });
 
-t.test('CombatScenario can simulate 5 Carrion Crows vs 10 Giant Wasps', (t) => {
+it('CombatScenario can simulate 5 Carrion Crows vs 10 Giant Wasps', () => {
   const crows = [];
   const wasps = [];
 
@@ -128,26 +118,24 @@ t.test('CombatScenario can simulate 5 Carrion Crows vs 10 Giant Wasps', (t) => {
   const scenario = createScenario([crowTeam, waspTeam]);
   const result = scenario.simulate(50);
 
-  assertExpectedTurnsCount(t, result, 4.1);
-  assertExpectedWinRate(t, result, 'Crows', 0);
-  assertExpectedWinRate(t, result, 'Wasps', 100);
-  t.end();
+  assertExpectedTurnsCount(result, 4.1);
+  assertExpectedWinRate(result, 'Crows', 0);
+  assertExpectedWinRate(result, 'Wasps', 100);
 });
 
-t.test('Creatures have independent sheets', (t) => {
+it('Creatures have independent sheets', () => {
   const c1 = createCreature('C1');
   const c2 = createCreature('C2');
 
   c1.setProperties({ level: 10 });
   c2.setProperties({ level: 20 });
 
-  t.equal(c1.level, 10);
-  t.equal(c2.level, 20);
-  t.not(c1.level, c2.level);
-  t.end();
+  expect(c1.level).toBe(10);
+  expect(c2.level).toBe(20);
+  expect(c1.level).not.toBe(c2.level);
 });
 
-t.test('CombatScenario can simulate teams of multiple monsters', (t) => {
+it('CombatScenario can simulate teams of multiple monsters', () => {
   // Team A: 2 Carrion Crows, 2 Wargs
   const teamA_members = [
     cloneMonster('Carrion Crow'),
@@ -164,15 +152,20 @@ t.test('CombatScenario can simulate teams of multiple monsters', (t) => {
   const scenario = createScenario([teamA, teamB]);
   const result = scenario.simulate(50);
 
-  assertExpectedTurnsCount(t, result, 2.1);
-  assertExpectedWinRate(t, result, 'A-Team', 0);
-  assertExpectedWinRate(t, result, 'B-Team', 100);
-  t.ok(result.averageHpPercentRemaining['A-Team'] >= 0, 'A-Team should have avg HP remaining');
-  t.ok(result.averageHpPercentRemaining['B-Team'] >= 0, 'B-Team should have avg HP remaining');
-  t.end();
+  assertExpectedTurnsCount(result, 2.1);
+  assertExpectedWinRate(result, 'A-Team', 0);
+  assertExpectedWinRate(result, 'B-Team', 100);
+  expect(
+    result.averageHpPercentRemaining['A-Team'] >= 0,
+    'A-Team should have avg HP remaining',
+  ).toBeTruthy();
+  expect(
+    result.averageHpPercentRemaining['B-Team'] >= 0,
+    'B-Team should have avg HP remaining',
+  ).toBeTruthy();
 });
 
-t.test('Elite monsters hit multiple targets with area attack', (t) => {
+it('Elite monsters hit multiple targets with area attack', () => {
   // Create an elite level 4 monster (Ankheg-like)
   const elite = createCreature('Elite', (c) => {
     c.setRequiredProperties({
@@ -211,13 +204,12 @@ t.test('Elite monsters hit multiple targets with area attack', (t) => {
   // If no area attack, it takes 3 turns to kill 3 targets (1 target/turn).
   // With area attack, it kills them all in one turn.
   const result = scenario.simulate(1);
-  assertExpectedTurnsCount(t, result, 1.0);
-  assertExpectedWinRate(t, result, 'Elite Team', 100);
-  t.end();
+  assertExpectedTurnsCount(result, 1.0);
+  assertExpectedWinRate(result, 'Elite Team', 100);
 });
 
 // The *goal* of Rise is to make these are equivalent, but in practice that's not true yet, as the test assertions capture.
-t.test('One elite Ankheg is equivalent to four non-elite Ankhegs', (t) => {
+it('One elite Ankheg is equivalent to four non-elite Ankhegs', () => {
   const eliteAnkheg = cloneMonster('Ankheg');
 
   const normalAnkhegs = [];
@@ -236,13 +228,12 @@ t.test('One elite Ankheg is equivalent to four non-elite Ankhegs', (t) => {
   // This scenario is particularly flaky due to its complexity
   const result = scenario.simulate(100);
 
-  assertExpectedTurnsCount(t, result, 2.85);
-  assertExpectedWinRate(t, result, 'Elite Ankheg', 60);
-  assertExpectedWinRate(t, result, 'Normal Ankhegs', 40);
-  t.end();
+  assertExpectedTurnsCount(result, 2.85);
+  assertExpectedWinRate(result, 'Elite Ankheg', 60);
+  assertExpectedWinRate(result, 'Normal Ankhegs', 40);
 });
 
-t.test('One elite frostweb spider is equivalent to four non-elite frostweb spiders', (t) => {
+it('One elite frostweb spider is equivalent to four non-elite frostweb spiders', () => {
   const eliteSpider = cloneMonster('Frostweb Spider');
 
   const normalSpiders = [];
@@ -260,13 +251,12 @@ t.test('One elite frostweb spider is equivalent to four non-elite frostweb spide
   const scenario = createScenario([eliteTeam, normalTeam]);
   const result = scenario.simulate(50);
 
-  assertExpectedTurnsCount(t, result, 5);
-  assertExpectedWinRate(t, result, 'Elite Frostweb Spider', 62);
-  assertExpectedWinRate(t, result, 'Normal Frostweb Spiders', 38);
-  t.end();
+  assertExpectedTurnsCount(result, 5);
+  assertExpectedWinRate(result, 'Elite Frostweb Spider', 62);
+  assertExpectedWinRate(result, 'Normal Frostweb Spiders', 38);
 });
 
-t.test('Characters with equipped weapons use weapon stats for accuracy and damage', (t) => {
+it('Characters with equipped weapons use weapon stats for accuracy and damage', () => {
   const barbarian = stock.getCharacter('Barbarian')!;
   const target = stock.getCharacter('Target Dummy')!;
 
@@ -277,15 +267,16 @@ t.test('Characters with equipped weapons use weapon stats for accuracy and damag
   const result = scenario.simulate(50);
 
   // Barbarian has 1 accuracy vs defense 1, which is 100% hit and 10% crit
-  t.equal(result.averageHitRates['Barbarian Team'], 100, 'Barbarian should hit 100% of the time');
+  expect(result.averageHitRates['Barbarian Team'], 'Barbarian should hit 100% of the time').toBe(
+    100,
+  );
   // 1.1x hit damage per turn, 3 power, so 1d8+3 damage per hit. That's 8.25 damage per turn, which is 12.1 turns to kill.
-  assertExpectedTurnsCount(t, result, 10.8);
-  t.end();
+  assertExpectedTurnsCount(result, 10.8);
 });
 
 // This is demonstrating correct behavior. Now that maneuver details are parsed, high level characters
 // use the correct multipliers for their maneuvers.
-t.test('High level characters use correct multipliers for maneuvers', (t) => {
+it('High level characters use correct multipliers for maneuvers', () => {
   const barbarian = stock.getCharacter('Barbarian 20')!;
   const target = stock.getCharacter('Target Dummy 1000')!;
 
@@ -295,12 +286,13 @@ t.test('High level characters use correct multipliers for maneuvers', (t) => {
   const scenario = createScenario([team1, team2]);
   const result = scenario.simulate(50);
 
-  t.equal(result.averageHitRates['Barbarian Team'], 100, 'Barbarian should hit 100% of the time');
+  expect(result.averageHitRates['Barbarian Team'], 'Barbarian should hit 100% of the time').toBe(
+    100,
+  );
   // 11 accuracy vs defense 0 means 100% crits. Since the combat simulator ignores double crits,
   // we can assume double damage.
   // A max rank weapon mult maneuver has 13 power, 6x weapon damage, extra damage equal to power.
   // Damage on a normal hit is 6d8 + 26 = 53. Damage per attack is 106.
   // So expected turns is 1000 / 106 = 9.43.
-  assertExpectedTurnsCount(t, result, 9.43);
-  t.end();
+  assertExpectedTurnsCount(result, 9.43);
 });

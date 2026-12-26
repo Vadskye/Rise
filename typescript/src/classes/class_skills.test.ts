@@ -1,29 +1,24 @@
-import t from 'tap';
+import { describe, expect, it } from 'vitest';
 import { getClassSkills, getClassTrainedSkills, latexClassSkills } from './class_skills';
 
-t.test('Class Skills Logic', (t) => {
-  t.test('getClassSkills returns expected skills for Barbarian', (t) => {
+describe('Class Skills Logic', () => {
+  it('getClassSkills returns expected skills for Barbarian', () => {
     const skills = getClassSkills('Barbarian');
-    t.ok(skills.includes('awareness'));
-    t.ok(skills.includes('survival'));
-    t.notOk(skills.includes('knowledge_arcana'));
-    t.end();
+    expect(skills.includes('awareness')).toBeTruthy();
+    expect(skills.includes('survival')).toBeTruthy();
+    expect(skills.includes('knowledge_arcana')).toBeFalsy();
   });
 
-  t.test('getClassTrainedSkills returns expected counts', (t) => {
-    t.equal(getClassTrainedSkills('Rogue'), 6);
-    t.equal(getClassTrainedSkills('Wizard'), 3);
-    t.equal(getClassTrainedSkills('Ranger'), 5);
-    t.end();
+  it('getClassTrainedSkills returns expected counts', () => {
+    expect(getClassTrainedSkills('Rogue')).toBe(6);
+    expect(getClassTrainedSkills('Wizard')).toBe(3);
+    expect(getClassTrainedSkills('Ranger')).toBe(5);
   });
 
-  t.test('latexClassSkills returns expected LaTeX output', (t) => {
+  it('latexClassSkills returns expected LaTeX output', () => {
     const output = latexClassSkills('Barbarian', 'Bbn');
-    t.match(output, '\\cf{Bbn}{Class Skills}');
-    t.match(output, 'You have the following \\glossterm{class skills}:');
-    t.match(output, '\\subparhead{Strength} Athletics, Might.');
-    t.end();
+    expect(output).toContain('\\cf{Bbn}{Class Skills}');
+    expect(output).toContain('You have the following \\glossterm{class skills}:');
+    expect(output).toContain('\\subparhead{Strength} Athletics, Might.');
   });
-
-  t.end();
 });

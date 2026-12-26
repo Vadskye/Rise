@@ -1,4 +1,4 @@
-import t from 'tap';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   evaluateComparison,
   evaluateCreatureDamageScaling,
@@ -7,54 +7,47 @@ import {
 import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
 
-t.test('evaluateComparison', (t) => {
-  t.test('should return null if X - Y <= 0', (t) => {
+describe('evaluateComparison', () => {
+  it('should return null if X - Y <= 0', () => {
     const result = evaluateComparison(1, 'Test Sorcerer', 'sorcerer', 0, 1, 4);
-    t.equal(result, null);
-    t.end();
+    expect(result).toBe(null);
   });
-
-  t.end();
 });
 
-t.test('evaluateCreatureDamageScaling', (t) => {
-  t.beforeEach(() => {
+describe('evaluateCreatureDamageScaling', () => {
+  beforeEach(() => {
     clearAllCharacterSheets();
   });
 
-  t.test('should evaluate all valid Y values for a creature', (t) => {
+  it('should evaluate all valid Y values for a creature', () => {
     const stock = new StockCharacters();
     stock.addAllCharacters();
     const sorc = stock.getCharacter('Sorcerer 7');
-    t.ok(sorc);
+    expect(sorc).toBeTruthy();
     if (sorc) {
       const results = evaluateCreatureDamageScaling(sorc);
       // Rank 3 has Y=1 (R2), Y=2 (R1)
-      t.equal(results.length, 2);
-      t.equal(results[0].rankY, 2);
-      t.equal(results[1].rankY, 1);
+      expect(results.length).toBe(2);
+      expect(results[0].rankY).toBe(2);
+      expect(results[1].rankY).toBe(1);
     }
-    t.end();
   });
-
-  t.end();
 });
 
-t.test('runDamageScalingAnalysis', (t) => {
-  t.beforeEach(() => {
+describe('runDamageScalingAnalysis', () => {
+  beforeEach(() => {
     clearAllCharacterSheets();
   });
 
-  t.test('should support DRL low-power scaling analysis', (t) => {
+  it('should support DRL low-power scaling analysis', () => {
     const stock = new StockCharacters();
     stock.addAllCharacters();
 
     const comparisons = runDamageScalingAnalysis(stock, { className: 'sorcerer', drl: true });
-    t.ok(comparisons.length > 0);
-    t.end();
+    expect(comparisons.length > 0).toBeTruthy();
   });
 
-  t.test('should sort comparisons by Alt Rank when sortByAltRank is true', (t) => {
+  it('should sort comparisons by Alt Rank when sortByAltRank is true', () => {
     const stock = new StockCharacters();
     stock.addAllCharacters();
 
@@ -62,35 +55,31 @@ t.test('runDamageScalingAnalysis', (t) => {
       className: 'sorcerer',
       sortByAltRank: true,
     });
-    t.ok(comparisons.length > 0);
+    expect(comparisons.length > 0).toBeTruthy();
 
     for (let i = 1; i < comparisons.length; i++) {
       const prev = comparisons[i - 1];
       const curr = comparisons[i];
       if (prev.rankY === curr.rankY) {
-        t.ok(
+        expect(
           prev.level <= curr.level,
           `Expected prev level (${prev.level}) <= curr level (${curr.level}) when rankY matches`,
-        );
+        ).toBeTruthy();
       } else {
-        t.ok(
+        expect(
           prev.rankY < curr.rankY,
           `Expected prev rankY (${prev.rankY}) < curr rankY (${curr.rankY})`,
-        );
+        ).toBeTruthy();
       }
     }
-    t.end();
   });
 
-  t.test('should throw error for unknown class', (t) => {
+  it('should throw error for unknown class', () => {
     const stock = new StockCharacters();
     stock.addAllCharacters();
 
-    t.throws(() => {
+    expect(() => {
       runDamageScalingAnalysis(stock, { className: 'nonexistent_class' });
-    });
-    t.end();
+    }).toThrow();
   });
-
-  t.end();
 });

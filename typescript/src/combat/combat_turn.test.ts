@@ -1,4 +1,4 @@
-import t from 'tap';
+import { expect, it } from 'vitest';
 import { createCreature } from '@src/combat/combat_scenario';
 import {
   removeDebuffs,
@@ -10,7 +10,7 @@ import { FightState } from '@src/combat/combat_scenario';
 import { Creature } from '@src/character_sheet/creature';
 import { SimulatorReadyAttack } from '@src/abilities/active_abilities';
 
-t.test('removeDebuffs removes specified number of debuffs', (t) => {
+it('removeDebuffs removes specified number of debuffs', () => {
   const creature = createCreature('Test Creature');
   const state: Partial<FightState> = {
     debuffs: {
@@ -26,16 +26,13 @@ t.test('removeDebuffs removes specified number of debuffs', (t) => {
 
   removeDebuffs(creature, state as FightState, 2);
 
-  t.equal(state.debuffs![creature.id].length, 1, 'Should have 1 debuff left');
-  t.equal(
-    state.debuffs![creature.id][0].type,
+  expect(state.debuffs![creature.id].length, 'Should have 1 debuff left').toBe(1);
+  expect(state.debuffs![creature.id][0].type, 'Remaining debuff should be the last one').toBe(
     'blinded',
-    'Remaining debuff should be the last one',
   );
-  t.end();
 });
 
-t.test('removeDebuffs handles removing more debuffs than present', (t) => {
+it('removeDebuffs handles removing more debuffs than present', () => {
   const creature = createCreature('Test Creature');
   const state: Partial<FightState> = {
     debuffs: {
@@ -47,11 +44,10 @@ t.test('removeDebuffs handles removing more debuffs than present', (t) => {
 
   removeDebuffs(creature, state as FightState, 5);
 
-  t.equal(state.debuffs![creature.id].length, 0, 'Should have 0 debuffs left');
-  t.end();
+  expect(state.debuffs![creature.id].length, 'Should have 0 debuffs left').toBe(0);
 });
 
-t.test('handleEndOfTurn expires brief conditions applied by attacker', (t) => {
+it('handleEndOfTurn expires brief conditions applied by attacker', () => {
   const attacker = createCreature('Attacker');
   const target = createCreature('Target');
   const state: Partial<FightState> = {
@@ -73,40 +69,36 @@ t.test('handleEndOfTurn expires brief conditions applied by attacker', (t) => {
   handleEndOfTurn(attacker, state as FightState);
 
   const targetDebuffs = state.debuffs![target.id];
-  t.equal(targetDebuffs.length, 2, 'Should have 2 debuffs left');
+  expect(targetDebuffs.length, 'Should have 2 debuffs left').toBe(2);
 
   // Dazed should be removed (duration was 1 -> 0)
-  t.notOk(
+  expect(
     targetDebuffs.some((c) => c.type === 'dazed'),
     'Dazed should be removed',
-  );
+  ).toBeFalsy();
 
   // Poisoned should remain (sourceId was 'other')
-  t.ok(
+  expect(
     targetDebuffs.some((c) => c.type === 'poisoned'),
     'Poisoned should remain',
-  );
-  t.equal(
+  ).toBeTruthy();
+  expect(
     targetDebuffs.find((c) => c.type === 'poisoned')!.durationRemaining,
-    1,
     'Poisoned duration should not change',
-  );
+  ).toBe(1);
 
   // Blinded should remain (duration was 2 -> 1)
-  t.ok(
+  expect(
     targetDebuffs.some((c) => c.type === 'blinded'),
     'Blinded should remain',
-  );
-  t.equal(
+  ).toBeTruthy();
+  expect(
     targetDebuffs.find((c) => c.type === 'blinded')!.durationRemaining,
-    1,
     'Blinded duration should be decremented',
-  );
-
-  t.end();
+  ).toBe(1);
 });
 
-t.test('calculateHitDegree returns correct hit degree', (t) => {
+it('calculateHitDegree returns correct hit degree', () => {
   const attacker = createCreature('Attacker');
   attacker.setProperties({ accuracy: 5 });
 
@@ -133,12 +125,12 @@ t.test('calculateHitDegree returns correct hit degree', (t) => {
     attack as SimulatorReadyAttack,
     {} as FightState,
   );
-  t.equal(result.degree, 'Miss', 'Should miss');
+  expect(result.degree, 'Should miss').toBe('Miss');
 
   // Case 2: Hit (Roll 5 -> total 10 >= 10)
   Math.random = () => 0.4; // Roll 5 (0.4 * 10 = 4, floor is 4 + 1 = 5)
   result = calculateHitDegree(attacker, defender, attack as SimulatorReadyAttack, {} as FightState);
-  t.equal(result.degree, 'Hit', 'Should hit');
+  expect(result.degree, 'Should hit').toBe('Hit');
 
   // Case 3: Crit (Roll 10 + 5 -> total 20 >= 20)
   let rollCount = 0;
@@ -150,13 +142,12 @@ t.test('calculateHitDegree returns correct hit degree', (t) => {
     return 0.4; // Roll 5
   };
   result = calculateHitDegree(attacker, defender, attack as SimulatorReadyAttack, {} as FightState);
-  t.equal(result.degree, 'Crit', 'Should crit on exploding roll');
+  expect(result.degree, 'Should crit on exploding roll').toBe('Crit');
 
   Math.random = originalRandom;
-  t.end();
 });
 
-t.test('applyDamageAndEffects reduces HP and handles death', (t) => {
+it('applyDamageAndEffects reduces HP and handles death', () => {
   const target = createCreature('Target');
   target.setProperties({ hit_points: 10 });
 
@@ -184,8 +175,8 @@ t.test('applyDamageAndEffects reduces HP and handles death', (t) => {
     state as FightState,
     dummyAttacker as Creature,
   );
-  t.equal(state.hp![target.id], 5, 'HP should be reduced');
-  t.equal(state.aliveMembersByTeam!['Team A'].length, 1, 'Target should still be alive');
+  expect(state.hp![target.id], 'HP should be reduced').toBe(5);
+  expect(state.aliveMembersByTeam!['Team A'].length, 'Target should still be alive').toBe(1);
 
   applyDamageAndEffects(
     target,
@@ -195,16 +186,14 @@ t.test('applyDamageAndEffects reduces HP and handles death', (t) => {
     state as FightState,
     dummyAttacker as Creature,
   );
-  t.equal(state.hp![target.id], 0, 'HP should be 0');
-  t.equal(
+  expect(state.hp![target.id], 'HP should be 0').toBe(0);
+  expect(
     state.aliveMembersByTeam!['Team A'].length,
-    0,
     'Target should be dead and removed from team',
-  );
-  t.end();
+  ).toBe(0);
 });
 
-t.test('applyDamageAndEffects applies debuffs and updates stats', (t) => {
+it('applyDamageAndEffects applies debuffs and updates stats', () => {
   const target = createCreature('Target');
   target.setProperties({ hit_points: 10, armor_defense: 10 });
 
@@ -235,18 +224,15 @@ t.test('applyDamageAndEffects applies debuffs and updates stats', (t) => {
     attacker as Creature,
   );
 
-  t.ok(state.debuffs![target.id], 'Should have debuffs for target');
-  t.equal(state.debuffs![target.id].length, 1, 'Should have 1 debuff');
-  t.equal(state.debuffs![target.id][0].type, 'dazed', 'Debuff should be dazed');
+  expect(state.debuffs![target.id], 'Should have debuffs for target').toBeTruthy();
+  expect(state.debuffs![target.id].length, 'Should have 1 debuff').toBe(1);
+  expect(state.debuffs![target.id][0].type, 'Debuff should be dazed').toBe('dazed');
 
   const updatedProps = target
     .getSheetForTesting()
     .getPropertyValues(['armor_defense_debuff_modifier']);
-  t.equal(
+  expect(
     updatedProps.armor_defense_debuff_modifier,
-    -2,
     'Armor defense debuff modifier should be -2',
-  );
-
-  t.end();
+  ).toBe(-2);
 });

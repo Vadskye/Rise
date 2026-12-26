@@ -1,15 +1,15 @@
-import t from 'tap';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   clearAllCharacterSheets,
   createCharacterSheet,
 } from '@src/character_sheet/current_character_sheet';
 
-t.beforeEach(() => {
+beforeEach(() => {
   clearAllCharacterSheets();
 });
 
-t.test('recalculation on sheet:opened', (t) => {
-  t.test('recalculates trained skills', (t) => {
+describe('recalculation on sheet:opened', () => {
+  it('recalculates trained skills', () => {
     const sheet = createCharacterSheet('test_char');
 
     sheet.setProperties({
@@ -18,26 +18,25 @@ t.test('recalculation on sheet:opened', (t) => {
     });
     sheet.triggerRecalculation();
 
-    t.equal(
+    expect(
       sheet.getPropertyValue('awareness_is_trained'),
-      '1',
       'Initial set should work via sheet:opened',
-    );
+    ).toBe('1');
 
     sheet.setProperties({ awareness_is_trained: '0' });
-    t.equal(sheet.getPropertyValue('awareness_is_trained'), '0', 'Manual overwrite should work');
+    expect(sheet.getPropertyValue('awareness_is_trained'), 'Manual overwrite should work').toBe(
+      '0',
+    );
 
     sheet.triggerRecalculation();
 
-    t.equal(
+    expect(
       sheet.getPropertyValue('awareness_is_trained'),
-      '1',
       'Recalculation should restore trained status',
-    );
-    t.end();
+    ).toBe('1');
   });
 
-  t.test('recalculates attuned effects', (t) => {
+  it('recalculates attuned effects', () => {
     const sheet = createCharacterSheet('test_char_attuned');
 
     sheet.setProperties({
@@ -46,26 +45,25 @@ t.test('recalculation on sheet:opened', (t) => {
     });
     sheet.triggerRecalculation();
 
-    t.equal(
+    expect(
       sheet.getPropertyValue('active_attunement_count'),
-      1,
       'Initial set should work via sheet:opened',
-    );
+    ).toBe(1);
 
     sheet.setProperties({ active_attunement_count: 0 });
-    t.equal(sheet.getPropertyValue('active_attunement_count'), 0, 'Manual overwrite should work');
+    expect(sheet.getPropertyValue('active_attunement_count'), 'Manual overwrite should work').toBe(
+      0,
+    );
 
     sheet.triggerRecalculation();
 
-    t.equal(
+    expect(
       sheet.getPropertyValue('active_attunement_count'),
-      1,
       'Recalculation should restore attunement count',
-    );
-    t.end();
+    ).toBe(1);
   });
 
-  t.test('recalculates vital wounds', (t) => {
+  it('recalculates vital wounds', () => {
     const sheet = createCharacterSheet('test_char_vital');
 
     sheet.setProperties({
@@ -74,28 +72,22 @@ t.test('recalculation on sheet:opened', (t) => {
     });
     sheet.triggerRecalculation();
 
-    t.equal(
+    expect(
       sheet.getPropertyValue('all_defenses_vital_wound_modifier'),
-      -1,
       'Initial set should work via sheet:opened',
-    );
+    ).toBe(-1);
 
     sheet.setProperties({ all_defenses_vital_wound_modifier: 0 });
-    t.equal(
+    expect(
       sheet.getPropertyValue('all_defenses_vital_wound_modifier'),
-      0,
       'Manual overwrite should work',
-    );
+    ).toBe(0);
 
     sheet.triggerRecalculation();
 
-    t.equal(
+    expect(
       sheet.getPropertyValue('all_defenses_vital_wound_modifier'),
-      -1,
       'Recalculation should restore vital wound penalty',
-    );
-    t.end();
+    ).toBe(-1);
   });
-
-  t.end();
 });

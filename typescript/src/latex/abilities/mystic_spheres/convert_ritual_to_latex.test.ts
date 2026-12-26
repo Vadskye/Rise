@@ -1,9 +1,9 @@
-import t from 'tap';
+import { describe, expect, it } from 'vitest';
 import { convertRitualToLatex } from './convert_ritual_to_latex';
 import { RitualDefinition } from '@src/abilities';
 
-t.test('convertRitualToLatex', (t) => {
-  t.test('should include stamina cost when staminaCost is true', (t) => {
+describe('convertRitualToLatex', () => {
+  it('should include stamina cost when staminaCost is true', () => {
     const ritual: RitualDefinition = {
       name: 'Test Ritual',
       usageTime: 'one hour',
@@ -14,11 +14,12 @@ t.test('convertRitualToLatex', (t) => {
       staminaCost: true,
     };
     const latex = convertRitualToLatex(ritual);
-    t.match(latex, /\\abilitycost one \\glossterm\{stamina\} from the ritual's participants\./);
-    t.end();
+    expect(latex).toMatch(
+      /\\abilitycost one \\glossterm\{stamina\} from the ritual's participants\./,
+    );
   });
 
-  t.test('should not include stamina cost when staminaCost is false', (t) => {
+  it('should not include stamina cost when staminaCost is false', () => {
     const ritual: RitualDefinition = {
       name: 'Test Ritual No Stamina',
       usageTime: 'one hour',
@@ -29,11 +30,10 @@ t.test('convertRitualToLatex', (t) => {
       staminaCost: false,
     };
     const latex = convertRitualToLatex(ritual);
-    t.notMatch(latex, /This ritual requires/);
-    t.end();
+    expect(latex).not.toMatch(/This ritual requires/);
   });
 
-  t.test('should include higher stamina cost for 24 hour rituals', (t) => {
+  it('should include higher stamina cost for 24 hour rituals', () => {
     const ritual: RitualDefinition = {
       name: 'Long Ritual',
       usageTime: '24 hours',
@@ -45,11 +45,12 @@ t.test('convertRitualToLatex', (t) => {
     };
     const latex = convertRitualToLatex(ritual);
     // 2^2 * 2 = 8
-    t.match(latex, /\\abilitycost 8 \\glossterm\{stamina\} from the ritual's participants\./);
-    t.end();
+    expect(latex).toMatch(
+      /\\abilitycost 8 \\glossterm\{stamina\} from the ritual's participants\./,
+    );
   });
 
-  t.test('should include material cost when materialCost is true', (t) => {
+  it('should include material cost when materialCost is true', () => {
     const ritual: RitualDefinition = {
       name: 'Expensive Ritual',
       usageTime: 'one hour',
@@ -61,10 +62,7 @@ t.test('convertRitualToLatex', (t) => {
       materialCost: true,
     };
     const latex = convertRitualToLatex(ritual);
-    t.match(latex, /and the consumption of diamond dust/);
-    t.match(latex, /rank 1 item \(40 gp\)/);
-    t.end();
+    expect(latex).toMatch(/and the consumption of diamond dust/);
+    expect(latex).toMatch(/rank 1 item \(40 gp\)/);
   });
-
-  t.end();
 });

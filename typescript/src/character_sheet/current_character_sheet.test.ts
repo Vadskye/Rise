@@ -1,4 +1,4 @@
-import t from 'tap';
+import { expect, it } from 'vitest';
 import { CharacterSheet } from '@src/character_sheet/character_sheet';
 import {
   getCurrentCharacterSheet,
@@ -6,7 +6,7 @@ import {
   clearAllCharacterSheets,
 } from '@src/character_sheet/current_character_sheet';
 
-t.test('can access one sheet while a different sheet is active', (t) => {
+it('can access one sheet while a different sheet is active', () => {
   setCurrentCharacterSheet('apple');
   const appleSheet: CharacterSheet = getCurrentCharacterSheet();
   appleSheet.setProperties({
@@ -22,13 +22,12 @@ t.test('can access one sheet while a different sheet is active', (t) => {
   });
 
   appleSheet.getAttrs(['level', 'name'], (attrs) => {
-    t.equal(attrs.level, 1);
-    t.equal(attrs.name, 'apple');
-    t.end();
+    expect(attrs.level).toBe(1);
+    expect(attrs.name).toBe('apple');
   });
 });
 
-t.test('triggers work for inactive sheets', (t) => {
+it('triggers work for inactive sheets', () => {
   clearAllCharacterSheets();
   setCurrentCharacterSheet('apple');
   const appleSheet: CharacterSheet = getCurrentCharacterSheet();
@@ -45,11 +44,10 @@ t.test('triggers work for inactive sheets', (t) => {
   });
 
   appleSheet.getAttrs(['hit_points', 'level', 'name'], (attrs) => {
-    t.matchOnly(attrs, {
+    expect(attrs).toEqual({
       hit_points: 10,
       level: 1,
       name: 'apple',
     });
-    t.end();
   });
 });

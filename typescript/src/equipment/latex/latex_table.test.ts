@@ -1,4 +1,4 @@
-import t from 'tap';
+import { expect, it } from 'vitest';
 import { TableRow, fromItem, standardSort, rowToLatex, longtable } from './latex_table';
 import { StandardItem } from '../types';
 
@@ -16,18 +16,17 @@ const mockItem: StandardItem = {
   attunement: 'Unrestricted',
 };
 
-t.test('fromItem', (t) => {
+it('fromItem', () => {
   const rows = fromItem(mockItem, false, 'Category');
-  t.equal(rows.length, 2);
-  t.equal(rows[0].name, 'Test Item');
-  t.equal(rows[0].rank, 1);
-  t.equal(rows[0].category, 'Category');
-  t.equal(rows[1].name, 'Test Item+');
-  t.equal(rows[1].rank, 3);
-  t.end();
+  expect(rows.length).toBe(2);
+  expect(rows[0].name).toBe('Test Item');
+  expect(rows[0].rank).toBe(1);
+  expect(rows[0].category).toBe('Category');
+  expect(rows[1].name).toBe('Test Item+');
+  expect(rows[1].rank).toBe(3);
 });
 
-t.test('standardSort', (t) => {
+it('standardSort', () => {
   const rows: TableRow[] = [
     {
       name: 'B',
@@ -69,14 +68,13 @@ t.test('standardSort', (t) => {
 
   standardSort(rows);
 
-  t.equal(rows[0].name, 'D', 'Consumables come first at same rank');
-  t.equal(rows[1].name, 'C', 'Permanent items come second at same rank');
-  t.equal(rows[2].name, 'A', 'Lower rank comes first, then alphabet');
-  t.equal(rows[3].name, 'B');
-  t.end();
+  expect(rows[0].name, 'Consumables come first at same rank').toBe('D');
+  expect(rows[1].name, 'Permanent items come second at same rank').toBe('C');
+  expect(rows[2].name, 'Lower rank comes first, then alphabet').toBe('A');
+  expect(rows[3].name).toBe('B');
 });
 
-t.test('rowToLatex', (t) => {
+it('rowToLatex', () => {
   const row: TableRow = {
     name: 'Magic Shield',
     rank: 2,
@@ -90,26 +88,24 @@ t.test('rowToLatex', (t) => {
   };
 
   const latexNormal = rowToLatex(row);
-  t.match(latexNormal, /\\itemref{Magic Shield}\\sparkle & Shield/);
-  t.notMatch(latexNormal, /Regular/);
+  expect(latexNormal).toMatch(/\\itemref{Magic Shield}\\sparkle & Shield/);
+  expect(latexNormal).not.toMatch(/Regular/);
 
   const latexAttuned = rowToLatex(row, undefined, true);
-  t.match(latexAttuned, /\\itemref{Magic Shield}\\sparkle\s*&\s*Shield/);
-  t.match(latexAttuned, /&\s*Yes/);
-  t.match(latexAttuned, /& Grants \+2 defense\./);
-  t.match(latexAttuned, /& 2 \(20 gp\)/);
-  t.match(latexAttuned, /& \\itempref{Magic Shield}/);
+  expect(latexAttuned).toMatch(/\\itemref{Magic Shield}\\sparkle\s*&\s*Shield/);
+  expect(latexAttuned).toMatch(/&\s*Yes/);
+  expect(latexAttuned).toMatch(/& Grants \+2 defense\./);
+  expect(latexAttuned).toMatch(/& 2 \(20 gp\)/);
+  expect(latexAttuned).toMatch(/& \\itempref{Magic Shield}/);
 
   const deepRow = { ...row, attunement: 'Attune (deep)' as const };
-  t.match(rowToLatex(deepRow, undefined, true), /&\s*Deep/);
+  expect(rowToLatex(deepRow, undefined, true)).toMatch(/&\s*Deep/);
 
   const noneRow = { ...row, attunement: 'Unrestricted' as const };
-  t.match(rowToLatex(noneRow, undefined, true), /&\s*\\tdash/);
-
-  t.end();
+  expect(rowToLatex(noneRow, undefined, true)).toMatch(/&\s*\\tdash/);
 });
 
-t.test('longtable', (t) => {
+it('longtable', () => {
   const rows: TableRow[] = [
     {
       name: 'Item 1',
@@ -128,14 +124,13 @@ t.test('longtable', (t) => {
     rows,
     withCategory: false,
   });
-  t.match(latexNoAttune, /\\begin{longtablewrapper}/);
-  t.match(latexNoAttune, /\\lcaption{Test Caption}/);
-  t.match(
-    latexNoAttune,
+  expect(latexNoAttune).toMatch(/\\begin{longtablewrapper}/);
+  expect(latexNoAttune).toMatch(/\\lcaption{Test Caption}/);
+  expect(latexNoAttune).toMatch(
     /\\tb{Name}\s*&\s*\\tb{Description}\s*&\s*\\tb{Rank \(Cost\)}\s*&\s*\\tb{Page}/,
   );
-  t.match(latexNoAttune, /\\itemref{Item 1}/);
-  t.notMatch(latexNoAttune, /\\tb{Attune}/);
+  expect(latexNoAttune).toMatch(/\\itemref{Item 1}/);
+  expect(latexNoAttune).not.toMatch(/\\tb{Attune}/);
 
   const latexWithAttune = longtable({
     caption: 'Test Caption',
@@ -143,13 +138,10 @@ t.test('longtable', (t) => {
     withCategory: false,
     withAttunement: true,
   });
-  t.match(
-    latexWithAttune,
+  expect(latexWithAttune).toMatch(
     /\\tb{Name}\s*&\s*\\tb{Description}\s*&\s*\\tb{Attune}\s*&\s*\\tb{Rank \(Cost\)}\s*&\s*\\tb{Page}/,
   );
-  t.match(latexWithAttune, /\\itemref{Item 1}/);
-  t.match(latexWithAttune, /&\s*Yes/);
-  t.match(latexWithAttune, /&\s*Desc 1/);
-
-  t.end();
+  expect(latexWithAttune).toMatch(/\\itemref{Item 1}/);
+  expect(latexWithAttune).toMatch(/&\s*Yes/);
+  expect(latexWithAttune).toMatch(/&\s*Desc 1/);
 });

@@ -35,13 +35,7 @@ function getFiles(dir: string, extensions: string[]): string[] {
     const stat = fs.statSync(filePath);
     if (stat && stat.isDirectory()) {
       // Exclude third-party, build, and generated output directories
-      if (
-        file !== 'node_modules' &&
-        file !== '.git' &&
-        file !== 'generated' &&
-        file !== 'dist-test' &&
-        file !== 'dist'
-      ) {
+      if (file !== 'node_modules' && file !== '.git' && file !== 'generated' && file !== 'dist') {
         results.push(...getFiles(filePath, extensions));
       }
     } else {
@@ -153,7 +147,6 @@ console.log('Running Stamina & Fatigue validation on source files...');
 const projectRoot = path.resolve(__dirname, '../../..');
 
 // Find all relevant files in the directories
-const extensions = ['.tex', '.ts', '.py', '.js', '.less'];
 const filesToScan: string[] = [];
 
 filesToScan.push(...getFiles(path.join(projectRoot, 'comprehensive_codex'), ['.tex']));

@@ -1,36 +1,28 @@
-import t from 'tap';
+import { describe, expect, it } from 'vitest';
 import { uppercaseFirst } from './uppercase_first';
 
-t.test('uppercaseFirst', (t) => {
-  t.test('should return an empty string for an empty input', (t) => {
-    t.equal(uppercaseFirst(''), '');
-    t.end();
+describe('uppercaseFirst', () => {
+  it('should return an empty string for an empty input', () => {
+    expect(uppercaseFirst('')).toBe('');
   });
 
-  t.test('should return the same string if it starts with an uppercase letter', (t) => {
-    t.equal(uppercaseFirst('Hello'), 'Hello');
-    t.end();
+  it('should return the same string if it starts with an uppercase letter', () => {
+    expect(uppercaseFirst('Hello')).toBe('Hello');
   });
 
-  t.test('should handle single character strings', (t) => {
-    t.equal(uppercaseFirst('a'), 'A');
-    t.end();
+  it('should handle single character strings', () => {
+    expect(uppercaseFirst('a')).toBe('A');
   });
 
-  t.test('should uppercase only the first word', (t) => {
-    t.equal(uppercaseFirst('hello world'), 'Hello world');
-    t.end();
+  it('should uppercase only the first word', () => {
+    expect(uppercaseFirst('hello world')).toBe('Hello world');
   });
 
-  t.test('should ignore preceding whitespace', (t) => {
-    t.equal(uppercaseFirst('    hello world'), '    Hello world');
-    t.end();
+  it('should ignore preceding whitespace', () => {
+    expect(uppercaseFirst('    hello world')).toBe('    Hello world');
   });
 
-  t.test('should ignore preceding special characters', (t) => {
-    t.equal(uppercaseFirst('"hello world"'), '"Hello world"');
-    t.end();
+  it('should ignore preceding special characters', () => {
+    expect(uppercaseFirst('"hello world"')).toBe('"Hello world"');
   });
-
-  t.end();
 });

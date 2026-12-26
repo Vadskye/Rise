@@ -1,12 +1,12 @@
-import t from 'tap';
+import { describe, expect, it } from 'vitest';
 import { Grimoire } from '@src/monsters/grimoire';
 
-t.test('aboleth', (t) => {
+describe('aboleth', () => {
   const grimoire = new Grimoire();
   grimoire.addAllMonsters();
   const aboleth = grimoire.getMonster('Aboleth')!;
 
-  t.test('has basic combat values', (t) => {
+  it('has basic combat values', () => {
     const vals = aboleth.getPropertyValues([
       'awareness',
       'hit_points',
@@ -16,7 +16,7 @@ t.test('aboleth', (t) => {
       'size',
       'speed',
     ]);
-    t.match(vals, {
+    expect(vals).toMatchObject({
       awareness: 13,
       hit_points: 246,
       level: 12,
@@ -25,13 +25,9 @@ t.test('aboleth', (t) => {
       size: 'huge',
       speed: 50,
     });
-    t.end();
   });
 
-  t.test('has movement speeds', (t) => {
-    t.match(aboleth.getCustomMovementSpeeds(), ['Swim (average)', 'Land (slow)']);
-    t.end();
+  it('has movement speeds', () => {
+    expect(aboleth.getCustomMovementSpeeds()).toMatchObject(['Swim (average)', 'Land (slow)']);
   });
-
-  t.end();
 });

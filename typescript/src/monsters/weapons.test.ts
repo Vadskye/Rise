@@ -1,116 +1,102 @@
-import { test } from 'tap';
+import { describe, expect, it } from 'vitest';
 import { getWeaponDamageDice, isHeavyWeapon, getWeaponPowerMultiplier } from './weapons';
 
-test('getWeaponDamageDice', (t) => {
-  t.test('returns base damage dice without increments', (t) => {
-    t.same(getWeaponDamageDice('claw'), { count: 1, size: 4 });
-    t.same(getWeaponDamageDice('bite'), { count: 1, size: 8 });
-    t.same(getWeaponDamageDice('greatclub'), { count: 1, size: 10 });
-    t.end();
+describe('getWeaponDamageDice', () => {
+  it('returns base damage dice without increments', () => {
+    expect(getWeaponDamageDice('claw')).toEqual({ count: 1, size: 4 });
+    expect(getWeaponDamageDice('bite')).toEqual({ count: 1, size: 8 });
+    expect(getWeaponDamageDice('greatclub')).toEqual({ count: 1, size: 10 });
   });
 
-  t.test('doubles count for plural weapons without increments', (t) => {
-    t.same(getWeaponDamageDice('claws'), { count: 2, size: 4 });
-    t.same(getWeaponDamageDice('fists'), { count: 2, size: 6 });
-    t.same(getWeaponDamageDice('smallswords'), { count: 2, size: 4 });
-    t.end();
+  it('doubles count for plural weapons without increments', () => {
+    expect(getWeaponDamageDice('claws')).toEqual({ count: 2, size: 4 });
+    expect(getWeaponDamageDice('fists')).toEqual({ count: 2, size: 6 });
+    expect(getWeaponDamageDice('smallswords')).toEqual({ count: 2, size: 4 });
   });
 
-  t.test('increments singular weapon damage dice along ladder', (t) => {
+  it('increments singular weapon damage dice along ladder', () => {
     // 1d4 -> 1d6 (+1) -> 1d8 (+2) -> 1d10 (+3)
-    t.same(getWeaponDamageDice('claw', 1), { count: 1, size: 6 });
-    t.same(getWeaponDamageDice('claw', 2), { count: 1, size: 8 });
-    t.same(getWeaponDamageDice('claw', 3), { count: 1, size: 10 });
+    expect(getWeaponDamageDice('claw', 1)).toEqual({ count: 1, size: 6 });
+    expect(getWeaponDamageDice('claw', 2)).toEqual({ count: 1, size: 8 });
+    expect(getWeaponDamageDice('claw', 3)).toEqual({ count: 1, size: 10 });
 
     // 1d8 -> 1d10 (+1) -> 2d6 (+2) -> 2d8 (+3)
-    t.same(getWeaponDamageDice('bite', 1), { count: 1, size: 10 });
-    t.same(getWeaponDamageDice('bite', 2), { count: 2, size: 6 });
-    t.same(getWeaponDamageDice('bite', 3), { count: 2, size: 8 });
-    t.end();
+    expect(getWeaponDamageDice('bite', 1)).toEqual({ count: 1, size: 10 });
+    expect(getWeaponDamageDice('bite', 2)).toEqual({ count: 2, size: 6 });
+    expect(getWeaponDamageDice('bite', 3)).toEqual({ count: 2, size: 8 });
   });
 
-  t.test('increments plural weapon damage dice correctly', (t) => {
+  it('increments plural weapon damage dice correctly', () => {
     // Claws: base 1d4. +1 -> 1d6, plural -> 2d6
-    t.same(getWeaponDamageDice('claws', 1), { count: 2, size: 6 });
+    expect(getWeaponDamageDice('claws', 1)).toEqual({ count: 2, size: 6 });
     // +2 -> 1d8, plural -> 2d8
-    t.same(getWeaponDamageDice('claws', 2), { count: 2, size: 8 });
+    expect(getWeaponDamageDice('claws', 2)).toEqual({ count: 2, size: 8 });
     // +3 -> 1d10, plural -> 2d10
-    t.same(getWeaponDamageDice('claws', 3), { count: 2, size: 10 });
-    t.end();
+    expect(getWeaponDamageDice('claws', 3)).toEqual({ count: 2, size: 10 });
   });
 
-  t.test('isHeavyWeapon correctly identifies heavy and non-heavy weapons', (t) => {
-    t.ok(isHeavyWeapon('greatsword'), 'greatsword is heavy');
-    t.ok(isHeavyWeapon('greataxe'), 'greataxe is heavy');
-    t.ok(isHeavyWeapon('greatclub'), 'greatclub is heavy');
-    t.ok(isHeavyWeapon('greatmace'), 'greatmace is heavy');
-    t.ok(isHeavyWeapon('heavy crossbow'), 'heavy crossbow is heavy');
-    t.ok(isHeavyWeapon('heavy flail'), 'heavy flail is heavy');
-    t.ok(isHeavyWeapon('giant boulder'), 'giant boulder is heavy');
+  it('isHeavyWeapon correctly identifies heavy and non-heavy weapons', () => {
+    expect(isHeavyWeapon('greatsword'), 'greatsword is heavy').toBeTruthy();
+    expect(isHeavyWeapon('greataxe'), 'greataxe is heavy').toBeTruthy();
+    expect(isHeavyWeapon('greatclub'), 'greatclub is heavy').toBeTruthy();
+    expect(isHeavyWeapon('greatmace'), 'greatmace is heavy').toBeTruthy();
+    expect(isHeavyWeapon('heavy crossbow'), 'heavy crossbow is heavy').toBeTruthy();
+    expect(isHeavyWeapon('heavy flail'), 'heavy flail is heavy').toBeTruthy();
+    expect(isHeavyWeapon('giant boulder'), 'giant boulder is heavy').toBeTruthy();
 
-    t.notOk(isHeavyWeapon('broadsword'), 'broadsword is not heavy');
-    t.notOk(isHeavyWeapon('spear'), 'spear is not heavy');
-    t.notOk(isHeavyWeapon('dagger'), 'dagger is not heavy');
-    t.notOk(isHeavyWeapon('claw'), 'claw is not heavy');
-    t.notOk(isHeavyWeapon('unknown_weapon_xyz'), 'unknown weapon is not heavy');
-    t.end();
+    expect(isHeavyWeapon('broadsword'), 'broadsword is not heavy').toBeFalsy();
+    expect(isHeavyWeapon('spear'), 'spear is not heavy').toBeFalsy();
+    expect(isHeavyWeapon('dagger'), 'dagger is not heavy').toBeFalsy();
+    expect(isHeavyWeapon('claw'), 'claw is not heavy').toBeFalsy();
+    expect(isHeavyWeapon('unknown_weapon_xyz'), 'unknown weapon is not heavy').toBeFalsy();
   });
-
-  t.end();
 });
 
-test('getWeaponPowerMultiplier', (t) => {
-  t.test('returns 1.0 for Heavy weapons', (t) => {
-    t.equal(getWeaponPowerMultiplier('greatsword'), 1.0);
-    t.equal(getWeaponPowerMultiplier('greataxe'), 1.0);
-    t.equal(getWeaponPowerMultiplier('greatclub'), 1.0);
-    t.equal(getWeaponPowerMultiplier('greatmace'), 1.0);
-    t.equal(getWeaponPowerMultiplier('heavy flail'), 1.0);
-    t.equal(getWeaponPowerMultiplier('heavy crossbow'), 1.0);
-    t.equal(getWeaponPowerMultiplier('giant boulder'), 1.0);
-    t.end();
+describe('getWeaponPowerMultiplier', () => {
+  it('returns 1.0 for Heavy weapons', () => {
+    expect(getWeaponPowerMultiplier('greatsword')).toBe(1.0);
+    expect(getWeaponPowerMultiplier('greataxe')).toBe(1.0);
+    expect(getWeaponPowerMultiplier('greatclub')).toBe(1.0);
+    expect(getWeaponPowerMultiplier('greatmace')).toBe(1.0);
+    expect(getWeaponPowerMultiplier('heavy flail')).toBe(1.0);
+    expect(getWeaponPowerMultiplier('heavy crossbow')).toBe(1.0);
+    expect(getWeaponPowerMultiplier('giant boulder')).toBe(1.0);
   });
 
-  t.test('returns 1.0 for natural weapons with Versatile Stance', (t) => {
-    t.equal(getWeaponPowerMultiplier('bite'), 1.0);
-    t.equal(getWeaponPowerMultiplier('horn'), 1.0);
-    t.equal(getWeaponPowerMultiplier('horns'), 1.0);
-    t.equal(getWeaponPowerMultiplier('ram'), 1.0);
-    t.equal(getWeaponPowerMultiplier('stinger'), 1.0);
-    t.equal(getWeaponPowerMultiplier('beak'), 1.0);
-    t.end();
+  it('returns 1.0 for natural weapons with Versatile Stance', () => {
+    expect(getWeaponPowerMultiplier('bite')).toBe(1.0);
+    expect(getWeaponPowerMultiplier('horn')).toBe(1.0);
+    expect(getWeaponPowerMultiplier('horns')).toBe(1.0);
+    expect(getWeaponPowerMultiplier('ram')).toBe(1.0);
+    expect(getWeaponPowerMultiplier('stinger')).toBe(1.0);
+    expect(getWeaponPowerMultiplier('beak')).toBe(1.0);
   });
 
-  t.test('returns 0.5 for natural weapons without Versatile Stance', (t) => {
-    t.equal(getWeaponPowerMultiplier('claw'), 0.5);
-    t.equal(getWeaponPowerMultiplier('claws'), 0.5);
-    t.equal(getWeaponPowerMultiplier('slam'), 0.5);
-    t.equal(getWeaponPowerMultiplier('tentacle'), 0.5);
-    t.equal(getWeaponPowerMultiplier('fist'), 0.5);
-    t.equal(getWeaponPowerMultiplier('fists'), 0.5);
-    t.equal(getWeaponPowerMultiplier('punch/kick'), 0.5);
-    t.equal(getWeaponPowerMultiplier('talon'), 0.5);
-    t.equal(getWeaponPowerMultiplier('talons'), 0.5);
-    t.end();
+  it('returns 0.5 for natural weapons without Versatile Stance', () => {
+    expect(getWeaponPowerMultiplier('claw')).toBe(0.5);
+    expect(getWeaponPowerMultiplier('claws')).toBe(0.5);
+    expect(getWeaponPowerMultiplier('slam')).toBe(0.5);
+    expect(getWeaponPowerMultiplier('tentacle')).toBe(0.5);
+    expect(getWeaponPowerMultiplier('fist')).toBe(0.5);
+    expect(getWeaponPowerMultiplier('fists')).toBe(0.5);
+    expect(getWeaponPowerMultiplier('punch/kick')).toBe(0.5);
+    expect(getWeaponPowerMultiplier('talon')).toBe(0.5);
+    expect(getWeaponPowerMultiplier('talons')).toBe(0.5);
   });
 
-  t.test('returns 0.5 for Versatile Grip weapons (assumed 1-handed)', (t) => {
-    t.equal(getWeaponPowerMultiplier('broadsword'), 0.5);
-    t.equal(getWeaponPowerMultiplier('battleaxe'), 0.5);
-    t.equal(getWeaponPowerMultiplier('pick'), 0.5);
-    t.equal(getWeaponPowerMultiplier('warhammer'), 0.5);
-    t.equal(getWeaponPowerMultiplier('spear'), 0.5);
-    t.equal(getWeaponPowerMultiplier('club'), 0.5);
-    t.equal(getWeaponPowerMultiplier('morning star'), 0.5);
-    t.end();
+  it('returns 0.5 for Versatile Grip weapons (assumed 1-handed)', () => {
+    expect(getWeaponPowerMultiplier('broadsword')).toBe(0.5);
+    expect(getWeaponPowerMultiplier('battleaxe')).toBe(0.5);
+    expect(getWeaponPowerMultiplier('pick')).toBe(0.5);
+    expect(getWeaponPowerMultiplier('warhammer')).toBe(0.5);
+    expect(getWeaponPowerMultiplier('spear')).toBe(0.5);
+    expect(getWeaponPowerMultiplier('club')).toBe(0.5);
+    expect(getWeaponPowerMultiplier('morning star')).toBe(0.5);
   });
 
-  t.test('returns 0.5 for standard light/other weapons', (t) => {
-    t.equal(getWeaponPowerMultiplier('dart'), 0.5);
-    t.equal(getWeaponPowerMultiplier('javelin'), 0.5);
-    t.equal(getWeaponPowerMultiplier('smallsword'), 0.5);
-    t.end();
+  it('returns 0.5 for standard light/other weapons', () => {
+    expect(getWeaponPowerMultiplier('dart')).toBe(0.5);
+    expect(getWeaponPowerMultiplier('javelin')).toBe(0.5);
+    expect(getWeaponPowerMultiplier('smallsword')).toBe(0.5);
   });
-
-  t.end();
 });

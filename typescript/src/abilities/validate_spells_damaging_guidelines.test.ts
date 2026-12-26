@@ -1,4 +1,4 @@
-import t from 'tap';
+import { describe, expect, it } from 'vitest';
 import { validateSpellDesignGuidelines } from './validate_spells';
 import { buildSpellProfile } from './spell_profile';
 import { calculateExpectedDamageRank } from './expected_damage_rank';
@@ -7,8 +7,8 @@ import { polymorph } from './mystic_spheres/polymorph';
 import { pyromancy } from './mystic_spheres/pyromancy';
 import { cryomancy } from './mystic_spheres/cryomancy';
 
-t.test('Damaging Spell Design Guidelines: calculateExpectedDamageRank', (t) => {
-  t.test('Range Modifiers (Single Target)', (t) => {
+describe('Damaging Spell Design Guidelines: calculateExpectedDamageRank', () => {
+  it('Range Modifiers (Single Target)', () => {
     const meleeSpell = makeMockSpell({
       name: 'Melee Strike',
       rank: 2,
@@ -50,30 +50,24 @@ t.test('Damaging Spell Design Guidelines: calculateExpectedDamageRank', (t) => {
       },
     });
 
-    t.equal(
+    expect(
       calculateExpectedDamageRank(buildSpellProfile(meleeSpell, 'Pyromancy'))?.expectedDamageRank,
-      4,
-    );
-    t.equal(
+    ).toBe(4);
+    expect(
       calculateExpectedDamageRank(buildSpellProfile(shortSpell, 'Pyromancy'))?.expectedDamageRank,
-      3,
-    );
-    t.equal(
+    ).toBe(3);
+    expect(
       calculateExpectedDamageRank(buildSpellProfile(medSpell, 'Pyromancy'))?.expectedDamageRank,
-      2,
-    );
-    t.equal(
+    ).toBe(2);
+    expect(
       calculateExpectedDamageRank(buildSpellProfile(longSpell, 'Pyromancy'))?.expectedDamageRank,
-      1,
-    );
-    t.equal(
+    ).toBe(1);
+    expect(
       calculateExpectedDamageRank(buildSpellProfile(distSpell, 'Pyromancy'))?.expectedDamageRank,
-      0,
-    );
-    t.end();
+    ).toBe(0);
   });
 
-  t.test('Reflex Defense Penalty on Single Target', (t) => {
+  it('Reflex Defense Penalty on Single Target', () => {
     const fortSpell = makeMockSpell({
       name: 'Fort Attack',
       rank: 3,
@@ -91,18 +85,15 @@ t.test('Damaging Spell Design Guidelines: calculateExpectedDamageRank', (t) => {
       },
     });
 
-    t.equal(
+    expect(
       calculateExpectedDamageRank(buildSpellProfile(fortSpell, 'Pyromancy'))?.expectedDamageRank,
-      4,
-    );
-    t.equal(
+    ).toBe(4);
+    expect(
       calculateExpectedDamageRank(buildSpellProfile(reflexSpell, 'Pyromancy'))?.expectedDamageRank,
-      3,
-    );
-    t.end();
+    ).toBe(3);
   });
 
-  t.test('Area Ranks and Modifiers', (t) => {
+  it('Area Ranks and Modifiers', () => {
     const smallCone = makeMockSpell({
       name: 'Small Cone',
       rank: 3,
@@ -130,22 +121,18 @@ t.test('Damaging Spell Design Guidelines: calculateExpectedDamageRank', (t) => {
       },
     });
 
-    t.equal(
+    expect(
       calculateExpectedDamageRank(buildSpellProfile(smallCone, 'Pyromancy'))?.expectedDamageRank,
-      4,
-    );
-    t.equal(
+    ).toBe(4);
+    expect(
       calculateExpectedDamageRank(buildSpellProfile(medCone, 'Pyromancy'))?.expectedDamageRank,
-      2,
-    );
-    t.equal(
+    ).toBe(2);
+    expect(
       calculateExpectedDamageRank(buildSpellProfile(largeCone, 'Pyromancy'))?.expectedDamageRank,
-      1,
-    );
-    t.end();
+    ).toBe(1);
   });
 
-  t.test('Bonus Modifiers (Double Defense, Accuracy Penalties, Self-Hit)', (t) => {
+  it('Bonus Modifiers (Double Defense, Accuracy Penalties, Self-Hit)', () => {
     const doubleDefenseSpell = makeMockSpell({
       name: 'Double Defense',
       rank: 3,
@@ -164,20 +151,17 @@ t.test('Damaging Spell Design Guidelines: calculateExpectedDamageRank', (t) => {
       },
     });
 
-    t.equal(
+    expect(
       calculateExpectedDamageRank(buildSpellProfile(doubleDefenseSpell, 'Pyromancy'))
         ?.expectedDamageRank,
-      4,
-    );
-    t.equal(
+    ).toBe(4);
+    expect(
       calculateExpectedDamageRank(buildSpellProfile(minus4AccuracySpell, 'Pyromancy'))
         ?.expectedDamageRank,
-      6,
-    );
-    t.end();
+    ).toBe(6);
   });
 
-  t.test('Effect Modifiers (Injury-Only Double Damage, DoT, Debuffs)', (t) => {
+  it('Effect Modifiers (Injury-Only Double Damage, DoT, Debuffs)', () => {
     const injuryDoubleDamageSpell = makeMockSpell({
       name: 'Bloody Strike Mock',
       rank: 3,
@@ -197,43 +181,37 @@ t.test('Damaging Spell Design Guidelines: calculateExpectedDamageRank', (t) => {
     });
 
     // Melee (+2) - InjuryDoubleDamage (-1) = +1 -> 3 + 1 = 4
-    t.equal(
+    expect(
       calculateExpectedDamageRank(buildSpellProfile(injuryDoubleDamageSpell, 'Pyromancy'))
         ?.expectedDamageRank,
-      4,
-    );
+    ).toBe(4);
     // Short (+1) - Debuff (-1) = 0 -> 3 + 0 = 3 (if hit is dr4, expected is dr3)
-    t.equal(
+    expect(
       calculateExpectedDamageRank(buildSpellProfile(debuffSpell, 'Pyromancy'))?.expectedDamageRank,
-      3,
-    );
-    t.end();
+    ).toBe(3);
   });
 
-  t.test('Verifies benchmark spells validate cleanly', (t) => {
+  it('Verifies benchmark spells validate cleanly', () => {
     const polymorphIssues = validateSpellDesignGuidelines([polymorph]);
-    t.notOk(
+    expect(
       polymorphIssues.find((i) => i.spellName === 'Disintegrate'),
       'Disintegrate should adhere to design guidelines (dr6)',
-    );
+    ).toBeFalsy();
 
     const pyromancyIssues = validateSpellDesignGuidelines([pyromancy]);
-    t.notOk(
+    expect(
       pyromancyIssues.find((i) => i.spellName === 'Fireball'),
       'Fireball should adhere to design guidelines (dr3)',
-    );
-    t.notOk(
+    ).toBeFalsy();
+    expect(
       pyromancyIssues.find((i) => i.spellName === 'Burning Grasp'),
       'Burning Grasp should adhere to design guidelines (dr1)',
-    );
+    ).toBeFalsy();
 
     const cryomancyIssues = validateSpellDesignGuidelines([cryomancy]);
-    t.notOk(
+    expect(
       cryomancyIssues.find((i) => i.spellName === 'Cone of Cold'),
       'Cone of Cold should adhere to design guidelines (dr1)',
-    );
-    t.end();
+    ).toBeFalsy();
   });
-
-  t.end();
 });

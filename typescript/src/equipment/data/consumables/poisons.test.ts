@@ -1,9 +1,9 @@
-import tap from 'tap';
+import { describe, expect, it } from 'vitest';
 import { validatePoison } from './poisons';
 import { getPoisonDescription } from '../../poison';
 
-tap.test('validatePoison', (t) => {
-  t.test('should validate balanced damaging poisons without warnings', (t) => {
+describe('validatePoison', () => {
+  it('should validate balanced damaging poisons without warnings', () => {
     const warnings = validatePoison({
       name: 'Test Balanced Powder Contact',
       rank: 1,
@@ -18,11 +18,10 @@ tap.test('validatePoison', (t) => {
         `,
       ),
     });
-    t.equal(warnings.length, 0, 'should have 0 warnings for drX+1 powder contact');
-    t.end();
+    expect(warnings.length, 'should have 0 warnings for drX+1 powder contact').toBe(0);
   });
 
-  t.test('should handle -3 accuracy (+1 dr) and +4 accuracy (-1 dr)', (t) => {
+  it('should handle -3 accuracy (+1 dr) and +4 accuracy (-1 dr)', () => {
     const nightshadeWarnings = validatePoison({
       name: 'Test Nightshade Style (-3 acc -> +1 dr)',
       rank: 2,
@@ -37,7 +36,7 @@ tap.test('validatePoison', (t) => {
         `,
       ),
     });
-    t.equal(nightshadeWarnings.length, 0, 'should have 0 warnings when -3 acc gives +1 dr');
+    expect(nightshadeWarnings.length, 'should have 0 warnings when -3 acc gives +1 dr').toBe(0);
 
     const wolfsbaneWarnings = validatePoison({
       name: 'Test Wolfsbane Style (+4 acc -> -1 dr)',
@@ -53,11 +52,10 @@ tap.test('validatePoison', (t) => {
         `,
       ),
     });
-    t.equal(wolfsbaneWarnings.length, 0, 'should have 0 warnings when +4 acc gives -1 dr');
-    t.end();
+    expect(wolfsbaneWarnings.length, 'should have 0 warnings when +4 acc gives -1 dr').toBe(0);
   });
 
-  t.test('should flag invalid accuracy modifiers on damaging poisons', (t) => {
+  it('should flag invalid accuracy modifiers on damaging poisons', () => {
     const warnings = validatePoison({
       name: 'Test Invalid Acc',
       rank: 2,
@@ -72,14 +70,13 @@ tap.test('validatePoison', (t) => {
         `,
       ),
     });
-    t.ok(
+    expect(
       warnings.some((w) => w.includes('invalid accuracy modifier (+2)')),
       'should flag accuracy +2 as invalid',
-    );
-    t.end();
+    ).toBeTruthy();
   });
 
-  t.test('should warn on underbudget or overbudget damage', (t) => {
+  it('should warn on underbudget or overbudget damage', () => {
     const underbudgetWarnings = validatePoison({
       name: 'Test Underbudget',
       rank: 1,
@@ -94,8 +91,8 @@ tap.test('validatePoison', (t) => {
         `,
       ),
     });
-    t.equal(underbudgetWarnings.length, 1);
-    t.ok(underbudgetWarnings[0].includes('deals $dr1l damage, but expected $dr2l'));
+    expect(underbudgetWarnings.length).toBe(1);
+    expect(underbudgetWarnings[0].includes('deals $dr1l damage, but expected $dr2l')).toBeTruthy();
 
     const overbudgetWarnings = validatePoison({
       name: 'Test Overbudget',
@@ -111,12 +108,11 @@ tap.test('validatePoison', (t) => {
         `,
       ),
     });
-    t.equal(overbudgetWarnings.length, 1);
-    t.ok(overbudgetWarnings[0].includes('deals $dr3l damage, but expected $dr2l'));
-    t.end();
+    expect(overbudgetWarnings.length).toBe(1);
+    expect(overbudgetWarnings[0].includes('deals $dr3l damage, but expected $dr2l')).toBeTruthy();
   });
 
-  t.test('should skip debuff poisons without throwing or warning', (t) => {
+  it('should skip debuff poisons without throwing or warning', () => {
     const debuffPoisons = [
       {
         name: 'Asp Venom Test',
@@ -164,10 +160,7 @@ tap.test('validatePoison', (t) => {
         short_description: 'Debuff test',
         description: getPoisonDescription('injury', 'liquid', p.desc),
       });
-      t.equal(warnings.length, 0, `${p.name} should be skipped without warnings`);
+      expect(warnings.length, `${p.name} should be skipped without warnings`).toBe(0);
     }
-    t.end();
   });
-
-  t.end();
 });

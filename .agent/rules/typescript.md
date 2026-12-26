@@ -11,11 +11,11 @@ globs: "**/*.tex, rust/**/*.rs, typescript/**/*.ts"
 - **LaTeX Backslashes**: Escape backslashes in TypeScript strings (high-level find/replace may need `\\\\` for a literal `\\` in final output).
 - **Path Aliases**: Use `@src/` for imports under `typescript/src/` (`current_character_sheet` relative imports, `no-explicit-any`, `no-unused-vars`, stale `.js` files, and `StockCharacters` test isolation are enforced by ESLint / `npm.cmd run verify`).
 
-# Testing (`tap` + `dist-test/`)
+# Testing (`vitest`)
 
 - **Full suite / gates**: Run `npm.cmd run verify` (or `npm.cmd run test`) from `typescript/`.
-- **Single test file**: Build first, then run `tap` against the compiled JS — `tsconfig.test.json` strips the `src/` prefix:
+- **Single test file**: Run `vitest` directly against the `.test.ts` file:
   ```powershell
-  npm.cmd run build:test; npx.cmd tap dist-test/scripts/foo.test.js
+  npx.cmd vitest run src/scripts/foo.test.ts
   ```
-- **Test style**: Use real implementations instead of mocks where feasible, and import `tap` with `import t from 'tap';`. See `.agent/skills/test-design/SKILL.md` for deeper guidance.
+- **Test style**: Use real implementations instead of mocks where feasible, and import helpers from `'vitest'` (`describe`, `it`, `expect`, `beforeEach`, etc.). See `.agent/skills/test-design/SKILL.md` for deeper guidance.

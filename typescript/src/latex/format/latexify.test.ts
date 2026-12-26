@@ -1,139 +1,124 @@
-import t from 'tap';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { latexify } from './latexify';
 
-let capturedWarnings: string[][];
-let originalConsoleWarn: typeof console.warn;
-t.beforeEach(() => {
-  capturedWarnings = [];
-  originalConsoleWarn = console.warn;
-  console.warn = (...args) => {
-    capturedWarnings.push(args);
-  };
+let warnSpy: ReturnType<typeof vi.spyOn>;
+beforeEach(() => {
+  warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
-t.afterEach(() => {
-  console.warn = originalConsoleWarn;
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
-t.test('text replacement', (t) => {
-  t.test('should replace " + " with " add "', (t) => {
-    t.equal(latexify('1 + 2'), '1 \\add 2');
-    t.matchOnlyStrict(capturedWarnings, []);
-    t.end();
+describe('text replacement', () => {
+  it('should replace " + " with " add "', () => {
+    expect(latexify('1 + 2')).toBe('1 \\add 2');
+    expect(warnSpy.mock.calls).toStrictEqual([]);
   });
 
-  t.test('should replace "+" followed by a digit with "plus" and the digit', (t) => {
-    t.equal(latexify('+1'), '\\plus1');
-    t.equal(latexify('word+2'), 'word\\plus2');
-    t.matchOnlyStrict(capturedWarnings, []);
-    t.end();
+  it('should replace "+" followed by a digit with "plus" and the digit', () => {
+    expect(latexify('+1')).toBe('\\plus1');
+    expect(latexify('word+2')).toBe('word\\plus2');
+    expect(warnSpy.mock.calls).toStrictEqual([]);
   });
 
-  t.test('should replace " - " followed by a digit with " sub " and the digit', (t) => {
-    t.equal(latexify('3 - 4'), '3 \\sub 4');
-    t.matchOnlyStrict(capturedWarnings, []);
-    t.end();
+  it('should replace " - " followed by a digit with " sub " and the digit', () => {
+    expect(latexify('3 - 4')).toBe('3 \\sub 4');
+    expect(warnSpy.mock.calls).toStrictEqual([]);
   });
 
-  t.test('should replace " -" followed by a digit with "minus" and the digit', (t) => {
-    t.equal(latexify(' -5'), ' \\minus5');
-    t.equal(latexify('word -6'), 'word \\minus6');
-    t.matchOnlyStrict(capturedWarnings, []);
-    t.end();
+  it('should replace " -" followed by a digit with "minus" and the digit', () => {
+    expect(latexify(' -5')).toBe(' \\minus5');
+    expect(latexify('word -6')).toBe('word \\minus6');
+    expect(warnSpy.mock.calls).toStrictEqual([]);
   });
 
-  t.test('should handle multiple replacements', (t) => {
-    t.equal(latexify('1 + 2 - 3 +4 -5'), '1 \\add 2 \\sub 3 \\plus4 \\minus5');
-    t.matchOnlyStrict(capturedWarnings, []);
-    t.end();
+  it('should handle multiple replacements', () => {
+    expect(latexify('1 + 2 - 3 +4 -5')).toBe('1 \\add 2 \\sub 3 \\plus4 \\minus5');
+    expect(warnSpy.mock.calls).toStrictEqual([]);
   });
 
-  t.test('should not modify text without special patterns', (t) => {
-    t.equal(latexify('hello world'), 'hello world');
-    t.matchOnlyStrict(capturedWarnings, []);
-    t.end();
+  it('should not modify text without special patterns', () => {
+    expect(latexify('hello world')).toBe('hello world');
+    expect(warnSpy.mock.calls).toStrictEqual([]);
   });
-
-  t.end();
 });
 
-t.test('warnings', (t) => {
-  t.test('should warn for "<" character', (t) => {
+describe('warnings', () => {
+  it('should warn for "<" character', () => {
     latexify('a < b');
-    t.matchOnlyStrict(capturedWarnings, [["Problem latexifying text: contains '<'"]]);
-    t.end();
+    expect(warnSpy.mock.calls).toStrictEqual([["Problem latexifying text: contains '<'"]]);
   });
 
-  t.test('should warn for ">" character not followed by "{"', (t) => {
+  it('should warn for ">" character not followed by "{"', () => {
     latexify('a > b');
-    t.matchOnlyStrict(capturedWarnings, [["Problem latexifying text: contains '>'"]]);
-    t.end();
+    expect(warnSpy.mock.calls).toStrictEqual([["Problem latexifying text: contains '>'"]]);
   });
 
-  t.test('should not warn for ">" character followed by "{"', (t) => {
+  it('should not warn for ">" character followed by "{"', () => {
     latexify('a >{b}');
-    t.matchOnlyStrict(capturedWarnings, []);
-    t.end();
+    expect(warnSpy.mock.calls).toStrictEqual([]);
   });
 
-  t.test('should warn for unprefixed pcref', (t) => {
+  it('should warn for unprefixed pcref', () => {
     latexify('See pcref{test}');
-    t.matchOnlyStrict(capturedWarnings, [['Problem latexifying text: contains unprefixed pcref']]);
-    t.end();
+    expect(warnSpy.mock.calls).toStrictEqual([
+      ['Problem latexifying text: contains unprefixed pcref'],
+    ]);
   });
 
-  t.test('should warn for unprefixed trait', (t) => {
+  it('should warn for unprefixed trait', () => {
     latexify('See trait{test}');
-    t.matchOnlyStrict(capturedWarnings, [['Problem latexifying text: contains unprefixed trait']]);
-    t.end();
+    expect(warnSpy.mock.calls).toStrictEqual([
+      ['Problem latexifying text: contains unprefixed trait'],
+    ]);
   });
 
-  t.test('should warn for unprefixed glossterm', (t) => {
+  it('should warn for unprefixed glossterm', () => {
     latexify('See glossterm{test}');
-    t.matchOnlyStrict(capturedWarnings, [
+    expect(warnSpy.mock.calls).toStrictEqual([
       ['Problem latexifying text: contains unprefixed glossterm'],
     ]);
-    t.end();
   });
 
-  t.test('should warn for actual tab character', (t) => {
+  it('should warn for actual tab character', () => {
     latexify('test\ttext');
-    t.matchOnlyStrict(capturedWarnings, [
+    expect(warnSpy.mock.calls).toStrictEqual([
       ['Problem latexifying text: contains actual tab character'],
     ]);
-    t.end();
   });
 
-  t.test('should warn for unprefixed add', (t) => {
+  it('should warn for unprefixed add', () => {
     latexify('gain a plus1 bonus');
-    t.matchOnlyStrict(capturedWarnings, [['Problem latexifying text: contains unprefixed add']]);
-    t.end();
+    expect(warnSpy.mock.calls).toStrictEqual([
+      ['Problem latexifying text: contains unprefixed add'],
+    ]);
   });
 
-  t.test('should warn for unprefixed minus', (t) => {
+  it('should warn for unprefixed minus', () => {
     latexify('takes a minus1 penalty');
-    t.matchOnlyStrict(capturedWarnings, [['Problem latexifying text: contains unprefixed minus']]);
-    t.end();
+    expect(warnSpy.mock.calls).toStrictEqual([
+      ['Problem latexifying text: contains unprefixed minus'],
+    ]);
   });
 
-  t.test('should warn for unprefixed damagerank', (t) => {
+  it('should warn for unprefixed damagerank', () => {
     latexify('deals damagerankone damage');
-    t.matchOnlyStrict(capturedWarnings, [
+    expect(warnSpy.mock.calls).toStrictEqual([
       ['Problem latexifying text: contains unprefixed damagerank'],
     ]);
-    t.end();
   });
 
-  t.test('should warn for unprefixed hprank', (t) => {
+  it('should warn for unprefixed hprank', () => {
     latexify('regains hprankthree');
-    t.matchOnlyStrict(capturedWarnings, [['Problem latexifying text: contains unprefixed hprank']]);
-    t.end();
+    expect(warnSpy.mock.calls).toStrictEqual([
+      ['Problem latexifying text: contains unprefixed hprank'],
+    ]);
   });
 
-  t.test('should warn for glossterm buff', (t) => {
+  it('should warn for glossterm buff', () => {
     latexify('you are \\glossterm{braced}');
-    t.matchOnlyStrict(capturedWarnings, [['Problem latexifying text: contains glossterm{buff}']]);
-    t.end();
+    expect(warnSpy.mock.calls).toStrictEqual([
+      ['Problem latexifying text: contains glossterm{buff}'],
+    ]);
   });
-
-  t.end();
 });

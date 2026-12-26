@@ -1,4 +1,4 @@
-import t from 'tap';
+import { describe, expect, it } from 'vitest';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
 
@@ -16,68 +16,62 @@ stock.addAllCharacters();
 // Pre-load monsters for combat smoke tests
 loadAllMonsters();
 
-t.test('StockCharacters', (t) => {
+describe('StockCharacters', () => {
   const names = stock.getCharacterNames();
 
-  t.test('getCharacter returns a clone', (t) => {
+  it('getCharacter returns a clone', () => {
     const char1 = stock.getCharacter('Fighter');
     const char2 = stock.getCharacter('Fighter');
-    t.ok(char1 && char2, 'Characters should exist');
-    t.ok(char1 !== char2, 'Should return different instances');
-    t.end();
+    expect(char1 && char2, 'Characters should exist').toBeTruthy();
+    expect(char1 !== char2, 'Should return different instances').toBeTruthy();
   });
 
-  t.test('getMonster returns a clone', (t) => {
+  it('getMonster returns a clone', () => {
     const monster1 = getMonster('Giant Wasp');
     const monster2 = getMonster('Giant Wasp');
-    t.ok(monster1 && monster2, 'Monsters should exist');
-    t.ok(monster1 !== monster2, 'Should return different instances');
-    t.end();
+    expect(monster1 && monster2, 'Monsters should exist').toBeTruthy();
+    expect(monster1 !== monster2, 'Should return different instances').toBeTruthy();
   });
 
-  t.test('load all characters', (t) => {
-    t.ok(names.length > 0, 'Should have some stock characters');
+  describe('load all characters', () => {
+    it('loads every stock character with positive hit points', () => {
+      expect(names.length > 0, 'Should have some stock characters').toBeTruthy();
 
-    for (const name of names) {
-      const char = stock.getCharacter(name);
-      t.ok(char, `Character ${name} should exist`);
-      if (char) {
-        t.ok(char.hit_points > 0, `${name} should have hit points`);
+      for (const name of names) {
+        const char = stock.getCharacter(name);
+        expect(char, `Character ${name} should exist`).toBeTruthy();
+        if (char) {
+          expect(char.hit_points > 0, `${name} should have hit points`).toBeTruthy();
+        }
       }
-    }
-    t.test('automated armor selection', (t) => {
-      t.equal(
-        stock.getCharacter('Fighter')?.body_armor_name,
-        'breastplate',
-        'Fighter should have breastplate',
-      );
-      t.equal(stock.getCharacter('Cleric')?.body_armor_name, 'scale', 'Cleric should have scale');
-      t.equal(
-        stock.getCharacter('Druid')?.body_armor_name,
-        'buff leather',
-        'Druid should have buff leather',
-      );
-      t.equal(
-        stock.getCharacter('Barbarian')?.body_armor_name,
-        'scale',
-        'Barbarian should have scale',
-      );
-      t.equal(
-        stock.getCharacter('Paladin')?.body_armor_name,
-        'breastplate',
-        'Paladin should have breastplate',
-      );
-      t.end();
     });
 
-    t.end();
+    it('automated armor selection', () => {
+      expect(
+        stock.getCharacter('Fighter')?.body_armor_name,
+        'Fighter should have breastplate',
+      ).toBe('breastplate');
+      expect(stock.getCharacter('Cleric')?.body_armor_name, 'Cleric should have scale').toBe(
+        'scale',
+      );
+      expect(stock.getCharacter('Druid')?.body_armor_name, 'Druid should have buff leather').toBe(
+        'buff leather',
+      );
+      expect(stock.getCharacter('Barbarian')?.body_armor_name, 'Barbarian should have scale').toBe(
+        'scale',
+      );
+      expect(
+        stock.getCharacter('Paladin')?.body_armor_name,
+        'Paladin should have breastplate',
+      ).toBe('breastplate');
+    });
   });
 
   for (const name of names) {
-    t.test(`combat smoke test: ${name}`, (t) => {
+    it(`combat smoke test: ${name}`, () => {
       const char = stock.getCharacter(name);
 
-      t.ok(char, `${name} should exist`);
+      expect(char, `${name} should exist`).toBeTruthy();
       if (char) {
         const trainingTarget = getMonster('Giant Wasp');
 
@@ -88,12 +82,12 @@ t.test('StockCharacters', (t) => {
         // Just 10 iterations for a smoke test
         const result = scenario.simulate(10);
 
-        t.ok(result.averageTurns > 0, 'Simulation should complete some turns');
-        t.ok((result.winRates['Character Team'] ?? 0) >= 0, 'Win rate should be a valid number');
+        expect(result.averageTurns > 0, 'Simulation should complete some turns').toBeTruthy();
+        expect(
+          (result.winRates['Character Team'] ?? 0) >= 0,
+          'Win rate should be a valid number',
+        ).toBeTruthy();
       }
-      t.end();
     });
   }
-
-  t.end();
 });

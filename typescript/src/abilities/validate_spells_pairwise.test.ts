@@ -1,11 +1,11 @@
-import t from 'tap';
+import { describe, expect, it } from 'vitest';
 import { validateSpellsPairwise } from './validate_spells';
 import { buildSpellProfile } from './spell_profile';
 import { makeMockSpell, makeMockSphere } from './validate_spells_test_helpers';
 
-t.test('validateSpellsPairwise', (t) => {
-  t.test('Almost equivalent spells', (t) => {
-    t.test('should flag spells that are almost equivalent with exactly one difference', (t) => {
+describe('validateSpellsPairwise', () => {
+  describe('Almost equivalent spells', () => {
+    it('should flag spells that are almost equivalent with exactly one difference', () => {
       const sphere1 = makeMockSphere('Cryomancy', [
         makeMockSpell({
           name: 'Bonechill',
@@ -30,19 +30,17 @@ t.test('validateSpellsPairwise', (t) => {
       // Case 1: Option disabled (should not find almost_equivalent)
       const issuesDisabled = validateSpellsPairwise([sphere1]);
       const almost1 = issuesDisabled.find((issue) => issue.type === 'almost_equivalent');
-      t.notOk(almost1, 'Should not find almost equivalent when option is omitted');
+      expect(almost1, 'Should not find almost equivalent when option is omitted').toBeFalsy();
 
       // Case 2: Option enabled (should find almost_equivalent under differs by range)
       const issuesEnabled = validateSpellsPairwise([sphere1], { showApproximate: true });
       const almost2 = issuesEnabled.find((issue) => issue.type === 'almost_equivalent');
-      t.ok(almost2, 'Should find almost equivalent when option is enabled');
-      t.equal(almost2?.differenceField, 'range');
-      t.match(almost2?.message || '', /differ only by range/);
-
-      t.end();
+      expect(almost2, 'Should find almost equivalent when option is enabled').toBeTruthy();
+      expect(almost2?.differenceField).toBe('range');
+      expect(almost2?.message || '').toMatch(/differ only by range/);
     });
 
-    t.test('should enforce rank difference limit of 1', (t) => {
+    it('should enforce rank difference limit of 1', () => {
       const sphere1 = makeMockSphere('Cryomancy', [
         makeMockSpell({
           name: 'Ice Spear',
@@ -66,14 +64,13 @@ t.test('validateSpellsPairwise', (t) => {
 
       const issues = validateSpellsPairwise([sphere1], { showApproximate: true });
       const almost = issues.find((issue) => issue.type === 'almost_equivalent');
-      t.notOk(
+      expect(
         almost,
         'Should not flag spells as almost equivalent if rank difference is greater than 1',
-      );
-      t.end();
+      ).toBeFalsy();
     });
 
-    t.test('should enforce same damage presence constraint', (t) => {
+    it('should enforce same damage presence constraint', () => {
       const sphere1 = makeMockSphere('Cryomancy', [
         makeMockSpell({
           name: 'Bonechill',
@@ -97,14 +94,13 @@ t.test('validateSpellsPairwise', (t) => {
 
       const issues = validateSpellsPairwise([sphere1], { showApproximate: true });
       const almost = issues.find((issue) => issue.type === 'almost_equivalent');
-      t.notOk(
+      expect(
         almost,
         'Should not flag spells as almost equivalent if one is damaging and the other is not',
-      );
-      t.end();
+      ).toBeFalsy();
     });
 
-    t.test('should flag spells that differ only by roles as almost equivalent', (t) => {
+    it('should flag spells that differ only by roles as almost equivalent', () => {
       const sphere1 = makeMockSphere('Aeromancy', [
         makeMockSpell({
           name: 'Wind Slash',
@@ -130,17 +126,14 @@ t.test('validateSpellsPairwise', (t) => {
       const almost = issues.find(
         (issue) => issue.type === 'almost_equivalent' && issue.differenceField === 'roles',
       );
-      t.ok(almost, 'Should find almost equivalent differing only by roles');
-      t.equal(almost?.differenceField, 'roles');
-      t.match(almost?.message || '', /differ only by roles/);
-      t.end();
+      expect(almost, 'Should find almost equivalent differing only by roles').toBeTruthy();
+      expect(almost?.differenceField).toBe('roles');
+      expect(almost?.message || '').toMatch(/differ only by roles/);
     });
-
-    t.end();
   });
 
-  t.test('Redundancy and inconsistency', (t) => {
-    t.test('should flag duplicate spells and damage inconsistencies', (t) => {
+  describe('Redundancy and inconsistency', () => {
+    it('should flag duplicate spells and damage inconsistencies', () => {
       const sphere1 = makeMockSphere('Cryomancy', [
         makeMockSpell({
           name: 'Bonechill',
@@ -171,9 +164,9 @@ t.test('validateSpellsPairwise', (t) => {
       const issues = validateSpellsPairwise([sphere1, sphere2]);
 
       const redundancy = issues.find((issue) => issue.type === 'redundancy');
-      t.ok(redundancy, 'Should find a redundancy issue');
-      t.equal(redundancy?.spells.includes('Bonechill'), true);
-      t.equal(redundancy?.spells.includes('Cripple'), true);
+      expect(redundancy, 'Should find a redundancy issue').toBeTruthy();
+      expect(redundancy?.spells.includes('Bonechill')).toBe(true);
+      expect(redundancy?.spells.includes('Cripple')).toBe(true);
 
       // Modify sphere1 to have no cost
       sphere1.spells![0].cost = undefined;
@@ -181,15 +174,13 @@ t.test('validateSpellsPairwise', (t) => {
       const damageInconsistency = issuesNoCost.find(
         (issue) => issue.type === 'inconsistent_damage',
       );
-      t.ok(
+      expect(
         damageInconsistency,
         'Should find inconsistent damage when higher damage spell has no cost',
-      );
-
-      t.end();
+      ).toBeTruthy();
     });
 
-    t.test('should not flag spells with different accuracy modifiers as redundant', (t) => {
+    it('should not flag spells with different accuracy modifiers as redundant', () => {
       const sphere1 = makeMockSphere('Polymorph', [
         makeMockSpell({
           name: 'Disintegrate',
@@ -217,14 +208,13 @@ t.test('validateSpellsPairwise', (t) => {
 
       const issues = validateSpellsPairwise([sphere1, sphere2]);
       const redundancy = issues.find((issue) => issue.type === 'redundancy');
-      t.notOk(
+      expect(
         redundancy,
         'Disintegrate and Devouring Shadow should not be redundant due to accuracy penalty differences',
-      );
-      t.end();
+      ).toBeFalsy();
     });
 
-    t.test('should not flag spells with different roles as redundant', (t) => {
+    it('should not flag spells with different roles as redundant', () => {
       const sphere1 = makeMockSphere('Aeromancy', [
         makeMockSpell({
           name: 'Wind Slash',
@@ -251,14 +241,13 @@ t.test('validateSpellsPairwise', (t) => {
 
       const issues = validateSpellsPairwise([sphere1, sphere2]);
       const redundancy = issues.find((issue) => issue.type === 'redundancy');
-      t.notOk(
+      expect(
         redundancy,
         'Wind Slash and Flame Dagger should not be redundant due to different roles',
-      );
-      t.end();
+      ).toBeFalsy();
     });
 
-    t.test('should not flag spells with different special requirements as redundant', (t) => {
+    it('should not flag spells with different special requirements as redundant', () => {
       const sphere1 = makeMockSphere('Vivimancy', [
         makeMockSpell({
           name: 'Corpse Explosion',
@@ -287,14 +276,13 @@ t.test('validateSpellsPairwise', (t) => {
 
       const issues = validateSpellsPairwise([sphere1, sphere2]);
       const redundancy = issues.find((issue) => issue.type === 'redundancy');
-      t.notOk(
+      expect(
         redundancy,
         'Corpse Explosion and Fireball should not be redundant due to corpse requirement',
-      );
-      t.end();
+      ).toBeFalsy();
     });
 
-    t.test('should not flag spells with different area sizes as redundant', (t) => {
+    it('should not flag spells with different area sizes as redundant', () => {
       const sphere1 = makeMockSphere('Telekinesis', [
         makeMockSpell({
           name: 'Mighty Blastwave',
@@ -322,14 +310,13 @@ t.test('validateSpellsPairwise', (t) => {
 
       const issues = validateSpellsPairwise([sphere1, sphere2]);
       const redundancy = issues.find((issue) => issue.type === 'redundancy');
-      t.notOk(
+      expect(
         redundancy,
         'Mighty Blastwave and Mighty Mystic Blast should not be redundant due to area size differences',
-      );
-      t.end();
+      ).toBeFalsy();
     });
 
-    t.test('should not flag poisons vs instant damage as redundant', (t) => {
+    it('should not flag poisons vs instant damage as redundant', () => {
       const sphere1 = makeMockSphere('Toxicology', [
         makeMockSpell({
           name: 'Poison -- Wyvern Venom',
@@ -356,14 +343,13 @@ t.test('validateSpellsPairwise', (t) => {
 
       const issues = validateSpellsPairwise([sphere1, sphere2]);
       const redundancy = issues.find((issue) => issue.type === 'redundancy');
-      t.notOk(
+      expect(
         redundancy,
         'Poison -- Wyvern Venom and Blood Calls to Blood should not be redundant due to poison condition',
-      );
-      t.end();
+      ).toBeFalsy();
     });
 
-    t.test('should not flag delayed spells vs immediate spells as redundant', (t) => {
+    it('should not flag delayed spells vs immediate spells as redundant', () => {
       const sphere1 = makeMockSphere('Aeromancy', [
         makeMockSpell({
           name: 'Call Dust Devil',
@@ -390,14 +376,13 @@ t.test('validateSpellsPairwise', (t) => {
 
       const issues = validateSpellsPairwise([sphere1, sphere2]);
       const redundancy = issues.find((issue) => issue.type === 'redundancy');
-      t.notOk(
+      expect(
         redundancy,
         'Call Dust Devil and Fountain should not be redundant due to delayed vs immediate damage',
-      );
-      t.end();
+      ).toBeFalsy();
     });
 
-    t.test('should prioritize self range parsing over secondary range keywords', (t) => {
+    it('should prioritize self range parsing over secondary range keywords', () => {
       const spell = makeMockSpell({
         name: 'Fountain',
         rank: 3,
@@ -409,15 +394,13 @@ t.test('validateSpellsPairwise', (t) => {
         },
       });
       const profile = buildSpellProfile(spell, 'Aquamancy');
-      t.equal(
+      expect(
         profile.range,
-        'self',
         'Fountain range should be parsed as self, prioritizing "from you" over "\\shortrange"',
-      );
-      t.end();
+      ).toBe('self');
     });
 
-    t.test('should not flag chain area spells vs single target spells as redundant', (t) => {
+    it('should not flag chain area spells vs single target spells as redundant', () => {
       const sphere1 = makeMockSphere('Electromancy', [
         makeMockSpell({
           name: 'Arc',
@@ -446,14 +429,13 @@ t.test('validateSpellsPairwise', (t) => {
 
       const issues = validateSpellsPairwise([sphere1, sphere2]);
       const redundancy = issues.find((issue) => issue.type === 'redundancy');
-      t.notOk(
+      expect(
         redundancy,
         'Arc and Negate should not be redundant due to area shape (chain vs single) and failure condition',
-      );
-      t.end();
+      ).toBeFalsy();
     });
 
-    t.test('should not flag attunement spells vs standard spells as redundant', (t) => {
+    it('should not flag attunement spells vs standard spells as redundant', () => {
       const sphere1 = makeMockSphere('Electromancy', [
         makeMockSpell({
           name: 'Lightning Breath',
@@ -478,11 +460,13 @@ t.test('validateSpellsPairwise', (t) => {
 
       const issues = validateSpellsPairwise([sphere1]);
       const redundancy = issues.find((issue) => issue.type === 'redundancy');
-      t.notOk(redundancy, 'Should not report redundancy between attunement and standard spells');
-      t.end();
+      expect(
+        redundancy,
+        'Should not report redundancy between attunement and standard spells',
+      ).toBeFalsy();
     });
 
-    t.test('should not flag damaging vs non-damaging spells as redundant', (t) => {
+    it('should not flag damaging vs non-damaging spells as redundant', () => {
       const sphere1 = makeMockSphere('Channel Divinity', [
         makeMockSpell({
           name: 'Word of Faith',
@@ -511,14 +495,13 @@ t.test('validateSpellsPairwise', (t) => {
 
       const issues = validateSpellsPairwise([sphere1, sphere2]);
       const redundancy = issues.find((issue) => issue.type === 'redundancy');
-      t.notOk(
+      expect(
         redundancy,
         'Word of Faith and Fearsome Shadow Cloak should not be redundant because one deals damage and the other does not',
-      );
-      t.end();
+      ).toBeFalsy();
     });
 
-    t.test('should not flag healing vs non-healing spells as redundant', (t) => {
+    it('should not flag healing vs non-healing spells as redundant', () => {
       const sphere1 = makeMockSphere('Vivimancy', [
         makeMockSpell({
           name: 'Lifesteal',
@@ -547,14 +530,13 @@ t.test('validateSpellsPairwise', (t) => {
 
       const issues = validateSpellsPairwise([sphere1, sphere2]);
       const redundancy = issues.find((issue) => issue.type === 'redundancy');
-      t.notOk(
+      expect(
         redundancy,
         'Lifesteal and Inflict Wound should not be redundant because one heals and the other does not',
-      );
-      t.end();
+      ).toBeFalsy();
     });
 
-    t.test('should not flag growing vs static area spells as redundant', (t) => {
+    it('should not flag growing vs static area spells as redundant', () => {
       const sphere1 = makeMockSphere('Terramancy', [
         makeMockSpell({
           name: 'Volcano',
@@ -583,14 +565,13 @@ t.test('validateSpellsPairwise', (t) => {
 
       const issues = validateSpellsPairwise([sphere1, sphere2]);
       const redundancy = issues.find((issue) => issue.type === 'redundancy');
-      t.notOk(
+      expect(
         redundancy,
         'Volcano and Fireball should not be redundant because Volcano area increases over time',
-      );
-      t.end();
+      ).toBeFalsy();
     });
 
-    t.test('should not flag standard action vs reactive/triggered spells as redundant', (t) => {
+    it('should not flag standard action vs reactive/triggered spells as redundant', () => {
       const sphere1 = makeMockSphere('Channel Divinity', [
         makeMockSpell({
           name: 'Fearful Awe',
@@ -620,14 +601,13 @@ t.test('validateSpellsPairwise', (t) => {
 
       const issues = validateSpellsPairwise([sphere1, sphere2]);
       const redundancy = issues.find((issue) => issue.type === 'redundancy');
-      t.notOk(
+      expect(
         redundancy,
         'Fearful Awe and Curated Threat should not be redundant due to reactive/triggered difference and different conditions',
-      );
-      t.end();
+      ).toBeFalsy();
     });
 
-    t.test('should not flag spells with different conditions as redundant', (t) => {
+    it('should not flag spells with different conditions as redundant', () => {
       const sphere1 = makeMockSphere('Channel Divinity', [
         makeMockSpell({
           name: 'Enduring Fearful Awe',
@@ -657,61 +637,54 @@ t.test('validateSpellsPairwise', (t) => {
 
       const issues = validateSpellsPairwise([sphere1, sphere2]);
       const redundancy = issues.find((issue) => issue.type === 'redundancy');
-      t.notOk(
+      expect(
         redundancy,
         'Enduring Fearful Awe and Intense Fearsome Aura should not be redundant due to condition differences (frightened vs panicked)',
-      );
-      t.end();
+      ).toBeFalsy();
     });
 
-    t.test(
-      'should not flag Kinetic Rebound (attunement) and Thorns (standard) as redundant',
-      (t) => {
-        const telekinesis = makeMockSphere('Telekinesis', [
-          makeMockSpell({
-            name: 'Kinetic Rebound',
-            rank: 2,
-            roles: ['attune'],
-            type: 'Attune (deep)',
-            attack: {
-              hit: '\\damagerankone.',
-              targeting:
-                'Whenever a creature makes a \\glossterm{melee} attack against you using a free hand or non-\\weapontag{Long} weapon, make a \\glossterm{reactive attack} vs. Brawn against them.',
-            },
-          }),
-        ]);
+    it('should not flag Kinetic Rebound (attunement) and Thorns (standard) as redundant', () => {
+      const telekinesis = makeMockSphere('Telekinesis', [
+        makeMockSpell({
+          name: 'Kinetic Rebound',
+          rank: 2,
+          roles: ['attune'],
+          type: 'Attune (deep)',
+          attack: {
+            hit: '\\damagerankone.',
+            targeting:
+              'Whenever a creature makes a \\glossterm{melee} attack against you using a free hand or non-\\weapontag{Long} weapon, make a \\glossterm{reactive attack} vs. Brawn against them.',
+          },
+        }),
+      ]);
 
-        const verdamancy = makeMockSphere('Verdamancy', [
-          makeMockSpell({
-            name: 'Thorns',
-            rank: 2,
-            roles: ['focus'],
-            attack: {
-              hit: '\\damageranktwo.',
-              targeting: `
+      const verdamancy = makeMockSphere('Verdamancy', [
+        makeMockSpell({
+          name: 'Thorns',
+          rank: 2,
+          roles: ['focus'],
+          attack: {
+            hit: '\\damageranktwo.',
+            targeting: `
               You are \\briefly covered in thorns.
               The thorns grant you \\glossterm{cover} from all attacks.
               In addition, whenever a creature makes a \\glossterm{melee} attack against you using a free hand or non-\\weapontag{Long} weapon, make a \\glossterm{reactive attack} vs. Armor against them.
             `,
-            },
-          }),
-        ]);
+          },
+        }),
+      ]);
 
-        const issues = validateSpellsPairwise([telekinesis, verdamancy]);
-        const redundancy = issues.find((issue) => issue.type === 'redundancy');
-        t.notOk(
-          redundancy,
-          'Kinetic Rebound and Thorns should not be redundant due to attunement vs standard duration',
-        );
-        t.end();
-      },
-    );
-
-    t.end();
+      const issues = validateSpellsPairwise([telekinesis, verdamancy]);
+      const redundancy = issues.find((issue) => issue.type === 'redundancy');
+      expect(
+        redundancy,
+        'Kinetic Rebound and Thorns should not be redundant due to attunement vs standard duration',
+      ).toBeFalsy();
+    });
   });
 
-  t.test('Strictly superior spells', (t) => {
-    t.test('should flag Thunderdash vs Flame Dash', (t) => {
+  describe('Strictly superior spells', () => {
+    it('should flag Thunderdash vs Flame Dash', () => {
       const sphere1 = makeMockSphere('Electromancy', [
         makeMockSpell({
           name: 'Thunderdash',
@@ -748,58 +721,53 @@ t.test('validateSpellsPairwise', (t) => {
 
       const issues = validateSpellsPairwise([sphere1, sphere2]);
       const superior = issues.find((issue) => issue.type === 'strictly_superior');
-      t.ok(superior, 'Should flag Thunderdash vs Flame Dash');
-      t.equal(superior?.spells.includes('Thunderdash'), true);
-      t.equal(superior?.spells.includes('Flame Dash'), true);
-      t.match(superior?.message || '', /Thunderdash.*strictly superior.*Flame Dash/);
-      t.end();
+      expect(superior, 'Should flag Thunderdash vs Flame Dash').toBeTruthy();
+      expect(superior?.spells.includes('Thunderdash')).toBe(true);
+      expect(superior?.spells.includes('Flame Dash')).toBe(true);
+      expect(superior?.message || '').toMatch(/Thunderdash.*strictly superior.*Flame Dash/);
     });
 
-    t.test(
-      'should not flag as strictly superior if the upgraded spell has a balancing cost factor',
-      (t) => {
-        const sphere1 = makeMockSphere('Electromancy', [
-          makeMockSpell({
-            name: 'Charged Thunderdash',
-            rank: 3,
-            roles: ['clear', 'dive'],
-            cost: '1 stamina',
-            attack: {
-              hit: '\\damagerankthree.',
-              injury: 'The target is \\briefly \\deafened.',
-              halfOnMiss: true,
-              targeting: `
+    it('should not flag as strictly superior if the upgraded spell has a balancing cost factor', () => {
+      const sphere1 = makeMockSphere('Electromancy', [
+        makeMockSpell({
+          name: 'Charged Thunderdash',
+          rank: 3,
+          roles: ['clear', 'dive'],
+          cost: '1 stamina',
+          attack: {
+            hit: '\\damagerankthree.',
+            injury: 'The target is \\briefly \\deafened.',
+            halfOnMiss: true,
+            targeting: `
                 You teleport into an unoccupied destination on a stable surface within \\shortrange.
                 In addition, make an attack vs. Reflex against everything in a 5 ft.\\ wide line between your starting location and your ending location.
               `,
-            },
-          }),
-        ]);
+          },
+        }),
+      ]);
 
-        const sphere2 = makeMockSphere('Pyromancy', [
-          makeMockSpell({
-            name: 'Flame Dash',
-            rank: 3,
-            roles: ['clear', 'dive'],
-            attack: {
-              hit: '\\damageranktwo.',
-              halfOnMiss: true,
-              targeting: `
+      const sphere2 = makeMockSphere('Pyromancy', [
+        makeMockSpell({
+          name: 'Flame Dash',
+          rank: 3,
+          roles: ['clear', 'dive'],
+          attack: {
+            hit: '\\damageranktwo.',
+            halfOnMiss: true,
+            targeting: `
                 You teleport into an unoccupied destination on a stable surface within \\shortrange.
                 In addition, make an attack vs. Reflex against everything in a 5 ft.\\ wide line between your starting location and your ending location.
               `,
-            },
-          }),
-        ]);
+          },
+        }),
+      ]);
 
-        const issues = validateSpellsPairwise([sphere1, sphere2]);
-        const superior = issues.find((issue) => issue.type === 'strictly_superior');
-        t.notOk(superior, 'Should not flag when there is a balancing cost factor');
-        t.end();
-      },
-    );
+      const issues = validateSpellsPairwise([sphere1, sphere2]);
+      const superior = issues.find((issue) => issue.type === 'strictly_superior');
+      expect(superior, 'Should not flag when there is a balancing cost factor').toBeFalsy();
+    });
 
-    t.test('should not flag if the better spell has a higher rank', (t) => {
+    it('should not flag if the better spell has a higher rank', () => {
       const sphere1 = makeMockSphere('Electromancy', [
         makeMockSpell({
           name: 'Greater Thunderdash',
@@ -835,12 +803,14 @@ t.test('validateSpellsPairwise', (t) => {
 
       const issues = validateSpellsPairwise([sphere1, sphere2]);
       const superior = issues.find((issue) => issue.type === 'strictly_superior');
-      t.notOk(superior, 'Should not flag since rank 4 spell being better than rank 3 is expected');
-      t.end();
+      expect(
+        superior,
+        'Should not flag since rank 4 spell being better than rank 3 is expected',
+      ).toBeFalsy();
     });
 
-    t.test('user-reported edge cases', (t) => {
-      t.test('1. Dust Cloud vs Flame Aura (Flame Aura deals damagerankzero)', (t) => {
+    describe('user-reported edge cases', () => {
+      it('1. Dust Cloud vs Flame Aura (Flame Aura deals damagerankzero)', () => {
         const dustCloud = makeMockSphere('Aeromancy', [
           makeMockSpell({
             name: 'Dust Cloud',
@@ -867,52 +837,47 @@ t.test('validateSpellsPairwise', (t) => {
         ]);
 
         const issues = validateSpellsPairwise([dustCloud, flameAura]);
-        t.notOk(
+        expect(
           issues.find((i) => i.type === 'strictly_superior'),
           'Should not flag Dust Cloud vs Flame Aura',
-        );
-        t.end();
+        ).toBeFalsy();
       });
 
-      t.test(
-        '2. Garotte vs Mighty Shielding Windblast (Mighty Shielding Windblast shields)',
-        (t) => {
-          const garotte = makeMockSphere('Fabrication', [
-            makeMockSpell({
-              name: 'Garotte',
-              rank: 4,
-              roles: ['burst'],
-              attack: {
-                hit: '\\damageranksix.',
-                targeting:
-                  'Make an attack vs. Brawn and Reflex against one creature within \\shortrange.',
-              },
-            }),
-          ]);
+      it('2. Garotte vs Mighty Shielding Windblast (Mighty Shielding Windblast shields)', () => {
+        const garotte = makeMockSphere('Fabrication', [
+          makeMockSpell({
+            name: 'Garotte',
+            rank: 4,
+            roles: ['burst'],
+            attack: {
+              hit: '\\damageranksix.',
+              targeting:
+                'Make an attack vs. Brawn and Reflex against one creature within \\shortrange.',
+            },
+          }),
+        ]);
 
-          const windblast = makeMockSphere('Aeromancy', [
-            makeMockSpell({
-              name: 'Mighty Shielding Windblast',
-              rank: 5,
-              roles: ['clear', 'turtle'],
-              attack: {
-                hit: '\\damagerankfive.',
-                targeting:
-                  'Make an attack vs. Brawn and Reflex against all adjacent. Then, you are \\briefly \\shielded.',
-              },
-            }),
-          ]);
+        const windblast = makeMockSphere('Aeromancy', [
+          makeMockSpell({
+            name: 'Mighty Shielding Windblast',
+            rank: 5,
+            roles: ['clear', 'turtle'],
+            attack: {
+              hit: '\\damagerankfive.',
+              targeting:
+                'Make an attack vs. Brawn and Reflex against all adjacent. Then, you are \\briefly \\shielded.',
+            },
+          }),
+        ]);
 
-          const issues = validateSpellsPairwise([garotte, windblast]);
-          t.notOk(
-            issues.find((i) => i.type === 'strictly_superior'),
-            'Should not flag Garotte vs Mighty Shielding Windblast',
-          );
-          t.end();
-        },
-      );
+        const issues = validateSpellsPairwise([garotte, windblast]);
+        expect(
+          issues.find((i) => i.type === 'strictly_superior'),
+          'Should not flag Garotte vs Mighty Shielding Windblast',
+        ).toBeFalsy();
+      });
 
-      t.test('3. Desiccate vs Drowning Grasp (conditional accuracy and injury debuff)', (t) => {
+      it('3. Desiccate vs Drowning Grasp (conditional accuracy and injury debuff)', () => {
         const desiccate = makeMockSphere('Aquamancy', [
           makeMockSpell({
             name: 'Desiccate',
@@ -940,52 +905,47 @@ t.test('validateSpellsPairwise', (t) => {
         ]);
 
         const issues = validateSpellsPairwise([desiccate, drowningGrasp]);
-        t.notOk(
+        expect(
           issues.find((i) => i.type === 'strictly_superior'),
           'Should not flag Desiccate vs Drowning Grasp',
-        );
-        t.end();
+        ).toBeFalsy();
       });
 
-      t.test(
-        '4. Aquajet Grasp vs Dark Grasp (Dark Grasp has difficult terrain debuff on injury)',
-        (t) => {
-          const aquajetGrasp = makeMockSphere('Aquamancy', [
-            makeMockSpell({
-              name: 'Aquajet Grasp',
-              rank: 1,
-              roles: ['burst', 'maim'],
-              attack: {
-                hit: '\\damageranktwo.',
-                injury: 'You fling it.',
-                targeting: 'Make an attack vs. Brawn against one creature you touch.',
-              },
-            }),
-          ]);
+      it('4. Aquajet Grasp vs Dark Grasp (Dark Grasp has difficult terrain debuff on injury)', () => {
+        const aquajetGrasp = makeMockSphere('Aquamancy', [
+          makeMockSpell({
+            name: 'Aquajet Grasp',
+            rank: 1,
+            roles: ['burst', 'maim'],
+            attack: {
+              hit: '\\damageranktwo.',
+              injury: 'You fling it.',
+              targeting: 'Make an attack vs. Brawn against one creature you touch.',
+            },
+          }),
+        ]);
 
-          const darkGrasp = makeMockSphere('Umbramancy', [
-            makeMockSpell({
-              name: 'Dark Grasp',
-              rank: 1,
-              roles: ['burst', 'maim'],
-              attack: {
-                hit: '\\damageranktwolow.',
-                injury: 'As a condition, target treats dim illumination as difficult terrain.',
-                targeting: 'Make an attack vs. Brawn against something adjacent.',
-              },
-            }),
-          ]);
+        const darkGrasp = makeMockSphere('Umbramancy', [
+          makeMockSpell({
+            name: 'Dark Grasp',
+            rank: 1,
+            roles: ['burst', 'maim'],
+            attack: {
+              hit: '\\damageranktwolow.',
+              injury: 'As a condition, target treats dim illumination as difficult terrain.',
+              targeting: 'Make an attack vs. Brawn against something adjacent.',
+            },
+          }),
+        ]);
 
-          const issues = validateSpellsPairwise([aquajetGrasp, darkGrasp]);
-          t.notOk(
-            issues.find((i) => i.type === 'strictly_superior'),
-            'Should not flag Aquajet Grasp vs Dark Grasp',
-          );
-          t.end();
-        },
-      );
+        const issues = validateSpellsPairwise([aquajetGrasp, darkGrasp]);
+        expect(
+          issues.find((i) => i.type === 'strictly_superior'),
+          'Should not flag Aquajet Grasp vs Dark Grasp',
+        ).toBeFalsy();
+      });
 
-      t.test('5. Entangle vs Windseal (target count and removal drawback)', (t) => {
+      it('5. Entangle vs Windseal (target count and removal drawback)', () => {
         const entangle = makeMockSphere('Verdamancy', [
           makeMockSpell({
             name: 'Entangle',
@@ -1021,14 +981,13 @@ t.test('validateSpellsPairwise', (t) => {
         ]);
 
         const issues = validateSpellsPairwise([entangle, windseal]);
-        t.notOk(
+        expect(
           issues.find((i) => i.type === 'strictly_superior'),
           'Should not flag Entangle vs Windseal',
-        );
-        t.end();
+        ).toBeFalsy();
       });
 
-      t.test('6. Mighty Windsnipe vs Distant Magic Missile (half on miss)', (t) => {
+      it('6. Mighty Windsnipe vs Distant Magic Missile (half on miss)', () => {
         const windsnipe = makeMockSphere('Aeromancy', [
           makeMockSpell({
             name: 'Mighty Windsnipe',
@@ -1062,14 +1021,13 @@ t.test('validateSpellsPairwise', (t) => {
         ]);
 
         const issues = validateSpellsPairwise([windsnipe, distantMM]);
-        t.notOk(
+        expect(
           issues.find((i) => i.type === 'strictly_superior'),
           'Should not flag Mighty Windsnipe vs Distant Magic Missile',
-        );
-        t.end();
+        ).toBeFalsy();
       });
 
-      t.test('7. Asphyxiate vs Living Pyre (damage over time rank adjustment)', (t) => {
+      it('7. Asphyxiate vs Living Pyre (damage over time rank adjustment)', () => {
         const asphyxiate = makeMockSphere('Aeromancy', [
           makeMockSpell({
             name: 'Asphyxiate',
@@ -1106,14 +1064,13 @@ t.test('validateSpellsPairwise', (t) => {
         ]);
 
         const issues = validateSpellsPairwise([asphyxiate, livingPyre]);
-        t.notOk(
+        expect(
           issues.find((i) => i.type === 'strictly_superior'),
           'Should not flag Asphyxiate vs Living Pyre',
-        );
-        t.end();
+        ).toBeFalsy();
       });
 
-      t.test('8. Desiccate vs Shadow Blossom (failure chance defensive buff)', (t) => {
+      it('8. Desiccate vs Shadow Blossom (failure chance defensive buff)', () => {
         const desiccateSpell = makeMockSphere('Aquamancy', [
           makeMockSpell({
             name: 'Desiccate',
@@ -1152,14 +1109,13 @@ t.test('validateSpellsPairwise', (t) => {
         ]);
 
         const issues = validateSpellsPairwise([desiccateSpell, shadowBlossom]);
-        t.notOk(
+        expect(
           issues.find((i) => i.type === 'strictly_superior'),
           'Should not flag Desiccate vs Shadow Blossom',
-        );
-        t.end();
+        ).toBeFalsy();
       });
 
-      t.test('9. Massive Windblast vs Massive Blastwave (fling vs higher damage rank)', (t) => {
+      it('9. Massive Windblast vs Massive Blastwave (fling vs higher damage rank)', () => {
         const massiveWindblast = makeMockSphere('Aeromancy', [
           makeMockSpell({
             name: 'Massive Windblast',
@@ -1191,52 +1147,47 @@ t.test('validateSpellsPairwise', (t) => {
         ]);
 
         const issues = validateSpellsPairwise([massiveWindblast, massiveBlastwave]);
-        t.notOk(
+        expect(
           issues.find((i) => i.type === 'strictly_superior'),
           'Should not flag Massive Windblast vs Massive Blastwave',
-        );
-        t.end();
+        ).toBeFalsy();
       });
 
-      t.test(
-        '10. Constraining Bubble vs Drowning Bubble (rank 6, 2 targets vs rank 7, 3 targets, injured requirement)',
-        (t) => {
-          const constrainingBubble = makeMockSphere('Aquamancy', [
-            makeMockSpell({
-              name: 'Constraining Bubble',
-              rank: 6,
-              roles: ['softener'],
-              attack: {
-                hit: 'The target is \\briefly surrounded by a bubble of water. It cannot breathe air, fly, or glide. If it does not have a \\glossterm{swim speed}, it is \\unsteady.',
-                targeting:
-                  'Make an attack vs. Brawn against up to two Huge or smaller creatures within \\medrange.',
-              },
-            }),
-          ]);
+      it('10. Constraining Bubble vs Drowning Bubble (rank 6, 2 targets vs rank 7, 3 targets, injured requirement)', () => {
+        const constrainingBubble = makeMockSphere('Aquamancy', [
+          makeMockSpell({
+            name: 'Constraining Bubble',
+            rank: 6,
+            roles: ['softener'],
+            attack: {
+              hit: 'The target is \\briefly surrounded by a bubble of water. It cannot breathe air, fly, or glide. If it does not have a \\glossterm{swim speed}, it is \\unsteady.',
+              targeting:
+                'Make an attack vs. Brawn against up to two Huge or smaller creatures within \\medrange.',
+            },
+          }),
+        ]);
 
-          const drowningBubble = makeMockSphere('Aquamancy', [
-            makeMockSpell({
-              name: 'Drowning Bubble',
-              rank: 7,
-              roles: ['maim'],
-              attack: {
-                hit: 'If the target is \\glossterm{injured}, it is surrounded by a bubble of water as a \\glossterm{condition}. It cannot breathe air, fly, or glide.',
-                targeting:
-                  'Make an attack vs. Brawn against up to three Huge or smaller creatures within \\medrange.',
-              },
-            }),
-          ]);
+        const drowningBubble = makeMockSphere('Aquamancy', [
+          makeMockSpell({
+            name: 'Drowning Bubble',
+            rank: 7,
+            roles: ['maim'],
+            attack: {
+              hit: 'If the target is \\glossterm{injured}, it is surrounded by a bubble of water as a \\glossterm{condition}. It cannot breathe air, fly, or glide.',
+              targeting:
+                'Make an attack vs. Brawn against up to three Huge or smaller creatures within \\medrange.',
+            },
+          }),
+        ]);
 
-          const issues = validateSpellsPairwise([constrainingBubble, drowningBubble]);
-          t.notOk(
-            issues.find((i) => i.type === 'strictly_superior'),
-            'Should not flag Constraining Bubble vs Drowning Bubble',
-          );
-          t.end();
-        },
-      );
+        const issues = validateSpellsPairwise([constrainingBubble, drowningBubble]);
+        expect(
+          issues.find((i) => i.type === 'strictly_superior'),
+          'Should not flag Constraining Bubble vs Drowning Bubble',
+        ).toBeFalsy();
+      });
 
-      t.test('11. Geyser vs Kindled Fireburst (vertical line vs radius area types)', (t) => {
+      it('11. Geyser vs Kindled Fireburst (vertical line vs radius area types)', () => {
         const geyser = makeMockSphere('Aquamancy', [
           makeMockSpell({
             name: 'Geyser',
@@ -1266,52 +1217,47 @@ t.test('validateSpellsPairwise', (t) => {
         ]);
 
         const issues = validateSpellsPairwise([geyser, kindledFireburst]);
-        t.notOk(
+        expect(
           issues.find((i) => i.type === 'strictly_superior'),
           'Should not flag Geyser vs Kindled Fireburst',
-        );
-        t.end();
+        ).toBeFalsy();
       });
 
-      t.test(
-        '13. Slow vs Hostile Timeseal (slowed vs frozen in time/cannot act/returns to normal)',
-        (t) => {
-          const slow = makeMockSphere('Chronomancy', [
-            makeMockSpell({
-              name: 'Slow',
-              rank: 4,
-              roles: ['maim'],
-              attack: {
-                hit: 'If the target is \\glossterm{injured}, it is \\slowed as a \\glossterm{condition}.',
-                targeting:
-                  'Make an attack vs. Mental against all \\glossterm{enemies} in a \\smallarea radius within \\shortrange.',
-              },
-            }),
-          ]);
+      it('13. Slow vs Hostile Timeseal (slowed vs frozen in time/cannot act/returns to normal)', () => {
+        const slow = makeMockSphere('Chronomancy', [
+          makeMockSpell({
+            name: 'Slow',
+            rank: 4,
+            roles: ['maim'],
+            attack: {
+              hit: 'If the target is \\glossterm{injured}, it is \\slowed as a \\glossterm{condition}.',
+              targeting:
+                'Make an attack vs. Mental against all \\glossterm{enemies} in a \\smallarea radius within \\shortrange.',
+            },
+          }),
+        ]);
 
-          const hostileTimeseal = makeMockSphere('Chronomancy', [
-            makeMockSpell({
-              name: 'Hostile Timeseal',
-              rank: 4,
-              roles: ['maim'],
-              attack: {
-                hit: 'If the target is \\glossterm{injured}, it becomes \\briefly frozen in time. It becomes completely immune to all damage, attacks, and effects of any kind. In addition, it cannot act in any way, and the duration of other effects on it does not expire. At the end of your next turn, it returns to normal...',
-                targeting:
-                  'Make an attack vs. Mental against all \\glossterm{enemies} in a \\smallarea radius within \\shortrange.',
-              },
-            }),
-          ]);
+        const hostileTimeseal = makeMockSphere('Chronomancy', [
+          makeMockSpell({
+            name: 'Hostile Timeseal',
+            rank: 4,
+            roles: ['maim'],
+            attack: {
+              hit: 'If the target is \\glossterm{injured}, it becomes \\briefly frozen in time. It becomes completely immune to all damage, attacks, and effects of any kind. In addition, it cannot act in any way, and the duration of other effects on it does not expire. At the end of your next turn, it returns to normal...',
+              targeting:
+                'Make an attack vs. Mental against all \\glossterm{enemies} in a \\smallarea radius within \\shortrange.',
+            },
+          }),
+        ]);
 
-          const issues = validateSpellsPairwise([slow, hostileTimeseal]);
-          t.notOk(
-            issues.find((i) => i.type === 'strictly_superior'),
-            'Should not flag Slow vs Hostile Timeseal',
-          );
-          t.end();
-        },
-      );
+        const issues = validateSpellsPairwise([slow, hostileTimeseal]);
+        expect(
+          issues.find((i) => i.type === 'strictly_superior'),
+          'Should not flag Slow vs Hostile Timeseal',
+        ).toBeFalsy();
+      });
 
-      t.test('14. Whirlwind of Blades vs Mighty Word of Faith (enemiesOnly difference)', (t) => {
+      it('14. Whirlwind of Blades vs Mighty Word of Faith (enemiesOnly difference)', () => {
         const whirlwindOfBlades = makeMockSphere('Fabrication', [
           makeMockSpell({
             name: 'Whirlwind of Blades',
@@ -1345,14 +1291,13 @@ t.test('validateSpellsPairwise', (t) => {
         ]);
 
         const issues = validateSpellsPairwise([whirlwindOfBlades, mightyWordOfFaith]);
-        t.notOk(
+        expect(
           issues.find((i) => i.type === 'strictly_superior'),
           'Should not flag Whirlwind of Blades vs Mighty Word of Faith',
-        );
-        t.end();
+        ).toBeFalsy();
       });
 
-      t.test('15. Echoing Fearful Awe vs Cause Fear (brief vs condition)', (t) => {
+      it('15. Echoing Fearful Awe vs Cause Fear (brief vs condition)', () => {
         const testSphere = makeMockSphere('Universal', [
           makeMockSpell({
             name: 'Echoing Fearful Awe',
@@ -1376,14 +1321,13 @@ t.test('validateSpellsPairwise', (t) => {
           }),
         ]);
         const issues = validateSpellsPairwise([testSphere]);
-        t.notOk(
+        expect(
           issues.find((i) => i.type === 'strictly_superior'),
           'Should not flag Echoing Fearful Awe vs Cause Fear',
-        );
-        t.end();
+        ).toBeFalsy();
       });
 
-      t.test('16. Frost Breath vs Flame Breath (delayed damage vs immediate)', (t) => {
+      it('16. Frost Breath vs Flame Breath (delayed damage vs immediate)', () => {
         const testSphere = makeMockSphere('Universal', [
           makeMockSpell({
             name: 'Frost Breath',
@@ -1411,14 +1355,13 @@ t.test('validateSpellsPairwise', (t) => {
           }),
         ]);
         const issues = validateSpellsPairwise([testSphere]);
-        t.notOk(
+        expect(
           issues.find((i) => i.type === 'strictly_superior'),
           'Should not flag Frost Breath vs Flame Breath',
-        );
-        t.end();
+        ).toBeFalsy();
       });
 
-      t.test('17. Bleed vs Fleshspike (conditional injury execute vs flat burst)', (t) => {
+      it('17. Bleed vs Fleshspike (conditional injury execute vs flat burst)', () => {
         const polymorph = makeMockSphere('Polymorph', [
           makeMockSpell({
             name: 'Bleed',
@@ -1444,14 +1387,13 @@ t.test('validateSpellsPairwise', (t) => {
           }),
         ]);
         const issues = validateSpellsPairwise([polymorph]);
-        t.notOk(
+        expect(
           issues.find((i) => i.type === 'strictly_superior'),
           'Should not flag Bleed vs Fleshspike as strictly superior',
-        );
-        t.end();
+        ).toBeFalsy();
       });
 
-      t.test('18. Caustic Grasp vs Fleshspike (DoT burn vs direct burst)', (t) => {
+      it('18. Caustic Grasp vs Fleshspike (DoT burn vs direct burst)', () => {
         const sphere = makeMockSphere('TestSphere', [
           makeMockSpell({
             name: 'Caustic Grasp',
@@ -1479,64 +1421,53 @@ t.test('validateSpellsPairwise', (t) => {
           }),
         ]);
         const issues = validateSpellsPairwise([sphere]);
-        t.notOk(
+        expect(
           issues.find((i) => i.type === 'strictly_superior'),
           'Should not flag Caustic Grasp vs Fleshspike as strictly superior',
-        );
-        t.end();
+        ).toBeFalsy();
       });
 
-      t.test(
-        '19. Ignition vs Burning Grasp (single-target Reflex attack has -1dr modifier)',
-        (t) => {
-          const pyromancy = makeMockSphere('Pyromancy', [
-            makeMockSpell({
-              name: 'Burning Grasp',
-              rank: 2,
-              roles: ['burn'],
-              scaling: 'damage',
-              attack: {
-                hit: `
+      it('19. Ignition vs Burning Grasp (single-target Reflex attack has -1dr modifier)', () => {
+        const pyromancy = makeMockSphere('Pyromancy', [
+          makeMockSpell({
+            name: 'Burning Grasp',
+            rank: 2,
+            roles: ['burn'],
+            scaling: 'damage',
+            attack: {
+              hit: `
                   \\damagerankone.
                   The target also \\briefly \\debuff{burns} for \\damagerankone.
                 `,
-                targeting: `
+              targeting: `
                   You must have a \\glossterm{free hand} to cast this spell.
                   Make an attack vs. Reflex against something you \\glossterm{touch}.
                 `,
-              },
-            }),
-            makeMockSpell({
-              name: 'Ignition',
-              rank: 2,
-              roles: ['burn'],
-              scaling: 'damage',
-              attack: {
-                hit: `
+            },
+          }),
+          makeMockSpell({
+            name: 'Ignition',
+            rank: 2,
+            roles: ['burn'],
+            scaling: 'damage',
+            attack: {
+              hit: `
                   \\damagerankone.
                   The target also \\debuff{burns} for \\damagerankone as a \\glossterm{condition}.
                 `,
-                targeting: `
+              targeting: `
                   Make an attack vs. Fortitude against one creature within \\shortrange.
                 `,
-              },
-            }),
-          ]);
+            },
+          }),
+        ]);
 
-          const issues = validateSpellsPairwise([pyromancy]);
-          t.notOk(
-            issues.find((i) => i.type === 'strictly_superior'),
-            'Should not flag Ignition vs Burning Grasp as strictly superior due to single-target Reflex modifier',
-          );
-          t.end();
-        },
-      );
-
-      t.end();
+        const issues = validateSpellsPairwise([pyromancy]);
+        expect(
+          issues.find((i) => i.type === 'strictly_superior'),
+          'Should not flag Ignition vs Burning Grasp as strictly superior due to single-target Reflex modifier',
+        ).toBeFalsy();
+      });
     });
-
-    t.end();
   });
-
-  t.end();
 });

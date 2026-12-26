@@ -1,8 +1,8 @@
-import t from 'tap';
+import { expect, it } from 'vitest';
 import { createCreature, createTeam, createScenario } from '@src/combat/combat_scenario';
 import { ActiveAbility } from '@src/abilities/active_abilities';
 
-t.test('Cooldown Tracking in Simulation', (t) => {
+it('Cooldown Tracking in Simulation', () => {
   // Create a creature with a powerful ability that has a cooldown
   const attacker = createCreature('Attacker', (c) => {
     c.setProperties({
@@ -76,7 +76,5 @@ t.test('Cooldown Tracking in Simulation', (t) => {
   const result = scenario.simulate(100);
 
   // Expected turns: 9
-  t.equal(result.averageTurns, 9, 'Average turns should be exactly 9 if alternating correctly');
-
-  t.end();
+  expect(result.averageTurns, 'Average turns should be exactly 9 if alternating correctly').toBe(9);
 });

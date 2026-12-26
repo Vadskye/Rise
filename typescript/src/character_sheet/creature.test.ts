@@ -1,33 +1,31 @@
-import t from 'tap';
+import { expect, it } from 'vitest';
 import { Creature } from './creature';
 import { getCurrentCharacterSheet } from '@src/character_sheet/current_character_sheet';
 
-t.test('can set a trained skill', (t) => {
+it('can set a trained skill', () => {
   const creature = Creature.new();
   creature.setProperties({
     level: 20,
   });
   creature.setTrainedSkills(['awareness']);
   const vals = creature.getPropertyValues(['accuracy', 'awareness']);
-  t.matchOnly(vals, {
+  expect(vals).toEqual({
     accuracy: 10, // Make sure that general calculations worked
     awareness: 13,
   });
-  t.matchOnly(creature.getTrainedSkillNames(), ['awareness']);
-  t.end();
+  expect(creature.getTrainedSkillNames()).toEqual(['awareness']);
 });
 
-t.test('can set a trained knowledge skill', (t) => {
+it('can set a trained knowledge skill', () => {
   const creature = Creature.new();
   creature.setProperties({
     level: 20,
   });
   creature.setTrainedSkills(['awareness', 'knowledge_arcana', 'knowledge_local']);
-  t.matchOnly(creature.getTrainedKnowledgeSkillNames(), ['knowledge_arcana', 'knowledge_local']);
-  t.end();
+  expect(creature.getTrainedKnowledgeSkillNames()).toEqual(['knowledge_arcana', 'knowledge_local']);
 });
 
-t.test('can increase accuracy with a custom modifier', (t) => {
+it('can increase accuracy with a custom modifier', () => {
   const creature = Creature.new();
   creature.addCustomModifier({
     name: 'Precise',
@@ -39,22 +37,19 @@ t.test('can increase accuracy with a custom modifier', (t) => {
     ],
   });
   const sheet = creature.getSheetForTesting();
-  t.equal(
+  expect(
     sheet.getPropertyValue('repeating_permanentmodifiers_0_statistic0'),
-    'accuracy',
     'Permanent modifier should affect accuracy',
-  );
-  t.equal(
+  ).toBe('accuracy');
+  expect(
     sheet.getPropertyValue('repeating_permanentmodifiers_0_value0'),
-    20,
     'Permanent modifier value',
-  );
+  ).toBe(20);
 
-  t.equal(creature.accuracy, 20, 'Total accuracy');
-  t.end();
+  expect(creature.accuracy, 'Total accuracy').toBe(20);
 });
 
-t.test('can increase a skill with a custom modifier', (t) => {
+it('can increase a skill with a custom modifier', () => {
   const creature = Creature.new();
   creature.addCustomModifier({
     name: 'Really Athletic',
@@ -65,11 +60,10 @@ t.test('can increase a skill with a custom modifier', (t) => {
       },
     ],
   });
-  t.equal(creature.athletics, 20);
-  t.end();
+  expect(creature.athletics).toBe(20);
 });
 
-t.test('can increase all skills with all_checks custom modifier', (t) => {
+it('can increase all skills with all_checks custom modifier', () => {
   const creature = Creature.new();
   creature.addCustomModifier({
     name: 'Autumn',
@@ -80,11 +74,11 @@ t.test('can increase all skills with all_checks custom modifier', (t) => {
       },
     ],
   });
-  t.equal(creature.athletics, 2, 'Athletics gets all_checks bonus');
-  t.equal(creature.stealth, 2, 'Stealth gets all_checks bonus');
-  t.equal(creature.awareness, 2, 'Awareness gets all_checks bonus');
-  t.equal(creature.strength, 0, 'Strength attribute is unchanged');
-  t.equal(creature.accuracy, 0, 'Accuracy is unchanged');
+  expect(creature.athletics, 'Athletics gets all_checks bonus').toBe(2);
+  expect(creature.stealth, 'Stealth gets all_checks bonus').toBe(2);
+  expect(creature.awareness, 'Awareness gets all_checks bonus').toBe(2);
+  expect(creature.strength, 'Strength attribute is unchanged').toBe(0);
+  expect(creature.accuracy, 'Accuracy is unchanged').toBe(0);
 
   // Stacks with all_skills
   creature.addCustomModifier({
@@ -96,13 +90,12 @@ t.test('can increase all skills with all_checks custom modifier', (t) => {
       },
     ],
   });
-  t.equal(creature.athletics, 5, 'Athletics stacks all_checks and all_skills');
-  t.equal(creature.stealth, 5, 'Stealth stacks all_checks and all_skills');
-  t.equal(creature.awareness, 5, 'Awareness stacks all_checks and all_skills');
-  t.end();
+  expect(creature.athletics, 'Athletics stacks all_checks and all_skills').toBe(5);
+  expect(creature.stealth, 'Stealth stacks all_checks and all_skills').toBe(5);
+  expect(creature.awareness, 'Awareness stacks all_checks and all_skills').toBe(5);
 });
 
-t.test('can add immunity modifiers', (t) => {
+it('can add immunity modifiers', () => {
   const creature = Creature.new();
   creature.addCustomModifier({
     name: 'Hotproof',
@@ -114,92 +107,75 @@ t.test('can add immunity modifiers', (t) => {
   });
 
   const sheet = creature.getSheetForTesting();
-  t.matchOnly(
+  expect(
     sheet.getRepeatingSectionValues('permanentmodifiers', 'immune'),
-    ['Fire', 'Cold'],
     'Repeating section values',
-  );
-  t.equal(
-    sheet.getPropertyValue('repeating_permanentmodifiers_0_immune'),
+  ).toEqual(['Fire', 'Cold']);
+  expect(sheet.getPropertyValue('repeating_permanentmodifiers_0_immune'), 'First modifier').toBe(
     'Fire',
-    'First modifier',
   );
-  t.equal(
-    sheet.getPropertyValue('repeating_permanentmodifiers_1_immune'),
+  expect(sheet.getPropertyValue('repeating_permanentmodifiers_1_immune'), 'Second modifier').toBe(
     'Cold',
-    'Second modifier',
   );
 
-  t.equal(creature.immune, 'Cold, Fire');
-  t.end();
+  expect(creature.immune).toBe('Cold, Fire');
 });
 
-t.test('automatic caching works and is cleared on mutation', (t) => {
+it('automatic caching works and is cleared on mutation', () => {
   const creature = Creature.new();
   creature.setProperties({ level: 1 });
 
   // Access property to cache it
   const level1 = creature.level;
-  t.equal(level1, 1);
+  expect(level1).toBe(1);
 
   // Directly modify the underlying sheet without the creature knowing
   const sheet = getCurrentCharacterSheet();
   sheet.setProperties({ level: 2 });
-  t.equal(sheet.getPropertyValue('level'), 2);
+  expect(sheet.getPropertyValue('level')).toBe(2);
   // The creature still thinks its level is 1, because level is cached.
-  t.equal(creature.level, 1);
+  expect(creature.level).toBe(1);
 
   // If we modify any statistic of the creature, it should clear the cache.
   creature.setTrainedSkills(['awareness']);
-  t.equal(creature.level, 2, 'Cache should be cleared after setting any statistic');
-
-  t.end();
+  expect(creature.level, 'Cache should be cleared after setting any statistic').toBe(2);
 });
 
-t.test('can apply armor effects', (t) => {
+it('can apply armor effects', () => {
   const creature = Creature.new();
   creature.setEquippedArmorEffects({ bodyArmor: 'breastplate', shield: 'standard shield' });
 
-  t.equal(creature.body_armor_defense, 4, 'Body armor defense');
-  t.equal(creature.body_armor_durability, 5, 'Body armor durability');
-  t.equal(creature.body_armor_speed, -10, 'Body armor speed');
-  t.equal(creature.body_armor_vital_rolls, 2, 'Body armor vital rolls');
-  t.equal(creature.body_armor_usage_class, 'heavy', 'Body armor usage class');
-  t.equal(creature.body_armor_dex_skill_modifier, -3, 'Body armor dex skill modifier');
+  expect(creature.body_armor_defense, 'Body armor defense').toBe(4);
+  expect(creature.body_armor_durability, 'Body armor durability').toBe(5);
+  expect(creature.body_armor_speed, 'Body armor speed').toBe(-10);
+  expect(creature.body_armor_vital_rolls, 'Body armor vital rolls').toBe(2);
+  expect(creature.body_armor_usage_class, 'Body armor usage class').toBe('heavy');
+  expect(creature.body_armor_dex_skill_modifier, 'Body armor dex skill modifier').toBe(-3);
 
-  t.equal(creature.shield_defense, 2, 'Shield defense');
-
-  t.end();
+  expect(creature.shield_defense, 'Shield defense').toBe(2);
 });
 
-t.test(
-  'setEquippedArmorName ignores body armor numeric effects but applies shield defense',
-  (t) => {
-    const creature = Creature.new();
-    creature.setEquippedArmorName({ bodyArmor: 'breastplate', shield: 'standard shield' });
+it('setEquippedArmorName ignores body armor numeric effects but applies shield defense', () => {
+  const creature = Creature.new();
+  creature.setEquippedArmorName({ bodyArmor: 'breastplate', shield: 'standard shield' });
 
-    t.notOk(creature.body_armor_defense, 'Body armor defense should be falsy');
-    t.notOk(creature.body_armor_durability, 'Body armor durability should be falsy');
-    t.notOk(creature.body_armor_speed, 'Body armor speed penalty should be falsy');
-    t.equal(creature.shield_defense, 2, 'Shield defense should be 2 for standard shield');
-    t.equal(creature.armor_defense, 2, 'Armor defense includes shield bonus');
+  expect(creature.body_armor_defense, 'Body armor defense should be falsy').toBeFalsy();
+  expect(creature.body_armor_durability, 'Body armor durability should be falsy').toBeFalsy();
+  expect(creature.body_armor_speed, 'Body armor speed penalty should be falsy').toBeFalsy();
+  expect(creature.shield_defense, 'Shield defense should be 2 for standard shield').toBe(2);
+  expect(creature.armor_defense, 'Armor defense includes shield bonus').toBe(2);
+});
 
-    t.end();
-  },
-);
-
-t.test('setEquipment applies shield defense and ignores body armor', (t) => {
+it('setEquipment applies shield defense and ignores body armor', () => {
   const creature = Creature.new();
   creature.setEquipment(['breastplate', 'buckler', 'broadsword']);
 
-  t.notOk(creature.body_armor_defense, 'Body armor defense should be falsy');
-  t.equal(creature.shield_defense, 1, 'Shield defense should be 1 for buckler');
-  t.equal(creature.armor_defense, 1, 'Armor defense includes buckler bonus');
-
-  t.end();
+  expect(creature.body_armor_defense, 'Body armor defense should be falsy').toBeFalsy();
+  expect(creature.shield_defense, 'Shield defense should be 1 for buckler').toBe(1);
+  expect(creature.armor_defense, 'Armor defense includes buckler bonus').toBe(1);
 });
 
-t.test('shield defense adds to base creature armor defense', (t) => {
+it('shield defense adds to base creature armor defense', () => {
   const creature = Creature.new();
   creature.setRequiredProperties({
     alignment: 'neutral',
@@ -212,22 +188,18 @@ t.test('shield defense adds to base creature armor defense', (t) => {
   });
   creature.setBaseAttributes([2, 2, 2, 0, 0, 0]);
   const baseArmorDefense = creature.armor_defense;
-  t.ok(
+  expect(
     typeof baseArmorDefense === 'number' && baseArmorDefense > 0,
     'Base armor defense should be positive number',
-  );
+  ).toBeTruthy();
 
   creature.setEquippedArmorName({ bodyArmor: 'full plate', shield: 'standard shield' });
-  t.equal(
-    creature.armor_defense,
+  expect(creature.armor_defense, 'Armor defense increases by shield defense').toBe(
     baseArmorDefense + 2,
-    'Armor defense increases by shield defense',
   );
-
-  t.end();
 });
 
-t.test('addThrowItem dynamically generates correct maneuvers', (t) => {
+it('addThrowItem dynamically generates correct maneuvers', () => {
   const creature = Creature.new();
   creature.setRequiredProperties({
     alignment: 'chaotic evil',
@@ -241,55 +213,46 @@ t.test('addThrowItem dynamically generates correct maneuvers', (t) => {
   creature.addThrowItem("Alchemist's Fire");
 
   const ability = creature.getActiveAbility("Alchemist's Fire");
-  t.ok(ability, 'Ability should exist');
-  t.equal(ability?.kind, 'maneuver');
-  t.equal(ability?.name, "Alchemist's Fire");
-  t.match(
-    ability?.attack?.targeting,
+  expect(ability, 'Ability should exist').toBeTruthy();
+  expect(ability?.kind).toBe('maneuver');
+  expect(ability?.name).toBe("Alchemist's Fire");
+  expect(ability?.attack?.targeting).toMatch(
     /Make an attack vs\. Armor and Reflex against something within \\shortrange\./,
   );
-  t.equal(ability?.attack?.hit, '$dr3l damage.');
-  t.matchOnly(ability?.tags, ['Fire']);
+  expect(ability?.attack?.hit).toBe('$dr3l damage.');
+  expect(ability?.tags).toEqual(['Fire']);
 
   creature.addThrowItem('Firebomb');
   const ability2 = creature.getActiveAbility('Firebomb');
-  t.ok(ability2, 'Ability should exist');
-  t.equal(ability2?.kind, 'maneuver');
-  t.equal(ability2?.name, 'Firebomb');
-  t.match(
-    ability2?.attack?.targeting,
+  expect(ability2, 'Ability should exist').toBeTruthy();
+  expect(ability2?.kind).toBe('maneuver');
+  expect(ability2?.name).toBe('Firebomb');
+  expect(ability2?.attack?.targeting).toMatch(
     /Make an attack vs\. Armor and Reflex against everything in a \\smallarea radius within \\shortrange\./,
   );
-  t.equal(ability2?.attack?.hit, '$dr3l damage.');
-  t.equal(ability2?.attack?.halfOnMiss, true);
-  t.matchOnly(ability2?.tags, ['Fire']);
-
-  t.end();
+  expect(ability2?.attack?.hit).toBe('$dr3l damage.');
+  expect(ability2?.attack?.halfOnMiss).toBe(true);
+  expect(ability2?.tags).toEqual(['Fire']);
 });
 
-t.test(
-  'addStandardPoisonousStrike generates correct maneuver effect with clean lowercase poison name',
-  (t) => {
-    const creature = Creature.new();
-    creature.setRequiredProperties({
-      alignment: 'chaotic evil',
-      base_class: 'skirmisher',
-      elite: false,
-      creature_origin: 'natural',
-      creature_types: ['humanoid'],
-      level: 6,
-      size: 'medium',
-    });
-    creature.addStandardPoisonousStrike('stinger', 'Poison, Giant Wasp Venom');
+it('addStandardPoisonousStrike generates correct maneuver effect with clean lowercase poison name', () => {
+  const creature = Creature.new();
+  creature.setRequiredProperties({
+    alignment: 'chaotic evil',
+    base_class: 'skirmisher',
+    elite: false,
+    creature_origin: 'natural',
+    creature_types: ['humanoid'],
+    level: 6,
+    size: 'medium',
+  });
+  creature.addStandardPoisonousStrike('stinger', 'Poison, Giant Wasp Venom');
 
-    const ability = creature.getActiveAbility('Giant Wasp Venom');
-    t.ok(ability, 'Ability should exist');
-    t.equal(ability?.kind, 'maneuver');
-    t.equal(ability?.name, 'Giant Wasp Venom');
-    t.match(
-      ability?.effect,
-      /\\injury The target becomes \\glossterm\{poisoned\} by giant wasp venom\./,
-    );
-    t.end();
-  },
-);
+  const ability = creature.getActiveAbility('Giant Wasp Venom');
+  expect(ability, 'Ability should exist').toBeTruthy();
+  expect(ability?.kind).toBe('maneuver');
+  expect(ability?.name).toBe('Giant Wasp Venom');
+  expect(ability?.effect).toMatch(
+    /\\injury The target becomes \\glossterm\{poisoned\} by giant wasp venom\./,
+  );
+});

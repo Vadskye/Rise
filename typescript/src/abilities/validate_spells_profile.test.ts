@@ -1,9 +1,9 @@
-import t from 'tap';
+import { describe, expect, it } from 'vitest';
 import { buildSpellProfile, parseMaxTargets } from './spell_profile';
 import { SpellDefinition } from './active_abilities';
 
-t.test('buildSpellProfile', (t) => {
-  t.test('should parse double action, defense, range, area, conditions, damage, and cost', (t) => {
+describe('buildSpellProfile', () => {
+  it('should parse double action, defense, range, area, conditions, damage, and cost', () => {
     const mockSpell: SpellDefinition = {
       name: 'Test Spell',
       rank: 2,
@@ -17,68 +17,63 @@ t.test('buildSpellProfile', (t) => {
     };
 
     const profile = buildSpellProfile(mockSpell, 'Cryomancy');
-    t.equal(profile.name, 'Test Spell');
-    t.equal(profile.sphereName, 'Cryomancy');
-    t.equal(profile.rank, 2);
-    t.equal(profile.isDoubleAction, true);
-    t.equal(profile.isNonAction, false);
-    t.equal(profile.range, 'short');
-    t.same(profile.defenses, ['fortitude']);
-    t.equal(profile.area, 'single');
-    t.equal(profile.areaSize, 'none');
-    t.equal(profile.maxDamageRank, 5);
-    t.equal(profile.unconditionalDamageRank, 5);
-    t.equal(profile.isLowPower, false);
-    t.same(profile.appliedEffects, ['slowed']);
-    t.equal(profile.accuracyModifier, 0);
-    t.same(profile.specialRequirements, []);
-    t.equal(profile.isDelayed, true);
-    t.equal(profile.hasCost, true);
-    t.same(profile.roles, ['burst', 'maim']);
-    t.equal(profile.healingRank, null);
-    t.equal(profile.areaGrows, false);
-    t.end();
+    expect(profile.name).toBe('Test Spell');
+    expect(profile.sphereName).toBe('Cryomancy');
+    expect(profile.rank).toBe(2);
+    expect(profile.isDoubleAction).toBe(true);
+    expect(profile.isNonAction).toBe(false);
+    expect(profile.range).toBe('short');
+    expect(profile.defenses).toEqual(['fortitude']);
+    expect(profile.area).toBe('single');
+    expect(profile.areaSize).toBe('none');
+    expect(profile.maxDamageRank).toBe(5);
+    expect(profile.unconditionalDamageRank).toBe(5);
+    expect(profile.isLowPower).toBe(false);
+    expect(profile.appliedEffects).toEqual(['slowed']);
+    expect(profile.accuracyModifier).toBe(0);
+    expect(profile.specialRequirements).toEqual([]);
+    expect(profile.isDelayed).toBe(true);
+    expect(profile.hasCost).toBe(true);
+    expect(profile.roles).toEqual(['burst', 'maim']);
+    expect(profile.healingRank).toBe(null);
+    expect(profile.areaGrows).toBe(false);
   });
 
-  t.test(
-    'should parse isNonAction correctly for standard, reactive, and minor action spells',
-    (t) => {
-      const standardSpell: SpellDefinition = {
-        name: 'Standard Attack',
-        rank: 1,
-        roles: ['burst'],
-        attack: {
-          hit: '\\damagerankone.',
-          targeting: 'Make an attack vs. Armor against something within \\shortrange.',
-        },
-      };
-      const reactiveSpell: SpellDefinition = {
-        name: 'Reactive Attack',
-        rank: 1,
-        roles: ['burst'],
-        attack: {
-          hit: '\\damagerankone.',
-          targeting: 'Make a reactive attack vs. Armor against something that moves.',
-        },
-      };
-      const minorActionSpell: SpellDefinition = {
-        name: 'Minor Action Attack',
-        rank: 1,
-        roles: ['burst'],
-        attack: {
-          hit: '\\damagerankone.',
-          targeting: 'As a \\glossterm{minor action}, you can make an attack vs. Armor.',
-        },
-      };
+  it('should parse isNonAction correctly for standard, reactive, and minor action spells', () => {
+    const standardSpell: SpellDefinition = {
+      name: 'Standard Attack',
+      rank: 1,
+      roles: ['burst'],
+      attack: {
+        hit: '\\damagerankone.',
+        targeting: 'Make an attack vs. Armor against something within \\shortrange.',
+      },
+    };
+    const reactiveSpell: SpellDefinition = {
+      name: 'Reactive Attack',
+      rank: 1,
+      roles: ['burst'],
+      attack: {
+        hit: '\\damagerankone.',
+        targeting: 'Make a reactive attack vs. Armor against something that moves.',
+      },
+    };
+    const minorActionSpell: SpellDefinition = {
+      name: 'Minor Action Attack',
+      rank: 1,
+      roles: ['burst'],
+      attack: {
+        hit: '\\damagerankone.',
+        targeting: 'As a \\glossterm{minor action}, you can make an attack vs. Armor.',
+      },
+    };
 
-      t.equal(buildSpellProfile(standardSpell, 'Cryomancy').isNonAction, false);
-      t.equal(buildSpellProfile(reactiveSpell, 'Cryomancy').isNonAction, true);
-      t.equal(buildSpellProfile(minorActionSpell, 'Cryomancy').isNonAction, true);
-      t.end();
-    },
-  );
+    expect(buildSpellProfile(standardSpell, 'Cryomancy').isNonAction).toBe(false);
+    expect(buildSpellProfile(reactiveSpell, 'Cryomancy').isNonAction).toBe(true);
+    expect(buildSpellProfile(minorActionSpell, 'Cryomancy').isNonAction).toBe(true);
+  });
 
-  t.test('should resolve functionsLike spells recursively and set hasAttack accurately', (t) => {
+  it('should resolve functionsLike spells recursively and set hasAttack accurately', () => {
     // Utility / non-attack spells
     const fabricateTrinket = buildSpellProfile(
       {
@@ -92,11 +87,10 @@ t.test('buildSpellProfile', (t) => {
       },
       'Fabrication',
     );
-    t.equal(
+    expect(
       fabricateTrinket.hasAttack,
-      false,
       'Non-attack functionsLike spell should have hasAttack = false',
-    );
+    ).toBe(false);
 
     const restorativeWater = buildSpellProfile(
       {
@@ -110,11 +104,10 @@ t.test('buildSpellProfile', (t) => {
       },
       'Aquamancy',
     );
-    t.equal(
+    expect(
       restorativeWater.hasAttack,
-      false,
       'Greater Restorative Water should have hasAttack = false',
-    );
+    ).toBe(false);
 
     // Attack spell with functionsLike
     const mightyElectrocute = buildSpellProfile(
@@ -129,28 +122,25 @@ t.test('buildSpellProfile', (t) => {
       },
       'Electromancy',
     );
-    t.equal(
+    expect(
       mightyElectrocute.hasAttack,
-      true,
       'Attack functionsLike spell should have hasAttack = true',
-    );
-    t.equal(
+    ).toBe(true);
+    expect(
       mightyElectrocute.maxDamageRank,
-      9,
       'Max damage rank should be updated from exceptThat',
-    );
-    t.equal(
+    ).toBe(9);
+    expect(
       mightyElectrocute.unconditionalDamageRank,
-      9,
       'Unconditional damage rank should be updated from exceptThat',
-    );
-    t.same(mightyElectrocute.defenses, ['fortitude'], 'Defenses should be inherited from base');
-    t.equal(mightyElectrocute.range, 'short', 'Range should be inherited from base');
-
-    t.end();
+    ).toBe(9);
+    expect(mightyElectrocute.defenses, 'Defenses should be inherited from base').toEqual([
+      'fortitude',
+    ]);
+    expect(mightyElectrocute.range, 'Range should be inherited from base').toBe('short');
   });
 
-  t.test('should parse unconditionalDamageRank, maxDamageRank, and hasDoT accurately', (t) => {
+  it('should parse unconditionalDamageRank, maxDamageRank, and hasDoT accurately', () => {
     // Unconditional burst attack
     const fleshspike = buildSpellProfile(
       {
@@ -164,9 +154,9 @@ t.test('buildSpellProfile', (t) => {
       },
       'Polymorph',
     );
-    t.equal(fleshspike.unconditionalDamageRank, 3);
-    t.equal(fleshspike.maxDamageRank, 3);
-    t.equal(fleshspike.hasDoT, false);
+    expect(fleshspike.unconditionalDamageRank).toBe(3);
+    expect(fleshspike.maxDamageRank).toBe(3);
+    expect(fleshspike.hasDoT).toBe(false);
 
     // Conditional injury execute attack
     const bleed = buildSpellProfile(
@@ -182,10 +172,10 @@ t.test('buildSpellProfile', (t) => {
       },
       'Polymorph',
     );
-    t.equal(bleed.unconditionalDamageRank, 1);
-    t.equal(bleed.maxDamageRank, 3);
-    t.equal(bleed.hasDoT, true);
-    t.same(bleed.appliedEffects, []);
+    expect(bleed.unconditionalDamageRank).toBe(1);
+    expect(bleed.maxDamageRank).toBe(3);
+    expect(bleed.hasDoT).toBe(true);
+    expect(bleed.appliedEffects).toEqual([]);
 
     // Split hit + DoT attack
     const causticGrasp = buildSpellProfile(
@@ -200,18 +190,14 @@ t.test('buildSpellProfile', (t) => {
       },
       'Toxicology',
     );
-    t.equal(causticGrasp.unconditionalDamageRank, 3);
-    t.equal(causticGrasp.maxDamageRank, 3);
-    t.equal(causticGrasp.hasDoT, true);
-    t.same(causticGrasp.appliedEffects, []);
-
-    t.end();
+    expect(causticGrasp.unconditionalDamageRank).toBe(3);
+    expect(causticGrasp.maxDamageRank).toBe(3);
+    expect(causticGrasp.hasDoT).toBe(true);
+    expect(causticGrasp.appliedEffects).toEqual([]);
   });
-
-  t.end();
 });
 
-t.test('parseMaxTargets', (t) => {
+describe('parseMaxTargets', () => {
   const testCases = [
     // Standard single target
     { input: 'Make an attack vs. Fortitude against one creature within range.', expected: 1 },
@@ -254,11 +240,8 @@ t.test('parseMaxTargets', (t) => {
   ];
 
   for (const { input, expected } of testCases) {
-    t.test(`should parse "${input}" as ${expected} targets`, (t) => {
-      t.equal(parseMaxTargets(input), expected);
-      t.end();
+    it(`should parse "${input}" as ${expected} targets`, () => {
+      expect(parseMaxTargets(input)).toBe(expected);
     });
   }
-
-  t.end();
 });

@@ -1,11 +1,11 @@
-import t from 'tap';
+import { expect, it } from 'vitest';
 import { createCreature } from '@src/combat/combat_scenario';
 import { applyDamageAndEffects } from './combat_turn';
 import { FightState } from '@src/combat/combat_scenario';
 import { Creature } from '@src/character_sheet/creature';
 import { SimulatorReadyAttack } from '@src/abilities/active_abilities';
 
-t.test('applyDamageAndEffects applies conditional debuffs only when injured', (t) => {
+it('applyDamageAndEffects applies conditional debuffs only when injured', () => {
   const target = createCreature('Target');
 
   // Set explicit values to avoid edge cases with defaults
@@ -39,7 +39,10 @@ t.test('applyDamageAndEffects applies conditional debuffs only when injured', (t
     attacker as Creature,
   );
 
-  t.notOk(state.debuffs![target.id]?.length, 'Should NOT apply debuff when target is not injured');
+  expect(
+    state.debuffs![target.id]?.length,
+    'Should NOT apply debuff when target is not injured',
+  ).toBeFalsy();
 
   // Case 2: Target IS injured (HP <= injury point)
   state.hp![target.id] = 50;
@@ -52,8 +55,9 @@ t.test('applyDamageAndEffects applies conditional debuffs only when injured', (t
     attacker as Creature,
   );
 
-  t.ok(state.debuffs![target.id]?.length, 'Should apply debuff when target is injured');
-  t.equal(state.debuffs![target.id][0].type, 'dazed', 'Debuff should be dazed');
-
-  t.end();
+  expect(
+    state.debuffs![target.id]?.length,
+    'Should apply debuff when target is injured',
+  ).toBeTruthy();
+  expect(state.debuffs![target.id][0].type, 'Debuff should be dazed').toBe('dazed');
 });

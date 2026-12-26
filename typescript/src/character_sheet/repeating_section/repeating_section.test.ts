@@ -1,43 +1,36 @@
-import t from 'tap';
+import { describe, expect, it } from 'vitest';
 import { splitPropertyName } from './repeating_section';
 
-t.test('splitPropertyName', (t) => {
-  t.test('should parse full property name', (t) => {
+describe('splitPropertyName', () => {
+  it('should parse full property name', () => {
     const result = splitPropertyName('repeating_abilities_123_spellname');
-    t.equal(result.sectionName, 'abilities', 'sectionName should be correct');
-    t.equal(result.rowId, '123', 'rowId should be correct');
-    t.equal(result.rowPropertyName, 'spellname', 'rowPropertyName should be correct');
-    t.end();
+    expect(result.sectionName, 'sectionName should be correct').toBe('abilities');
+    expect(result.rowId, 'rowId should be correct').toBe('123');
+    expect(result.rowPropertyName, 'rowPropertyName should be correct').toBe('spellname');
   });
 
-  t.test('should parse property name with only section and property', (t) => {
+  it('should parse property name with only section and property', () => {
     const result = splitPropertyName('repeating_abilities:spellname');
-    t.equal(result.sectionName, 'abilities', 'sectionName should be correct');
-    t.equal(result.rowId, null, 'rowId should be null');
-    t.equal(result.rowPropertyName, 'spellname', 'rowPropertyName should be correct');
-    t.end();
+    expect(result.sectionName, 'sectionName should be correct').toBe('abilities');
+    expect(result.rowId, 'rowId should be null').toBe(null);
+    expect(result.rowPropertyName, 'rowPropertyName should be correct').toBe('spellname');
   });
 
-  t.test('should parse property name with only section and property (underscore)', (t) => {
+  it('should parse property name with only section and property (underscore)', () => {
     const result = splitPropertyName('repeating_abilities_spellname');
-    t.equal(result.sectionName, 'abilities', 'sectionName should be correct');
-    t.equal(result.rowId, null, 'rowId should be null');
-    t.equal(result.rowPropertyName, 'spellname', 'rowPropertyName should be correct');
-    t.end();
+    expect(result.sectionName, 'sectionName should be correct').toBe('abilities');
+    expect(result.rowId, 'rowId should be null').toBe(null);
+    expect(result.rowPropertyName, 'rowPropertyName should be correct').toBe('spellname');
   });
 
-  t.test('should parse property name with only section', (t) => {
+  it('should parse property name with only section', () => {
     const result = splitPropertyName('repeating_abilities');
-    t.equal(result.sectionName, 'abilities', 'sectionName should be correct');
-    t.equal(result.rowId, null, 'rowId should be null');
-    t.equal(result.rowPropertyName, null, 'rowPropertyName should be null');
-    t.end();
+    expect(result.sectionName, 'sectionName should be correct').toBe('abilities');
+    expect(result.rowId, 'rowId should be null').toBe(null);
+    expect(result.rowPropertyName, 'rowPropertyName should be null').toBe(null);
   });
 
-  t.test('should throw error for unparseable property name', (t) => {
-    t.throws(() => splitPropertyName('invalid_name'), 'should throw an error');
-    t.end();
+  it('should throw error for unparseable property name', () => {
+    expect(() => splitPropertyName('invalid_name'), 'should throw an error').toThrow();
   });
-
-  t.end();
 });

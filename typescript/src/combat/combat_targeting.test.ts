@@ -1,8 +1,8 @@
-import t from 'tap';
+import { expect, it } from 'vitest';
 import { createCreature, createTeam, createScenario } from '@src/combat/combat_scenario';
 import { selectTarget } from '@src/combat/combat_targeting';
 
-t.test('Target Selection: Ordered', (t) => {
+it('Target Selection: Ordered', () => {
   const attacker = createCreature('Attacker');
   attacker.targetPreference = 'Ordered';
 
@@ -15,11 +15,10 @@ t.test('Target Selection: Ordered', (t) => {
   const scenario = createScenario([allyTeam, enemyTeam]);
   const selected = selectTarget(attacker, [target1, target2], scenario.initializeFightState());
 
-  t.equal(selected.id, target1.id, 'Should select the first target in the list');
-  t.end();
+  expect(selected.id, 'Should select the first target in the list').toBe(target1.id);
 });
 
-t.test('Target Selection: Vulnerable (Defense)', (t) => {
+it('Target Selection: Vulnerable (Defense)', () => {
   const attacker = createCreature('Attacker');
   attacker.targetPreference = 'Vulnerable';
 
@@ -35,11 +34,10 @@ t.test('Target Selection: Vulnerable (Defense)', (t) => {
   const scenario = createScenario([allyTeam, enemyTeam]);
   const selected = selectTarget(attacker, [tank, squishy], scenario.initializeFightState());
 
-  t.equal(selected.id, squishy.id, 'Should select the target with the lowest defense');
-  t.end();
+  expect(selected.id, 'Should select the target with the lowest defense').toBe(squishy.id);
 });
 
-t.test('Target Selection: Vulnerable (HP Tie-break)', (t) => {
+it('Target Selection: Vulnerable (HP Tie-break)', () => {
   const attacker = createCreature('Attacker');
   attacker.targetPreference = 'Vulnerable';
 
@@ -59,15 +57,12 @@ t.test('Target Selection: Vulnerable (HP Tie-break)', (t) => {
 
   const selected = selectTarget(attacker, [target1, target2], state);
 
-  t.equal(
-    selected.id,
+  expect(selected.id, 'Should select the target with the lowest HP when defenses are equal').toBe(
     target2.id,
-    'Should select the target with the lowest HP when defenses are equal',
   );
-  t.end();
 });
 
-t.test('Target Selection: Random', (t) => {
+it('Target Selection: Random', () => {
   const attacker = createCreature('Attacker');
   attacker.targetPreference = 'Random';
 
@@ -88,6 +83,8 @@ t.test('Target Selection: Random', (t) => {
     selections.add(selected.id);
   }
 
-  t.ok(selections.size > 1, 'Should eventually pick different targets with Random preference');
-  t.end();
+  expect(
+    selections.size > 1,
+    'Should eventually pick different targets with Random preference',
+  ).toBeTruthy();
 });

@@ -70,6 +70,9 @@
   ],
   "exclude": [
     "*.test.ts",
+    "src/**/*.test.ts",
+    "vitest.config.ts",
+    "vitest.setup.ts",
     "monster_ui"
   ]
 }

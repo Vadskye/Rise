@@ -1,44 +1,37 @@
-import t from 'tap';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { spellScaling } from './spell_scaling';
 import { ActiveAbility } from '@src/abilities';
 
-let capturedWarnings: string[][];
-let originalConsoleWarn: typeof console.warn;
-t.beforeEach(() => {
-  capturedWarnings = [];
-  originalConsoleWarn = console.warn;
-  console.warn = (...args) => {
-    capturedWarnings.push(args);
-  };
+let warnSpy: ReturnType<typeof vi.spyOn>;
+beforeEach(() => {
+  warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
-t.afterEach(() => {
-  console.warn = originalConsoleWarn;
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
-t.test('spellScaling', (t) => {
-  t.test('should return null if spell.scaling is null', (t) => {
+describe('spellScaling', () => {
+  it('should return null if spell.scaling is null', () => {
     const spell: Partial<ActiveAbility> = {
       scaling: undefined,
     };
-    t.equal(spellScaling(spell as ActiveAbility), null);
-    t.matchOnlyStrict(capturedWarnings, []);
-    t.end();
+    expect(spellScaling(spell as ActiveAbility)).toBe(null);
+    expect(warnSpy.mock.calls).toStrictEqual([]);
   });
 
-  t.test('should warn if spell contains damage value but is missing scaling', (t) => {
+  it('should warn if spell contains damage value but is missing scaling', () => {
     const spell: Partial<ActiveAbility> = {
       name: 'Unscaled Firebolt',
       rank: 1,
       effect: '\\damagerankone',
     };
-    t.equal(spellScaling(spell as ActiveAbility), null);
-    t.matchOnlyStrict(capturedWarnings, [
+    expect(spellScaling(spell as ActiveAbility)).toBe(null);
+    expect(warnSpy.mock.calls).toStrictEqual([
       ['Spell Unscaled Firebolt deals damage, but is missing scaling.'],
     ]);
-    t.end();
   });
 
-  t.test('should warn if functionsLike spell contains damage value but is missing scaling', (t) => {
+  it('should warn if functionsLike spell contains damage value but is missing scaling', () => {
     const spell: Partial<ActiveAbility> = {
       name: 'Mighty Mystic Backlash',
       rank: 5,
@@ -47,70 +40,62 @@ t.test('spellScaling', (t) => {
         exceptThat: 'the damage increases to \\damageranksix.',
       },
     };
-    t.equal(spellScaling(spell as ActiveAbility), null);
-    t.matchOnlyStrict(capturedWarnings, [
+    expect(spellScaling(spell as ActiveAbility)).toBe(null);
+    expect(warnSpy.mock.calls).toStrictEqual([
       ['Spell Mighty Mystic Backlash deals damage, but is missing scaling.'],
     ]);
-    t.end();
   });
 
-  t.test('should return null if spell.rank is at least 7', (t) => {
+  it('should return null if spell.rank is at least 7', () => {
     const spell: Partial<ActiveAbility> = {
       scaling: 'accuracy',
       rank: 7,
     };
-    t.equal(spellScaling(spell as ActiveAbility), null);
-    t.end();
+    expect(spellScaling(spell as ActiveAbility)).toBe(null);
   });
 
-  t.test('accuracy scaling', (t) => {
-    t.test('works for spell.attack', (t) => {
+  describe('accuracy scaling', () => {
+    it('works for spell.attack', () => {
       const spell: Partial<ActiveAbility> = {
         name: 'Test Spell',
         scaling: 'accuracy',
         rank: 1,
         attack: { hit: 'deals damage', targeting: 'target' },
       };
-      t.equal(
-        spellScaling(spell as ActiveAbility),
+      expect(spellScaling(spell as ActiveAbility)).toBe(
         "The attack's \\glossterm{accuracy} increases by +1 for each rank beyond 1.",
       );
-      t.matchOnlyStrict(capturedWarnings, []);
-      t.end();
+      expect(warnSpy.mock.calls).toStrictEqual([]);
     });
 
-    t.test('works for spell.functionsLike', (t) => {
+    it('works for spell.functionsLike', () => {
       const spell: Partial<ActiveAbility> = {
         name: 'Test Spell',
         scaling: 'accuracy',
         rank: 1,
         functionsLike: { name: 'other spell' },
       };
-      t.equal(
-        spellScaling(spell as ActiveAbility),
+      expect(spellScaling(spell as ActiveAbility)).toBe(
         "The attack's \\glossterm{accuracy} increases by +1 for each rank beyond 1.",
       );
-      t.matchOnlyStrict(capturedWarnings, []);
-      t.end();
+      expect(warnSpy.mock.calls).toStrictEqual([]);
     });
 
-    t.test('should warn if there is neither spell.attack nor spell.functionsLike', (t) => {
+    it('should warn if there is neither spell.attack nor spell.functionsLike', () => {
       const spell: Partial<ActiveAbility> = {
         name: 'Test Spell',
         scaling: 'accuracy',
         rank: 1,
       };
-      t.equal(
-        spellScaling(spell as ActiveAbility),
+      expect(spellScaling(spell as ActiveAbility)).toBe(
         "The attack's \\glossterm{accuracy} increases by +1 for each rank beyond 1.",
       );
-      t.matchOnlyStrict(capturedWarnings, [
+      expect(warnSpy.mock.calls).toStrictEqual([
         ['Spell Test Spell has accuracy scaling, but does not make an attack.'],
       ]);
-      t.end();
     });
 
-    t.test('should warn if spell contains damage value', (t) => {
+    it('should warn if spell contains damage value', () => {
       const spell: Partial<ActiveAbility> = {
         name: 'Test Spell',
         scaling: 'accuracy',
@@ -119,63 +104,54 @@ t.test('spellScaling', (t) => {
         attack: { hit: 'deals damage', targeting: 'target' },
       };
       spellScaling(spell as ActiveAbility);
-      t.matchOnlyStrict(capturedWarnings, [
+      expect(warnSpy.mock.calls).toStrictEqual([
         ['Spell Test Spell has accuracy scaling, but should probably have damage scaling'],
       ]);
-      t.end();
     });
-
-    t.end();
   });
 
-  t.test('double accuracy scaling', (t) => {
-    t.test('works for spell.attack', (t) => {
+  describe('double accuracy scaling', () => {
+    it('works for spell.attack', () => {
       const spell: Partial<ActiveAbility> = {
         name: 'Test Spell',
         scaling: 'double_accuracy',
         rank: 1,
         attack: { hit: 'deals damage', targeting: 'target' },
       };
-      t.equal(
-        spellScaling(spell as ActiveAbility),
+      expect(spellScaling(spell as ActiveAbility)).toBe(
         "The attack's \\glossterm{accuracy} increases by +2 for each rank beyond 1.",
       );
-      t.matchOnlyStrict(capturedWarnings, []);
-      t.end();
+      expect(warnSpy.mock.calls).toStrictEqual([]);
     });
 
-    t.test('works for spell.functionsLike', (t) => {
+    it('works for spell.functionsLike', () => {
       const spell: Partial<ActiveAbility> = {
         name: 'Test Spell',
         scaling: 'double_accuracy',
         rank: 1,
         functionsLike: { name: 'other spell' },
       };
-      t.equal(
-        spellScaling(spell as ActiveAbility),
+      expect(spellScaling(spell as ActiveAbility)).toBe(
         "The attack's \\glossterm{accuracy} increases by +2 for each rank beyond 1.",
       );
-      t.matchOnlyStrict(capturedWarnings, []);
-      t.end();
+      expect(warnSpy.mock.calls).toStrictEqual([]);
     });
 
-    t.test('should warn if there is neither spell.attack nor spell.functionsLike', (t) => {
+    it('should warn if there is neither spell.attack nor spell.functionsLike', () => {
       const spell: Partial<ActiveAbility> = {
         name: 'Test Spell',
         scaling: 'double_accuracy',
         rank: 1,
       };
-      t.equal(
-        spellScaling(spell as ActiveAbility),
+      expect(spellScaling(spell as ActiveAbility)).toBe(
         "The attack's \\glossterm{accuracy} increases by +2 for each rank beyond 1.",
       );
-      t.matchOnlyStrict(capturedWarnings, [
+      expect(warnSpy.mock.calls).toStrictEqual([
         ['Spell Test Spell has double accuracy scaling, but does not make an attack.'],
       ]);
-      t.end();
     });
 
-    t.test('should warn if spell contains damage value', (t) => {
+    it('should warn if spell contains damage value', () => {
       const spell: Partial<ActiveAbility> = {
         name: 'Test Spell',
         scaling: 'double_accuracy',
@@ -184,17 +160,14 @@ t.test('spellScaling', (t) => {
         attack: { hit: 'deals damage', targeting: 'target' },
       };
       spellScaling(spell as ActiveAbility);
-      t.matchOnlyStrict(capturedWarnings, [
+      expect(warnSpy.mock.calls).toStrictEqual([
         ['Spell Test Spell has double accuracy scaling, but should probably have damage scaling'],
       ]);
-      t.end();
     });
-
-    t.end();
   });
 
-  t.test('damage scaling', (t) => {
-    t.test('should work with damagerankzero through ten', (t) => {
+  describe('damage scaling', () => {
+    it('should work with damagerankzero through ten', () => {
       const ranks = [
         ['damagerankzero', '1'],
         ['damagerankone', '2'],
@@ -215,16 +188,14 @@ t.test('spellScaling', (t) => {
           rank: 1,
           effect: rankStr,
         };
-        t.equal(
-          spellScaling(spell as ActiveAbility),
+        expect(spellScaling(spell as ActiveAbility)).toBe(
           `The damage increases by ${expectedVal} for each rank beyond 1.`,
         );
       }
-      t.matchOnlyStrict(capturedWarnings, []);
-      t.end();
+      expect(warnSpy.mock.calls).toStrictEqual([]);
     });
 
-    t.test('should work with damagerankzerolow through tenlow', (t) => {
+    it('should work with damagerankzerolow through tenlow', () => {
       const ranks = [
         ['damagerankzerolow', '2'],
         ['damagerankonelow', '3'],
@@ -245,24 +216,21 @@ t.test('spellScaling', (t) => {
           rank: 1,
           effect: rankStr,
         };
-        t.equal(
-          spellScaling(spell as ActiveAbility),
+        expect(spellScaling(spell as ActiveAbility)).toBe(
           `The damage increases by ${expectedVal} for each rank beyond 1.`,
         );
       }
-      t.matchOnlyStrict(capturedWarnings, []);
-      t.end();
+      expect(warnSpy.mock.calls).toStrictEqual([]);
     });
 
-    t.test('should handle strike damage scaling', (t) => {
+    it('should handle strike damage scaling', () => {
       const singleStrikeSpell: Partial<ActiveAbility> = {
         name: 'Single Strike Spell',
         scaling: 'damage',
         rank: 2,
         effect: 'Make a \\glossterm{mundane} melee \\glossterm{strike}.',
       };
-      t.equal(
-        spellScaling(singleStrikeSpell as ActiveAbility),
+      expect(spellScaling(singleStrikeSpell as ActiveAbility)).toBe(
         'The strike deals 2 \\glossterm{extra damage} for each rank beyond 2.',
       );
 
@@ -272,34 +240,30 @@ t.test('spellScaling', (t) => {
         rank: 5,
         effect: 'Make two \\glossterm{mundane} \\glossterm{strikes}.',
       };
-      t.equal(
-        spellScaling(multiStrikeSpell as ActiveAbility),
+      expect(spellScaling(multiStrikeSpell as ActiveAbility)).toBe(
         'Each strike deals 2 \\glossterm{extra damage} for each rank beyond 5.',
       );
-      t.matchOnlyStrict(capturedWarnings, []);
-      t.end();
+      expect(warnSpy.mock.calls).toStrictEqual([]);
     });
 
-    t.test('should warn if unable to calculate damage scaling', (t) => {
+    it('should warn if unable to calculate damage scaling', () => {
       const spell: Partial<ActiveAbility> = {
         name: 'Test Spell',
         scaling: 'damage',
         rank: 1,
         effect: 'no damage rank here',
       };
-      t.equal(
-        spellScaling(spell as ActiveAbility),
+      expect(spellScaling(spell as ActiveAbility)).toBe(
         'The damage increases by undefined for each rank beyond 1.',
       );
-      t.matchOnlyStrict(capturedWarnings, [['Unable to calculate damage scaling for Test Spell']]);
-      t.end();
+      expect(warnSpy.mock.calls).toStrictEqual([
+        ['Unable to calculate damage scaling for Test Spell'],
+      ]);
     });
-
-    t.end();
   });
 
-  t.test('healing scaling', (t) => {
-    t.test('should work with hprankzero through ten', (t) => {
+  describe('healing scaling', () => {
+    it('should work with hprankzero through ten', () => {
       const ranks = [
         ['hprankzero', '1'],
         ['hprankone', '2'],
@@ -320,15 +284,13 @@ t.test('spellScaling', (t) => {
           rank: 1,
           effect: rankStr,
         };
-        t.equal(
-          spellScaling(spell as ActiveAbility),
+        expect(spellScaling(spell as ActiveAbility)).toBe(
           `The healing increases by ${expectedVal} for each rank beyond 1.`,
         );
       }
-      t.end();
     });
 
-    t.test('should work with hprankzerolow through tenlow', (t) => {
+    it('should work with hprankzerolow through tenlow', () => {
       const ranks = [
         ['hprankzerolow', '2'],
         ['hprankonelow', '3'],
@@ -349,82 +311,65 @@ t.test('spellScaling', (t) => {
           rank: 1,
           effect: rankStr,
         };
-        t.equal(
-          spellScaling(spell as ActiveAbility),
+        expect(spellScaling(spell as ActiveAbility)).toBe(
           `The healing increases by ${expectedVal} for each rank beyond 1.`,
         );
       }
-      t.end();
     });
 
-    t.test('should warn if unable to calculate healing scaling', (t) => {
+    it('should warn if unable to calculate healing scaling', () => {
       const spell: Partial<ActiveAbility> = {
         name: 'Test Spell',
         scaling: 'healing',
         rank: 1,
         effect: 'no healing rank here',
       };
-      t.equal(
-        spellScaling(spell as ActiveAbility),
+      expect(spellScaling(spell as ActiveAbility)).toBe(
         'The healing increases by undefined for each rank beyond 1.',
       );
-      t.matchOnlyStrict(capturedWarnings, [['Unable to calculate healing scaling for Test Spell']]);
-      t.end();
+      expect(warnSpy.mock.calls).toStrictEqual([
+        ['Unable to calculate healing scaling for Test Spell'],
+      ]);
     });
-
-    t.end();
   });
 
-  t.test('special scaling', (t) => {
-    t.test('should return special text if spell.scaling.special is defined', (t) => {
+  describe('special scaling', () => {
+    it('should return special text if spell.scaling.special is defined', () => {
       const spell: Partial<ActiveAbility> = {
         scaling: { special: 'Special scaling text.' },
       };
-      t.equal(spellScaling(spell as ActiveAbility), 'Special scaling text.');
-      t.matchOnlyStrict(capturedWarnings, []);
-      t.end();
+      expect(spellScaling(spell as ActiveAbility)).toBe('Special scaling text.');
+      expect(warnSpy.mock.calls).toStrictEqual([]);
     });
-
-    t.end();
   });
 
-  t.test('object scaling', (t) => {
+  describe('object scaling', () => {
     // TODO: should this warn because the scaling doesn't reach all the way to rank 7?
-    t.test('should format ranks correctly for object scaling', (t) => {
+    it('should format ranks correctly for object scaling', () => {
       const spell: Partial<ActiveAbility> = {
         scaling: {
           3: 'Effect at rank 3',
           5: 'Effect at rank 5',
         },
       };
-      t.equal(
-        spellScaling(spell as ActiveAbility),
+      expect(spellScaling(spell as ActiveAbility)).toBe(
         '\\rank{3} Effect at rank 3\n\\rank{5} Effect at rank 5',
       );
-      t.matchOnlyStrict(capturedWarnings, []);
-      t.end();
+      expect(warnSpy.mock.calls).toStrictEqual([]);
     });
-
-    t.end();
   });
 
-  t.test('unrecognized scaling', (t) => {
-    t.test('should throw an error for unrecognized scaling type', (t) => {
+  describe('unrecognized scaling', () => {
+    it('should throw an error for unrecognized scaling type', () => {
       const spell = {
         name: 'Test Spell',
         scaling: true, // Invalid scaling type
       };
-      t.throws(
-        () => Reflect.apply(spellScaling, undefined, [spell]),
+      expect(() => Reflect.apply(spellScaling, undefined, [spell])).toThrow(
         new Error("Spell Test Spell has unrecognized scaling: 'true'"),
       );
 
-      t.matchOnlyStrict(capturedWarnings, []);
-      t.end();
+      expect(warnSpy.mock.calls).toStrictEqual([]);
     });
-
-    t.end();
   });
-
-  t.end();
 });

@@ -1,25 +1,20 @@
-import t from 'tap';
+import { describe, expect, it } from 'vitest';
 import { feet } from './feet';
 
-t.test('feet', (t) => {
-  t.test('should format simple integers', (t) => {
-    t.equal(feet(0), '0 ft.');
-    t.equal(feet(10), '10 ft.');
-    t.equal(feet(1), '1 ft.');
-    t.end();
+describe('feet', () => {
+  it('should format simple integers', () => {
+    expect(feet(0)).toBe('0 ft.');
+    expect(feet(10)).toBe('10 ft.');
+    expect(feet(1)).toBe('1 ft.');
   });
 
-  t.test('should show half feet', (t) => {
-    t.equal(feet(0.5), '0-1/2 ft.');
-    t.equal(feet(10.5), '10-1/2 ft.');
-    t.equal(feet(1.5), '1-1/2 ft.');
-    t.end();
+  it('should show half feet', () => {
+    expect(feet(0.5)).toBe('0-1/2 ft.');
+    expect(feet(10.5)).toBe('10-1/2 ft.');
+    expect(feet(1.5)).toBe('1-1/2 ft.');
   });
 
-  t.test('should error for invalid values', (t) => {
-    t.throws(() => feet(1.25), '1.25 feet');
-    t.end();
+  it('should error for invalid values', () => {
+    expect(() => feet(1.25), '1.25 feet').toThrow();
   });
-
-  t.end();
 });

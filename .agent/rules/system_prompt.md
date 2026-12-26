@@ -9,8 +9,8 @@ Concise workspace map, canonical commands, and domain-rule pointers. Mechanical 
 ## Canonical Commands (`typescript/` unless noted)
 
 - **Verify changes (batched gate):** `npm.cmd run verify` (supports `--gates eol,stale-js,typecheck,lint,prettier-check,test,test-isolation,validate`, `--all-lint`, `--all-prettier`)
-- **Run full tests:** `npm.cmd run test` (compiles via `tsconfig.test.json` to `dist-test/` and runs `tap`)
-- **Run single test:** `npm.cmd run build:test; npx.cmd tap dist-test/<path>.test.js` (`src/` prefix is stripped in `dist-test/`)
+- **Run full tests:** `npm.cmd run test` (runs `vitest run --reporter=minimal` directly against `src/**/*.test.ts`)
+- **Run single test:** `npx.cmd vitest run src/<path>.test.ts`
 - **Validate domain rules:** `npm.cmd run validate_stamina`, `npm.cmd run validate_monsters`, `npm.cmd run validate_spells -- --all`
 - **LaTeX lint & log triage:** `npm.cmd run lint:latex -- [paths...]`, `npm.cmd run parse_latex_log -- [log-file...]`
 - **Generate TypeScript → LaTeX:** `bin/rtgen.ps1` (Windows) / `bin/rtgen` (Unix) from repo root

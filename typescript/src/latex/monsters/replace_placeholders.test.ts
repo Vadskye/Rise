@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addAccuracyToEffect,
   replaceAccuracyTerms,
@@ -9,7 +10,6 @@ import {
 import { Creature, CreaturePropertyMap } from '@src/character_sheet/creature';
 import { DamageScaling } from '@src/core_mechanics/damage_scaling';
 import { DicePool } from '@src/core_mechanics/dice_pool';
-import t from 'tap';
 
 function createStubCreature(
   props: Partial<CreaturePropertyMap> = {},
@@ -29,174 +29,143 @@ function createStubCreature(
   return creature;
 }
 
-t.test('Accuracy Replacement', (t) => {
-  t.test('addAccuracyToEffect', (t) => {
-    t.test('can add new modifier', (t) => {
-      t.equal(
+describe('Accuracy Replacement', () => {
+  describe('addAccuracyToEffect', () => {
+    it('can add new modifier', () => {
+      expect(
         addAccuracyToEffect(1, 'Attack with $accuracy accuracy', 'arbitrary name'),
-        'Attack with $accuracy+1 accuracy',
         'should add a new positive modifier',
-      );
-      t.end();
+      ).toBe('Attack with $accuracy+1 accuracy');
     });
 
-    t.test('can increase existing modifier', (t) => {
-      t.equal(
+    it('can increase existing modifier', () => {
+      expect(
         addAccuracyToEffect(2, 'Attack with $accuracy+1 accuracy', 'arbitrary name'),
-        'Attack with $accuracy+3 accuracy',
         'should increase an existing positive modifier',
-      );
-      t.end();
+      ).toBe('Attack with $accuracy+3 accuracy');
     });
 
-    t.test('can decrease existing modifier', (t) => {
-      t.equal(
+    it('can decrease existing modifier', () => {
+      expect(
         addAccuracyToEffect(-2, 'Attack with $accuracy+3 accuracy', 'arbitrary name'),
-        'Attack with $accuracy+1 accuracy',
         'should decrease an existing positive modifier',
-      );
-      t.end();
+      ).toBe('Attack with $accuracy+1 accuracy');
     });
 
-    t.test('can flip existing modifier sign', (t) => {
-      t.equal(
+    it('can flip existing modifier sign', () => {
+      expect(
         addAccuracyToEffect(-4, 'Attack with $accuracy+2 accuracy', 'arbitrary name'),
-        'Attack with $accuracy-2 accuracy',
         'should flip the sign of an existing modifier',
-      );
-      t.end();
+      ).toBe('Attack with $accuracy-2 accuracy');
     });
 
-    t.test('can add new modifier to brawling', (t) => {
-      t.equal(
+    it('can add new modifier to brawling', () => {
+      expect(
         addAccuracyToEffect(1, 'Attack with $brawlingaccuracy accuracy', 'arbitrary name'),
-        'Attack with $brawlingaccuracy+1 accuracy',
         'should add a new positive modifier to brawling accuracy',
-      );
-      t.end();
+      ).toBe('Attack with $brawlingaccuracy+1 accuracy');
     });
 
-    t.test('throws error for multiple accuracy placeholders', (t) => {
-      t.throws(
+    it('throws error for multiple accuracy placeholders', () => {
+      expect(
         () =>
           addAccuracyToEffect(1, 'Attack with $accuracy and $accuracy accuracy', 'arbitrary name'),
-        new Error('Cannot add accuracy to ability arbitrary name: more than one $accuracy present'),
         'should throw an error for multiple accuracy placeholders',
+      ).toThrow(
+        new Error('Cannot add accuracy to ability arbitrary name: more than one $accuracy present'),
       );
-      t.end();
     });
 
-    t.test('throws error for no accuracy placeholders', (t) => {
-      t.throws(
+    it('throws error for no accuracy placeholders', () => {
+      expect(
         () => addAccuracyToEffect(1, 'Attack with no accuracy', 'arbitrary name'),
-        new Error('Cannot add accuracy to ability arbitrary name: no $accuracy to replace'),
         'should throw an error for no accuracy placeholders',
+      ).toThrow(
+        new Error('Cannot add accuracy to ability arbitrary name: no $accuracy to replace'),
       );
-      t.end();
     });
-
-    t.end();
   });
 
-  t.test('replaceAccuracyTerms', (t) => {
+  describe('replaceAccuracyTerms', () => {
     let mockCreature: Creature;
 
-    t.beforeEach(() => {
+    beforeEach(() => {
       mockCreature = createStubCreature({
         accuracy: 5,
         brawling_accuracy: 10,
       });
     });
 
-    t.test('replaces $accuracy with creature accuracy', (t) => {
-      t.equal(
+    it('replaces $accuracy with creature accuracy', () => {
+      expect(
         replaceAccuracyTerms('$accuracy vs. Armor', mockCreature),
-        '+5 vs. Armor',
         'should replace $accuracy with creature accuracy',
-      );
-      t.end();
+      ).toBe('+5 vs. Armor');
     });
 
-    t.test('replaces $accuracy with positive local modifier', (t) => {
-      t.equal(
+    it('replaces $accuracy with positive local modifier', () => {
+      expect(
         replaceAccuracyTerms('$accuracy+2 vs. Armor', mockCreature),
-        '+7 vs. Armor',
         'should add positive local modifier',
-      );
-      t.end();
+      ).toBe('+7 vs. Armor');
     });
 
-    t.test('replaces $accuracy with negative local modifier', (t) => {
-      t.equal(
+    it('replaces $accuracy with negative local modifier', () => {
+      expect(
         replaceAccuracyTerms('a $accuracy-3 attack vs. Armor', mockCreature),
-        'a +2 attack vs. Armor',
         'should subtract negative local modifier',
-      );
-      t.end();
+      ).toBe('a +2 attack vs. Armor');
     });
 
-    t.test('replaces $accuracy with weapon accuracy', (t) => {
-      t.equal(
+    it('replaces $accuracy with weapon accuracy', () => {
+      expect(
         replaceAccuracyTerms('$accuracy vs. Armor', mockCreature, 3),
-        '+8 vs. Armor',
         'should add weapon accuracy',
-      );
-      t.end();
+      ).toBe('+8 vs. Armor');
     });
 
-    t.test('replaces $accuracy with local and weapon accuracy', (t) => {
-      t.equal(
+    it('replaces $accuracy with local and weapon accuracy', () => {
+      expect(
         replaceAccuracyTerms('a $accuracy attack vs. Armor', mockCreature, 3),
-        'a +8 attack vs. Armor',
         'should add local and weapon accuracy',
-      );
-      t.end();
+      ).toBe('a +8 attack vs. Armor');
     });
 
-    t.test('replaces $accuracy resulting in zero', (t) => {
+    it('replaces $accuracy resulting in zero', () => {
       mockCreature.setProperties({ accuracy: 0 });
-      t.equal(
+      expect(
         replaceAccuracyTerms('$accuracy vs. Armor', mockCreature),
-        '+0 vs. Armor',
         'should result in +0 for zero accuracy',
-      );
-      t.end();
+      ).toBe('+0 vs. Armor');
     });
 
-    t.test('replaces $accuracy resulting in negative', (t) => {
+    it('replaces $accuracy resulting in negative', () => {
       mockCreature.setProperties({ accuracy: -5 });
-      t.equal(
+      expect(
         replaceAccuracyTerms('$accuracy vs. Armor', mockCreature),
-        '-5 vs. Armor',
         'should result in negative accuracy',
-      );
-      t.end();
+      ).toBe('-5 vs. Armor');
     });
 
-    t.test('replaces multiple $accuracy terms', (t) => {
-      t.equal(
+    it('replaces multiple $accuracy terms', () => {
+      expect(
         replaceAccuracyTerms(
           'First $accuracy, then $accuracy+1, finally $accuracy-2',
           mockCreature,
         ),
-        'First +5, then +6, finally +3',
         'should replace multiple accuracy terms correctly',
+      ).toBe('First +5, then +6, finally +3');
+    });
+
+    it('replaces $brawlingaccuracy', () => {
+      expect(replaceAccuracyTerms('$brawlingaccuracy vs. Brawn', mockCreature)).toBe(
+        '+10 vs. Brawn',
       );
-      t.end();
     });
-
-    t.test('replaces $brawlingaccuracy', (t) => {
-      t.equal(replaceAccuracyTerms('$brawlingaccuracy vs. Brawn', mockCreature), '+10 vs. Brawn');
-      t.end();
-    });
-
-    t.end();
   });
-
-  t.end();
 });
 
-t.test('Name Replacement', (t) => {
+describe('Name Replacement', () => {
   const mockCreature = (name: string) =>
     createStubCreature({
       name,
@@ -205,68 +174,61 @@ t.test('Name Replacement', (t) => {
       magical_power: 0,
     });
 
-  t.test('simple name replacement', (t) => {
+  it('simple name replacement', () => {
     const creature = mockCreature('Goblin');
     const input = 'The $name is here. $Name is angry.';
     const expected = 'The goblin is here. Goblin is angry.';
     const result = replaceMonsterPlaceholders(creature, input);
-    t.match(result, expected);
-    t.end();
+    expect(result).toContain(expected);
   });
 
-  t.test('titled name replacement (comma)', (t) => {
+  it('titled name replacement (comma)', () => {
     const creature = mockCreature('Seraph, Ophan');
     const input = 'The $name is here. $Name is divine. When the $name speaks...';
     // For titled monsters, "The $name" -> "Seraph" and "the $name" -> "seraph"
     const expected = 'Seraph is here. Seraph is divine. When seraph speaks...';
     const result = replaceMonsterPlaceholders(creature, input);
-    t.match(result, expected);
-    t.end();
+    expect(result).toContain(expected);
   });
 
-  t.test('name with no article', (t) => {
+  it('name with no article', () => {
     const creature = mockCreature('Aboleth');
     const input = 'Attack $name.';
     const expected = 'Attack aboleth.';
     const result = replaceMonsterPlaceholders(creature, input);
-    t.match(result, expected);
-    t.end();
+    expect(result).toContain(expected);
   });
-
-  t.end();
 });
 
-t.test('Power Replacement', (t) => {
+describe('Power Replacement', () => {
   const mockCreature = createStubCreature({
     mundane_power: 3,
     magical_power: 5,
   });
 
-  t.test('replaces $mundanepower', (t) => {
-    t.equal(replacePowerTerms('Deal $mundanepower damage', mockCreature, false), 'Deal 3 damage');
-    t.end();
+  it('replaces $mundanepower', () => {
+    expect(replacePowerTerms('Deal $mundanepower damage', mockCreature, false)).toBe(
+      'Deal 3 damage',
+    );
   });
 
-  t.test('replaces $magicalpower', (t) => {
-    t.equal(replacePowerTerms('Deal $magicalpower damage', mockCreature, false), 'Deal 5 damage');
-    t.end();
+  it('replaces $magicalpower', () => {
+    expect(replacePowerTerms('Deal $magicalpower damage', mockCreature, false)).toBe(
+      'Deal 5 damage',
+    );
   });
 
-  t.test('replaces $power (mundane context)', (t) => {
-    t.equal(replacePowerTerms('Deal $power damage', mockCreature, false), 'Deal 3 damage');
-    t.end();
+  it('replaces $power (mundane context)', () => {
+    expect(replacePowerTerms('Deal $power damage', mockCreature, false)).toBe('Deal 3 damage');
   });
 
-  t.test('replaces $power (magical context)', (t) => {
-    t.equal(replacePowerTerms('Deal $power damage', mockCreature, true), 'Deal 5 damage');
-    t.end();
+  it('replaces $power (magical context)', () => {
+    expect(replacePowerTerms('Deal $power damage', mockCreature, true)).toBe('Deal 5 damage');
   });
-
-  t.end();
 });
 
-t.test('Damage Replacement', (t) => {
-  t.test('replaceDamageRankTerms', (t) => {
+describe('Damage Replacement', () => {
+  describe('replaceDamageRankTerms', () => {
     const mockCreature = createStubCreature(
       {},
       {
@@ -283,26 +245,21 @@ t.test('Damage Replacement', (t) => {
       },
     );
 
-    t.test('replaces $dr1', (t) => {
-      t.equal(replaceDamageRankTerms('Deal $dr1 damage', mockCreature, false), 'Deal 1d6+2 damage');
-      t.end();
+    it('replaces $dr1', () => {
+      expect(replaceDamageRankTerms('Deal $dr1 damage', mockCreature, false)).toBe(
+        'Deal 1d6+2 damage',
+      );
     });
 
-    t.test('replaces $dr1l', (t) => {
-      t.equal(
-        replaceDamageRankTerms('Deal $dr1l damage', mockCreature, false),
+    it('replaces $dr1l', () => {
+      expect(replaceDamageRankTerms('Deal $dr1l damage', mockCreature, false)).toBe(
         'Deal 1d4+1 damage',
       );
-      t.end();
     });
-
-    t.end();
   });
-
-  t.end();
 });
 
-t.test('Integration / Unified Engine', (t) => {
+describe('Integration / Unified Engine', () => {
   const mockCreature = createStubCreature(
     {
       name: 'Goblin, Sniper',
@@ -315,36 +272,31 @@ t.test('Integration / Unified Engine', (t) => {
     },
   );
 
-  t.test('replaces adjacent placeholders', (t) => {
-    t.equal(
+  it('replaces adjacent placeholders', () => {
+    expect(
       replaceMonsterPlaceholders(mockCreature, '$Name: $accuracy'),
-      'Goblin: +5',
       'should handle adjacent placeholders correctly',
-    );
-    t.end();
+    ).toBe('Goblin: +5');
   });
 
-  t.test('replaces nested-lookalike placeholders (no recursion)', (t) => {
+  it('replaces nested-lookalike placeholders (no recursion)', () => {
     // $fullweapondamage becomes "$damage damage", but $damage should NOT be replaced in the same pass if it's monster-wide
     // Wait, in my implementation I changed it to replace $fullweapondamage with the actual calculation directly if context.weapon is provided.
     // Let's test with a weapon.
     // We need to mock getWeaponDamageDice and getWeaponPowerMultiplier since they are imported
     // But we are testing the unified engine's ability to handle the match.
     // Actually, I'll just test that it handles multiple types in one string.
-    t.equal(
+    expect(
       replacePlaceholders(mockCreature, '$Name uses $dr1. $power power.', { isMagical: false }),
-      'Goblin uses 1d6+2. 3 power.',
       'should handle multiple placeholder types in one string',
-    );
-    t.end();
+    ).toBe('Goblin uses 1d6+2. 3 power.');
   });
 
-  t.test('handles case sensitivity for "the $name"', (t) => {
-    t.equal(
+  it('handles case sensitivity for "the $name"', () => {
+    expect(
       replaceMonsterPlaceholders(mockCreature, 'the $name and The $name'),
-      'goblin and Goblin',
       'should handle case sensitivity for articles with titled monsters',
-    );
+    ).toBe('goblin and Goblin');
 
     const simpleCreature = createStubCreature({
       name: 'Orc',
@@ -352,15 +304,13 @@ t.test('Integration / Unified Engine', (t) => {
       mundane_power: 0,
       magical_power: 0,
     });
-    t.equal(
+    expect(
       replaceMonsterPlaceholders(simpleCreature, 'the $name and The $name'),
-      'the orc and The orc',
       'should preserve articles for non-titled monsters',
-    );
-    t.end();
+    ).toBe('the orc and The orc');
   });
 
-  t.test('applies weapon_dice_increment to weapon damage', (t) => {
+  it('applies weapon_dice_increment to weapon damage', () => {
     const creatureWithIncrement = createStubCreature(
       {
         name: 'Dragon',
@@ -375,17 +325,12 @@ t.test('Integration / Unified Engine', (t) => {
     );
 
     // Claw is 1d4 base with 0.5 power multiplier. With +1 increment, it becomes 1d6+2.
-    t.equal(
+    expect(
       replacePlaceholders(creatureWithIncrement, '$damage', { weapon: 'claw', isMagical: false }),
-      '1d6+2',
-    );
+    ).toBe('1d6+2');
     // Bite is 1d8 base with 1.0 power multiplier. With +1 increment, it becomes 1d10+4.
-    t.equal(
+    expect(
       replacePlaceholders(creatureWithIncrement, '$damage', { weapon: 'bite', isMagical: false }),
-      '1d10+4',
-    );
-    t.end();
+    ).toBe('1d10+4');
   });
-
-  t.end();
 });
