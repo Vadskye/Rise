@@ -1,12 +1,26 @@
 {
-  "safety-gate": {
+  "rise-generated-file-guard": {
     "PreToolUse": [
       {
-        "matcher": "run_command",
+        "matcher": "edit_file|write_file",
         "hooks": [
           {
             "type": "command",
-            "command": "safe-command-hook",
+            "command": "node .agent/hooks/rise-pre-tool-hook.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "rise-bounded-read-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "read_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .agent/hooks/rise-pre-tool-hook.mjs",
             "timeout": 5
           }
         ]

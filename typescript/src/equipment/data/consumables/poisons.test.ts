@@ -1,5 +1,5 @@
 import tap from 'tap';
-import { validatePoison, poisons } from './poisons';
+import { validatePoison } from './poisons';
 import { getPoisonDescription } from '../../poison';
 
 tap.test('validatePoison', (t) => {

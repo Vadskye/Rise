@@ -1,9 +1,14 @@
 import t from 'tap';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
+import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
 import { getSpellByName } from '.';
 import { nonsphereSpells } from './nonsphere_spells';
 
 t.test('getSpellByName', (t) => {
+  t.beforeEach(() => {
+    clearAllCharacterSheets();
+  });
+
   t.test('should work when loading all characters', (t) => {
     const stock = new StockCharacters();
     t.doesNotThrow(() => {

@@ -3,8 +3,10 @@ import { parseArchetypeActiveAbility } from './parse_archetype_active_ability.js
 import { battlerager } from '@src/classes/archetypes/barbarian';
 import { parseAttackEffect } from './parse_attack_effect.js';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
+import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
 
 t.test('parseArchetypeActiveAbility tests', (t) => {
+  clearAllCharacterSheets();
   const stock = new StockCharacters();
   stock.addAllCharacters();
   const creature = stock.getCharacter('Barbarian 5')!;

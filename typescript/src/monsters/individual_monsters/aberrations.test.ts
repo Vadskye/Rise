@@ -1,6 +1,5 @@
 import t from 'tap';
 import { Grimoire } from '@src/monsters/grimoire';
-import { addAberrations } from './aberrations';
 
 t.test('aboleth', (t) => {
   const grimoire = new Grimoire();

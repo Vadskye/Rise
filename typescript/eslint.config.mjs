@@ -3,6 +3,16 @@ import pluginJs from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 export default [
+  {
+    ignores: [
+      'dist/**',
+      'dist-test/**',
+      'node_modules/**',
+      'monster_ui/**',
+      'src/generated/**',
+      'src/monsters/individual_monsters/monsters_from_ui.ts',
+    ],
+  },
   { files: ['**/*.{js,mjs,cjs,ts,tsx}'] },
   { languageOptions: { globals: globals.node } },
   pluginJs.configs.recommended,

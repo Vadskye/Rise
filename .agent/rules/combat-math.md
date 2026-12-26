@@ -110,7 +110,7 @@ A bonus or penalty to weapon dice increment steps base weapon damage dice along 
 Used for all weapon-based strikes (maneuvers and strike spells).
 - **Code Implementation:** [`calculateStrikeDamage(creature, ability, isMagical)`](../../typescript/src/latex/monsters/player_abilities.ts) in `typescript/src/latex/monsters/player_abilities.ts`.
 - **Power Multiplier Lookup:** [`getWeaponPowerMultiplier(weapon)`](../../typescript/src/monsters/weapons.ts) in `typescript/src/monsters/weapons.ts`.
-- **Rank Multipliers:** Maneuvers that scale weapon damage by rank (e.g. Fighter *Broadsword*) use [`getWeaponMultByRank(rank)`](../../typescript/src/abilities/combat_styles.ts) in `typescript/src/abilities/combat_styles.ts`.
+- **Rank Multipliers:** Maneuvers that scale weapon damage by rank (e.g. Fighter *Broadsword*) use [`getWeaponMultByRank(rank)`](../../typescript/src/abilities/combat_styles/get_maneuver_by_name.ts) in `typescript/src/abilities/combat_styles/get_maneuver_by_name.ts`.
 
 ### Strike Formula
 
@@ -128,12 +128,12 @@ $$\text{TotalDamage} = \text{Dice} + \text{FlatModifier}$$
    - **`WeaponMult`**: Parsed from `"deals [double|triple|...] weapon damage"` (multiplies dice count only; default `1`).
    - **`GlobalMult`**: Parsed from `"deals [double|triple|...] damage"` without the word "weapon" (multiplies *both* dice count and flat modifier; default `1`).
 3. **Power Multiplier (`PowerMultiplier`):**
-   - **Ground Truth Rules** ([Combat.tex](file:///home/vadskye/github/Rise/comprehensive_codex/Combat.tex#L48-L55) and [Equipment.tex](file:///home/vadskye/github/Rise/comprehensive_codex/Equipment.tex#L324-L369)):
+   - **Ground Truth Rules** ([Combat.tex](../../comprehensive_codex/Combat.tex#L48-L55) and [Equipment.tex](../../comprehensive_codex/Equipment.tex#L324-L369)):
      - *Base Rule:* Strikes deal weapon damage dice plus **half** relevant Power ($\lfloor\text{Power} / 2\rfloor$, multiplier `0.5`).
      - *Heavy Tag:* Wielded in two hands adds **full** Power (multiplier `1.0`).
      - *Versatile Grip Tag:* Wielded in two hands adds **full** Power (multiplier `1.0`); in one hand adds **half** Power (`0.5`).
      - *Versatile Stance Tag:* Quadrupedal, multipedal, or flying/gliding (for Beak) adds **full** Power (multiplier `1.0`); bipedal adds **half** Power (`0.5`).
-   - **Code Simplifying Assumptions** ([`getWeaponPowerMultiplier(weapon)`](file:///home/vadskye/github/Rise/typescript/src/monsters/weapons.ts)):
+   - **Code Simplifying Assumptions** ([`getWeaponPowerMultiplier(weapon)`](../../typescript/src/monsters/weapons.ts)):
      - *Quadrupedal Assumption:* All creatures are assumed quadrupedal/multipedal, so weapons with `Versatile Stance` (`bite`, `horn`/`horns`, `ram`, `stinger`, `beak`) grant **full Power** (`1.0`). Natural weapons **without** `Versatile Stance` (`claw`, `punch/kick`, `fist`, `slam`, `talon`, `tentacle`) receive standard **half Power** (`0.5`).
      - *Two-Handed Heavy Assumption:* All weapons with the `Heavy` tag (`greatsword`, `greataxe`, `greatclub`, `greatmace`, `heavy flail`, `heavy crossbow`, `giant boulder`, etc.) are assumed wielded in two hands and grant **full Power** (`1.0`).
      - *One-Handed Versatile Grip Assumption:* All weapons with `Versatile Grip` (`broadsword`, `battleaxe`, `pick`, `warhammer`, `spear`, `morning star`, etc.) are assumed held in one hand, receiving standard **half Power** (`0.5`).

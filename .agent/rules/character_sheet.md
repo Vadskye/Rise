@@ -22,7 +22,7 @@ The character sheet has a worker that automatically character sheet fields using
     *   `CustomModifierType`: `attuned`, `legacy`, `temporary`, `permanent`. Handled by `handleCustomModifiers`.
     *   `Creation Modifiers`: Applied based on `base_class` (and potentially `species`). Handled by `handleCreationModifiers`. Affects attributes like `armor_defense`, `attunement_points`, `brawn`, `fortitude`, `insight_points`, `intelligence`, `mental`, `perception`, `reflex`, `speed`, `strength`, `willpower`, and `class_skill_count`.
     *   `Debuff Modifiers`: Applied based on various debuff statuses (e.g., `grappled`, `blinded`, `slowed`). Handled by `handleDebuffs`. Affects `accuracy`, `armor_defense`, `brawling_accuracy`, `brawn`, `fortitude`, `reflex`, `mental`, and `speed`.
-    *   `Vital Wound Modifiers`: Applied based on vital wound rolls. Handled by `handleVitalWounds`. Affects `accuracy`, `brawling_accuracy`, `all_defenses`, `fatigue_tolerance`, `brawn`, `fortitude`, `reflex`, `mental`, and `speed`.
+    *   `Vital Wound Modifiers`: Applied based on vital wound rolls. Handled by `handleVitalWounds`. Affects `accuracy`, `brawling_accuracy`, `all_defenses`, `maximum_stamina`, `brawn`, `fortitude`, `reflex`, `mental`, and `speed`.
 *   **Explanation Formatting:**
     *   `formatNamedModifierExplanation`: Formats individual modifiers (e.g., `+5 (level)`). Filters out `0` value modifiers.
     *   `collectNamedModifierExplanations`: Collects and formats multiple named modifiers.
@@ -44,9 +44,8 @@ The character sheet has a worker that automatically character sheet fields using
 *   **`insight_points` (handled by `handleInsightPoints`):**
     *   Calculated from a `base` of 1, `intelligence`, and `misc` (custom modifiers, *including creation modifiers from `base_class`*).
     *   **Observed Discrepancy:** Similar to fortitude, `v.intelligence` was observed to be `0` within the `onGet` callback, leading to `intelligence` not contributing to the total or explanation.
-*   **`fatigue_tolerance` (handled by `handleFatigueTolerance`):**
-    *   Calculated from a `base` of 3, `constitution`, and `misc` (custom modifiers, vital wound modifiers).
-    *   **Observed Discrepancy:** Similar to fortitude and insight points, `v.constitution` was observed to be `0` within the `onGet` callback, leading to `constitution` not contributing to the total or explanation.
+*   **`maximum_stamina` (handled by `handleStaminaMax` / `handleStaminaPenalty`):**
+    *   Calculated from `constitution`, `BASE_CLASS_MODIFIERS[base_class].maximum_stamina`, and `misc` (custom and vital wound modifiers), clamped to a minimum of `0`.
 *   **`speed` (handled by `handleSpeed`):**
     *   Calculated from `base_speed` (defaults to 30), `body_armor_speed`, and `misc` (custom modifiers, vital wound modifiers).
     *   **Observed Discrepancy:** `body_armor_speed` was observed to be `0` within the `onGet` callback, leading to it not contributing to the total or explanation.

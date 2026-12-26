@@ -65,19 +65,16 @@ There are four magic sources:
 
 ## Rituals
 
-Rituals are powerful magical effects that take time and fatigue to perform.
+Rituals are powerful magical effects that take time and stamina to perform.
 
-- **Fatigue Cost:** Every ritual takes at least 1 fatigue level.
+- **Stamina Cost:** Every ritual costs at least 1 stamina unless `staminaCost: false`.
 - **Leader:** Must have access to the ritual's sphere and be able to cast spells of its rank.
 - **Time:** At least 1 minute, often much longer.
-- **Participation:** Non-leaders can participate to help share the fatigue cost. Requires verbal and somatic components.
+- **Participation:** Non-leaders can participate to help share the stamina cost. Requires verbal and somatic components.
 - **Ritual Books:** Used to learn and store rituals.
 
 ## LaTeX Rendering & Ability Formatting
 
-The TypeScript project generates LaTeX for spells and rituals.
-- Conversion functions: [`convertAbilityToLatex()`](../../typescript/src/latex/convert_ability_to_latex.ts) and [`convertSpellToLatex()`](../../typescript/src/latex/spells/convert_spell_to_latex.ts).
-
-- **Standard Prefix (`spellTypePrefix`):** Handles tags, ranks, and costs. It is idiomatic to use the `cost` field of an `ActiveAbility` for any associated costs, which renders using the `\abilitycost` command.
-- **Ritual Fatigue:** For rituals, the fatigue and material costs are automatically calculated and rendered as an `\abilitycost` prefix if `fatigueCost` is true and no explicit `cost` is provided. This logic resides in [`typescript/src/latex/spells/spell_type_prefix.ts`](../../typescript/src/latex/spells/spell_type_prefix.ts).
-- **Effect Description (`spellEffect`):** Should strictly contain the ability's effects and should not include cost-related suffixes or prefixes, as these are handled by the standard prefix.
+- **Standard Prefix (`spellTypePrefix`):** Handles tags, ranks, and costs. Use the `cost` field of an `ActiveAbility` for explicit costs (rendered via `\abilitycost`).
+- **Ritual Stamina Cost:** Automatically calculated and rendered as `\abilitycost` when `kind === 'ritual'` and `staminaCost !== false` in [`typescript/src/latex/format/spell_type_prefix.ts`](../../typescript/src/latex/format/spell_type_prefix.ts).
+- **Effect Description (`spellEffect`):** Strictly contains the ability's effects; omit cost prefixes/suffixes handled by `spellTypePrefix`.

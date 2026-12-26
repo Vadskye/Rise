@@ -1,5 +1,6 @@
 import t from 'tap';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
+import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
 
 import {
   loadAllMonsters,
@@ -8,6 +9,7 @@ import {
   createScenario,
 } from '@src/combat/combat_scenario';
 
+clearAllCharacterSheets();
 const stock = new StockCharacters();
 stock.addAllCharacters();
 

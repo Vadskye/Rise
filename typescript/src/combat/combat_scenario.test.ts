@@ -1,5 +1,6 @@
 import t, { Test } from 'tap';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
+import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
 import {
   loadAllMonsters,
   getMonster,
@@ -35,6 +36,7 @@ function assertExpectedTurnsCount(tap: Test, result: CombatSimulationResult, exp
 
 loadAllMonsters();
 
+clearAllCharacterSheets();
 const stock = new StockCharacters();
 stock.addAllCharacters();
 

@@ -27,7 +27,7 @@ Character creation blends thematic and mechanical decisions, typically following
 *   **Impact:**
     *   **Strength (Str):** Muscle, physical power. Affects Brawn defense, mundane power, brawling accuracy, carrying capacity, and Strength-based skills (Athletics, Might).
     *   **Dexterity (Dex):** Hand-eye coordination, agility, reflexes. Affects Armor defense (halved for medium/heavy armor/shields), Reflex defense, Dexterity-based skills (Flexibility, Poise, Sleight of Hand, Stealth), and dual strikes.
-    *   **Constitution (Con):** Health, stamina. Affects Hit Points, Fatigue Tolerance, Fortitude defense, and Constitution-based skills (Endurance).
+    *   **Constitution (Con):** Health, stamina. Affects Hit Points, Maximum Stamina, Fortitude defense, and Constitution-based skills (Endurance).
     *   **Intelligence (Int):** Learning, reasoning. Affects number of trained skills (if positive) and Insight Points. Affects Intelligence-based skills (Analysis, Craft, Disguise, Knowledge, Medicine). Creatures incapable of complex cognition (e.g., animals) have \minus6 or lower.
     *   **Perception (Per):** Observation, awareness. Affects accuracy with most attacks and Perception-based skills (Awareness, Creature Handling, Social Insight, Survival).
     *   **Willpower (Wil):** Mental endurance. Affects magical power and Mental defense.
@@ -66,13 +66,11 @@ Character creation blends thematic and mechanical decisions, typically following
 ## 3. Resources
 
 *   **Attunement Points:** Required for many special abilities and magic items. Defined by base class, can be granted by other sources. \glossterm{Deep attunement} properties reduce maximum attunement points.
-*   **Fatigue:** Represents exertion.
-    *   **Fatigue Level:** Measures current fatigue, increased by abilities/attacks.
-    *   **Fatigue Tolerance:** Maximum \glossterm{fatigue level} without penalty (3 + Constitution, min 0).
-    *   **Fatigue Penalty:** \glossterm{fatigue level} \sub \glossterm{fatigue tolerance} (min 0), applied to accuracy and checks.
-    *   **Exhaustion:** Occurs when \glossterm{fatigue penalty} reaches \minus5, causing unconsciousness.
-    *   **Recovery:** Resets to 0 after a \glossterm{long rest}; no other methods.
-    *   **Paying Costs:** Fatigue costs increase \glossterm{fatigue level} after ability resolves; no immediate penalty from this increase.
+*   **Stamina:** Represents exertion and remaining energy (`comprehensive_codex/characters/resources.tex`).
+    *   **Maximum Stamina:** Constitution + base class bonus (minimum 0). Can be increased by some abilities.
+    *   **Stamina Penalty:** Spending stamina below 0 incurs a penalty to accuracy and checks equal to the amount below 0 (e.g., `-2` stamina = `\minus2` penalty).
+    *   **Unconsciousness:** Dropping to `\minus5` stamina causes unconsciousness until restored above `\minus5`. You cannot spend stamina as a cost if it would drop you to `\minus5`.
+    *   **Recovery:** Current stamina resets to maximum stamina after a \glossterm{long rest}; there are no other ways to recover stamina.
 *   **Insight Points:** Flexible points to gain new special abilities (e.g., combat styles, spells, multiclassing). Sources include base class, Intelligence, and other abilities.
 *   **Trained Skills:** Increase bonus with skills. Granted by base class (from class skills), Intelligence (any skill), and other abilities (any skill).
 
@@ -144,7 +142,7 @@ Character creation blends thematic and mechanical decisions, typically following
 | **Defenses** | `floor(Level / 2) + Attr + Bonus` | (See 2.2) |
 | **Mundane Power** | `floor(Level / 2) + Str` | Strength |
 | **Magical Power** | `floor(Level / 2) + Wil` | Willpower |
-| **Fatigue Tolerance** | `3 + Con` (standard) | Constitution |
+| **Maximum Stamina** | `max(0, Con + ClassBonus)` | Constitution |
 
 > [!IMPORTANT]
 > Some class tables include a "Bonus" column equal to `floor(Level / 2)`. This is the same value used in the formulas above; it is not an additional bonus to be added on top of the `half level` component already present in the Power or Defense calculations.

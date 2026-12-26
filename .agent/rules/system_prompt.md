@@ -1,0 +1,27 @@
+---
+trigger: always_on
+---
+
+# Rise System Prompt
+
+Concise workspace map, canonical commands, and domain-rule pointers. Mechanical invariants (Unix-utility guards, generated-file edit blocks, bounded reads on monoliths/logs, ESLint rules, test isolation, and LaTeX syntax checks) are enforced by hooks and scripts rather than repeated here.
+
+## Canonical Commands (`typescript/` unless noted)
+
+- **Verify changes (batched gate):** `npm.cmd run verify` (supports `--gates eol,stale-js,typecheck,lint,prettier-check,test,test-isolation,validate`, `--all-lint`, `--all-prettier`)
+- **Run full tests:** `npm.cmd run test` (compiles via `tsconfig.test.json` to `dist-test/` and runs `tap`)
+- **Run single test:** `npm.cmd run build:test; npx.cmd tap dist-test/<path>.test.js` (`src/` prefix is stripped in `dist-test/`)
+- **Validate domain rules:** `npm.cmd run validate_stamina`, `npm.cmd run validate_monsters`, `npm.cmd run validate_spells -- --all`
+- **LaTeX lint & log triage:** `npm.cmd run lint:latex -- [paths...]`, `npm.cmd run parse_latex_log -- [log-file...]`
+- **Generate TypeScript → LaTeX:** `bin/rtgen.ps1` (Windows) / `bin/rtgen` (Unix) from repo root
+- **Generate art & assets:** `bin/rgen` from repo root
+- **Generate Rust → LaTeX:** run `cargo` / `./rust/src/bin/generate_rust_files.fish` from repo root (ignore `rust/target/` in searches)
+- **Plan checkbox helper:** `npm.cmd run plan:check -- [--uncheck] <plan-file> <match-substring>`
+
+## Conditional Domain Rules (read when relevant)
+
+- **Characters & progression:** `characters.md`, `classes.md`, `class_archetype_design.md`, `creatures.md`, `feats.md`
+- **Combat & math:** `combat.md`, `combat-math.md`
+- **Abilities & gear:** `spells.md`, `maneuvers.md`, `equipment.md`, `spell-editing-workflow.md`
+- **Character sheet & UI:** `character_sheet.md`, `monster_ui_development.md`, `ui_comboboxes.md`
+- **Code & LaTeX:** `typescript.md`, `latex.md`, `debug_latex.md`, `writing-style.md`
