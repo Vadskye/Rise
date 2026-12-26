@@ -2,7 +2,7 @@ import t from 'tap';
 import { latexify } from './latexify';
 
 let capturedWarnings: string[][];
-let originalConsoleWarn: any;
+let originalConsoleWarn: typeof console.warn;
 t.beforeEach(() => {
   capturedWarnings = [];
   originalConsoleWarn = console.warn;

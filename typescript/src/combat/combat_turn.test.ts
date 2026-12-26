@@ -117,7 +117,6 @@ t.test('calculateHitDegree returns correct hit degree', (t) => {
     name: 'Test Attack',
     defenses: ['armor_defense'],
     accuracyModifier: 0,
-    damage: null as any,
     cooldown: 0,
     halfOnMiss: false,
     usageTime: 'standard',
@@ -240,7 +239,9 @@ t.test('applyDamageAndEffects applies debuffs and updates stats', (t) => {
   t.equal(state.debuffs![target.id].length, 1, 'Should have 1 debuff');
   t.equal(state.debuffs![target.id][0].type, 'dazed', 'Debuff should be dazed');
 
-  const updatedProps = target.getPropertyValues(['armor_defense_debuff_modifier' as any]) as any;
+  const updatedProps = target
+    .getSheetForTesting()
+    .getPropertyValues(['armor_defense_debuff_modifier']);
   t.equal(
     updatedProps.armor_defense_debuff_modifier,
     -2,

@@ -16,7 +16,7 @@ t.test('explainMonster output includes defenses, accuracy, power, and damage', a
 
   const logs: string[] = [];
   const originalLog = console.log;
-  console.log = (...args: any[]) => {
+  console.log = (...args: unknown[]) => {
     logs.push(args.join(' '));
   };
 
@@ -66,7 +66,7 @@ t.test(
 
     const logs: string[] = [];
     const originalLog = console.log;
-    console.log = (...args: any[]) => {
+    console.log = (...args: unknown[]) => {
       logs.push(args.join(' '));
     };
 

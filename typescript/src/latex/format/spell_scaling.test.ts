@@ -3,7 +3,7 @@ import { spellScaling } from './spell_scaling';
 import { ActiveAbility } from '@src/abilities';
 
 let capturedWarnings: string[][];
-let originalConsoleWarn: any;
+let originalConsoleWarn: typeof console.warn;
 t.beforeEach(() => {
   capturedWarnings = [];
   originalConsoleWarn = console.warn;
@@ -410,12 +410,12 @@ t.test('spellScaling', (t) => {
 
   t.test('unrecognized scaling', (t) => {
     t.test('should throw an error for unrecognized scaling type', (t) => {
-      const spell: Partial<ActiveAbility> = {
+      const spell = {
         name: 'Test Spell',
-        scaling: true as any, // Invalid scaling type
+        scaling: true, // Invalid scaling type
       };
       t.throws(
-        () => spellScaling(spell as ActiveAbility),
+        () => Reflect.apply(spellScaling, undefined, [spell]),
         new Error("Spell Test Spell has unrecognized scaling: 'true'"),
       );
 

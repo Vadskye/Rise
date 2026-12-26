@@ -6,7 +6,28 @@ import {
   replaceDamageRankTerms,
   replacePlaceholders,
 } from './replace_placeholders';
+import { Creature, CreaturePropertyMap } from '@src/character_sheet/creature';
+import { DamageScaling } from '@src/core_mechanics/damage_scaling';
+import { DicePool } from '@src/core_mechanics/dice_pool';
 import t from 'tap';
+
+function createStubCreature(
+  props: Partial<CreaturePropertyMap> = {},
+  overrides: {
+    calcDamageDice?: (scaling: DamageScaling, isMagical: boolean, isStrike: boolean) => DicePool;
+    getRelevantPower?: (isMagical: boolean) => number;
+  } = {},
+): Creature {
+  const creature = Creature.new();
+  creature.setProperties(props);
+  if (overrides.calcDamageDice) {
+    creature.calcDamageDice = overrides.calcDamageDice;
+  }
+  if (overrides.getRelevantPower) {
+    creature.getRelevantPower = overrides.getRelevantPower;
+  }
+  return creature;
+}
 
 t.test('Accuracy Replacement', (t) => {
   t.test('addAccuracyToEffect', (t) => {
@@ -78,13 +99,13 @@ t.test('Accuracy Replacement', (t) => {
   });
 
   t.test('replaceAccuracyTerms', (t) => {
-    let mockCreature: any;
+    let mockCreature: Creature;
 
     t.beforeEach(() => {
-      mockCreature = {
+      mockCreature = createStubCreature({
         accuracy: 5,
         brawling_accuracy: 10,
-      } as any;
+      });
     });
 
     t.test('replaces $accuracy with creature accuracy', (t) => {
@@ -133,7 +154,7 @@ t.test('Accuracy Replacement', (t) => {
     });
 
     t.test('replaces $accuracy resulting in zero', (t) => {
-      mockCreature.accuracy = 0;
+      mockCreature.setProperties({ accuracy: 0 });
       t.equal(
         replaceAccuracyTerms('$accuracy vs. Armor', mockCreature),
         '+0 vs. Armor',
@@ -143,7 +164,7 @@ t.test('Accuracy Replacement', (t) => {
     });
 
     t.test('replaces $accuracy resulting in negative', (t) => {
-      mockCreature.accuracy = -5;
+      mockCreature.setProperties({ accuracy: -5 });
       t.equal(
         replaceAccuracyTerms('$accuracy vs. Armor', mockCreature),
         '-5 vs. Armor',
@@ -177,12 +198,12 @@ t.test('Accuracy Replacement', (t) => {
 
 t.test('Name Replacement', (t) => {
   const mockCreature = (name: string) =>
-    ({
+    createStubCreature({
       name,
       accuracy: 0,
       mundane_power: 0,
       magical_power: 0,
-    }) as any;
+    });
 
   t.test('simple name replacement', (t) => {
     const creature = mockCreature('Goblin');
@@ -216,10 +237,10 @@ t.test('Name Replacement', (t) => {
 });
 
 t.test('Power Replacement', (t) => {
-  const mockCreature = {
+  const mockCreature = createStubCreature({
     mundane_power: 3,
     magical_power: 5,
-  } as any;
+  });
 
   t.test('replaces $mundanepower', (t) => {
     t.equal(replacePowerTerms('Deal $mundanepower damage', mockCreature, false), 'Deal 3 damage');
@@ -246,18 +267,21 @@ t.test('Power Replacement', (t) => {
 
 t.test('Damage Replacement', (t) => {
   t.test('replaceDamageRankTerms', (t) => {
-    const mockCreature = {
-      calcDamageDice: (scaling: any) => {
-        // Use base dice size as a proxy to distinguish scaling types in tests
-        if (scaling.baseDice.dice[0]?.size === 6) {
-          return '1d6+2';
-        }
-        if (scaling.baseDice.dice[0]?.size === 10) {
-          return '1d4+1';
-        }
-        return '0';
+    const mockCreature = createStubCreature(
+      {},
+      {
+        calcDamageDice: (scaling: DamageScaling) => {
+          // Use base dice size as a proxy to distinguish scaling types in tests
+          if (scaling.baseDice.dice[0]?.size === 6) {
+            return DicePool.xdyPlus(1, 6, 2);
+          }
+          if (scaling.baseDice.dice[0]?.size === 10) {
+            return DicePool.xdyPlus(1, 4, 1);
+          }
+          return DicePool.empty();
+        },
       },
-    } as any;
+    );
 
     t.test('replaces $dr1', (t) => {
       t.equal(replaceDamageRankTerms('Deal $dr1 damage', mockCreature, false), 'Deal 1d6+2 damage');
@@ -279,13 +303,17 @@ t.test('Damage Replacement', (t) => {
 });
 
 t.test('Integration / Unified Engine', (t) => {
-  const mockCreature = {
-    name: 'Goblin, Sniper',
-    accuracy: 5,
-    mundane_power: 3,
-    magical_power: 1,
-    calcDamageDice: (_scaling: any) => '1d6+2',
-  } as any;
+  const mockCreature = createStubCreature(
+    {
+      name: 'Goblin, Sniper',
+      accuracy: 5,
+      mundane_power: 3,
+      magical_power: 1,
+    },
+    {
+      calcDamageDice: () => DicePool.xdyPlus(1, 6, 2),
+    },
+  );
 
   t.test('replaces adjacent placeholders', (t) => {
     t.equal(
@@ -318,7 +346,12 @@ t.test('Integration / Unified Engine', (t) => {
       'should handle case sensitivity for articles with titled monsters',
     );
 
-    const simpleCreature = { name: 'Orc', accuracy: 0, mundane_power: 0, magical_power: 0 } as any;
+    const simpleCreature = createStubCreature({
+      name: 'Orc',
+      accuracy: 0,
+      mundane_power: 0,
+      magical_power: 0,
+    });
     t.equal(
       replaceMonsterPlaceholders(simpleCreature, 'the $name and The $name'),
       'the orc and The orc',
@@ -328,14 +361,18 @@ t.test('Integration / Unified Engine', (t) => {
   });
 
   t.test('applies weapon_dice_increment to weapon damage', (t) => {
-    const creatureWithIncrement = {
-      name: 'Dragon',
-      accuracy: 0,
-      mundane_power: 4,
-      magical_power: 0,
-      weapon_dice_increment: 1,
-      getRelevantPower: () => 4,
-    } as any;
+    const creatureWithIncrement = createStubCreature(
+      {
+        name: 'Dragon',
+        accuracy: 0,
+        mundane_power: 4,
+        magical_power: 0,
+        weapon_dice_increment: 1,
+      },
+      {
+        getRelevantPower: () => 4,
+      },
+    );
 
     // Claw is 1d4 base with 0.5 power multiplier. With +1 increment, it becomes 1d6+2.
     t.equal(

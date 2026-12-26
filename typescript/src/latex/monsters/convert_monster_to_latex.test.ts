@@ -1,5 +1,6 @@
 import t from 'tap';
 import { Creature } from '@src/character_sheet/creature';
+import { MonsterGroup } from '@src/monsters/grimoire';
 import { convertMonsterToLatex, genKnowledgeText } from './convert_monster_to_latex';
 import { convertMonsterGroupToLatex } from './generate_monster_descriptions';
 
@@ -147,18 +148,19 @@ t.test('convertMonsterGroupToLatex error accumulation', (t) => {
       size: 'medium',
     });
 
-    const invalidCreature = {
+    const invalidCreature = Creature.new();
+    invalidCreature.setProperties({
       name: 'Invalid Monster',
-    } as any;
+    });
 
-    const group = {
+    const group: MonsterGroup = {
       name: 'Test Group',
       hasArt: false,
       monsters: [validCreature, invalidCreature],
     };
 
     const errors: { name: string; error: unknown }[] = [];
-    const latex = convertMonsterGroupToLatex(group as any, errors);
+    const latex = convertMonsterGroupToLatex(group, errors);
 
     t.match(latex, 'Valid Monster');
     t.equal(errors.length, 1);

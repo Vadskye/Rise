@@ -18,7 +18,7 @@ t.test(
 
     const logs: string[] = [];
     const originalLog = console.log;
-    console.log = (...args: any[]) => {
+    console.log = (...args: unknown[]) => {
       logs.push(args.join(' '));
     };
 
@@ -67,7 +67,7 @@ t.test('explainStockCharacter outputs damage rank details for spellcasters', asy
 
   const logs: string[] = [];
   const originalLog = console.log;
-  console.log = (...args: any[]) => {
+  console.log = (...args: unknown[]) => {
     logs.push(args.join(' '));
   };
 
@@ -97,7 +97,7 @@ t.test('explainStockCharacter handles characters without active abilities', asyn
 
   const logs: string[] = [];
   const originalLog = console.log;
-  console.log = (...args: any[]) => {
+  console.log = (...args: unknown[]) => {
     logs.push(args.join(' '));
   };
 
@@ -121,7 +121,7 @@ t.test('explainStockCharacter outputs scaling strike damage for Barbarian 21', a
 
   const logs: string[] = [];
   const originalLog = console.log;
-  console.log = (...args: any[]) => {
+  console.log = (...args: unknown[]) => {
     logs.push(args.join(' '));
   };
 

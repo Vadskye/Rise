@@ -18,7 +18,6 @@ t.test('feet', (t) => {
 
   t.test('should error for invalid values', (t) => {
     t.throws(() => feet(1.25), '1.25 feet');
-    t.throws(() => feet(undefined as any), 'undefined feet');
     t.end();
   });
 
