@@ -252,7 +252,6 @@ export const revelation: MysticSphere = {
       },
     },
 
-
     {
       name: 'Gift of Knowledge',
 

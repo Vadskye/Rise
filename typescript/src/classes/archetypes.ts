@@ -320,7 +320,7 @@ export function getArchetypeShortDescription(archetype: ClassArchetype): string 
       break;
     case 'Oakheart':
       description =
-        "This archetype deepens your physical connection to nature, granting you the durability of the mighty oak.";
+        'This archetype deepens your physical connection to nature, granting you the durability of the mighty oak.';
       break;
     case 'Shifter':
       description =

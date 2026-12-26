@@ -5,11 +5,7 @@ import {
   RISE_SOCIAL_SKILLS,
   RISE_OTHER_SKILLS,
 } from '@src/core_mechanics/skills';
-import {
-  calculateRank,
-  Creature,
-  KnowledgeResultConfig,
-} from '@src/character_sheet/creature';
+import { calculateRank, Creature, KnowledgeResultConfig } from '@src/character_sheet/creature';
 import * as format from '@src/latex/format';
 import { caseInsensitiveSort } from '@src/util/sort';
 import { RISE_DEFAULT_TRAITS } from '@src/character_sheet/rise_data';

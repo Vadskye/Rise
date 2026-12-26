@@ -1,5 +1,11 @@
 import { MysticSphere } from '.';
-import { BARRIER_COOLDOWN, BRIEF_PRONE, BLEEDING_HALF, MULTIHIT_CRIT, BURNING_HALF } from '../constants';
+import {
+  BARRIER_COOLDOWN,
+  BRIEF_PRONE,
+  BLEEDING_HALF,
+  MULTIHIT_CRIT,
+  BURNING_HALF,
+} from '../constants';
 
 export const fabrication: MysticSphere = {
   name: 'Fabrication',

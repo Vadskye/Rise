@@ -306,7 +306,7 @@ export const flurryOfBlows: CombatStyle = {
       rank: 1,
       roles: ['softener'],
     },
-    
+
     {
       name: 'Dazzling Speed+',
 

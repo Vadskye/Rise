@@ -137,4 +137,3 @@ t.test('explainStockCharacter outputs scaling strike damage for Barbarian 21', a
   t.match(output, /Damage\s+:\s+1d8\+29 damage/);
   t.match(output, /\+\s*12 scaling \(\+2 \* 6 excess rank\)/);
 });
-

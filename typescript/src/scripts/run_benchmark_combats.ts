@@ -52,7 +52,7 @@ async function main({ verbose = false }: { verbose?: boolean } = {}) {
     // Run self-combat
     console.log(`\n--- Group Combat: Party vs Self ---`);
     const enemyTeam: CombatTeam = {
-      name: "Evil Twins",
+      name: 'Evil Twins',
       members: partyTeam.members.map((m) => m.autoClone()),
     };
     const scenario = new CombatScenario([partyTeam, enemyTeam]);

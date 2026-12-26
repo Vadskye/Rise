@@ -514,8 +514,7 @@ export const staffs = (): Implement[] => [
         rank: 7,
         short_description: 'Is charged and chains',
         // TODO: calculate EA
-        description:
-          'You do not have to spend stamina to make your abilities chain.',
+        description: 'You do not have to spend stamina to make your abilities chain.',
       },
     ],
   }),

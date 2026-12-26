@@ -616,7 +616,7 @@ export function oakheart(): RankAbility[] {
     },
     {
       complexity: 1,
-      name: "Natural Health",
+      name: 'Natural Health',
       isMagical: false,
       rank: 5,
       description: `

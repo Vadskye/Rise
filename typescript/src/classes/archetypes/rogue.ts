@@ -402,7 +402,7 @@ export function suaveScoundrel(): RankAbility[] {
     },
     {
       complexity: 0,
-      name: "Lucky Scoundrel",
+      name: 'Lucky Scoundrel',
       isMagical: false,
       rank: 2,
       description: `
@@ -421,7 +421,7 @@ export function suaveScoundrel(): RankAbility[] {
     },
     {
       complexity: 0,
-      name: "Lucky Scoundrel+",
+      name: 'Lucky Scoundrel+',
       isMagical: false,
       rank: 6,
       description: `

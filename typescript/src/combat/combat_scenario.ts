@@ -67,7 +67,7 @@ export class CombatScenario {
     // The names of all teams must be unique.
     const allNames = new Set(teams.map((t) => t.name));
     if (allNames.size !== teams.length) {
-      throw new Error("All teams must have unique names");
+      throw new Error('All teams must have unique names');
     }
   }
 

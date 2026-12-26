@@ -3204,7 +3204,7 @@ function addDiceIncrementString(diceStr: string, increments: number): string {
     incrementPattern = STANDARD_DICE_INCREMENT_ORDER;
   } else if (DUAL_WIELD_DICE_INCREMENT_ORDER.includes(key)) {
     incrementPattern = DUAL_WIELD_DICE_INCREMENT_ORDER;
-  } else  {
+  } else {
     console.warn(`Couldn't match dice increment string ${diceStr}`);
     return diceStr;
   }

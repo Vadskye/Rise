@@ -567,8 +567,7 @@ export const electromancy: MysticSphere = add_tag_to_sphere('Electricity', {
 
       functionsLike: {
         name: 'electrocute',
-        exceptThat:
-          'the damage increases to \\damagerankeight.',
+        exceptThat: 'the damage increases to \\damagerankeight.',
       },
       rank: 6,
       roles: ['burst', 'maim'],

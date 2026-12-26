@@ -1052,4 +1052,3 @@ export function validateSpellScaling(spheres: MysticSphere[]): SpellScalingValid
 }
 
 export { validateSpellRoles, inferExpectedRoles, RoleValidationIssue } from './validate_roles';
-

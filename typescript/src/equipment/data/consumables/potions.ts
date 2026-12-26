@@ -14,12 +14,7 @@ function createPotion(data: RawConsumable): Tool {
 }
 
 export function potions(): Tool[] {
-  return [
-    ...healingPotions(),
-    ...buffPotions(),
-    ...utilityPotions(),
-  ];
-
+  return [...healingPotions(), ...buffPotions(), ...utilityPotions()];
 }
 
 function healingPotions(): Tool[] {

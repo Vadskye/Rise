@@ -178,7 +178,9 @@ t.test('validateSpellsPairwise', (t) => {
       // Modify sphere1 to have no cost
       sphere1.spells![0].cost = undefined;
       const issuesNoCost = validateSpellsPairwise([sphere1, sphere2]);
-      const damageInconsistency = issuesNoCost.find((issue) => issue.type === 'inconsistent_damage');
+      const damageInconsistency = issuesNoCost.find(
+        (issue) => issue.type === 'inconsistent_damage',
+      );
       t.ok(
         damageInconsistency,
         'Should find inconsistent damage when higher damage spell has no cost',
@@ -300,7 +302,8 @@ t.test('validateSpellsPairwise', (t) => {
           roles: ['clear'],
           attack: {
             hit: '\\damagerankfive.',
-            targeting: 'Make an attack vs. Reflex against everything in a \\smallarea cone from you.',
+            targeting:
+              'Make an attack vs. Reflex against everything in a \\smallarea cone from you.',
           },
         }),
       ]);
@@ -661,45 +664,48 @@ t.test('validateSpellsPairwise', (t) => {
       t.end();
     });
 
-    t.test('should not flag Kinetic Rebound (attunement) and Thorns (standard) as redundant', (t) => {
-      const telekinesis = makeMockSphere('Telekinesis', [
-        makeMockSpell({
-          name: 'Kinetic Rebound',
-          rank: 2,
-          roles: ['attune'],
-          type: 'Attune (deep)',
-          attack: {
-            hit: '\\damagerankone.',
-            targeting:
-              'Whenever a creature makes a \\glossterm{melee} attack against you using a free hand or non-\\weapontag{Long} weapon, make a \\glossterm{reactive attack} vs. Brawn against them.',
-          },
-        }),
-      ]);
+    t.test(
+      'should not flag Kinetic Rebound (attunement) and Thorns (standard) as redundant',
+      (t) => {
+        const telekinesis = makeMockSphere('Telekinesis', [
+          makeMockSpell({
+            name: 'Kinetic Rebound',
+            rank: 2,
+            roles: ['attune'],
+            type: 'Attune (deep)',
+            attack: {
+              hit: '\\damagerankone.',
+              targeting:
+                'Whenever a creature makes a \\glossterm{melee} attack against you using a free hand or non-\\weapontag{Long} weapon, make a \\glossterm{reactive attack} vs. Brawn against them.',
+            },
+          }),
+        ]);
 
-      const verdamancy = makeMockSphere('Verdamancy', [
-        makeMockSpell({
-          name: 'Thorns',
-          rank: 2,
-          roles: ['focus'],
-          attack: {
-            hit: '\\damageranktwo.',
-            targeting: `
+        const verdamancy = makeMockSphere('Verdamancy', [
+          makeMockSpell({
+            name: 'Thorns',
+            rank: 2,
+            roles: ['focus'],
+            attack: {
+              hit: '\\damageranktwo.',
+              targeting: `
               You are \\briefly covered in thorns.
               The thorns grant you \\glossterm{cover} from all attacks.
               In addition, whenever a creature makes a \\glossterm{melee} attack against you using a free hand or non-\\weapontag{Long} weapon, make a \\glossterm{reactive attack} vs. Armor against them.
             `,
-          },
-        }),
-      ]);
+            },
+          }),
+        ]);
 
-      const issues = validateSpellsPairwise([telekinesis, verdamancy]);
-      const redundancy = issues.find((issue) => issue.type === 'redundancy');
-      t.notOk(
-        redundancy,
-        'Kinetic Rebound and Thorns should not be redundant due to attunement vs standard duration',
-      );
-      t.end();
-    });
+        const issues = validateSpellsPairwise([telekinesis, verdamancy]);
+        const redundancy = issues.find((issue) => issue.type === 'redundancy');
+        t.notOk(
+          redundancy,
+          'Kinetic Rebound and Thorns should not be redundant due to attunement vs standard duration',
+        );
+        t.end();
+      },
+    );
 
     t.end();
   });
@@ -868,40 +874,43 @@ t.test('validateSpellsPairwise', (t) => {
         t.end();
       });
 
-      t.test('2. Garotte vs Mighty Shielding Windblast (Mighty Shielding Windblast shields)', (t) => {
-        const garotte = makeMockSphere('Fabrication', [
-          makeMockSpell({
-            name: 'Garotte',
-            rank: 4,
-            roles: ['burst'],
-            attack: {
-              hit: '\\damageranksix.',
-              targeting:
-                'Make an attack vs. Brawn and Reflex against one creature within \\shortrange.',
-            },
-          }),
-        ]);
+      t.test(
+        '2. Garotte vs Mighty Shielding Windblast (Mighty Shielding Windblast shields)',
+        (t) => {
+          const garotte = makeMockSphere('Fabrication', [
+            makeMockSpell({
+              name: 'Garotte',
+              rank: 4,
+              roles: ['burst'],
+              attack: {
+                hit: '\\damageranksix.',
+                targeting:
+                  'Make an attack vs. Brawn and Reflex against one creature within \\shortrange.',
+              },
+            }),
+          ]);
 
-        const windblast = makeMockSphere('Aeromancy', [
-          makeMockSpell({
-            name: 'Mighty Shielding Windblast',
-            rank: 5,
-            roles: ['clear', 'turtle'],
-            attack: {
-              hit: '\\damagerankfive.',
-              targeting:
-                'Make an attack vs. Brawn and Reflex against all adjacent. Then, you are \\briefly \\shielded.',
-            },
-          }),
-        ]);
+          const windblast = makeMockSphere('Aeromancy', [
+            makeMockSpell({
+              name: 'Mighty Shielding Windblast',
+              rank: 5,
+              roles: ['clear', 'turtle'],
+              attack: {
+                hit: '\\damagerankfive.',
+                targeting:
+                  'Make an attack vs. Brawn and Reflex against all adjacent. Then, you are \\briefly \\shielded.',
+              },
+            }),
+          ]);
 
-        const issues = validateSpellsPairwise([garotte, windblast]);
-        t.notOk(
-          issues.find((i) => i.type === 'strictly_superior'),
-          'Should not flag Garotte vs Mighty Shielding Windblast',
-        );
-        t.end();
-      });
+          const issues = validateSpellsPairwise([garotte, windblast]);
+          t.notOk(
+            issues.find((i) => i.type === 'strictly_superior'),
+            'Should not flag Garotte vs Mighty Shielding Windblast',
+          );
+          t.end();
+        },
+      );
 
       t.test('3. Desiccate vs Drowning Grasp (conditional accuracy and injury debuff)', (t) => {
         const desiccate = makeMockSphere('Aquamancy', [
@@ -1477,48 +1486,51 @@ t.test('validateSpellsPairwise', (t) => {
         t.end();
       });
 
-      t.test('19. Ignition vs Burning Grasp (single-target Reflex attack has -1dr modifier)', (t) => {
-        const pyromancy = makeMockSphere('Pyromancy', [
-          makeMockSpell({
-            name: 'Burning Grasp',
-            rank: 2,
-            roles: ['burn'],
-            scaling: 'damage',
-            attack: {
-              hit: `
+      t.test(
+        '19. Ignition vs Burning Grasp (single-target Reflex attack has -1dr modifier)',
+        (t) => {
+          const pyromancy = makeMockSphere('Pyromancy', [
+            makeMockSpell({
+              name: 'Burning Grasp',
+              rank: 2,
+              roles: ['burn'],
+              scaling: 'damage',
+              attack: {
+                hit: `
                   \\damagerankone.
                   The target also \\briefly \\debuff{burns} for \\damagerankone.
                 `,
-              targeting: `
+                targeting: `
                   You must have a \\glossterm{free hand} to cast this spell.
                   Make an attack vs. Reflex against something you \\glossterm{touch}.
                 `,
-            },
-          }),
-          makeMockSpell({
-            name: 'Ignition',
-            rank: 2,
-            roles: ['burn'],
-            scaling: 'damage',
-            attack: {
-              hit: `
+              },
+            }),
+            makeMockSpell({
+              name: 'Ignition',
+              rank: 2,
+              roles: ['burn'],
+              scaling: 'damage',
+              attack: {
+                hit: `
                   \\damagerankone.
                   The target also \\debuff{burns} for \\damagerankone as a \\glossterm{condition}.
                 `,
-              targeting: `
+                targeting: `
                   Make an attack vs. Fortitude against one creature within \\shortrange.
                 `,
-            },
-          }),
-        ]);
+              },
+            }),
+          ]);
 
-        const issues = validateSpellsPairwise([pyromancy]);
-        t.notOk(
-          issues.find((i) => i.type === 'strictly_superior'),
-          'Should not flag Ignition vs Burning Grasp as strictly superior due to single-target Reflex modifier',
-        );
-        t.end();
-      });
+          const issues = validateSpellsPairwise([pyromancy]);
+          t.notOk(
+            issues.find((i) => i.type === 'strictly_superior'),
+            'Should not flag Ignition vs Burning Grasp as strictly superior due to single-target Reflex modifier',
+          );
+          t.end();
+        },
+      );
 
       t.end();
     });
@@ -1528,4 +1540,3 @@ t.test('validateSpellsPairwise', (t) => {
 
   t.end();
 });
-

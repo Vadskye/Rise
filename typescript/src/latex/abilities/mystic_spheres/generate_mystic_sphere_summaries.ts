@@ -50,10 +50,7 @@ function generateSpellsSummary(
     .join(', ')}`;
 }
 
-function generateRitualsSummary(
-  category: string,
-  ritualsList: any[],
-): string {
+function generateRitualsSummary(category: string, ritualsList: any[]): string {
   if (!(ritualsList?.length > 0)) {
     return '';
   }

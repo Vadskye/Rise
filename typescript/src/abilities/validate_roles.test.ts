@@ -545,7 +545,11 @@ t.test('validate_roles', (t) => {
 
     t.test('should validate Telekinesis, Umbramancy, and Vivimancy with zero role issues', (t) => {
       const issues = validateSpellRoles([telekinesis, umbramancy, vivimancy]);
-      t.equal(issues.length, 0, `Expected 0 role issues, but found: ${JSON.stringify(issues, null, 2)}`);
+      t.equal(
+        issues.length,
+        0,
+        `Expected 0 role issues, but found: ${JSON.stringify(issues, null, 2)}`,
+      );
       t.end();
     });
 
