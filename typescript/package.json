@@ -31,6 +31,8 @@
   "scripts": {
     "clean": "node -e \"['dist', 'tsconfig.tsbuildinfo'].forEach(d => require('fs').rmSync(d, { recursive: true, force: true }))\"",
     "explain_monster": "tsx src/scripts/explain_monster.ts",
+    "extract:feats": "tsx src/scripts/extract_feats.ts",
+    "extract:feats:check": "tsx src/scripts/extract_feats.ts --check",
     "generate_latex": "tsx src/scripts/generate_latex.ts",
     "generate_uncommon_species_classes": "tsx src/scripts/generate_uncommon_species_classes.ts",
     "maneuver_ranks": "tsx src/scripts/maneuver_rank_breakdown.ts",

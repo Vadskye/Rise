@@ -1,10 +1,12 @@
 import { execFileSync, spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import { checkFeatsLock } from './extract_feats';
 
 type GateName =
   | 'eol'
   | 'stale-js'
+  | 'feats-lock'
   | 'typecheck'
   | 'lint'
   | 'prettier-check'
@@ -15,6 +17,7 @@ type GateName =
 const ALL_GATES: GateName[] = [
   'eol',
   'stale-js',
+  'feats-lock',
   'typecheck',
   'lint',
   'prettier-check',
@@ -181,6 +184,15 @@ function gateEol(changedTs: Set<string>): GateResult {
       targets.length === 0
         ? 'No changed TS files to check'
         : `${targets.length} changed TS file(s) use LF`,
+  };
+}
+
+function gateFeatsLock(): GateResult {
+  const result = checkFeatsLock();
+  return {
+    gate: 'feats-lock',
+    ok: result.ok,
+    summary: result.message,
   };
 }
 
@@ -382,6 +394,9 @@ function main(): void {
         break;
       case 'stale-js':
         result = gateStaleJs();
+        break;
+      case 'feats-lock':
+        result = gateFeatsLock();
         break;
       case 'typecheck':
         result = gateTypecheck();
