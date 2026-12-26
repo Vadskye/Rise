@@ -377,8 +377,8 @@ export const STANDARD_WEAPONS: Record<StandardWeapon, Weapon> = {
     isNatural: true,
   },
   [StandardWeapon.Totokia]: {
-    accuracy: 0,
-    damage_dice: DicePool.d8(),
+    accuracy: -1,
+    damage_dice: DicePool.d10(),
     name: 'Totokia',
     tags: ['Impact', 'Versatile Grip'],
   },

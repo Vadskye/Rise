@@ -1,28 +1,45 @@
-import { Creature } from '@src/character_sheet/creature';
-import { FightState } from '@src/combat/combat_scenario';
+import type { FightState } from '@src/combat/combat_types';
+import { getVitalWoundModifiers } from '@src/combat/vital_wounds';
 
-export function selectTarget(attacker: Creature, targets: Creature[], state: FightState): Creature {
-  const logic = attacker.targetPreference;
+function getEffectiveArmorDefense(targetId: string, state: FightState): number {
+  const snapshot = state.snapshots[targetId];
+  const combatant = state.combatants[targetId];
+  const vwMods = getVitalWoundModifiers(combatant.vitalWounds.wounds);
+  const hasDazedOrConfused = combatant.effects.some(
+    (e) => e.effectId === 'dazed' || e.effectId === 'confused',
+  );
+  return snapshot.defenses.armor_defense + vwMods.defenses + (hasDazedOrConfused ? -2 : 0);
+}
+
+/**
+ * Selects a target ID from `targetIds` using the attacker's targetPreference and seeded RNG.
+ */
+export function selectTarget(
+  attackerId: string,
+  targetIds: readonly string[],
+  state: FightState,
+): string {
+  const logic = state.snapshots[attackerId].targetPreference;
 
   if (logic === 'Random') {
-    const index = Math.floor(Math.random() * targets.length);
-    return targets[index];
-  } else if (logic === 'Vulnerable') {
-    // Sort by armor_defense (lowest first), then by current HP (lowest first)
-    const sorted = [...targets].sort((a, b) => {
-      const defA = a.armor_defense;
-      const defB = b.armor_defense;
+    const index = Math.floor(state.rng.next() * targetIds.length);
+    return targetIds[index];
+  }
+  if (logic === 'Vulnerable') {
+    // Sort by effective armor_defense (lowest first), then by current HP (lowest first).
+    const sorted = [...targetIds].sort((a, b) => {
+      const defA = getEffectiveArmorDefense(a, state);
+      const defB = getEffectiveArmorDefense(b, state);
       if (defA !== defB) {
         return defA - defB;
       }
 
-      const hpA = state.hp[a.id];
-      const hpB = state.hp[b.id];
-      return hpA - hpB;
+      return state.combatants[a].hp - state.combatants[b].hp;
     });
     return sorted[0];
-  } else if (logic === 'Ordered') {
-    return targets[0];
+  }
+  if (logic === 'Ordered') {
+    return targetIds[0];
   }
 
   throw new Error(`Unknown target preference: ${logic}`);

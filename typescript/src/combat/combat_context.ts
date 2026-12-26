@@ -1,0 +1,299 @@
+import { normalizeTagString } from '@src/combat/ability_adapter';
+import { isProjectilePenaltyActive, isProneRangedBonusActive } from '@src/combat/action_economy';
+import {
+  computeTotalAccuracy,
+  DefenseResolutionResult,
+  evaluateTagDefenses,
+  resolveDefense,
+} from '@src/combat/combat_math';
+import type {
+  AttackActionSpec,
+  CombatantSnapshot,
+  ExplosionPredicate,
+  FightState,
+  ModifierEntry,
+} from '@src/combat/combat_types';
+import { deriveEffectModifiers } from '@src/combat/effects';
+import { getVitalWoundModifiers } from '@src/combat/vital_wounds';
+import type { RiseDefense } from '@src/core_mechanics/attributes';
+import { DicePool } from '@src/core_mechanics/dice_pool';
+
+const DAZZLED_MISS_CHANCE = 0.2;
+
+/**
+ * Single source of truth consumed identically by combat_turn.ts and action_ai.ts.
+ * Holds context/effect/wound/stamina/engagement deltas relative to AttackActionSpec
+ * so innate action fields (weaponAccuracy, accuracyModifier, critAccuracyBonus,
+ * extraDamageFlat, extraDamageDice) are never double-counted.
+ */
+export interface DerivedAttackContext {
+  accuracyModifiers: ModifierEntry[];
+  defenseModifiers: ModifierEntry[];
+  critOnlyBonus: number;
+  explosionPredicate: ExplosionPredicate;
+  rollMode: 'normal' | 'focused' | 'distracted';
+  extraDamageFlat: number;
+  extraDamageDice: DicePool;
+  damagePenalties: number;
+  isMaximized: boolean;
+  isSteeled: boolean;
+  isImmune: boolean;
+  isResistant: boolean;
+  isVulnerable: boolean;
+  dazzledMissChance: number; /* 0.2 for targeted attacks while dazzled, else 0 */
+  cannotTarget: boolean; /* true when panicked vs fear source */
+  /** Defense-specific modifiers keyed by RiseDefense (Vital Wounds, shielded, fortified, grappled, prone, slowed, fear, unsteady). */
+  perDefenseModifiers: Partial<Record<RiseDefense, ModifierEntry[]>>;
+  /** True when attacker's hands are occupied (e.g., grappled humanoid), blocking Heavy and Dual Strikes. */
+  blocksHeavyAndDualStrikes: boolean;
+}
+
+function pushPerDefense(
+  map: Partial<Record<RiseDefense, ModifierEntry[]>>,
+  defense: RiseDefense,
+  entry: ModifierEntry,
+): void {
+  const existing = map[defense];
+  if (existing) {
+    existing.push(entry);
+  } else {
+    map[defense] = [entry];
+  }
+}
+
+function clonePerDefenseModifiers(
+  source: Partial<Record<RiseDefense, ModifierEntry[]>>,
+): Partial<Record<RiseDefense, ModifierEntry[]>> {
+  const cloned: Partial<Record<RiseDefense, ModifierEntry[]>> = {};
+  for (const [defense, entries] of Object.entries(source) as [RiseDefense, ModifierEntry[]][]) {
+    if (entries && entries.length > 0) {
+      cloned[defense] = [...entries];
+    }
+  }
+  return cloned;
+}
+
+function buildExplosionPredicate(
+  action: AttackActionSpec,
+  primed: boolean,
+  suppressed: boolean,
+): ExplosionPredicate {
+  let firstMin = 10;
+  let bonusMin = 10;
+
+  for (const hook of action.hooks) {
+    if (hook.trigger === 'onAttackRoll' && hook.effect.kind === 'expand_explosion') {
+      if (hook.effect.scope === 'first' || hook.effect.scope === 'both') {
+        firstMin = Math.min(firstMin, hook.effect.minDie);
+      }
+      if (hook.effect.scope === 'bonus' || hook.effect.scope === 'both') {
+        bonusMin = Math.min(bonusMin, hook.effect.minDie);
+      }
+    }
+  }
+
+  return {
+    firstDie: primed ? () => true : (roll) => roll >= firstMin,
+    bonusDie: (roll) => roll >= bonusMin,
+    maxExplosions: 2,
+    suppressed,
+  };
+}
+
+/**
+ * Unifies snapshot tag defenses, Vital Wound penalties, negative Stamina penalties,
+ * engagement modifiers (Projectile -4 per adjacent target, Prone +4 vs non-adjacent ranged),
+ * and active effects for both attacker and target into one DerivedAttackContext.
+ */
+export function deriveAttackContext(
+  state: FightState,
+  attackerId: string,
+  targetId: string,
+  action: AttackActionSpec,
+  isReactive: boolean = false,
+): DerivedAttackContext {
+  const attackerSnapshot = state.snapshots[attackerId];
+  const attackerState = state.combatants[attackerId];
+  const targetSnapshot = state.snapshots[targetId];
+  const targetState = state.combatants[targetId];
+
+  if (!attackerSnapshot || !attackerState) {
+    throw new Error(`Unknown attacker ID in FightState: "${attackerId}"`);
+  }
+  if (!targetSnapshot || !targetState) {
+    throw new Error(`Unknown target ID in FightState: "${targetId}"`);
+  }
+
+  const normalizedTags = action.tags.map((tag) => normalizeTagString(String(tag)));
+  const tagResult = evaluateTagDefenses(normalizedTags, targetSnapshot.tagDefenses);
+
+  // Derive attacker effects against targetId (isReactive suppresses empowered/focused/maximized/primed).
+  // Pass isRangedNonAdjacent = false for attacker since prone ranged cover only applies to the target.
+  const attackerEffects = deriveEffectModifiers(
+    attackerState,
+    attackerSnapshot,
+    targetId,
+    isReactive,
+    false,
+  );
+
+  // Derive target effects against attackerId. Pass isReactive = false so defensive buffs are preserved.
+  // Pass isRangedNonAdjacent = false here and apply Prone +4 explicitly via isProneRangedBonusActive
+  // so the +4 bonus is never double-counted.
+  const targetEffects = deriveEffectModifiers(
+    targetState,
+    targetSnapshot,
+    attackerId,
+    false,
+    false,
+  );
+
+  const accuracyModifiers: ModifierEntry[] = [...attackerEffects.accuracyModifiers];
+  const attackerVw = getVitalWoundModifiers(attackerState.vitalWounds.wounds);
+  if (attackerVw.accuracy !== 0) {
+    accuracyModifiers.push({
+      sourceKey: 'vital_wounds_accuracy',
+      sourceKind: 'vital_wound',
+      value: attackerVw.accuracy,
+    });
+  }
+  if (attackerState.stamina.penalty < 0) {
+    accuracyModifiers.push({
+      sourceKey: 'stamina_penalty',
+      sourceKind: 'stamina',
+      value: attackerState.stamina.penalty,
+    });
+  }
+  if (action.isProjectile && isProjectilePenaltyActive(attackerState, targetId)) {
+    accuracyModifiers.push({
+      sourceKey: 'projectile_engaged',
+      sourceKind: 'weapon_tag',
+      value: -4,
+    });
+  }
+
+  const defenseModifiers: ModifierEntry[] = [...targetEffects.defenseModifiers];
+  const perDefenseModifiers = clonePerDefenseModifiers(targetEffects.perDefenseModifiers);
+
+  const targetVw = getVitalWoundModifiers(targetState.vitalWounds.wounds);
+  if (targetVw.defenses !== 0) {
+    defenseModifiers.push({
+      sourceKey: 'vital_wounds_defenses',
+      sourceKind: 'vital_wound',
+      value: targetVw.defenses,
+    });
+  }
+  if (targetVw.brawn !== 0) {
+    pushPerDefense(perDefenseModifiers, 'brawn', {
+      sourceKey: 'vital_wounds_brawn',
+      sourceKind: 'vital_wound',
+      value: targetVw.brawn,
+    });
+  }
+  if (targetVw.fortitude !== 0) {
+    pushPerDefense(perDefenseModifiers, 'fortitude', {
+      sourceKey: 'vital_wounds_fortitude',
+      sourceKind: 'vital_wound',
+      value: targetVw.fortitude,
+    });
+  }
+  if (targetVw.reflex !== 0) {
+    pushPerDefense(perDefenseModifiers, 'reflex', {
+      sourceKey: 'vital_wounds_reflex',
+      sourceKind: 'vital_wound',
+      value: targetVw.reflex,
+    });
+  }
+  if (targetVw.mental !== 0) {
+    pushPerDefense(perDefenseModifiers, 'mental', {
+      sourceKey: 'vital_wounds_mental',
+      sourceKind: 'vital_wound',
+      value: targetVw.mental,
+    });
+  }
+
+  if (isProneRangedBonusActive(attackerState, targetState, targetId, action)) {
+    defenseModifiers.push({
+      sourceKey: 'condition:prone_ranged',
+      sourceKind: 'condition',
+      value: 4,
+    });
+  }
+
+  const explosionPredicate = buildExplosionPredicate(
+    action,
+    attackerEffects.primed,
+    attackerEffects.suppressExplosions,
+  );
+
+  // Dazzled applies a 20% miss chance ONLY on targeted (non-area) attacks (Reference.tex).
+  const dazzledMissChance =
+    attackerEffects.dazzled && action.areaRank === null ? DAZZLED_MISS_CHANCE : 0;
+
+  return {
+    accuracyModifiers,
+    defenseModifiers,
+    critOnlyBonus: attackerEffects.critOnlyBonus,
+    explosionPredicate,
+    rollMode: attackerEffects.rollMode,
+    extraDamageFlat: attackerEffects.extraDamageFlat,
+    extraDamageDice: DicePool.empty(),
+    damagePenalties: attackerEffects.damagePenalties,
+    isMaximized: attackerEffects.isMaximized,
+    isSteeled: targetEffects.isSteeled,
+    isImmune: tagResult.isImmune,
+    isResistant: tagResult.isResistant,
+    isVulnerable: tagResult.isVulnerable,
+    dazzledMissChance,
+    cannotTarget: attackerEffects.cannotTargetIds.has(targetId),
+    perDefenseModifiers,
+    blocksHeavyAndDualStrikes: attackerEffects.blocksHeavyAndDualStrikes,
+  };
+}
+
+/**
+ * Resolves total attack accuracy from a DerivedAttackContext and attacker snapshot.
+ */
+export function computeContextAccuracy(
+  attackerSnapshot: CombatantSnapshot,
+  action: AttackActionSpec,
+  ctx: DerivedAttackContext,
+  extraModifiers?: readonly ModifierEntry[],
+): number {
+  const baseAccuracy = action.isBrawling
+    ? attackerSnapshot.brawlingAccuracy
+    : attackerSnapshot.baseAccuracy;
+  const strikeAccuracyBonus = action.isStrike ? attackerSnapshot.strikeAccuracyBonus : 0;
+  const modifiers =
+    extraModifiers && extraModifiers.length > 0
+      ? [...ctx.accuracyModifiers, ...extraModifiers]
+      : ctx.accuracyModifiers;
+
+  return computeTotalAccuracy({
+    baseAccuracy,
+    weaponAccuracy: action.weaponAccuracy,
+    strikeAccuracyBonus,
+    attackModifier: action.accuracyModifier,
+    scalingAccuracyBonus: action.scalingAccuracyBonus,
+    modifiers,
+  });
+}
+
+/**
+ * Resolves effective defense against a DerivedAttackContext using combat_math.resolveDefense.
+ */
+export function resolveContextDefense(
+  ctx: DerivedAttackContext,
+  targetSnapshot: CombatantSnapshot,
+  listedDefenses: readonly RiseDefense[],
+): DefenseResolutionResult {
+  return resolveDefense({
+    defenses: listedDefenses,
+    targetDefenses: targetSnapshot.defenses,
+    defenseModifiers: ctx.defenseModifiers,
+    perDefenseModifiers: ctx.perDefenseModifiers,
+    isImmune: ctx.isImmune,
+    isResistant: ctx.isResistant,
+    isVulnerable: ctx.isVulnerable,
+  });
+}

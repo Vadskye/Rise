@@ -1,0 +1,545 @@
+import {
+  ActiveAbility,
+  isStrikeAbility,
+  SimulatorReadyAttack,
+} from '@src/abilities/active_abilities';
+import { Creature } from '@src/character_sheet/creature';
+import {
+  isMonsterRole,
+  RiseAbilityDefinitionTag,
+  RiseWeaponTag,
+} from '@src/character_sheet/rise_data';
+import type {
+  AttackActionSpec,
+  CombatantSnapshot,
+  SimHints,
+  TagDefenseMap,
+  WeaponSnapshot,
+} from '@src/combat/combat_types';
+import { parseAttackEffect } from '@src/combat/parse_attack_effect';
+import { DicePool } from '@src/core_mechanics/dice_pool';
+import type { WeaponTag } from '@src/equipment/types';
+import { replacePowerScalingDamage } from '@src/latex/monsters/player_abilities';
+import { isWeapon } from '@src/monsters/equipment';
+import {
+  getRawWeaponTags,
+  getWeaponAccuracy,
+  getWeaponDamageDice,
+  getWeaponPowerMultiplier,
+} from '@src/monsters/weapons';
+
+const PLURAL_WEAPONS: Record<string, string> = {
+  claws: 'claw',
+  smallswords: 'smallsword',
+  talons: 'talon',
+  darts: 'dart',
+  fists: 'fist',
+};
+
+const WORD_NUMBERS: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+};
+
+/**
+ * Strips LaTeX macros (\at..., \glossterm{...}, \abilitytag{...}, \weapontag{...}),
+ * braces, and excess whitespace, and lowercases the result.
+ */
+export function normalizeTagString(raw: string): string {
+  if (!raw) {
+    return '';
+  }
+  return raw
+    .replace(/\\(?:glossterm|abilitytag|weapontag)\{([^}]*)\}/g, '$1')
+    .replace(/\\at([A-Za-z]+)/g, '$1')
+    .replace(/\\[A-Za-z]+/g, ' ')
+    .replace(/[{}]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function parseTagDefenseSet(raw: string | undefined): ReadonlySet<string> {
+  const result = new Set<string>();
+  if (!raw) {
+    return result;
+  }
+  for (const part of raw.split(',')) {
+    const normalized = normalizeTagString(part);
+    if (normalized) {
+      result.add(normalized);
+    }
+  }
+  return result;
+}
+
+function parseSweepingCountFromRiseTag(tag: RiseWeaponTag | null): number {
+  if (!tag) {
+    return 0;
+  }
+  const match = tag.match(/^Sweeping \((\d+)\)$/);
+  return match ? Number(match[1]) : 0;
+}
+
+function getSweepingCountFromWeaponTags(tags: readonly WeaponTag[]): number {
+  let count = 0;
+  for (const tag of tags) {
+    if (typeof tag === 'object' && tag.kind === 'Sweeping') {
+      count += tag.count;
+    }
+  }
+  return count;
+}
+
+function toSingularWeaponName(weaponName: string): string {
+  const lower = weaponName.trim().toLowerCase();
+  return PLURAL_WEAPONS[lower] ?? lower;
+}
+
+function expandPluralWeapon(weaponName: string): string[] {
+  const lower = weaponName.trim().toLowerCase();
+  const singular = PLURAL_WEAPONS[lower];
+  if (singular) {
+    return [singular, singular];
+  }
+  return [lower];
+}
+
+function buildWeaponSnapshot(
+  singularName: string,
+  diceIncrement: number,
+  sizeSweepingCount: number,
+): WeaponSnapshot {
+  const rawTags = getRawWeaponTags(singularName);
+  const rawDice = getWeaponDamageDice(singularName, diceIncrement);
+  const isProjectile = rawTags.some((t) => typeof t === 'object' && t.kind === 'Projectile');
+  const isThrown = rawTags.some((t) => typeof t === 'object' && t.kind === 'Thrown');
+  const isKeen = rawTags.includes('Keen');
+  const isNatural = [
+    'beak',
+    'bite',
+    'claw',
+    'fist',
+    'horn',
+    'horns',
+    'punch/kick',
+    'ram',
+    'slam',
+    'stinger',
+    'talon',
+    'tentacle',
+  ].includes(singularName);
+  const tagSweepingCount = getSweepingCountFromWeaponTags(rawTags);
+
+  return {
+    name: singularName,
+    accuracy: getWeaponAccuracy(singularName),
+    damageDice: DicePool.xdy(rawDice.count, rawDice.size),
+    powerMultiplier: getWeaponPowerMultiplier(singularName),
+    rawTags,
+    isHeavy: rawTags.includes('Heavy'),
+    isLight: rawTags.includes('Light'),
+    isImpact: rawTags.includes('Impact'),
+    isKeen,
+    isRanged: isProjectile || isThrown,
+    isProjectile,
+    isThrown,
+    isNatural,
+    sweepingCount: tagSweepingCount + sizeSweepingCount,
+    enhancementBonus: 0,
+    critAccuracyBonus: isKeen ? 2 : 0,
+  };
+}
+
+/**
+ * Extracts and expands a creature's weapons (turning legacy plurals such as 'smallswords'
+ * or 'fists' into two singular WeaponSnapshot entries).
+ */
+export function buildWeaponSnapshots(creature: Creature): WeaponSnapshot[] {
+  const diceIncrement = creature.weapon_dice_increment || 0;
+  const sizeSweepingCount = parseSweepingCountFromRiseTag(creature.getSizeBasedSweepingTag());
+
+  let rawWeapons: string[] = creature.getEquipment().filter(isWeapon);
+
+  // If no equipped manufactured/natural weapons exist (e.g. Monks), inspect active abilities.
+  if (rawWeapons.length === 0) {
+    const abilityWeapons: string[] = [];
+    for (const ability of creature.getActiveAbilities()) {
+      if (ability.weapon && !abilityWeapons.includes(ability.weapon)) {
+        abilityWeapons.push(ability.weapon);
+      }
+    }
+    rawWeapons = abilityWeapons;
+  }
+
+  const snapshots: WeaponSnapshot[] = [];
+  for (const weaponName of rawWeapons) {
+    for (const singular of expandPluralWeapon(weaponName)) {
+      snapshots.push(buildWeaponSnapshot(singular, diceIncrement, sizeSweepingCount));
+    }
+  }
+  return snapshots;
+}
+
+/**
+ * Parses numeric stamina cost from ability.cost LaTeX text and boolean ability.staminaCost.
+ * Monsters never pay stamina (returns 0). Optional or target-paid costs return 0.
+ */
+export function parseStaminaCost(ability: ActiveAbility, isMonster: boolean): number {
+  if (isMonster) {
+    return 0;
+  }
+
+  if (ability.cost) {
+    const cleaned = normalizeTagString(ability.cost);
+    if (
+      /\b(?:optional|you can spend)\b/.test(cleaned) ||
+      cleaned.includes('from the target') ||
+      cleaned.includes('from each target')
+    ) {
+      return 0;
+    }
+
+    const match = cleaned.match(/\b(one|two|three|four|five|six|seven|eight|\d+)\s+stamina\b/);
+    if (match) {
+      const token = match[1];
+      return WORD_NUMBERS[token] ?? Number(token);
+    }
+  }
+
+  return ability.staminaCost ? 1 : 0;
+}
+
+function parseWeaponMultiplier(effect: string): number {
+  const sentences = effect.split(/[.\n]/);
+  for (const sentence of sentences) {
+    const match = sentence
+      .trim()
+      .match(
+        /deals (double|triple|quadruple|five times|six times|seven times|eight times) (?:\\glossterm\{weapon damage\}|weapon damage)/i,
+      );
+    if (match) {
+      return (
+        WORD_NUMBERS[match[1].toLowerCase()] ??
+        {
+          double: 2,
+          triple: 3,
+          quadruple: 4,
+          'five times': 5,
+          'six times': 6,
+          'seven times': 7,
+          'eight times': 8,
+        }[match[1].toLowerCase()] ??
+        1
+      );
+    }
+  }
+  return 1;
+}
+
+function parseGlobalMultiplier(effect: string): number {
+  const sentences = effect.split(/[.\n]/);
+  for (const sentence of sentences) {
+    const match = sentence.trim().match(/deals (double|triple|quadruple) damage/i);
+    if (match) {
+      return (
+        {
+          double: 2,
+          triple: 3,
+          quadruple: 4,
+        }[match[1].toLowerCase()] ?? 1
+      );
+    }
+  }
+  return 1;
+}
+
+function parseExtraDamageComponents(
+  creature: Creature,
+  ability: ActiveAbility,
+): { extraDamageDice: DicePool; extraDamageFlat: number } {
+  const rawEffect = ability.effect || '';
+  const normalizedEffect = replacePowerScalingDamage(creature, ability, rawEffect);
+
+  let extraDamageDice = DicePool.empty();
+  const diceMatches = normalizedEffect.matchAll(
+    /\b(\d+)d(\d+)\s+(?:extra damage|\\glossterm\{extra damage\})(?!\s+if\b)/gi,
+  );
+  for (const match of diceMatches) {
+    const count = Number(match[1]);
+    const size = Number(match[2]);
+    for (let i = 0; i < count; i++) {
+      extraDamageDice = extraDamageDice.addDie(size);
+    }
+  }
+
+  let extraDamageFlat = 0;
+  const flatMatch = normalizedEffect.match(
+    /(?:^|[\s+])(\d+)\s+(?:extra damage|\\glossterm\{extra damage\})(?!\s+if\b)/i,
+  );
+  if (flatMatch) {
+    extraDamageFlat += Number(flatMatch[1]);
+  }
+
+  if (ability.scaling === 'damage') {
+    const creatureRank = creature.calculateRank();
+    const abilityRank = ability.rank ?? 1;
+    const excessRank = Math.max(0, creatureRank - abilityRank);
+    extraDamageFlat += 2 * excessRank;
+  }
+
+  return { extraDamageDice, extraDamageFlat };
+}
+
+function findWeaponSnapshot(
+  weaponName: string,
+  weapons: readonly WeaponSnapshot[],
+  creature: Creature,
+): WeaponSnapshot {
+  const singular = toSingularWeaponName(weaponName);
+  const existing = weapons.find((w) => w.name === singular);
+  if (existing) {
+    return existing;
+  }
+  const diceIncrement = creature.weapon_dice_increment || 0;
+  const sizeSweepingCount = parseSweepingCountFromRiseTag(creature.getSizeBasedSweepingTag());
+  return buildWeaponSnapshot(singular, diceIncrement, sizeSweepingCount);
+}
+
+/**
+ * Creates a deeply readonly CombatantSnapshot from a Creature.
+ */
+export function snapshotCreature(
+  creature: Creature,
+  teamName: string,
+  actions: AttackActionSpec[],
+  simHints?: SimHints,
+): CombatantSnapshot {
+  const tagDefenses: TagDefenseMap = {
+    immune: parseTagDefenseSet(creature.immune),
+    resistant: parseTagDefenseSet(creature.resistant),
+    vulnerable: parseTagDefenseSet(creature.vulnerable),
+  };
+
+  return {
+    id: creature.id,
+    name: creature.name,
+    teamName,
+    isMonster: isMonsterRole(creature.base_class),
+    elite: Boolean(creature.elite),
+    level: creature.level,
+    rank: creature.calculateRank(),
+    size: creature.size,
+    dexterity: creature.dexterity,
+    hasShield: Boolean(creature.shield_name),
+    maxHp: creature.hit_points,
+    injuryPoint: creature.injury_point,
+    maxStamina: creature.maximum_stamina,
+    maxAttunementPoints: creature.attunement_points || 0,
+    baseAccuracy: creature.accuracy,
+    brawlingAccuracy: creature.brawling_accuracy,
+    strikeAccuracyBonus: creature.accuracy_with_strikes,
+    mundanePower: creature.mundane_power,
+    magicalPower: creature.magical_power,
+    defenses: {
+      armor_defense: creature.armor_defense,
+      brawn: creature.brawn,
+      fortitude: creature.fortitude,
+      reflex: creature.reflex,
+      mental: creature.mental,
+    },
+    weaponDiceIncrement: creature.weapon_dice_increment || 0,
+    vitalRollsBonus: creature.vital_rolls || 0,
+    speed: creature.speed,
+    tagDefenses,
+    weapons: buildWeaponSnapshots(creature),
+    actions,
+    targetPreference: creature.targetPreference,
+    simHints: { ...simHints },
+  };
+}
+
+/**
+ * Adapts an ActiveAbility into a canonical AttackActionSpec without mutating the input ability.
+ */
+export function adaptActiveAbilityToActionSpec(
+  ability: ActiveAbility,
+  creature: Creature,
+  weapons: readonly WeaponSnapshot[],
+): AttackActionSpec | null {
+  // Shallow-clone so parseAttackEffect cannot mutate ability.weapon in place.
+  const cloned: ActiveAbility = { ...ability };
+  const isStrike = isStrikeAbility(cloned);
+
+  let resolvedWeapon: WeaponSnapshot | null = null;
+  if (cloned.weapon) {
+    const singular = toSingularWeaponName(cloned.weapon);
+    cloned.weapon = singular;
+    resolvedWeapon = findWeaponSnapshot(singular, weapons, creature);
+  } else if (isStrike && weapons.length > 0) {
+    resolvedWeapon = weapons[0];
+    cloned.weapon = resolvedWeapon.name;
+  }
+
+  const parsed = parseAttackEffect(cloned, creature);
+  if (!parsed) {
+    return null;
+  }
+
+  const tags: RiseAbilityDefinitionTag[] = ability.tags ? [...ability.tags] : [];
+  const normalizedTags = tags.map((t) => normalizeTagString(String(t)));
+  const isBrawling = normalizedTags.includes('brawling');
+  const isMonster = isMonsterRole(creature.base_class);
+
+  const creatureRank = creature.calculateRank();
+  const abilityRank = ability.rank ?? 0;
+  const excessRank = Math.max(0, creatureRank - abilityRank);
+  let scalingAccuracyBonus = 0;
+  if (ability.scaling === 'accuracy') {
+    scalingAccuracyBonus = excessRank;
+  } else if (ability.scaling === 'double_accuracy') {
+    scalingAccuracyBonus = 2 * excessRank;
+  }
+
+  const hasAbilityImpact = normalizedTags.includes('impact');
+  const hasAbilityKeen = normalizedTags.includes('keen');
+  const hasAbilitySubdual = normalizedTags.includes('subdual');
+
+  const sourceKind: AttackActionSpec['sourceKind'] =
+    ability.kind === 'cantrip' ? 'cantrip' : ability.kind === 'spell' ? 'spell' : 'maneuver';
+
+  const effectText = ability.effect || '';
+  const isDamageRankAbility = /\\(damage|hp)rank\w+/.test(ability.attack?.hit || effectText);
+
+  if (isStrike && !isDamageRankAbility && resolvedWeapon) {
+    const weaponMultiplier = parseWeaponMultiplier(effectText);
+    const globalMultiplier = parseGlobalMultiplier(effectText);
+    const { extraDamageDice, extraDamageFlat } = parseExtraDamageComponents(creature, cloned);
+    const useHigherPower = /higher of.*mundane.*magical/i.test(effectText);
+
+    const isImpact = resolvedWeapon.isImpact || hasAbilityImpact;
+    const isKeen = resolvedWeapon.isKeen || hasAbilityKeen;
+    const isSubdual = resolvedWeapon.rawTags.includes('Subdual') || hasAbilitySubdual;
+
+    return {
+      name: ability.name,
+      usageTime: ability.usageTime || 'standard',
+      isMagical: ability.isMagical,
+      isBrawling,
+      isStrike: true,
+      isRanged: resolvedWeapon.isRanged || normalizedTags.includes('ranged'),
+      isProjectile: resolvedWeapon.isProjectile,
+      useHigherPower,
+      defenses: parsed.defenses,
+      areaRank: parsed.areaRank,
+      tags,
+      rank: ability.rank,
+      weaponAccuracy: resolvedWeapon.accuracy,
+      scalingAccuracyBonus,
+      accuracyModifier: parsed.accuracyModifier,
+      critAccuracyBonus: isKeen ? 2 : 0,
+      damageDice: resolvedWeapon.damageDice,
+      weaponMultiplier,
+      globalMultiplier,
+      powerMultiplier: resolvedWeapon.powerMultiplier,
+      extraDamageDice,
+      extraDamageFlat,
+      isIndirectDamage: false,
+      isSubdual,
+      halfOnMiss: parsed.halfOnMiss,
+      impactMissThreshold: isImpact ? 5 : 0,
+      sweepingCount: resolvedWeapon.sweepingCount,
+      cooldown: parsed.cooldown,
+      staminaCost: parseStaminaCost(ability, isMonster),
+      durationType: ability.type,
+      debuffsToApply: parsed.debuffsToApply ?? [],
+      hooks: [],
+      sourceKind,
+    };
+  }
+
+  return {
+    name: ability.name,
+    usageTime: ability.usageTime || 'standard',
+    isMagical: ability.isMagical,
+    isBrawling,
+    isStrike: false,
+    isRanged:
+      normalizedTags.includes('ranged') ||
+      (parsed.areaRank !== null && !effectText.toLowerCase().includes('adjacent')),
+    isProjectile: false,
+    defenses: parsed.defenses,
+    areaRank: parsed.areaRank,
+    tags,
+    rank: ability.rank,
+    weaponAccuracy: 0,
+    scalingAccuracyBonus,
+    accuracyModifier: parsed.accuracyModifier,
+    critAccuracyBonus: hasAbilityKeen ? 2 : 0,
+    damageDice: parsed.damage,
+    weaponMultiplier: 1,
+    globalMultiplier: 1,
+    powerMultiplier: 0,
+    extraDamageDice: DicePool.empty(),
+    extraDamageFlat: 0,
+    isIndirectDamage: false,
+    isSubdual: hasAbilitySubdual,
+    halfOnMiss: parsed.halfOnMiss,
+    impactMissThreshold: hasAbilityImpact ? 5 : 0,
+    sweepingCount: 0,
+    cooldown: parsed.cooldown,
+    staminaCost: parseStaminaCost(ability, isMonster),
+    durationType: ability.type,
+    debuffsToApply: parsed.debuffsToApply ?? [],
+    hooks: [],
+    sourceKind,
+  };
+}
+
+/**
+ * Adapts a fallback SimulatorReadyAttack (getDefaultAttack / getDefaultEliteAttack) into an AttackActionSpec.
+ */
+export function adaptDefaultAttackToActionSpec(
+  attack: SimulatorReadyAttack,
+  creature: Creature,
+): AttackActionSpec {
+  return {
+    name: attack.name,
+    usageTime: attack.usageTime,
+    isMagical: false,
+    isBrawling: false,
+    isStrike: false,
+    isRanged: false,
+    isProjectile: false,
+    defenses: [...attack.defenses],
+    areaRank: attack.areaRank,
+    tags: [],
+    rank: creature.calculateRank(),
+    weaponAccuracy: 0,
+    scalingAccuracyBonus: 0,
+    accuracyModifier: attack.accuracyModifier,
+    critAccuracyBonus: 0,
+    damageDice: attack.damage,
+    weaponMultiplier: 1,
+    globalMultiplier: 1,
+    powerMultiplier: 0,
+    extraDamageDice: DicePool.empty(),
+    extraDamageFlat: 0,
+    isIndirectDamage: false,
+    isSubdual: false,
+    halfOnMiss: attack.halfOnMiss,
+    impactMissThreshold: 0,
+    sweepingCount: 0,
+    cooldown: attack.cooldown,
+    staminaCost: 0,
+    debuffsToApply: attack.debuffsToApply ? [...attack.debuffsToApply] : [],
+    hooks: [],
+    sourceKind: attack.usageTime === 'elite' ? 'elite_default' : 'default',
+  };
+}

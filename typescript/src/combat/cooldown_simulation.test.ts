@@ -66,15 +66,19 @@ it('Cooldown Tracking in Simulation', () => {
   // If it could use Power Blast every turn, it would take 10 turns.
   // If it only used Weak Poke, it would take 1000 turns.
 
-  // Power Blast (200 damage on crit) + Weak Poke (2 damage on crit) = 202 damage every 2 turns.
-  // To deal 1000 damage: ~5 cycles.
-  // Turn 1, 3, 5, 7, 9 (Power Blast)
-  // Turn 2, 4, 6, 8 (Weak Poke)
-  // Total damage after Turn 9: (5 * 200) + (4 * 2) = 1008.
-  // So it should take exactly 9 turns.
+  // Provisional Phase 2a baseline with multi-crits and PC Vital Wounds:
+  // Power Blast (cd 2, 100 base -> 300 on x3 crit, 400+ on exploding d10) alternates with
+  // Weak Poke (1 base -> 3 on x3 crit, 4+ on exploding d10). Because Target has no monster
+  // base_class, it survives HP = 0 and absorbs Vital Wounds until knocked unconscious/dead.
+  // Turn 1-7 bring Target below 0 HP; Vital Wounds extend the average fight to ~9 turns.
+  const result = scenario.simulate(100, false, { seed: 1 });
 
-  const result = scenario.simulate(100);
-
-  // Expected turns: 9
-  expect(result.averageTurns, 'Average turns should be exactly 9 if alternating correctly').toBe(9);
+  expect(
+    result.averageTurns,
+    'Average turns should reflect alternating cooldowns with multi-crits and vital wounds',
+  ).toBe(9.01);
+  expect(
+    result.averageVitalWoundsByTeam!['Targets'],
+    'PC target should accumulate vital wounds before defeat',
+  ).toBeGreaterThan(0);
 });

@@ -95,7 +95,9 @@ it('CombatScenario can simulate 1 Ankheg vs 1 Ankheg', () => {
   const scenario = createScenario([ankhegTeam, ankhegTeam2]);
   const result = scenario.simulate(50);
 
-  assertExpectedTurnsCount(result, 4.28);
+  // Canonical Phase 2 baseline: mutual Grappling Bite inflicts grappled (-2 Armor/Reflex),
+  // accelerating Spew Acid and follow-up bites from ~4.28 to ~2.75 turns.
+  assertExpectedTurnsCount(result, 2.75);
   assertExpectedWinRate(result, 'Ankheg Team 1', 50.0);
   assertExpectedWinRate(result, 'Ankheg Team 2', 50.0);
 });

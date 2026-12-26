@@ -102,6 +102,7 @@ type NumericCreatureProperty =
   | 'vital_rolls'
   | 'weapon_dice_increment'
   | 'maximum_stamina'
+  | 'attunement_points'
   | 'initiative'
   | 'all_checks'
   | 'all_defenses'
@@ -1714,6 +1715,10 @@ export class Creature implements CreaturePropertyMap {
 
   public get vital_rolls() {
     return this.getPropertyValue('vital_rolls');
+  }
+
+  public get attunement_points() {
+    return this.getPropertyValue('attunement_points');
   }
 
   public get weapon_dice_increment() {

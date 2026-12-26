@@ -1,0 +1,273 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { standardizeManeuver, standardizeSpell } from '@src/abilities/active_abilities';
+import { Creature } from '@src/character_sheet/creature';
+import {
+  clearAllCharacterSheets,
+  createCharacterSheet,
+} from '@src/character_sheet/current_character_sheet';
+import {
+  adaptActiveAbilityToActionSpec,
+  adaptDefaultAttackToActionSpec,
+  normalizeTagString,
+  parseStaminaCost,
+  snapshotCreature,
+} from '@src/combat/ability_adapter';
+import { getDefaultAttack } from '@src/combat/combat_turn';
+import { getRawWeaponTags } from '@src/monsters/weapons';
+
+let nextSheetId = 0;
+
+function makePc(baseClass: 'fighter' | 'monk' | 'rogue' | 'wizard', level: number): Creature {
+  const sheet = createCharacterSheet(`${baseClass}_${level}_${nextSheetId++}`);
+  const creature = new Creature(sheet);
+  creature.setProperties({
+    name: `Test ${baseClass}`,
+    alignment: 'neutral',
+    base_class: baseClass,
+    creature_origin: 'natural',
+    creature_types: ['humanoid'],
+    elite: false,
+    level,
+    size: 'medium',
+  });
+  creature.setBaseAttributes([3, 3, 2, 2, 2, 2]);
+  return creature;
+}
+
+function makeMonster(size: 'medium' | 'huge' = 'medium'): Creature {
+  const sheet = createCharacterSheet(`monster_${size}_${nextSheetId++}`);
+  const creature = new Creature(sheet);
+  creature.setProperties({
+    name: 'Test Brute',
+    alignment: 'chaotic evil',
+    base_class: 'brute',
+    creature_origin: 'natural',
+    creature_types: ['beast'],
+    elite: false,
+    monster_type: 'standard',
+    level: 7,
+    size,
+  });
+  creature.setBaseAttributes([4, 2, 3, 0, 2, 0]);
+  return creature;
+}
+
+beforeEach(() => {
+  clearAllCharacterSheets();
+});
+
+describe('normalizeTagString and getRawWeaponTags', () => {
+  it('strips LaTeX macros, braces, whitespace, and lowercases tag strings', () => {
+    expect(normalizeTagString('\\atCreation')).toBe('creation');
+    expect(normalizeTagString(' \\glossterm{mundane} ')).toBe('mundane');
+    expect(normalizeTagString('\\abilitytag{Impact}')).toBe('impact');
+    expect(normalizeTagString('\\weapontag{Light}')).toBe('light');
+  });
+
+  it('returns unfiltered raw weapon tags from STANDARD_WEAPONS', () => {
+    expect(getRawWeaponTags('smallsword')).toContain('Light');
+    expect(getRawWeaponTags('greatsword')).toContain('Heavy');
+    expect(getRawWeaponTags('broadsword')).toContain('Versatile Grip');
+    expect(getRawWeaponTags('warhammer')).toContain('Impact');
+    expect(getRawWeaponTags('kama')).toContain('Keen');
+    expect(getRawWeaponTags('sap')).toContain('Subdual');
+    expect(
+      getRawWeaponTags('longbow').some((t) => typeof t === 'object' && t.kind === 'Projectile'),
+    ).toBe(true);
+    expect(
+      getRawWeaponTags('spear').some((t) => typeof t === 'object' && t.kind === 'Thrown'),
+    ).toBe(true);
+    expect(
+      getRawWeaponTags('greatsword').some((t) => typeof t === 'object' && t.kind === 'Sweeping'),
+    ).toBe(true);
+  });
+});
+
+describe('parseStaminaCost', () => {
+  it('parses numeric stamina costs from ability.cost and boolean flag, ignoring optional/target-paid/monsters', () => {
+    const paid = standardizeManeuver({
+      name: 'Power Swing',
+      rank: 1,
+      roles: ['burst'],
+      cost: 'One \\glossterm{stamina}.',
+      effect: 'Make a melee strike.',
+    });
+    expect(parseStaminaCost(paid, false)).toBe(1);
+    expect(parseStaminaCost(paid, true)).toBe(0);
+
+    const twoStamina = standardizeManeuver({
+      name: 'Burst',
+      rank: 3,
+      roles: ['burst'],
+      cost: 'Two \\glossterm{stamina}, and you are \\dazed as a \\glossterm{condition}.',
+      effect: 'Make a melee strike.',
+    });
+    expect(parseStaminaCost(twoStamina, false)).toBe(2);
+
+    const optional = standardizeSpell({
+      name: 'Flexible Cast',
+      rank: 1,
+      roles: ['burst'],
+      cost: 'One optional \\glossterm{stamina} (see text).',
+      effect: 'Deal \\damagerankone damage vs. Reflex.',
+    });
+    expect(parseStaminaCost(optional, false)).toBe(0);
+
+    const minorOptional = standardizeSpell({
+      name: 'Quick Cast',
+      rank: 1,
+      roles: ['burst'],
+      cost: 'You can spend one \\glossterm{stamina} to use this ability as a \\glossterm{minor action}.',
+      effect: 'Deal \\damagerankone damage vs. Reflex.',
+    });
+    expect(parseStaminaCost(minorOptional, false)).toBe(0);
+
+    const fromTarget = standardizeSpell({
+      name: 'Drain',
+      rank: 1,
+      roles: ['hazard'],
+      cost: 'One \\glossterm{stamina} from the target.',
+      effect: 'Deal \\damagerankone damage vs. Fortitude.',
+    });
+    expect(parseStaminaCost(fromTarget, false)).toBe(0);
+
+    const boolFlag = standardizeManeuver({
+      name: 'Flagged',
+      rank: 1,
+      roles: ['burst'],
+      staminaCost: true,
+      effect: 'Make a melee strike.',
+    });
+    expect(parseStaminaCost(boolFlag, false)).toBe(1);
+  });
+});
+
+describe('snapshotCreature', () => {
+  it('expands legacy plural weapons into two singular WeaponSnapshot entries and adds size-based Sweeping', () => {
+    const rogue = makePc('rogue', 4);
+    rogue.addWeapon('smallswords');
+    const rogueSnap = snapshotCreature(rogue, 'PCs', []);
+
+    expect(rogueSnap.weapons.map((w) => w.name)).toEqual(['smallsword', 'smallsword']);
+    expect(rogueSnap.weapons[0].isLight).toBe(true);
+    expect(rogueSnap.weapons[0].accuracy).toBe(1);
+    expect(rogueSnap.weapons[0].damageDice.toString()).toBe('1d4');
+    expect(rogueSnap.isMonster).toBe(false);
+    expect(rogueSnap.maxAttunementPoints).toBe(rogue.attunement_points);
+
+    const monster = makeMonster('huge');
+    monster.addWeapon('claws');
+    monster.addImmunity('\\atCreation, \\glossterm{mundane}');
+    monster.addResistant('Cold, Earth');
+    monster.addVulnerability('Fire');
+    const monsterSnap = snapshotCreature(monster, 'Monsters', []);
+
+    expect(monsterSnap.isMonster).toBe(true);
+    expect(monsterSnap.weapons.map((w) => w.name)).toEqual(['claw', 'claw']);
+    // Huge size adds Sweeping (1) to each weapon.
+    expect(monsterSnap.weapons[0].sweepingCount).toBe(1);
+    expect(monsterSnap.tagDefenses.immune.has('creation')).toBe(true);
+    expect(monsterSnap.tagDefenses.immune.has('mundane')).toBe(true);
+    expect(monsterSnap.tagDefenses.resistant.has('cold')).toBe(true);
+    expect(monsterSnap.tagDefenses.resistant.has('earth')).toBe(true);
+    expect(monsterSnap.tagDefenses.vulnerable.has('fire')).toBe(true);
+  });
+
+  it('infers unarmed fists from active abilities when no weapons are equipped (Monk)', () => {
+    const monk = makePc('monk', 1);
+    monk.addWeaponMult('fists');
+    const snap = snapshotCreature(monk, 'PCs', []);
+
+    expect(snap.weapons.map((w) => w.name)).toEqual(['fist', 'fist']);
+    expect(snap.weapons[0].isLight).toBe(false);
+    expect(snap.weapons[0].damageDice.toString()).toBe('1d6');
+  });
+});
+
+describe('adaptActiveAbilityToActionSpec', () => {
+  it('decomposes strike damage without double-baking power or mutating input ability', () => {
+    const fighter = makePc('fighter', 7); // Rank 3
+    fighter.addWeapon('warhammer'); // Impact, Versatile Grip, acc -1, 1d8, powerMult 0.5
+    const snap = snapshotCreature(fighter, 'PCs', []);
+
+    const maneuver = standardizeManeuver({
+      name: 'Crushing Blow',
+      rank: 1,
+      roles: ['burst'],
+      cost: 'One \\glossterm{stamina}.',
+      scaling: 'double_accuracy',
+      tags: ['Brawling'],
+      effect: 'Make a melee strike. The strike deals double weapon damage and 3 extra damage.',
+    });
+    expect(maneuver.weapon).toBeUndefined();
+
+    const spec = adaptActiveAbilityToActionSpec(maneuver, fighter, snap.weapons);
+    expect(spec).not.toBeNull();
+    // Original ability must not be mutated by parseAttackEffect.
+    expect(maneuver.weapon).toBeUndefined();
+
+    expect(spec!.isStrike).toBe(true);
+    expect(spec!.isBrawling).toBe(true);
+    expect(spec!.weaponAccuracy).toBe(-1);
+    expect(spec!.scalingAccuracyBonus).toBe(4); // 2 * (rank 3 - rank 1)
+    expect(spec!.damageDice.toString()).toBe('1d8'); // Un-multiplied weapon dice
+    expect(spec!.weaponMultiplier).toBe(2);
+    expect(spec!.globalMultiplier).toBe(1);
+    expect(spec!.powerMultiplier).toBe(0.5);
+    expect(spec!.extraDamageFlat).toBe(3);
+    expect(spec!.impactMissThreshold).toBe(5);
+    expect(spec!.staminaCost).toBe(1);
+    expect(spec!.sourceKind).toBe('maneuver');
+  });
+
+  it('normalizes plural weapons on strike abilities and preserves spell DR pools with powerMultiplier = 0', () => {
+    const monster = makeMonster('huge');
+    monster.addWeapon('fists');
+    const monsterSnap = snapshotCreature(monster, 'Monsters', []);
+    const slam = standardizeManeuver({
+      name: 'Steady Slam+',
+      rank: 1,
+      roles: ['burst'],
+      tags: ['Impact'],
+      weapon: 'fists',
+      cost: 'One \\glossterm{stamina}.',
+      effect: 'Make a melee strike. It deals double damage.',
+    });
+    const slamSpec = adaptActiveAbilityToActionSpec(slam, monster, monsterSnap.weapons);
+    expect(slam.weapon).toBe('fists');
+    expect(slamSpec!.damageDice.toString()).toBe('1d8'); // 1d6 stepped +1 for level 7 monster
+    expect(slamSpec!.globalMultiplier).toBe(2);
+    expect(slamSpec!.impactMissThreshold).toBe(5);
+    expect(slamSpec!.sweepingCount).toBe(1);
+    expect(slamSpec!.staminaCost).toBe(0); // Monsters pay 0 stamina.
+
+    const wizard = makePc('wizard', 4);
+    const spell = standardizeSpell({
+      name: 'Fire Burst',
+      rank: 1,
+      roles: ['burst'],
+      tags: ['Fire'],
+      attack: {
+        targeting: 'Small radius within \\shortrange vs. Reflex.',
+        hit: 'Deal \\damageranktwo damage.',
+        halfOnMiss: true,
+      },
+    });
+    const spellSpec = adaptActiveAbilityToActionSpec(spell, wizard, []);
+    expect(spellSpec).not.toBeNull();
+    expect(spellSpec!.isStrike).toBe(false);
+    expect(spellSpec!.powerMultiplier).toBe(0);
+    expect(spellSpec!.halfOnMiss).toBe(true);
+    expect(spellSpec!.tags).toEqual(['Fire']);
+    expect(spellSpec!.sourceKind).toBe('spell');
+  });
+
+  it('adapts default attacks cleanly', () => {
+    const fighter = makePc('fighter', 4);
+    const def = getDefaultAttack(fighter);
+    const spec = adaptDefaultAttackToActionSpec(def, fighter);
+    expect(spec.sourceKind).toBe('default');
+    expect(spec.powerMultiplier).toBe(0);
+    expect(spec.damageDice).toBe(def.damage);
+  });
+});

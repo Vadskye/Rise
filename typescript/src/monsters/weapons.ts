@@ -139,6 +139,11 @@ export function getWeaponPowerMultiplier(weaponName: MonsterWeapon): 0.5 | 1 {
   return 0.5;
 }
 
+export function getRawWeaponTags(weaponName: MonsterWeapon): readonly WeaponTag[] {
+  const base = resolveBaseWeapon(weaponName.toLowerCase());
+  return [...base.tags];
+}
+
 export function getWeaponTags(weaponName: MonsterWeapon): readonly RiseWeaponTag[] {
   const base = resolveBaseWeapon(weaponName);
 

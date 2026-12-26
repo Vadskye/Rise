@@ -1,26 +1,39 @@
 import { Creature } from '@src/character_sheet/creature';
-import { Grimoire } from '@src/monsters/grimoire';
 import { createCharacterSheet } from '@src/character_sheet/current_character_sheet';
 import { RiseBaseClass } from '@src/character_sheet/rise_data';
+import { StockCharacters } from '@src/character_sheet/stock_characters';
+import {
+  adaptActiveAbilityToActionSpec,
+  adaptDefaultAttackToActionSpec,
+  buildWeaponSnapshots,
+  snapshotCreature,
+} from '@src/combat/ability_adapter';
+import { initializePositioning } from '@src/combat/action_economy';
 import {
   CombatStepStatus,
   executeTeamTurn,
   getDefaultAttack,
   getDefaultEliteAttack,
 } from '@src/combat/combat_turn';
-import { rollD10 } from '@src/combat/dice';
-import { parseAttackEffect } from '@src/combat/parse_attack_effect';
-import { SimulatorReadyAttack } from '@src/abilities';
-import { StockCharacters } from '@src/character_sheet/stock_characters';
+import type {
+  AttackActionSpec,
+  CombatantRuntimeState,
+  CombatantSnapshot,
+  CombatSimulationResult,
+  DprAttribution,
+  FightState,
+  SeededRng,
+  TeamFightStats,
+} from '@src/combat/combat_types';
+import { createSeededRng } from '@src/combat/dice';
+import { Grimoire } from '@src/monsters/grimoire';
 
-export interface CombatSimulationResult {
-  averageTurns: number;
-  winRates: Record<string, number>;
-  averageHpPercentRemaining: Record<string, number>;
-  averageHitRates: Record<string, number>;
-  actionHitRates: Record<string, number>;
-  targetHitRates: Record<string, number>;
-}
+export type {
+  CombatSimulationResult,
+  DprAttribution,
+  FightState,
+  TeamFightStats,
+} from '@src/combat/combat_types';
 
 export interface CombatTeam {
   name: string;
@@ -28,7 +41,7 @@ export interface CombatTeam {
 }
 
 export interface Debuff {
-  /** The property name on the character sheet (e.g., 'grappled') that this debuff sets to true. */
+  /** The property name on the character sheet (e.g., 'grappled') that this debuff represents. */
   type: string;
   /** The ID of the creature that applied this debuff. Used for expiration of brief debuffs. */
   sourceId?: string;
@@ -38,25 +51,66 @@ export interface Debuff {
 }
 
 /** The category of debuff, determining how it is removed. */
-// Fixed: Lasts a specific number of turns. Generally 2, for brief effects.
 export type DebuffDuration = 'fixed' | 'condition' | 'poison' | 'circumstance';
 
-/**
- * State for a single fight simulation iteration.
- */
-export interface FightState {
-  aliveMembersByTeam: Record<string, Creature[]>;
-  attacksByTeam: Record<string, number>;
-  hitsByTeam: Record<string, number>;
-  targetAttemptsByTeam: Record<string, number>;
-  actionHitsByTeam: Record<string, number>;
-  hp: Record<string, number>;
-  initialTotalHpByTeam: Record<string, number>;
-  memberToTeam: Record<string, CombatTeam>;
-  cooldowns: Record<string, Record<string, number>>; // creatureId -> abilityName -> roundsRemaining
-  debuffs: Record<string, Debuff[]>; // creatureId -> array of active conditions
-  verbose: boolean;
-  round: number;
+export interface CombatSimulationOptions {
+  seed?: number;
+}
+
+const DEFAULT_SIMULATION_SEED = 1;
+let nextGeneratedCreatureCounter = 1;
+
+function nextUniqueSuffix(): string {
+  return `${nextGeneratedCreatureCounter++}`;
+}
+
+function emptyDprAttribution(): DprAttribution {
+  return {
+    baseDamage: 0,
+    power: 0,
+    extraDice: 0,
+    extraFlat: 0,
+    damagePenalties: 0,
+    critBonus: 0,
+    explosionBonus: 0,
+    featBonus: 0,
+    archetypeBonus: 0,
+    buffDebuffDelta: 0,
+    halfOnMiss: 0,
+    totalDamage: 0,
+  };
+}
+
+function addDprAttribution(target: DprAttribution, source: DprAttribution): void {
+  target.baseDamage += source.baseDamage;
+  target.power += source.power;
+  target.extraDice += source.extraDice;
+  target.extraFlat += source.extraFlat;
+  target.damagePenalties += source.damagePenalties;
+  target.critBonus += source.critBonus;
+  target.explosionBonus += source.explosionBonus;
+  target.featBonus += source.featBonus;
+  target.archetypeBonus += source.archetypeBonus;
+  target.buffDebuffDelta += source.buffDebuffDelta;
+  target.halfOnMiss += source.halfOnMiss;
+  target.totalDamage += source.totalDamage;
+}
+
+function scaleDprAttribution(source: DprAttribution, divisor: number): DprAttribution {
+  return {
+    baseDamage: source.baseDamage / divisor,
+    power: source.power / divisor,
+    extraDice: source.extraDice / divisor,
+    extraFlat: source.extraFlat / divisor,
+    damagePenalties: source.damagePenalties / divisor,
+    critBonus: source.critBonus / divisor,
+    explosionBonus: source.explosionBonus / divisor,
+    featBonus: source.featBonus / divisor,
+    archetypeBonus: source.archetypeBonus / divisor,
+    buffDebuffDelta: source.buffDebuffDelta / divisor,
+    halfOnMiss: source.halfOnMiss / divisor,
+    totalDamage: source.totalDamage / divisor,
+  };
 }
 
 /**
@@ -64,7 +118,6 @@ export interface FightState {
  */
 export class CombatScenario {
   constructor(public teams: CombatTeam[]) {
-    // The names of all teams must be unique.
     const allNames = new Set(teams.map((t) => t.name));
     if (allNames.size !== teams.length) {
       throw new Error('All teams must have unique names');
@@ -73,14 +126,19 @@ export class CombatScenario {
 
   /**
    * Simulates the combat until a victor is determined.
-   * Runs multiple iterations to gather statistics.
+   * Runs multiple iterations on isolated fight-local state using a seeded RNG.
    */
-  public simulate(iterations: number = 200, verbose: boolean = false): CombatSimulationResult {
+  public simulate(
+    iterations: number = 200,
+    verbose: boolean = false,
+    options?: CombatSimulationOptions,
+  ): CombatSimulationResult {
     if (this.teams.length < 2) {
       throw new Error('Combat requires at least two teams.');
     }
 
-    const stats = this.runSimulationIterations(iterations, verbose);
+    const seed = options?.seed ?? DEFAULT_SIMULATION_SEED;
+    const stats = this.runSimulationIterations(iterations, verbose, seed);
 
     if (verbose) {
       this.logSimulationResults(stats);
@@ -89,7 +147,33 @@ export class CombatScenario {
     return stats;
   }
 
-  private runSimulationIterations(iterations: number, verbose: boolean): CombatSimulationResult {
+  private buildSnapshots(): Readonly<Record<string, CombatantSnapshot>> {
+    const snapshots: Record<string, CombatantSnapshot> = {};
+    for (const team of this.teams) {
+      for (const member of team.members) {
+        const weapons = buildWeaponSnapshots(member);
+        const actions: AttackActionSpec[] = member
+          .getActiveAbilities()
+          .map((ability) => adaptActiveAbilityToActionSpec(ability, member, weapons))
+          .filter((a): a is AttackActionSpec => a !== null);
+
+        actions.push(adaptDefaultAttackToActionSpec(getDefaultAttack(member), member));
+        actions.push(adaptDefaultAttackToActionSpec(getDefaultEliteAttack(member), member));
+
+        snapshots[member.id] = snapshotCreature(member, team.name, actions);
+      }
+    }
+    return snapshots;
+  }
+
+  private runSimulationIterations(
+    iterations: number,
+    verbose: boolean,
+    seed: number,
+  ): CombatSimulationResult {
+    const snapshots = this.buildSnapshots();
+    const rng = createSeededRng(seed);
+
     let totalTurns = 0;
     const wins: Record<string, number> = {};
     const totalHpPercents: Record<string, number> = {};
@@ -97,6 +181,8 @@ export class CombatScenario {
     const totalAttacks: Record<string, number> = {};
     const totalTargetAttempts: Record<string, number> = {};
     const totalActionHits: Record<string, number> = {};
+    const totalDprByTeam: Record<string, DprAttribution> = {};
+    const totalVitalWoundsByTeam: Record<string, number> = {};
 
     for (const t of this.teams) {
       wins[t.name] = 0;
@@ -105,20 +191,25 @@ export class CombatScenario {
       totalAttacks[t.name] = 0;
       totalTargetAttempts[t.name] = 0;
       totalActionHits[t.name] = 0;
+      totalDprByTeam[t.name] = emptyDprAttribution();
+      totalVitalWoundsByTeam[t.name] = 0;
     }
 
     for (let i = 0; i < iterations; i++) {
-      const result = this.simulateSingleFight(verbose && i === 0);
+      const result = this.simulateSingleFight(verbose && i === 0, snapshots, rng);
       totalTurns += result.turns;
       if (result.winner) {
         wins[result.winner]++;
       }
       for (const name in result.teamHpPercents) {
+        const stats = result.teamStats[name];
         totalHpPercents[name] += result.teamHpPercents[name];
-        totalHits[name] += result.hitsByTeam[name];
-        totalAttacks[name] += result.attacksByTeam[name];
-        totalTargetAttempts[name] += result.targetAttemptsByTeam[name];
-        totalActionHits[name] += result.actionHitsByTeam[name];
+        totalHits[name] += stats.hits;
+        totalAttacks[name] += stats.attacks;
+        totalTargetAttempts[name] += stats.targetAttempts;
+        totalActionHits[name] += stats.actionHits;
+        addDprAttribution(totalDprByTeam[name], stats.dpr);
+        totalVitalWoundsByTeam[name] += stats.vitalWoundsTaken;
       }
     }
 
@@ -127,6 +218,8 @@ export class CombatScenario {
     const averageHitRates: Record<string, number> = {};
     const actionHitRates: Record<string, number> = {};
     const targetHitRates: Record<string, number> = {};
+    const averageDprByTeam: Record<string, DprAttribution> = {};
+    const averageVitalWoundsByTeam: Record<string, number> = {};
 
     for (const name in wins) {
       winRates[name] = (wins[name] / iterations) * 100;
@@ -135,8 +228,9 @@ export class CombatScenario {
         totalAttacks[name] > 0 ? (totalActionHits[name] / totalAttacks[name]) * 100 : 0;
       targetHitRates[name] =
         totalTargetAttempts[name] > 0 ? (totalHits[name] / totalTargetAttempts[name]) * 100 : 0;
-      // Set averageHitRates to targetHitRates to maintain backward compatibility but with fixed values
       averageHitRates[name] = targetHitRates[name];
+      averageDprByTeam[name] = scaleDprAttribution(totalDprByTeam[name], Math.max(1, totalTurns));
+      averageVitalWoundsByTeam[name] = totalVitalWoundsByTeam[name] / iterations;
     }
 
     return {
@@ -146,6 +240,9 @@ export class CombatScenario {
       averageHitRates,
       actionHitRates,
       targetHitRates,
+      averageDprByTeam,
+      averageVitalWoundsByTeam,
+      seed,
     };
   }
 
@@ -161,37 +258,35 @@ export class CombatScenario {
     console.log('---------------------------------');
   }
 
-  private simulateSingleFight(verbose: boolean = false): {
+  private simulateSingleFight(
+    verbose: boolean,
+    snapshots: Readonly<Record<string, CombatantSnapshot>>,
+    rng: SeededRng,
+  ): {
     winner: string | null;
     turns: number;
     teamHpPercents: Record<string, number>;
-    hitsByTeam: Record<string, number>;
-    attacksByTeam: Record<string, number>;
-    targetAttemptsByTeam: Record<string, number>;
-    actionHitsByTeam: Record<string, number>;
+    teamStats: Record<string, TeamFightStats>;
   } {
-    const state = this.initializeFightState(verbose);
-    const teamInitiatives = this.determineTeamInitiative();
+    const state = this.initializeFightStateWithSnapshots(verbose, snapshots, rng);
+    state.teamOrder = this.determineTeamInitiative(rng);
 
     let turns = 0;
     while (turns < 100) {
       turns++;
       state.round = turns;
-      for (const { team } of teamInitiatives) {
-        if (state.aliveMembersByTeam[team.name].length === 0) {
+      for (const teamName of state.teamOrder) {
+        if (state.aliveIdsByTeam[teamName].length === 0) {
           continue;
         }
 
-        const result = executeTeamTurn(team, state);
+        const result = executeTeamTurn(teamName, state);
         if (result.status !== CombatStepStatus.Ongoing) {
           return {
             winner: result.winner,
             turns,
             teamHpPercents: this.getTeamHpPercents(state),
-            hitsByTeam: state.hitsByTeam,
-            attacksByTeam: state.attacksByTeam,
-            targetAttemptsByTeam: state.targetAttemptsByTeam,
-            actionHitsByTeam: state.actionHitsByTeam,
+            teamStats: state.teamStats,
           };
         }
       }
@@ -201,70 +296,87 @@ export class CombatScenario {
       winner: null,
       turns,
       teamHpPercents: this.getTeamHpPercents(state),
-      hitsByTeam: state.hitsByTeam,
-      attacksByTeam: state.attacksByTeam,
-      targetAttemptsByTeam: state.targetAttemptsByTeam,
-      actionHitsByTeam: state.actionHitsByTeam,
+      teamStats: state.teamStats,
     };
   }
 
-  public initializeFightState(verbose: boolean = false): FightState {
-    const hp: Record<string, number> = {};
-    const memberToTeam: Record<string, CombatTeam> = {};
-    const aliveMembersByTeam: Record<string, Creature[]> = {};
-    const initialTotalHpByTeam: Record<string, number> = {};
-    const hitsByTeam: Record<string, number> = {};
-    const attacksByTeam: Record<string, number> = {};
-    const targetAttemptsByTeam: Record<string, number> = {};
-    const actionHitsByTeam: Record<string, number> = {};
-    const cooldowns: Record<string, Record<string, number>> = {};
-    const debuffs: Record<string, Debuff[]> = {};
+  public initializeFightState(
+    verbose: boolean = false,
+    seed: number = DEFAULT_SIMULATION_SEED,
+  ): FightState {
+    const snapshots = this.buildSnapshots();
+    const rng = createSeededRng(seed);
+    return this.initializeFightStateWithSnapshots(verbose, snapshots, rng);
+  }
+
+  private initializeFightStateWithSnapshots(
+    verbose: boolean,
+    snapshots: Readonly<Record<string, CombatantSnapshot>>,
+    rng: SeededRng,
+  ): FightState {
+    const combatants: Record<string, CombatantRuntimeState> = {};
+    const aliveIdsByTeam: Record<string, string[]> = {};
+    const teamStats: Record<string, TeamFightStats> = {};
+    const teamOrder: string[] = [];
 
     for (const team of this.teams) {
-      const aliveMembers: Creature[] = [];
+      teamOrder.push(team.name);
+      const aliveIds: string[] = [];
       let teamInitialHp = 0;
+
       for (const member of team.members) {
-        hp[member.id] = member.hit_points;
-        memberToTeam[member.id] = team;
-        aliveMembers.push(member);
-        teamInitialHp += member.hit_points;
-        cooldowns[member.id] = {};
-        debuffs[member.id] = [];
-
-        // Populate simulator attacks cache if not present
-        if (!member.simulatorAttacks) {
-          member.simulatorAttacks = member
-            .getActiveAbilities()
-            .map((ability) => parseAttackEffect(ability, member))
-            .filter((a): a is SimulatorReadyAttack => !!a);
-
-          // Add default attacks
-          member.simulatorAttacks.push(getDefaultAttack(member));
-          member.simulatorAttacks.push(getDefaultEliteAttack(member));
-        }
+        const snapshot = snapshots[member.id];
+        combatants[member.id] = {
+          hp: snapshot.maxHp,
+          vitalWounds: {
+            wounds: [],
+            priorNegativeThresholdCount: 0,
+            isDying: false,
+            isDead: false,
+          },
+          stamina: {
+            current: snapshot.maxStamina,
+            effectiveMax: snapshot.maxStamina,
+            penalty: 0,
+          },
+          attunements: [],
+          sustainedAbilityNames: [],
+          cooldowns: {},
+          effects: [],
+          rangeBand: 'short',
+          engagedWithIds: [],
+          turnActions: { standard: true, move: true, minor: true, elite: snapshot.elite },
+          defeated: false,
+        };
+        aliveIds.push(member.id);
+        teamInitialHp += snapshot.maxHp;
       }
-      aliveMembersByTeam[team.name] = aliveMembers;
-      initialTotalHpByTeam[team.name] = teamInitialHp;
-      hitsByTeam[team.name] = 0;
-      attacksByTeam[team.name] = 0;
-      targetAttemptsByTeam[team.name] = 0;
-      actionHitsByTeam[team.name] = 0;
+
+      aliveIdsByTeam[team.name] = aliveIds;
+      teamStats[team.name] = {
+        initialTotalHp: teamInitialHp,
+        attacks: 0,
+        hits: 0,
+        targetAttempts: 0,
+        actionHits: 0,
+        dpr: emptyDprAttribution(),
+        vitalWoundsTaken: 0,
+      };
     }
 
-    return {
-      hp,
-      memberToTeam,
-      aliveMembersByTeam,
-      initialTotalHpByTeam,
-      hitsByTeam,
-      attacksByTeam,
-      targetAttemptsByTeam,
-      actionHitsByTeam,
-      cooldowns,
-      debuffs,
-      verbose,
+    const state: FightState = {
+      snapshots,
+      combatants,
+      teamOrder,
+      aliveIdsByTeam,
+      teamStats,
+      nextEffectOrder: 1,
       round: 1,
+      verbose,
+      rng,
     };
+    initializePositioning(state);
+    return state;
   }
 
   private getTeamHpPercents(state: FightState): Record<string, number> {
@@ -272,26 +384,30 @@ export class CombatScenario {
     for (const team of this.teams) {
       let currentTeamHp = 0;
       for (const member of team.members) {
-        currentTeamHp += Math.max(0, state.hp[member.id]);
+        currentTeamHp += Math.max(0, state.combatants[member.id].hp);
       }
-      percents[team.name] =
-        state.initialTotalHpByTeam[team.name] > 0
-          ? (currentTeamHp / state.initialTotalHpByTeam[team.name]) * 100
-          : 0;
+      const initialHp = state.teamStats[team.name].initialTotalHp;
+      percents[team.name] = initialHp > 0 ? (currentTeamHp / initialHp) * 100 : 0;
     }
     return percents;
   }
 
-  private determineTeamInitiative(): { team: CombatTeam; initiative: number }[] {
+  private determineTeamInitiative(rng: SeededRng): string[] {
     const teamInitiatives = this.teams.map((team) => ({
-      team,
-      initiative: rollD10(false),
+      teamName: team.name,
+      initiative: rng.rollDie(10),
     }));
-    // Randomize initial order to lazily simulate tie resolution.
-    // TODO: tied initiatives should roll off against each other
-    teamInitiatives.sort((a, b) => Math.random() - Math.random());
+
+    // Seeded Fisher-Yates shuffle for deterministic tie resolution.
+    for (let i = teamInitiatives.length - 1; i > 0; i--) {
+      const j = Math.floor(rng.next() * (i + 1));
+      const temp = teamInitiatives[i];
+      teamInitiatives[i] = teamInitiatives[j];
+      teamInitiatives[j] = temp;
+    }
+
     teamInitiatives.sort((a, b) => b.initiative - a.initiative);
-    return teamInitiatives;
+    return teamInitiatives.map((t) => t.teamName);
   }
 }
 
@@ -323,8 +439,7 @@ export function getMonster(name: string): Creature {
  */
 export function cloneMonster(name: string): Creature {
   const baseMonster = getMonster(name);
-  const uniqueId = Math.random().toString(36).substring(7);
-  const uniqueName = `${name}_${uniqueId}`;
+  const uniqueName = `${name}_${nextUniqueSuffix()}`;
   return baseMonster.clone(uniqueName);
 }
 
@@ -333,9 +448,7 @@ export function cloneMonster(name: string): Creature {
  * Ensures the creature has its own character sheet in the global state.
  */
 export function createCreature(name: string, initializer?: (creature: Creature) => void): Creature {
-  // We use a unique ID to ensure this creature has its own character sheet
-  const uniqueId = Math.random().toString(36).substring(7);
-  const uniqueSheetName = `${name}_${uniqueId}`;
+  const uniqueSheetName = `${name}_${nextUniqueSuffix()}`;
 
   const sheet = createCharacterSheet(uniqueSheetName);
   sheet.setProperties({ name });
@@ -354,7 +467,6 @@ export function createCreature(name: string, initializer?: (creature: Creature) 
  */
 export function createCharacter(name: string, level: number, baseClass: RiseBaseClass): Creature {
   return createCreature(name, (c) => {
-    // Use setRequiredProperties if needed, but setProperties covers most basics
     c.setProperties({ level, base_class: baseClass });
   });
 }

@@ -1,12 +1,54 @@
-import { ActiveAbility, SimulatorReadyAttack, ParsedDebuff } from '@src/abilities/active_abilities';
+import { SimulatorReadyAttack } from '@src/abilities/active_abilities';
 import { Creature } from '@src/character_sheet/creature';
-import { CombatTeam, DebuffDuration, FightState } from '@src/combat/combat_scenario';
-import { rollD10, rollDice } from '@src/combat/dice';
-import { selectTarget } from '@src/combat/combat_targeting';
-import { parseAttackEffect } from '@src/combat/parse_attack_effect';
+import { normalizeTagString } from '@src/combat/ability_adapter';
+import { selectBestAction } from '@src/combat/action_ai';
+import {
+  applyNonCostStaminaLoss,
+  clearEngagementOnDefeat,
+  consumeTurnAction,
+  processSustainAtTurnStart,
+  resetTurnActions,
+  spendStaminaCost,
+  tryEngageMeleeTarget,
+  tryStandUpFromProne,
+} from '@src/combat/action_economy';
+import {
+  computeContextAccuracy,
+  deriveAttackContext,
+  resolveContextDefense,
+} from '@src/combat/combat_context';
+import {
+  computeDamageBreakdown,
+  DamageBreakdownResult,
+  evaluateOutcome,
+  evaluateTagDefenses,
+  floorAwayFromZero,
+  PreRolledBaseDamage,
+  rollSharedBaseDamage,
+} from '@src/combat/combat_math';
+import type {
+  ActiveEffect,
+  AttackActionSpec,
+  D10RollResult,
+  EffectId,
+  ExplosionPredicate,
+  FightState,
+  HitDegree,
+  ModifierEntry,
+  SeededRng,
+} from '@src/combat/combat_types';
+import { createSeededRng, rollD10WithPredicate } from '@src/combat/dice';
+import {
+  applyEffect,
+  clearExposedOnAttack,
+  clearSourceBoundEffects,
+  dispatchHooks,
+  removeConditions,
+  tickEndOfTurnEffects,
+  tickStartOfTurnEffects,
+} from '@src/combat/effects';
+import { applyDamageToCombatant, resetNegativeHpAtTurnStart } from '@src/combat/vital_wounds';
 import { DicePool } from '@src/core_mechanics/dice_pool';
-import { getWeaponAccuracy } from '@src/monsters/weapons';
-import { setCurrentCharacterSheet } from '@src/character_sheet/current_character_sheet';
 
 /**
  * Outcome of a single combat step or action.
@@ -25,194 +67,515 @@ export interface CombatStepResult {
   winner: string | null;
 }
 
-export function executeTeamTurn(team: CombatTeam, state: FightState): CombatStepResult {
-  // Decrement cooldowns for all members of the team at the start of their team turn.
-  // Cooldowns are tracked in state.cooldowns[creatureId][abilityName].
-  for (const member of team.members) {
-    const creatureCooldowns = state.cooldowns[member.id];
-    if (creatureCooldowns) {
-      for (const abilityName in creatureCooldowns) {
-        if (creatureCooldowns[abilityName] > 0) {
-          creatureCooldowns[abilityName]--;
-        }
-      }
+const DOT_EFFECT_IDS = new Set<EffectId>(['bleed', 'burn', 'corrode']);
+
+function getRelevantPower(
+  attackerSnapshot: FightState['snapshots'][string],
+  action: AttackActionSpec,
+): number {
+  if (action.useHigherPower) {
+    return Math.max(attackerSnapshot.mundanePower, attackerSnapshot.magicalPower);
+  }
+  return action.isMagical ? attackerSnapshot.magicalPower : attackerSnapshot.mundanePower;
+}
+
+function combineDicePools(base: DicePool, addition: DicePool): DicePool {
+  if (addition.dice.length === 0 && addition.flatModifier === 0) {
+    return base;
+  }
+  const expandedDice: { size: number }[] = [];
+  for (let i = 0; i < addition.multiplier; i++) {
+    for (const die of addition.dice) {
+      expandedDice.push({ size: die.size });
     }
   }
+  let flat = addition.flatModifier * addition.multiplier;
+  if (addition.weak) {
+    flat *= 0.5;
+  }
+  flat = Math.floor(flat);
+  return base.addDice(expandedDice).addModifier(flat);
+}
 
-  const attackers = [...state.aliveMembersByTeam[team.name]];
-  for (const attacker of attackers) {
-    if (state.hp[attacker.id] <= 0) {
+function rollD10WithMode(
+  rng: SeededRng,
+  predicate: ExplosionPredicate,
+  rollMode: 'normal' | 'focused' | 'distracted',
+): D10RollResult {
+  const first = rollD10WithPredicate(rng, predicate);
+  if (rollMode === 'normal') {
+    return first;
+  }
+  const second = rollD10WithPredicate(rng, predicate);
+  if (rollMode === 'focused') {
+    return second.total > first.total ? second : first;
+  }
+  return second.total < first.total ? second : first;
+}
+
+function recordDpr(
+  teamStats: FightState['teamStats'][string],
+  bd: DamageBreakdownResult['breakdown'],
+): void {
+  const dpr = teamStats.dpr;
+  dpr.baseDamage += bd.baseDamage;
+  dpr.power += bd.power;
+  dpr.extraDice += bd.extraDice;
+  dpr.extraFlat += bd.extraFlat;
+  dpr.damagePenalties += bd.damagePenalties;
+  dpr.critBonus += bd.critBonus;
+  dpr.explosionBonus += bd.explosionBonus;
+  dpr.featBonus += bd.featBonus;
+  dpr.archetypeBonus += bd.archetypeBonus;
+  dpr.buffDebuffDelta += bd.buffDebuffDelta;
+  dpr.halfOnMiss += bd.halfOnMiss;
+  dpr.totalDamage += bd.finalDamage;
+}
+
+export function executeTeamTurn(teamName: string, state: FightState): CombatStepResult {
+  const attackers = [...state.aliveIdsByTeam[teamName]];
+  for (const attackerId of attackers) {
+    const combatant = state.combatants[attackerId];
+    const snapshot = state.snapshots[attackerId];
+    if (combatant.defeated) {
       continue;
     }
 
-    const result = executeAttackerAction(attacker, team, state);
+    // 1. Start-of-turn lifecycle
+    resetNegativeHpAtTurnStart(combatant);
+    resetTurnActions(combatant, snapshot.elite);
 
-    // End of turn processing for attacker
-    handleEndOfTurn(attacker, state);
+    if (combatant.sustainedAbilityNames.length > 0) {
+      const sustainedUsage: Record<string, 'minor' | 'standard'> = {};
+      for (const action of snapshot.actions) {
+        if (action.usageTime === 'minor' || action.usageTime === 'standard') {
+          sustainedUsage[action.name] = action.usageTime;
+        }
+      }
+      processSustainAtTurnStart(combatant, sustainedUsage);
+    }
 
-    if (result.status !== CombatStepStatus.Ongoing) {
+    tickStartOfTurnEffects(state, attackerId);
+
+    for (const abilityName in combatant.cooldowns) {
+      if (combatant.cooldowns[abilityName] > 0) {
+        combatant.cooldowns[abilityName]--;
+      }
+    }
+
+    // 2. Action selection & execution
+    const result = executeAttackerAction(attackerId, teamName, state);
+
+    // 3. End-of-turn lifecycle (only if fight is still ongoing or to resolve DoTs)
+    if (result.status === CombatStepStatus.Ongoing) {
+      handleEndOfTurn(attackerId, state);
+      const afterDot = checkVictory(state);
+      if (afterDot.status !== CombatStepStatus.Ongoing) {
+        return afterDot;
+      }
+    } else {
       return result;
     }
   }
+
   return { status: CombatStepStatus.Ongoing, winner: null };
 }
 
 export function executeAttackerAction(
-  attacker: Creature,
-  team: CombatTeam,
+  attackerId: string,
+  teamName: string,
   state: FightState,
 ): CombatStepResult {
-  const potentialTargets = getPotentialTargets(team, state);
+  const potentialTargets = getPotentialTargets(teamName, state);
   if (potentialTargets.length === 0) {
     return checkVictory(state);
   }
 
-  // Use cached simulator attacks
-  const attacks: SimulatorReadyAttack[] = attacker.simulatorAttacks || [];
+  const combatant = state.combatants[attackerId];
+  const snapshot = state.snapshots[attackerId];
+  const actions = snapshot.actions;
 
-  // Elite Action
-  if (attacker.elite) {
-    const eliteAttacks = attacks.filter((a) => a.usageTime === 'elite');
-    const result = selectAndExecuteAction(attacker, team, state, eliteAttacks);
-    if (result.status !== CombatStepStatus.Ongoing) {
-      return result;
+  // Stand up from prone using move action when able (blocked while grappled).
+  if (combatant.turnActions.move && combatant.effects.some((e) => e.effectId === 'prone')) {
+    tryStandUpFromProne(state, attackerId);
+  }
+
+  if (snapshot.elite && combatant.turnActions.elite) {
+    const eliteActions = actions.filter((a) => a.usageTime === 'elite');
+    if (eliteActions.length > 0) {
+      const result = selectAndExecuteAction(attackerId, teamName, state, eliteActions);
+      if (result.status !== CombatStepStatus.Ongoing) {
+        return result;
+      }
     }
   }
 
-  const standardAttacks = attacks.filter((a) => a.usageTime === 'standard');
-
-  return selectAndExecuteAction(attacker, team, state, standardAttacks);
-}
-
-function scoreAttack(attack: SimulatorReadyAttack): number {
-  const avgDamage = attack.damage.averageDamage();
-  const accuracyFactor = (10 + attack.accuracyModifier) / 10;
-  const areaFactor = attack.areaRank !== null ? 1 + attack.areaRank : 1;
-  return avgDamage * accuracyFactor * areaFactor;
-}
-
-function selectAndExecuteAction(
-  attacker: Creature,
-  team: CombatTeam,
-  state: FightState,
-  availableAttacks: SimulatorReadyAttack[],
-): CombatStepResult {
-  const potentialTargets = getPotentialTargets(team, state);
-  if (potentialTargets.length === 0) {
-    return checkVictory(state);
-  }
-
-  // Select best attack, filtering out those on cooldown
-  let bestAttack: SimulatorReadyAttack | null = null;
-  let bestScore = -1;
-
-  for (const attack of availableAttacks) {
-    // Check cooldown
-    const currentCooldown = state.cooldowns[attacker.id]?.[attack.name] || 0;
-    if (currentCooldown > 0) {
-      continue;
-    }
-
-    const score = scoreAttack(attack);
-    if (score > bestScore) {
-      bestScore = score;
-      bestAttack = attack;
+  if (combatant.turnActions.minor) {
+    const minorActions = actions.filter((a) => a.usageTime === 'minor');
+    if (minorActions.length > 0) {
+      const result = selectAndExecuteAction(attackerId, teamName, state, minorActions);
+      if (result.status !== CombatStepStatus.Ongoing) {
+        return result;
+      }
     }
   }
 
-  // If no attack was selected (all on cooldown or no attacks provided), skip.
-  if (!bestAttack) {
-    return { status: CombatStepStatus.Ongoing, winner: null };
-  }
-
-  // Set cooldown if applicable
-  if (bestAttack.cooldown > 0) {
-    if (!state.cooldowns[attacker.id]) {
-      state.cooldowns[attacker.id] = {};
+  if (combatant.turnActions.standard) {
+    const standardActions = actions.filter((a) => a.usageTime === 'standard');
+    if (standardActions.length > 0) {
+      return selectAndExecuteAction(attackerId, teamName, state, standardActions);
     }
-    state.cooldowns[attacker.id][bestAttack.name] = bestAttack.cooldown;
   }
-
-  state.attacksByTeam[team.name]++;
-
-  const isAreaAttack = bestAttack.areaRank !== null;
-  const targets = isAreaAttack
-    ? potentialTargets.slice(0, 1 + bestAttack.areaRank!)
-    : [selectTarget(attacker, potentialTargets, state)];
-
-  executeAttack(attacker, targets, bestAttack, state, team);
 
   return checkVictory(state);
 }
 
-function executeAttack(
-  attacker: Creature,
-  targets: Creature[],
-  attack: SimulatorReadyAttack,
+function selectAndExecuteAction(
+  attackerId: string,
+  teamName: string,
   state: FightState,
-  team: CombatTeam,
+  availableActions: readonly AttackActionSpec[],
+): CombatStepResult {
+  const potentialTargets = getPotentialTargets(teamName, state);
+  if (potentialTargets.length === 0) {
+    return checkVictory(state);
+  }
+
+  const scored = selectBestAction(state, attackerId, availableActions, potentialTargets);
+  if (!scored || scored.targetIds.length === 0) {
+    return { status: CombatStepStatus.Ongoing, winner: null };
+  }
+
+  const attackerSnapshot = state.snapshots[attackerId];
+  const attackerState = state.combatants[attackerId];
+  const action = scored.action;
+
+  // Deterministic non-grid engagement: melee attackers spend a move action to engage.
+  if (!action.isRanged && attackerState.turnActions.move) {
+    tryEngageMeleeTarget(state, attackerId, scored.targetIds[0]);
+  }
+
+  consumeTurnAction(attackerState, action.usageTime);
+
+  if (action.cooldown > 0) {
+    attackerState.cooldowns[action.name] = action.cooldown;
+  }
+
+  if (!attackerSnapshot.isMonster && action.staminaCost > 0) {
+    spendStaminaCost(attackerState, action.staminaCost);
+  }
+
+  resolveAttack(attackerId, scored.targetIds, action, state, teamName, scored.useDesperateExertion);
+
+  return checkVictory(state);
+}
+
+/**
+ * Resolves a single attack action against one or more targets using the unified
+ * deriveAttackContext() pipeline (0% math drift with action_ai.ts).
+ */
+export function resolveAttack(
+  attackerId: string,
+  targets: readonly string[],
+  action: AttackActionSpec,
+  state: FightState,
+  teamName: string,
+  useDesperateExertion: boolean = false,
 ): void {
-  state.targetAttemptsByTeam[team.name] += targets.length;
+  const attackerSnapshot = state.snapshots[attackerId];
+  const attackerState = state.combatants[attackerId];
+  const teamStats = state.teamStats[teamName];
+
+  const hasHooks = action.hooks.length > 0;
+  let hookExtraDice = DicePool.empty();
+  let hookExtraFlat = 0;
+  let hookFeatBonus = 0;
+  let hookArchetypeBonus = 0;
+  let hookBuffDelta = 0;
+  let hookCritAccMods: ModifierEntry[] = [];
+  let hookExplosionMinFirst = 10;
+  let hookExplosionMinBonus = 10;
+
+  if (hasHooks && targets.length > 0) {
+    const rollHooks = dispatchHooks(state, attackerId, targets[0], 'onAttackRoll', action.hooks);
+    hookExtraDice = rollHooks.extraDamageDice;
+    hookExtraFlat = rollHooks.extraDamageBySource.misc;
+    hookFeatBonus = rollHooks.extraDamageBySource.feat;
+    hookArchetypeBonus = rollHooks.extraDamageBySource.archetype;
+    hookBuffDelta = rollHooks.extraDamageBySource.buff;
+    hookCritAccMods = rollHooks.critAccuracyModifiers;
+    for (const exp of rollHooks.explosionExpansions) {
+      if (exp.scope === 'first' || exp.scope === 'both') {
+        hookExplosionMinFirst = Math.min(hookExplosionMinFirst, exp.minDie);
+      }
+      if (exp.scope === 'bonus' || exp.scope === 'both') {
+        hookExplosionMinBonus = Math.min(hookExplosionMinBonus, exp.minDie);
+      }
+    }
+  }
+
+  const effectiveExtraDice =
+    hookExtraDice.dice.length > 0 || hookExtraDice.flatModifier !== 0
+      ? combineDicePools(action.extraDamageDice, hookExtraDice)
+      : action.extraDamageDice;
+
+  const firstTargetId = targets[0];
+  const initialCtx =
+    firstTargetId !== undefined
+      ? deriveAttackContext(state, attackerId, firstTargetId, action, false)
+      : null;
+
+  // Multi-target attacks roll shared base damage ONCE (Combat.tex; crit extra dice roll per target).
+  const preRolledBase = rollSharedBaseDamage(
+    action.damageDice,
+    effectiveExtraDice,
+    action.weaponMultiplier,
+    action.globalMultiplier,
+    state.rng,
+    {
+      maximized: initialCtx?.isMaximized ?? false,
+      isIndirectDamage: action.isIndirectDamage,
+    },
+  );
+
+  const powerBonus =
+    action.powerMultiplier > 0
+      ? floorAwayFromZero(getRelevantPower(attackerSnapshot, action) * action.powerMultiplier)
+      : 0;
+
+  const extraAccMods: ModifierEntry[] = [];
+  if (useDesperateExertion) {
+    extraAccMods.push({
+      sourceKey: 'desperate_exertion',
+      sourceKind: 'misc',
+      value: 2,
+    });
+  }
+  const hookCritAccTotal = hookCritAccMods.reduce((sum, entry) => sum + entry.value, 0);
+
+  teamStats.attacks++;
   let actionHit = false;
 
-  const preRolledD10 = rollD10(true);
-  const preRolledDamage = rollDice(attack.damage.toString());
+  for (const targetId of targets) {
+    const targetSnapshot = state.snapshots[targetId];
+    const targetState = state.combatants[targetId];
+    if (!targetSnapshot || !targetState || targetState.defeated) {
+      continue;
+    }
 
-  for (const target of targets) {
-    const { degree, total } = calculateHitDegree(attacker, target, attack, state, preRolledD10);
-    const hit = degree !== 'Miss';
+    const ctx = deriveAttackContext(state, attackerId, targetId, action, false);
+    if (ctx.cannotTarget) {
+      continue;
+    }
+
+    teamStats.targetAttempts++;
+
+    // Apply any runtime explosion expansions from onAttackRoll hooks.
+    const explosionPredicate: ExplosionPredicate =
+      hookExplosionMinFirst < 10 || hookExplosionMinBonus < 10
+        ? {
+            firstDie: (roll) =>
+              ctx.explosionPredicate.firstDie(roll) || roll >= hookExplosionMinFirst,
+            bonusDie: (roll) =>
+              ctx.explosionPredicate.bonusDie(roll) || roll >= hookExplosionMinBonus,
+            maxExplosions: ctx.explosionPredicate.maxExplosions,
+            suppressed: ctx.explosionPredicate.suppressed,
+          }
+        : ctx.explosionPredicate;
+
+    const missChanceFailed = ctx.dazzledMissChance > 0 && state.rng.next() < ctx.dazzledMissChance;
+
+    const roll = rollD10WithMode(state.rng, explosionPredicate, ctx.rollMode);
+
+    // Exposed applies to this attack and clears immediately when attacked (Reference.tex L221-222).
+    clearExposedOnAttack(targetState);
+
+    const totalAccuracy = computeContextAccuracy(
+      attackerSnapshot,
+      action,
+      ctx,
+      extraAccMods.length > 0 ? extraAccMods : undefined,
+    );
+    const defResult = resolveContextDefense(ctx, targetSnapshot, action.defenses);
+    const critOnlyBonus = action.critAccuracyBonus + ctx.critOnlyBonus + hookCritAccTotal;
+    const total = roll.total + totalAccuracy;
+
+    const outcome = missChanceFailed
+      ? { degree: 'Miss' as const, critCount: 0 }
+      : evaluateOutcome(total, defResult.effectiveDefense, critOnlyBonus);
+
+    const hit = outcome.degree !== 'Miss';
     if (hit) {
-      state.hitsByTeam[team.name]++;
+      teamStats.hits++;
       actionHit = true;
     }
 
-    const damage = calculateDamageDealt(degree, attack, state, preRolledDamage);
+    const missMargin = outcome.degree === 'Miss' ? defResult.effectiveDefense - total : 0;
+    const extraFlatCombined = action.extraDamageFlat + ctx.extraDamageFlat + hookExtraFlat;
 
-    applyDamageAndEffects(target, damage, degree, attack, state, attacker);
+    // Save RNG state before rolling crit extra dice so counterfactual stays non-intrusive.
+    const counterfactualRngState =
+      roll.explosions > 0 && !missChanceFailed && !defResult.isImmune ? state.rng.getState() : -1;
+
+    const damageResult = computeDamageBreakdown({
+      degree: outcome.degree,
+      critCount: outcome.critCount,
+      baseDice: action.damageDice,
+      weaponMultiplier: action.weaponMultiplier,
+      globalMultiplier: action.globalMultiplier,
+      powerBonus,
+      extraDamageDice: effectiveExtraDice,
+      extraDamageFlat: extraFlatCombined,
+      damagePenalties: ctx.damagePenalties,
+      featBonus: hookFeatBonus,
+      archetypeBonus: hookArchetypeBonus,
+      buffDebuffDelta: hookBuffDelta,
+      isIndirectDamage: action.isIndirectDamage,
+      halfOnMiss: action.halfOnMiss,
+      impactMissThreshold: action.impactMissThreshold,
+      missMargin,
+      missChanceFailed,
+      isImmune: defResult.isImmune,
+      isResistant: defResult.effectiveResistant,
+      isSteeled: ctx.isSteeled,
+      maximized: ctx.isMaximized,
+      rng: state.rng,
+      preRolledBase,
+    });
+
+    // Orthogonal counterfactual explosionBonus (miss->hit, miss->crit, or hit->crit).
+    if (counterfactualRngState !== -1) {
+      const noExplosionTotal = total - roll.explosionBonus;
+      const noExplosionOutcome = evaluateOutcome(
+        noExplosionTotal,
+        defResult.effectiveDefense,
+        critOnlyBonus,
+      );
+      if (
+        noExplosionOutcome.degree !== outcome.degree ||
+        noExplosionOutcome.critCount !== outcome.critCount
+      ) {
+        const counterfactualRng = createSeededRng(counterfactualRngState);
+        const noExplosionDamage = computeDamageBreakdown({
+          degree: noExplosionOutcome.degree,
+          critCount: noExplosionOutcome.critCount,
+          baseDice: action.damageDice,
+          weaponMultiplier: action.weaponMultiplier,
+          globalMultiplier: action.globalMultiplier,
+          powerBonus,
+          extraDamageDice: effectiveExtraDice,
+          extraDamageFlat: extraFlatCombined,
+          damagePenalties: ctx.damagePenalties,
+          featBonus: hookFeatBonus,
+          archetypeBonus: hookArchetypeBonus,
+          buffDebuffDelta: hookBuffDelta,
+          isIndirectDamage: action.isIndirectDamage,
+          halfOnMiss: action.halfOnMiss,
+          impactMissThreshold: action.impactMissThreshold,
+          missMargin:
+            noExplosionOutcome.degree === 'Miss'
+              ? defResult.effectiveDefense - noExplosionTotal
+              : 0,
+          missChanceFailed: false,
+          isImmune: false,
+          isResistant: defResult.effectiveResistant,
+          isSteeled: ctx.isSteeled,
+          maximized: ctx.isMaximized,
+          rng: counterfactualRng,
+          preRolledBase,
+        });
+        damageResult.breakdown.explosionBonus =
+          damageResult.breakdown.finalDamage - noExplosionDamage.breakdown.finalDamage;
+      }
+    }
+
+    const bd = damageResult.breakdown;
+    recordDpr(teamStats, bd);
+
+    const { triggeredInjury } = applyDamageAndEffects(
+      targetId,
+      bd.finalDamage,
+      outcome.degree,
+      action,
+      state,
+      attackerId,
+    );
+
+    if (hasHooks) {
+      if (bd.finalDamage > 0) {
+        dispatchHooks(state, attackerId, targetId, 'onDamageTaken', action.hooks, {
+          isCrit: outcome.degree === 'Crit',
+        });
+      }
+      if (triggeredInjury) {
+        dispatchHooks(state, attackerId, targetId, 'onInjury', action.hooks, {
+          isCrit: outcome.degree === 'Crit',
+        });
+      }
+      if (outcome.degree === 'Crit') {
+        dispatchHooks(state, attackerId, targetId, 'onCrit', action.hooks, { isCrit: true });
+        dispatchHooks(state, attackerId, targetId, 'onHit', action.hooks, { isCrit: true });
+      } else if (outcome.degree === 'Hit') {
+        dispatchHooks(state, attackerId, targetId, 'onHit', action.hooks, { isCrit: false });
+      } else {
+        dispatchHooks(state, attackerId, targetId, 'onMiss', action.hooks, { isCrit: false });
+      }
+    }
 
     if (state.verbose) {
-      const typeStr = attack.areaRank !== null ? 'area' : 'strike';
-      const hitStr = hit ? 'hits' : 'misses';
-      const defenseStr = attack.defenses.join(', ') || 'Armor';
+      const attackerName = attackerSnapshot.name;
+      const targetName = targetSnapshot.name;
+      const typeStr = action.areaRank !== null ? 'area' : 'strike';
+      const hitStr = missChanceFailed
+        ? 'misses (dazzled)'
+        : hit
+          ? outcome.degree === 'Crit'
+            ? `crits (x${1 + outcome.critCount})`
+            : 'hits'
+          : 'misses';
+      const defenseStr = action.defenses.join(', ') || 'armor_defense';
       console.log(
-        `Round ${state.round}: ${attacker.name} uses ${attack.name} (${typeStr}) vs ${defenseStr} → ${hitStr} ${target.name} for ${damage} damage`,
+        `Round ${state.round}: ${attackerName} uses ${action.name} (${typeStr}) vs ${defenseStr} → ${hitStr} ${targetName} for ${bd.finalDamage} damage`,
       );
     }
   }
 
-  if (actionHit) {
-    state.actionHitsByTeam[team.name]++;
-  }
-}
-
-function findCreatureById(id: string, state: FightState): Creature | null {
-  for (const team of Object.values(state.aliveMembersByTeam)) {
-    for (const member of team) {
-      if (member.id === id) {
-        return member;
-      }
+  // Apply Desperate Exertion non-cost -2 stamina loss post-resolution.
+  if (useDesperateExertion && !attackerState.defeated) {
+    applyNonCostStaminaLoss(attackerState, 2);
+    if (attackerState.defeated) {
+      handleCreatureDeath(attackerId, state);
     }
   }
-  return null;
+
+  if (actionHit) {
+    teamStats.actionHits++;
+  }
 }
 
-function getPotentialTargets(team: CombatTeam, state: FightState): Creature[] {
-  const potentialTargets: Creature[] = [];
-  for (const teamName in state.aliveMembersByTeam) {
-    if (teamName !== team.name) {
-      potentialTargets.push(...state.aliveMembersByTeam[teamName]);
+function getPotentialTargets(teamName: string, state: FightState): string[] {
+  const potentialTargets: string[] = [];
+  for (const otherTeamName in state.aliveIdsByTeam) {
+    if (otherTeamName !== teamName) {
+      potentialTargets.push(...state.aliveIdsByTeam[otherTeamName]);
     }
   }
   return potentialTargets;
 }
 
-export function handleCreatureDeath(creature: Creature, state: FightState): void {
-  const teamName = state.memberToTeam[creature.id].name;
-  const teamAlive = state.aliveMembersByTeam[teamName];
-  const index = teamAlive.indexOf(creature);
+export function handleCreatureDeath(combatantId: string, state: FightState): void {
+  const snapshot = state.snapshots[combatantId];
+  const combatant = state.combatants[combatantId];
+  combatant.defeated = true;
+
+  const teamAlive = state.aliveIdsByTeam[snapshot.teamName];
+  const index = teamAlive.indexOf(combatantId);
   if (index > -1) {
     teamAlive.splice(index, 1);
   }
+
+  clearSourceBoundEffects(state, combatantId);
+  clearEngagementOnDefeat(state, combatantId);
 }
 
 export function getDefaultAttack(attacker: Creature, rankOffset: number = 0): SimulatorReadyAttack {
@@ -255,8 +618,8 @@ export function getDefaultEliteAttack(attacker: Creature): SimulatorReadyAttack 
 }
 
 export function checkVictory(state: FightState): CombatStepResult {
-  const teamsWithAlive = Object.entries(state.aliveMembersByTeam).filter(
-    ([_, members]) => members.length > 0,
+  const teamsWithAlive = Object.entries(state.aliveIdsByTeam).filter(
+    ([, members]) => members.length > 0,
   );
 
   if (teamsWithAlive.length === 1) {
@@ -268,119 +631,200 @@ export function checkVictory(state: FightState): CombatStepResult {
   return { status: CombatStepStatus.Ongoing, winner: null };
 }
 
+export interface HitDegreeResult {
+  degree: HitDegree;
+  critCount: number;
+  total: number;
+  effectiveDefense: number;
+  roll: D10RollResult;
+}
+
 export function calculateHitDegree(
-  attacker: Creature,
-  defender: Creature,
-  attack: SimulatorReadyAttack,
+  attackerId: string,
+  defenderId: string,
+  action: AttackActionSpec,
   state: FightState,
-  preRolledD10?: number,
-): { degree: 'Miss' | 'Hit' | 'Crit'; total: number } {
-  const roll = preRolledD10 !== undefined ? preRolledD10 : rollD10(true);
-  const totalAccuracy = attacker.accuracy + attack.accuracyModifier;
-  const total = roll + totalAccuracy;
+  preRolledRoll?: D10RollResult,
+): HitDegreeResult {
+  const attackerSnapshot = state.snapshots[attackerId];
+  const defenderSnapshot = state.snapshots[defenderId];
+  const ctx = deriveAttackContext(state, attackerId, defenderId, action, false);
 
-  const defenses = attack.defenses.length > 0 ? attack.defenses : ['armor_defense' as const];
-  const targetDefense = defenses.reduce((acc, def) => acc + defender[def], 0) / defenses.length;
+  const roll = preRolledRoll ?? rollD10WithMode(state.rng, ctx.explosionPredicate, ctx.rollMode);
+  const totalAccuracy = computeContextAccuracy(attackerSnapshot, action, ctx);
+  const defResult = resolveContextDefense(ctx, defenderSnapshot, action.defenses);
+  const critOnlyBonus = action.critAccuracyBonus + ctx.critOnlyBonus;
 
-  if (total >= targetDefense + 10) {
-    return { degree: 'Crit', total };
-  } else if (total >= targetDefense) {
-    return { degree: 'Hit', total };
-  }
-  return { degree: 'Miss', total };
+  const total = roll.total + totalAccuracy;
+  const outcome = evaluateOutcome(total, defResult.effectiveDefense, critOnlyBonus);
+
+  return {
+    degree: outcome.degree,
+    critCount: outcome.critCount,
+    total,
+    effectiveDefense: defResult.effectiveDefense,
+    roll,
+  };
 }
 
 export function calculateDamageDealt(
-  hitDegree: 'Miss' | 'Hit' | 'Crit',
-  attack: SimulatorReadyAttack,
+  hitDegree: HitDegree,
+  critCount: number,
+  action: AttackActionSpec,
+  attackerId: string,
+  defenderId: string,
   state: FightState,
-  preRolledDamage?: number,
-): number {
-  if (hitDegree === 'Miss') {
-    return 0;
-  }
+  preRolledBase?: PreRolledBaseDamage,
+  missMargin: number = 0,
+): DamageBreakdownResult {
+  const attackerSnapshot = state.snapshots[attackerId];
+  const defenderSnapshot = state.snapshots[defenderId];
+  const normalizedTags = action.tags.map((t) => normalizeTagString(String(t)));
+  const tagResult = evaluateTagDefenses(normalizedTags, defenderSnapshot.tagDefenses);
 
-  const baseDamage =
-    preRolledDamage !== undefined ? preRolledDamage : rollDice(attack.damage.toString());
-  if (hitDegree === 'Crit') {
-    return baseDamage * 2;
-  }
-  return baseDamage;
+  const powerBonus =
+    action.powerMultiplier > 0
+      ? floorAwayFromZero(getRelevantPower(attackerSnapshot, action) * action.powerMultiplier)
+      : 0;
+
+  return computeDamageBreakdown({
+    degree: hitDegree,
+    critCount,
+    baseDice: action.damageDice,
+    weaponMultiplier: action.weaponMultiplier,
+    globalMultiplier: action.globalMultiplier,
+    powerBonus,
+    extraDamageDice: action.extraDamageDice,
+    extraDamageFlat: action.extraDamageFlat,
+    isIndirectDamage: action.isIndirectDamage,
+    halfOnMiss: action.halfOnMiss,
+    impactMissThreshold: action.impactMissThreshold,
+    missMargin,
+    isImmune: tagResult.isImmune,
+    isResistant: tagResult.isResistant,
+    rng: state.rng,
+    preRolledBase,
+  });
 }
 
 export function applyDamageAndEffects(
-  target: Creature,
+  targetId: string,
   damage: number,
-  hitDegree: 'Miss' | 'Hit' | 'Crit',
-  attack: SimulatorReadyAttack,
+  hitDegree: HitDegree,
+  action: AttackActionSpec,
   state: FightState,
-  attacker: Creature,
-): void {
-  state.hp[target.id] -= damage;
+  attackerId: string,
+): { woundsTaken: number; triggeredInjury: boolean } {
+  const targetSnapshot = state.snapshots[targetId];
+  const targetState = state.combatants[targetId];
 
-  if (state.hp[target.id] <= 0) {
-    handleCreatureDeath(target, state);
+  const { woundsTaken, triggeredInjury } = applyDamageToCombatant(
+    targetState,
+    targetSnapshot,
+    damage,
+    action.isSubdual,
+    state.rng,
+  );
+
+  if (woundsTaken > 0 && state.teamStats[targetSnapshot.teamName]) {
+    state.teamStats[targetSnapshot.teamName].vitalWoundsTaken += woundsTaken;
+  }
+
+  if (targetState.defeated) {
+    handleCreatureDeath(targetId, state);
     if (state.verbose) {
-      console.log(`Round ${state.round}: ${target.name} dies`);
+      console.log(`Round ${state.round}: ${targetSnapshot.name} is defeated`);
     }
   }
 
-  if (hitDegree !== 'Miss' && attack.debuffsToApply) {
-    for (const debuff of attack.debuffsToApply) {
-      if (debuff.requirement === 'injured') {
-        const isInjured = state.hp[target.id] <= target.injury_point;
-        if (!isInjured) {
-          continue;
-        }
+  if (hitDegree !== 'Miss' && action.debuffsToApply) {
+    for (const debuff of action.debuffsToApply) {
+      if (debuff.requirement === 'injured' && !triggeredInjury) {
+        continue;
       }
 
-      if (!state.debuffs[target.id]) {
-        state.debuffs[target.id] = [];
-      }
-
-      state.debuffs[target.id].push({
-        type: debuff.type,
-        sourceId: attacker.id,
+      const effect: Omit<ActiveEffect, 'order'> = {
+        instanceId: `${debuff.type}_${state.nextEffectOrder}`,
+        effectId: debuff.type as EffectId,
+        sourceKey: debuff.type,
+        sourceId: attackerId,
         duration: debuff.duration,
         durationRemaining: debuff.durationRemaining,
-      });
-      target.setProperties({ [debuff.type]: '1' } as any);
-      if (state.verbose) {
-        console.log(`Round ${state.round}: ${target.name} gains ${debuff.type}`);
+      };
+      const applied = applyEffect(state, targetId, effect);
+
+      if (applied && state.verbose) {
+        console.log(`Round ${state.round}: ${targetSnapshot.name} gains ${debuff.type}`);
       }
     }
   }
+
+  return { woundsTaken, triggeredInjury };
 }
 
-export function handleEndOfTurn(attacker: Creature, state: FightState) {
-  // 1. Elite Cleanse
-  if (attacker.elite) {
-    const roll = rollD10(false);
-    if (roll === 10) {
-      removeDebuffs(attacker, state, 2);
-    } else if (roll >= 6) {
-      removeDebuffs(attacker, state, 1);
+export function handleEndOfTurn(attackerId: string, state: FightState): void {
+  const attackerSnapshot = state.snapshots[attackerId];
+  const attackerState = state.combatants[attackerId];
+
+  // Snapshot DoT source IDs before ticking so DoT damage can be attributed to the applying team.
+  const dotSources: string[] = [];
+  for (const effect of attackerState.effects) {
+    if (DOT_EFFECT_IDS.has(effect.effectId) && effect.dotDice) {
+      dotSources.push(effect.sourceId);
     }
   }
 
-  // 2. Expire debuffs applied by this attacker with a fixed duration
-  for (const targetId in state.debuffs) {
-    const debuffs = state.debuffs[targetId];
-    const target = findCreatureById(targetId, state);
-    if (!target) {
+  // 1. Tick DoTs and self-applied fixed expirations via effects.ts.
+  const dotResult = tickEndOfTurnEffects(state, attackerId);
+  if (dotResult.dotEvents.length > 0) {
+    for (let i = 0; i < dotResult.dotEvents.length; i++) {
+      const dmg = dotResult.dotEvents[i].damage;
+      if (dmg <= 0) {
+        continue;
+      }
+      const sourceId = dotSources[i];
+      const sourceSnapshot = sourceId ? state.snapshots[sourceId] : undefined;
+      if (sourceSnapshot && state.teamStats[sourceSnapshot.teamName]) {
+        const dpr = state.teamStats[sourceSnapshot.teamName].dpr;
+        dpr.extraFlat += dmg;
+        dpr.totalDamage += dmg;
+      }
+    }
+  }
+
+  if (attackerState.defeated) {
+    handleCreatureDeath(attackerId, state);
+    if (state.verbose) {
+      console.log(`Round ${state.round}: ${attackerSnapshot.name} is defeated by ongoing damage`);
+    }
+  }
+
+  // 2. Elite Cleanse
+  if (!attackerState.defeated && attackerSnapshot.elite) {
+    const roll = state.rng.rollDie(10);
+    if (roll === 10) {
+      removeDebuffs(attackerId, state, 2);
+    } else if (roll >= 6) {
+      removeDebuffs(attackerId, state, 1);
+    }
+  }
+
+  // 3. Expire source-linked fixed-duration effects applied by this attacker on other combatants
+  //    (attacker's own fixed-duration effects were already decremented by tickEndOfTurnEffects).
+  for (const [targetId, targetState] of Object.entries(state.combatants)) {
+    if (targetId === attackerId) {
       continue;
     }
-
-    for (let i = debuffs.length - 1; i >= 0; i--) {
-      const c = debuffs[i];
-      if (c.sourceId === attacker.id && c.durationRemaining !== undefined) {
-        c.durationRemaining--;
-        if (c.durationRemaining <= 0) {
-          debuffs.splice(i, 1);
-          // Update sheet
-          target.setProperties({ [c.type]: false } as any);
+    const effects = targetState.effects;
+    for (let i = effects.length - 1; i >= 0; i--) {
+      const effect = effects[i];
+      if (effect.sourceId === attackerId && effect.durationRemaining !== undefined) {
+        effect.durationRemaining--;
+        if (effect.durationRemaining <= 0) {
+          effects.splice(i, 1);
           if (state.verbose) {
-            console.log(`Round ${state.round}: Debuff ${c.type} expires on ${target.name}`);
+            const targetName = state.snapshots[targetId].name;
+            console.log(`Round ${state.round}: Debuff ${effect.effectId} expires on ${targetName}`);
           }
         }
       }
@@ -388,23 +832,12 @@ export function handleEndOfTurn(attacker: Creature, state: FightState) {
   }
 }
 
-export function removeDebuffs(creature: Creature, state: FightState, count: number) {
-  const debuffs = state.debuffs[creature.id];
-  if (!debuffs || debuffs.length === 0) {
-    return;
-  }
-
-  for (let i = 0; i < count; i++) {
-    const index = debuffs.findIndex((c) => c.duration === 'condition');
-    if (index !== -1) {
-      const condition = debuffs.splice(index, 1)[0];
-      creature.setProperties({ [condition.type]: false } as any);
-      setCurrentCharacterSheet(creature.id);
-      if (state.verbose) {
-        console.log(`Round ${state.round}: ${creature.name} removes condition ${condition.type}`);
-      }
-    } else {
-      break;
+export function removeDebuffs(combatantId: string, state: FightState, count: number): void {
+  const removed = removeConditions(state.combatants[combatantId], count);
+  if (state.verbose) {
+    const name = state.snapshots[combatantId].name;
+    for (const effect of removed) {
+      console.log(`Round ${state.round}: ${name} removes condition ${effect.effectId}`);
     }
   }
 }
