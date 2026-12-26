@@ -1,6 +1,6 @@
 import t from 'tap';
 import { getAttrs, setAttrs } from './roll20_shim';
-import { resetDefaultCharacterSheet } from './current_character_sheet';
+import { resetDefaultCharacterSheet } from '@src/character_sheet/current_character_sheet';
 
 t.beforeEach(() => {
   resetDefaultCharacterSheet();

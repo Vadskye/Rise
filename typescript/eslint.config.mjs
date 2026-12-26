@@ -18,6 +18,18 @@ export default [
         },
       ],
       'curly': ['error', 'all'],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^\\.\\.?/(?:.*/)?current_character_sheet(?:\\.[cm]?[jt]sx?)?$',
+              message:
+                'Import from "@src/character_sheet/current_character_sheet" instead of a relative path to preserve singleton integrity.',
+            },
+          ],
+        },
+      ],
     },
   },
 ];

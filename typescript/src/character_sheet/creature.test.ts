@@ -1,6 +1,6 @@
 import t from 'tap';
 import { Creature } from './creature';
-import { getCurrentCharacterSheet } from './current_character_sheet';
+import { getCurrentCharacterSheet } from '@src/character_sheet/current_character_sheet';
 
 t.test('can set a trained skill', (t) => {
   const creature = Creature.new();

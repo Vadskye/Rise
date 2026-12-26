@@ -4,7 +4,7 @@ import {
   getCurrentCharacterSheet,
   setCurrentCharacterSheet,
   clearAllCharacterSheets,
-} from './current_character_sheet';
+} from '@src/character_sheet/current_character_sheet';
 
 t.test('can access one sheet while a different sheet is active', (t) => {
   setCurrentCharacterSheet('apple');

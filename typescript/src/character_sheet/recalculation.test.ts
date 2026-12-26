@@ -1,5 +1,5 @@
 import t from 'tap';
-import { clearAllCharacterSheets, createCharacterSheet } from './current_character_sheet';
+import { clearAllCharacterSheets, createCharacterSheet } from '@src/character_sheet/current_character_sheet';
 
 t.beforeEach(() => {
   clearAllCharacterSheets();
