@@ -4,7 +4,12 @@
  */
 
 import type { AreaSizeCode, RangeBandCode } from '@src/compiler/ast';
-import type { ExertionCondition, SpatialControlRider } from '@src/compiler/lower/ir';
+import type { BoilerplateConstantKey } from '@src/compiler/constants_match';
+import type {
+  ExertionCondition,
+  IrSupportTargetScope,
+  SpatialControlRider,
+} from '@src/compiler/lower/ir';
 import { createPatternBuilder, type PatternMatch } from '@src/compiler/pattern_dsl';
 import type { RiseDefense } from '@src/core_mechanics/attributes';
 import { DicePool } from '@src/core_mechanics/dice_pool';
@@ -165,6 +170,7 @@ export interface ParsedDamageFormula {
 export interface ParsedClauseArea {
   readonly shape: 'burst' | 'cone' | 'line' | 'radius';
   readonly size?: AreaSizeCode;
+  readonly range?: RangeBandCode;
   readonly lengthFt?: number;
   readonly widthFt?: number;
   readonly maxTargets?: number;
@@ -208,7 +214,9 @@ export type ParsedClauseItem =
   | {
       readonly kind: 'strike_target_area';
       readonly area: ParsedClauseArea;
+      readonly globalMultiplier?: number;
     }
+  | { readonly kind: 'on_miss_half_damage' }
   | {
       readonly kind: 'attack_single';
       readonly defenses: readonly RiseDefense[];
@@ -353,6 +361,44 @@ export type ParsedClauseItem =
       readonly globalMultiplier?: number;
     }
   | { readonly kind: 'reactive_strike_ready'; readonly isMelee: boolean }
+  | { readonly kind: 'boilerplate_constant'; readonly key: BoilerplateConstantKey }
+  | {
+      readonly kind: 'retaliate_clause';
+      readonly trigger: 'onAttacked' | 'onBeingHit' | 'onMissAgainstSelf';
+      readonly defenses?: readonly RiseDefense[];
+      readonly damageFormula?: ParsedDamageFormula;
+      readonly flat?: number;
+      readonly isMagical: boolean;
+      readonly redirectScope?: 'melee_strike' | 'targeted_attack';
+    }
+  | { readonly kind: 'parry_sustain_buff'; readonly effects: readonly EngineEffectId[] }
+  | {
+      readonly kind: 'target_effect_pair';
+      readonly effects: readonly [EngineEffectId, EngineEffectId];
+      readonly duration: 'brief' | 'condition';
+      readonly defense?: RiseDefense;
+    }
+  | {
+      readonly kind: 'self_effect_pair';
+      readonly effects: readonly [EngineEffectId, EngineEffectId];
+      readonly duration: 'brief' | 'condition';
+      readonly isChoice?: boolean;
+      readonly isThen?: boolean;
+    }
+  | {
+      readonly kind: 'secondary_hit_effect_multi';
+      readonly defenses: readonly RiseDefense[];
+      readonly effect: EngineEffectId;
+      readonly duration: 'brief' | 'condition';
+    }
+  | {
+      readonly kind: 'damage_and_effect';
+      readonly formula?: ParsedDamageFormula;
+      readonly globalMultiplier?: number;
+      readonly effect?: EngineEffectId;
+      readonly duration?: 'brief' | 'condition';
+      readonly becomesCondition?: boolean;
+    }
   | {
       readonly kind: 'clause_annotation';
       readonly tag:
@@ -375,11 +421,82 @@ export type ParsedClauseItem =
         | 'arrowguide_bonus'
         | 'fragmentary_penalty'
         | 'focusing_lunge_bonus'
-        | 'defense_penalty_hit';
+        | 'defense_penalty_hit'
+        | 'choose_target_note'
+        | 'retaliate_timing_note'
+        | 'retaliate_limit_note'
+        | 'redirect_no_reduce_note'
+        | 'secondary_target_compare'
+        | 'secondary_target_effect'
+        | 'secondary_target_damage'
+        | 'target_defense_penalty'
+        | 'target_accuracy_penalty'
+        | 'self_defense_penalty'
+        | 'alchemical_throw_note'
+        | 'free_hand_note'
+        | 'poison_accuracy_bonus'
+        | 'followup_accuracy_bonus'
+        | 'followup_extra_damage'
+        | 'hunt_bonus_note'
+        | 'guardbreaker_note'
+        | 'rumble_delayed_note'
+        | 'not_doubled_note'
+        | 'no_heavy_weapon_note'
+        | 'auditory_effect_note'
+        | 'split_strike_accuracy'
+        | 'conditional_multiplier'
+        | 'miss_target_acc_penalty'
+        | 'random_target_note'
+        | 'repeat_strike_damage'
+        | 'charge_condition_bonus'
+        | 'midair_accuracy_bonus'
+        | 'move_through_space_note'
+        | 'flash_reveal_note'
+        | 'rain_of_arrows_note'
+        | 'sustain_followup_note'
+        | 'elite_cleanse_roll';
       readonly value?: number;
       readonly accuracyModifier?: number;
       readonly globalMultiplier?: number;
       readonly defense?: RiseDefense;
+    }
+  | {
+      readonly kind: 'dot_clause';
+      readonly effect: 'bleed' | 'burn';
+      readonly duration: 'brief' | 'condition';
+      readonly formula:
+        | { readonly kind: 'power_fraction'; readonly powerFactor: 0.5 | 1 }
+        | { readonly kind: 'dice_plus_power'; readonly damage: ParsedDamageFormula }
+        | { readonly kind: 'strike_damage' };
+      readonly trigger?: 'hit' | 'injury';
+    }
+  | {
+      readonly kind: 'sustain_self_effect';
+      readonly effects: readonly EngineEffectId[];
+      readonly speedBonus?: number;
+      readonly extraStrikeDice?: DicePool;
+      readonly halfDamageAllSources?: boolean;
+    }
+  | {
+      readonly kind: 'heal_clause';
+      readonly targetScope?: IrSupportTargetScope;
+      readonly dice?: DicePool;
+      readonly flat?: number;
+      readonly powerMultiplier?: 0 | 0.5 | 1;
+      readonly self?: boolean;
+      readonly trigger?: 'onHit' | 'onInjury' | 'onCrit';
+    }
+  | {
+      readonly kind: 'cleanse_clause';
+      readonly count: number;
+      readonly targetScope?: IrSupportTargetScope;
+      readonly isConditional?: boolean;
+    }
+  | {
+      readonly kind: 'ally_boon_target';
+      readonly targetScope: IrSupportTargetScope;
+      readonly effects?: readonly EngineEffectId[];
+      readonly duration?: 'brief' | 'condition';
     };
 
 /** Builds a normalized `strike` clause outcome from common strike template flags. */

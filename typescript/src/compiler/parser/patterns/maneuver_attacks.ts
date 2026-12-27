@@ -351,10 +351,15 @@ export const MANEUVER_ATTACK_PATTERNS: readonly PatternDef<ParsedClauseItem>[] =
     }),
     { priorityGroup: 'attack_vs', priority: 11 },
   ),
-  pat('damage_dice_plus_half_power', '{dice:dice} damage + half power', (match) => ({
-    kind: 'damage_formula',
-    formula: { dice: parseDiceToken(strCapture(match, 'dice')), powerFactor: 0.5 },
-  })),
+  pat(
+    'damage_dice_plus_half_power',
+    '{dice:dice} damage + half power',
+    (match) => ({
+      kind: 'damage_formula',
+      formula: { dice: parseDiceToken(strCapture(match, 'dice')), powerFactor: 0.5 },
+    }),
+    { priorityGroup: 'damage_dice_half_power', priority: 0 },
+  ),
   pat(
     'line_constraint_away',
     'the line must point directly away from you [hasMax: , and only {maxAdj:int} of the spaces in the line can be adjacent to you]',

@@ -1,20 +1,143 @@
 /**
- * Support metadata extraction helpers for active-ability lowering (Layer 3, pure).
- * Centralizes `spatialRiders` and `exertionConditions` propagation for Stage 5e-a
- * and provides the extension point for Stage 5e-b support/cleanse/boon lowering.
+ * Support metadata extraction and heal-lowering helpers for active-ability lowering
+ * (Layer 3, pure). Centralizes `spatialRiders`, `exertionConditions`, `retaliate`,
+ * `heal`, `removeConditions`, and `targetScope` helpers shared by `action_lower.ts`.
  */
 
-import type { ExertionCondition, SpatialControlRider } from '@src/compiler/lower/ir';
-import type { ParsedAbility } from '@src/compiler/parser/ability_parser';
+import type { LowerResult } from '@src/compiler/lower';
+import type {
+  CompiledActionIR,
+  CompiledHookIR,
+  ExertionCondition,
+  IrDurationType,
+  IrSupportTargetScope,
+  IrUsageTime,
+  SpatialControlRider,
+} from '@src/compiler/lower/ir';
+import type { AbilityTypeSpec, ParsedAbility } from '@src/compiler/parser/ability_parser';
+import type { CompileDiagnostic, CorpusKind } from '@src/compiler/types';
+import type { EngineEffectId } from '@src/core_mechanics/effect_ids';
 
-/** Returns a detached copy of parsed spatial/control riders, or `undefined` if none exist. */
+/** Metadata subset needed by active-ability lowering helpers. */
+export interface SupportActionMeta {
+  readonly corpus: CorpusKind;
+  readonly unitKey: string;
+  readonly name: string;
+  readonly usageTime?: string;
+}
+
+const VALID_USAGE_TIMES = new Set<string>(['standard', 'minor', 'elite', 'triggered']);
+
+/** Validates and normalizes `usageTime` onto `IrUsageTime`. */
+export function resolveUsageTime(
+  raw: string | undefined,
+):
+  | { readonly ok: true; readonly usageTime: IrUsageTime }
+  | { readonly ok: false; readonly reason: string } {
+  if (raw === undefined || raw.trim() === '') {
+    return { ok: true, usageTime: 'standard' };
+  }
+  const normalized = raw.trim().toLowerCase();
+  if (VALID_USAGE_TIMES.has(normalized)) {
+    return { ok: true, usageTime: normalized as IrUsageTime };
+  }
+  return { ok: false, reason: `Unsupported usageTime "${raw}".` };
+}
+
+/** Resolves an `AbilityTypeSpec` onto `IrDurationType`. */
+export function resolveDurationType(
+  abilityType: AbilityTypeSpec | undefined,
+):
+  | { readonly ok: true; readonly durationType?: IrDurationType }
+  | { readonly ok: false; readonly reason: string } {
+  if (!abilityType) {
+    return { ok: true };
+  }
+  if (abilityType.kind === 'attune') {
+    return { ok: true, durationType: 'attune' };
+  }
+  if (abilityType.action === 'minor') {
+    return { ok: true, durationType: 'sustain_minor' };
+  }
+  if (abilityType.action === 'standard') {
+    return { ok: true, durationType: 'sustain_standard' };
+  }
+  return { ok: false, reason: `Unsupported sustain action "${abilityType.action}".` };
+}
+
+/** Builds a fail-closed `LowerResult<CompiledActionIR>` diagnostic failure. */
+export function failActionResult(
+  meta: SupportActionMeta,
+  status: 'unsupported' | 'unsupported_engine_gap',
+  reasonCode: CompileDiagnostic['reasonCode'],
+  clauseText: string,
+): LowerResult<CompiledActionIR> {
+  return {
+    corpus: meta.corpus,
+    unitKey: meta.unitKey,
+    status,
+    diagnostics: [
+      {
+        corpus: meta.corpus,
+        unitKey: meta.unitKey,
+        status,
+        reasonCode,
+        clauseText,
+      },
+    ],
+  };
+}
+
+/**
+ * Returns a detached, deduplicated copy of parsed spatial/control riders
+ * (preserving and deduplicating `movement_path`, `random_target`, `surface_blast`,
+ * and `drink_potion_free_hand`), or `undefined` if none exist.
+ */
 export function extractSpatialRiders(
   parsed: ParsedAbility,
 ): readonly SpatialControlRider[] | undefined {
   if (!parsed.spatialRiders || parsed.spatialRiders.length === 0) {
     return undefined;
   }
-  return [...parsed.spatialRiders];
+  const riders: SpatialControlRider[] = [];
+  let hasDrinkPotion = false;
+  for (const rider of parsed.spatialRiders) {
+    if (rider.kind === 'drink_potion_free_hand') {
+      if (!hasDrinkPotion) {
+        hasDrinkPotion = true;
+        riders.push({ kind: 'drink_potion_free_hand' });
+      }
+      continue;
+    }
+    if (rider.kind === 'movement_path') {
+      const idx = riders.findIndex((r) => r.kind === 'movement_path');
+      if (idx !== -1 && riders[idx].kind === 'movement_path') {
+        const existing = riders[idx];
+        const mode = existing.mode !== 'line' ? existing.mode : rider.mode;
+        riders[idx] = {
+          kind: 'movement_path',
+          mode,
+          ...(existing.invisibleDuringMove || rider.invisibleDuringMove
+            ? { invisibleDuringMove: true }
+            : {}),
+        };
+        continue;
+      }
+      riders.push({ ...rider });
+      continue;
+    }
+    if (rider.kind === 'random_target' || rider.kind === 'surface_blast') {
+      const idx = riders.findIndex((r) => r.kind === rider.kind);
+      if (idx !== -1) {
+        riders[idx] = { ...rider };
+        continue;
+      }
+      riders.push({ ...rider });
+      continue;
+    }
+    riders.push(rider);
+  }
+  return riders;
 }
 
 /** Returns a detached copy of parsed exertion conditions, or `undefined` if none exist. */
@@ -25,4 +148,122 @@ export function extractExertionConditions(
     return undefined;
   }
   return [...parsed.exertionConditions];
+}
+
+/** Extracts `retaliate` hooks from parsed retaliate specs (distinct from spell `reactiveAttack`). */
+export function extractRetaliateHooks(parsed: ParsedAbility): readonly CompiledHookIR[] {
+  if (!parsed.retaliateSpecs || parsed.retaliateSpecs.length === 0) {
+    return [];
+  }
+  return parsed.retaliateSpecs.map((spec) => ({
+    trigger: spec.trigger,
+    kind: 'retaliate' as const,
+    isMagical: spec.isMagical,
+    ...(spec.defenses ? { defenses: spec.defenses } : {}),
+    ...(spec.damageFormula
+      ? {
+          dice: spec.damageFormula.dice,
+          powerMultiplier: spec.damageFormula.powerFactor ?? 1,
+        }
+      : {}),
+    ...(spec.flat !== undefined ? { flat: spec.flat } : {}),
+  }));
+}
+
+/** Extracts attack-attached `heal` hooks from `parsed.attackHealHooks`. */
+export function extractHealHooks(parsed: ParsedAbility): readonly CompiledHookIR[] {
+  if (!parsed.attackHealHooks || parsed.attackHealHooks.length === 0) {
+    return [];
+  }
+  return parsed.attackHealHooks.map((spec) => ({
+    trigger: spec.trigger ?? 'onHit',
+    kind: 'heal' as const,
+    ...(spec.dice ? { dice: spec.dice } : {}),
+    ...(spec.flat !== undefined ? { flat: spec.flat } : {}),
+    ...(spec.powerMultiplier !== undefined ? { powerMultiplier: spec.powerMultiplier } : {}),
+    ...(spec.self !== undefined ? { self: spec.self } : {}),
+  }));
+}
+
+/** Returns the parsed unconditional condition-removal count, or `undefined`. */
+export function extractRemoveConditions(parsed: ParsedAbility): number | undefined {
+  return parsed.removeConditions;
+}
+
+/** Returns the parsed support `targetScope`, or `undefined`. */
+export function extractSupportTargetScope(parsed: ParsedAbility): IrSupportTargetScope | undefined {
+  return parsed.targetScope;
+}
+
+type HealSourceKind = 'maneuver' | 'spell' | 'cantrip';
+
+function isHealSourceKind(corpus: CorpusKind): corpus is HealSourceKind {
+  return corpus === 'maneuver' || corpus === 'spell' || corpus === 'cantrip';
+}
+
+/** Lowers a standalone `healSpec` ability into `CompiledActionIR` (`kind: 'heal'`). */
+export function lowerHealAbility(
+  parsed: ParsedAbility,
+  meta: SupportActionMeta,
+): LowerResult<CompiledActionIR> {
+  if (!isHealSourceKind(meta.corpus)) {
+    return failActionResult(
+      meta,
+      'unsupported',
+      'UNPARSED_CLAUSE',
+      `Corpus "${meta.corpus}" cannot lower to a heal action.`,
+    );
+  }
+  const heal = parsed.healSpec;
+  if (!heal) {
+    return failActionResult(
+      meta,
+      'unsupported',
+      'UNPARSED_CLAUSE',
+      `Ability "${meta.unitKey}" has no standalone healSpec.`,
+    );
+  }
+  const duration = resolveDurationType(parsed.abilityType);
+  if (!duration.ok) {
+    return failActionResult(meta, 'unsupported', 'UNPARSED_CLAUSE', duration.reason);
+  }
+  const usage = resolveUsageTime(meta.usageTime);
+  if (!usage.ok) {
+    return failActionResult(meta, 'unsupported', 'UNPARSED_CLAUSE', usage.reason);
+  }
+
+  const targetScope: IrSupportTargetScope = extractSupportTargetScope(parsed) ?? 'self';
+  const staminaCost = parsed.cost?.kind === 'stamina' ? parsed.cost.amount : undefined;
+  const exertionConditions = extractExertionConditions(parsed);
+  const removeConditions = extractRemoveConditions(parsed);
+  const spatialRiders = extractSpatialRiders(parsed);
+  const effects: readonly EngineEffectId[] = parsed.preEffects.map((e) => e.effect);
+  const hooks = extractRetaliateHooks(parsed);
+
+  const output: CompiledActionIR = {
+    kind: 'heal',
+    unitKey: meta.unitKey,
+    name: meta.name,
+    sourceKind: meta.corpus,
+    usageTime: usage.usageTime,
+    ...(duration.durationType ? { durationType: duration.durationType } : {}),
+    targetScope,
+    ...(heal.dice ? { dice: heal.dice } : {}),
+    ...(heal.flat !== undefined ? { flat: heal.flat } : {}),
+    ...(heal.powerMultiplier !== undefined ? { powerMultiplier: heal.powerMultiplier } : {}),
+    ...(staminaCost !== undefined ? { staminaCost } : {}),
+    ...(exertionConditions ? { exertionConditions } : {}),
+    ...(removeConditions !== undefined ? { removeConditions } : {}),
+    ...(effects.length > 0 ? { effects } : {}),
+    ...(hooks.length > 0 ? { hooks } : {}),
+    ...(spatialRiders ? { spatialRiders } : {}),
+  };
+
+  return {
+    corpus: meta.corpus,
+    unitKey: meta.unitKey,
+    status: 'complete',
+    output,
+    diagnostics: [],
+  };
 }

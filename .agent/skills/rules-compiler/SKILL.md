@@ -11,7 +11,7 @@ Pure, deterministic, acyclic compiler infrastructure that parses Rise rules text
 
 ESLint (`typescript/eslint.config.mjs`) enforces that non-test `.ts` files in `src/compiler/` import **no** Node/compiler I/O (`fs`, `path`, `process`, `typescript`), **no** `Creature` / `weapons` / `damage_calculation` / `sheet_worker` / `extract_feats` / `builds/` / `classes/archetypes` / `stock_characters/` / `combat/`, and use **no** `JSON.stringify`, `Math.random()`, or `setCurrentCharacterSheet`.
 
-### Module Map (32 Pure Non-Test `.ts` Files)
+### Module Map (36 Pure Non-Test `.ts` Files)
 
 Every relative path below is enforced 1:1 against `typescript/src/compiler/` by `skill_map.test.ts`:
 
@@ -35,7 +35,11 @@ Every relative path below is enforced 1:1 against `typescript/src/compiler/` by 
 | `parser/patterns/core_attack_defense.ts` | 3 | Declarative `CORE_ATTACK_DEFENSE_PATTERNS` array for strikes, single/area attacks, defense overrides, and secondary hit/miss clauses.                                                                                                                             |
 | `parser/patterns/maneuver_attacks.ts` | 3    | Declarative `MANEUVER_ATTACK_PATTERNS` array for multipliers, ranged sneak attack, area/line/range clauses, natural weapon strikes, and exertion conditions.                                                                                                       |
 | `parser/patterns/maneuver_brawling_followups.ts` | 3 | Declarative `MANEUVER_BRAWLING_FOLLOWUP_PATTERNS` array for brawling/`functionsLike` bases, grapple/pin/fling/disarm riders, followups, throws, shield bashes, and precision shots.                                                                                |
+| `parser/patterns/maneuver_debuffs_shouts.ts` | 3 | Declarative `MANEUVER_DEBUFF_SHOUT_PATTERNS` array for debuff, execute, generator, shout, DoT, and utility-strike riders (incl. `Rapid Quaff` free-hand potion rider and `Guardbreaker+` typo tolerance). |
 | `parser/patterns/maneuver_modifiers.ts` | 3  | Declarative `MANEUVER_MODIFIER_PATTERNS` array for maneuver modifiers, rerolls, riders, and rank upgrades.                                                                                                                                                        |
+| `parser/patterns/maneuver_movement_geometry.ts` | 3 | Declarative `MANEUVER_MOVEMENT_GEOMETRY_PATTERNS` array for charges, invisible movement paths, wild/random swings, shrapnel surface blasts, delayed volleys, and special geometry. |
+| `parser/patterns/maneuver_parries_effects.ts` | 3 | Declarative `MANEUVER_PARRY_EFFECT_PATTERNS` array for normalized constant riders, effect macro applications, secondary defense checks, parry stances, and retaliate clauses.                                                                                     |
+| `parser/patterns/maneuver_support.ts` | 3 | Declarative `MANEUVER_SUPPORT_PATTERNS` array for sustain stances, standalone/attack-attached `\hprank` heals, cleanse/condition-removal clauses (incl. `Elite Cleanse` typo tolerance), and ally boons.                                                        |
 | `parser/patterns/spell_buffs.ts`     | 3     | Declarative `SPELL_BUFF_PATTERNS` array for spell damage formulas, self-buffs, reactive attacks, and delayed detonation.                                                                                                                                          |
 | `parser/sentence_segmenter.ts`       | 3     | Pure header-metadata stripping (`Cost:`, `Type:`, `(see ...)`), abbreviation-aware sentence splitting (`vs.`, `ft.`, `lb.`, `lbs.`, `e.g.`, `i.e.`), and outcome-section segmentation shared by `ability_parser.ts`.                                             |
 | `parser/ability_parser.ts`           | 3     | Single-stream multi-sentence parser (`AbilityAccumulator`, `foldClauseItem`, `buildParsedAbility`) using `activeAbilityRegistry` to emit `ClauseAst` plus lossless closed-union specs for active-ability lowering.                                               |

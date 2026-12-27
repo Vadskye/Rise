@@ -7,7 +7,11 @@ import { createPatternRegistry, type PatternRegistry } from '@src/compiler/patte
 import { CORE_ATTACK_DEFENSE_PATTERNS } from '@src/compiler/parser/patterns/core_attack_defense';
 import { MANEUVER_ATTACK_PATTERNS } from '@src/compiler/parser/patterns/maneuver_attacks';
 import { MANEUVER_BRAWLING_FOLLOWUP_PATTERNS } from '@src/compiler/parser/patterns/maneuver_brawling_followups';
+import { MANEUVER_DEBUFF_SHOUT_PATTERNS } from '@src/compiler/parser/patterns/maneuver_debuffs_shouts';
 import { MANEUVER_MODIFIER_PATTERNS } from '@src/compiler/parser/patterns/maneuver_modifiers';
+import { MANEUVER_MOVEMENT_GEOMETRY_PATTERNS } from '@src/compiler/parser/patterns/maneuver_movement_geometry';
+import { MANEUVER_PARRY_EFFECT_PATTERNS } from '@src/compiler/parser/patterns/maneuver_parries_effects';
+import { MANEUVER_SUPPORT_PATTERNS } from '@src/compiler/parser/patterns/maneuver_support';
 import type { ParsedClauseItem } from '@src/compiler/parser/patterns/shared';
 import { SPELL_BUFF_PATTERNS } from '@src/compiler/parser/patterns/spell_buffs';
 
@@ -41,7 +45,11 @@ export {
 export { CORE_ATTACK_DEFENSE_PATTERNS } from '@src/compiler/parser/patterns/core_attack_defense';
 export { MANEUVER_ATTACK_PATTERNS } from '@src/compiler/parser/patterns/maneuver_attacks';
 export { MANEUVER_BRAWLING_FOLLOWUP_PATTERNS } from '@src/compiler/parser/patterns/maneuver_brawling_followups';
+export { MANEUVER_DEBUFF_SHOUT_PATTERNS } from '@src/compiler/parser/patterns/maneuver_debuffs_shouts';
 export { MANEUVER_MODIFIER_PATTERNS } from '@src/compiler/parser/patterns/maneuver_modifiers';
+export { MANEUVER_MOVEMENT_GEOMETRY_PATTERNS } from '@src/compiler/parser/patterns/maneuver_movement_geometry';
+export { MANEUVER_PARRY_EFFECT_PATTERNS } from '@src/compiler/parser/patterns/maneuver_parries_effects';
+export { MANEUVER_SUPPORT_PATTERNS } from '@src/compiler/parser/patterns/maneuver_support';
 export { SPELL_BUFF_PATTERNS } from '@src/compiler/parser/patterns/spell_buffs';
 
 /** Single load-time-validated registry combining all active-ability clause patterns. */
@@ -49,6 +57,10 @@ export const activeAbilityRegistry: PatternRegistry<ParsedClauseItem> = createPa
   ...CORE_ATTACK_DEFENSE_PATTERNS,
   ...MANEUVER_ATTACK_PATTERNS,
   ...MANEUVER_BRAWLING_FOLLOWUP_PATTERNS,
+  ...MANEUVER_DEBUFF_SHOUT_PATTERNS,
   ...MANEUVER_MODIFIER_PATTERNS,
+  ...MANEUVER_MOVEMENT_GEOMETRY_PATTERNS,
+  ...MANEUVER_PARRY_EFFECT_PATTERNS,
+  ...MANEUVER_SUPPORT_PATTERNS,
   ...SPELL_BUFF_PATTERNS,
 ]);

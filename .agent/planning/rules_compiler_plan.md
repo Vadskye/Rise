@@ -55,7 +55,7 @@
 | `5b`  | Engine Hook Extensions (3 Internal Vertical Slices) | `rules_compiler_engine_hooks.md`                         | `5a` audit + `effect_ids.ts` | 1–2           | Own sub-plan session    | **Done** (`2026-12-27`)          |
 | `5c`  | Outlier-First & Benchmark Vertical Slice            | `rules_compiler_outlier_slice.md`                        | `5a`, `5b`                   | 1–2           | Own sub-plan session    | **Done** (unlocks `5d`/`6a`)     |
 | `5d`  | Weapon Special Materials & Archetype Augments       | `rules_compiler_materials_augments.md`                   | `5b`, `5c`                   | 1             | Own sub-plan session    | **Done** (`2026-12-27`)          |
-| `5e`  | Broad Active Maneuvers (`302`)                      | `rules_compiler_maneuvers_a.md` + `rules_compiler_maneuvers_b.md` | `5b`, `5c`                   | 2             | 2 sub-plan sessions     | Pending                          |
+| `5e`  | Broad Active Maneuvers (`302`)                      | `rules_compiler_maneuvers_a.md` + `rules_compiler_maneuvers_b.md` | `5b`, `5c`                   | 2             | 2 sub-plan sessions     | **Done** (`2026-12-27`)          |
 | `5f`  | Broad Active Spells & Cantrips (`978`)              | `rules_compiler_spells_*.md` (split if needed)           | `5b`, `5c`                   | 2–3           | Own sub-plan session(s) | Pending                          |
 | `5g`  | Broad Archetypes (`459`) & Feats (`428`)            | `rules_compiler_archetypes_feats_*.md` (split if needed) | `5b`, `5c`                   | 2–3           | Own sub-plan session(s) | Pending                          |
 | `5h`  | Legacy Retirement & Parity Cutover                  | `rules_compiler_retirement.md`                           | `5d`–`5g`                    | 1–2           | Own sub-plan session    | Pending                          |
@@ -299,6 +299,7 @@ export interface CompileDiagnostic {
   2. Group vertical slices by recurring clause families identified in `5a` (strikes + weapon multipliers, Dual/Split Strikes, generators/payoffs, exertion/stamina costs, debuff/injury riders, retaliate/reactions, multi-target/clear, burn/bleed DoTs).
   3. Cover edge cases via invariance tests (e.g., `BARRIER_COOLDOWN`, `BRIEF_COOLDOWN`, `MINOR_STAMINA`, `MULTIHIT_CRIT`, `INJURY_CRIT` constants from `abilities/constants.ts`).
 - **Stage exit gate:** Monotonic coverage report showing exact `complete`/`partial`/`unsupported`/`unsupported_engine_gap` counts across all `302` maneuvers + invariance tests + `npm.cmd run verify`.
+- **Verified `5e` completion counts (`2026-12-27`):** `302/302` parsed (`0` `UNPARSED_CLAUSE`, `0` unmapped LaTeX macros, `0` missing bases, `0` duplicate keys), **`301` strictly `complete`**, **`1` `unsupported_engine_gap`** (`maneuver:elite cleanse`), `36` pure modules under `src/compiler/`, `MIN_COMPILED = 450`, `MAX_ESCAPE_HATCHES = 2`.
 
 ### Stage `5f` — Broad Active Spells & Cantrips (`978`)
 

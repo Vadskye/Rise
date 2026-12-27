@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { allCombatStyles } from '@src/abilities/combat_styles';
 import type { CharacterBuildSpec } from '@src/builds/build_spec_types';
 import { extractBuildCompileInput } from '@src/builds/compiler_adapter';
 import { compileBuildUnits } from '@src/compiler/compile_build';
@@ -9,12 +10,14 @@ import {
   evaluateEscapeHatches,
   findRuleOfTwoCandidates,
 } from '@src/compiler/escape_hatches';
-import { extractArchetypeFeatureUnits } from '@src/compiler/frontends';
+import { extractAbilityUnit, extractArchetypeFeatureUnits } from '@src/compiler/frontends';
 import { parseOnly } from '@src/compiler/lower';
+import { lowerActiveAbility } from '@src/compiler/lower/action_lower';
 import { compileAugment } from '@src/compiler/lower/augment_lower';
 import { compileMaterial } from '@src/compiler/lower/material_lower';
 import { normalizeUnitText } from '@src/compiler/normalize';
 import { parseActiveAbility } from '@src/compiler/parser/ability_parser';
+import { buildAbilityIndex } from '@src/compiler/resolve_functions_like';
 import type { IntermediateUnit } from '@src/compiler/types';
 import { DRAGON_TYPES_DATA, MATERIALS_DATA } from '@src/generated/materials.generated';
 import { runRulesAudit } from '@src/scripts/audit_rules';
@@ -22,9 +25,12 @@ import ts from 'typescript';
 
 /**
  * Monotonic corpus ratchet for the Rise rules compiler.
- * Raise `MIN_COMPILED` and tighten `MAX_ESCAPE_HATCHES` as Stages 5e-5h land.
+ * Raise `MIN_COMPILED` and tighten `MAX_ESCAPE_HATCHES` as Stages 5f-5h land.
  */
-const MIN_COMPILED = 166;
+const MIN_COMPILED = 450;
+const MIN_MANEUVERS_PARSED = 302;
+const MIN_MANEUVERS_COMPLETE = 301;
+const MAX_MANEUVERS_ENGINE_GAP = 1;
 const MAX_ESCAPE_HATCHES = 2;
 
 const BUILDS_DIR = path.resolve(__dirname, '../../data/builds');
@@ -112,7 +118,7 @@ function loadAllStarterBuilds(): CharacterBuildSpec[] {
 }
 
 describe('corpus ratchet', () => {
-  it('enforces Stage 5d corpus invariants, compiled floor, and escape-hatch ceilings', () => {
+  it('enforces Stage 5e corpus invariants, compiled floor, and escape-hatch ceilings', () => {
     const report = runRulesAudit();
     const builds = loadAllStarterBuilds();
     expect(builds).toHaveLength(8);
@@ -160,6 +166,61 @@ describe('corpus ratchet', () => {
       );
       compiledUnitKeys.add(unit.unitKey);
     }
+
+    // Stage 5e: all 302 maneuvers parse cleanly; 301 complete, 1 engine gap (Elite Cleanse)
+    const maneuverIndex = buildAbilityIndex({ combatStyles: allCombatStyles });
+    const allManeuvers = allCombatStyles.flatMap((style) => style.maneuvers);
+    expect(allManeuvers).toHaveLength(MIN_MANEUVERS_PARSED);
+
+    let maneuversParsed = 0;
+    let maneuversComplete = 0;
+    const engineGapUnitKeys: string[] = [];
+    const parseFailures: string[] = [];
+    const lowerFailures: string[] = [];
+
+    for (const maneuver of allManeuvers) {
+      const { unit, diagnostics } = extractAbilityUnit('maneuver', maneuver, maneuverIndex);
+      expect(diagnostics, `${unit.unitKey} extract diagnostics`).toEqual([]);
+      if (!unitByKey.has(unit.unitKey)) {
+        unitByKey.set(unit.unitKey, unit);
+      }
+
+      const parsed = parseActiveAbility(unit.normalizedText, unit.unitKey);
+      if (!parsed.ok) {
+        parseFailures.push(
+          `${unit.unitKey}: ${parsed.reasonCode} (${parsed.unparsedClauses.join('; ')})`,
+        );
+        continue;
+      }
+      maneuversParsed += 1;
+
+      const lowered = lowerActiveAbility(parsed.ability, {
+        corpus: unit.corpus,
+        unitKey: unit.unitKey,
+        name: unit.name,
+        ...(unit.rank !== undefined ? { rank: unit.rank } : {}),
+        ...(unit.level !== undefined ? { level: unit.level } : {}),
+        ...(unit.usageTime !== undefined ? { usageTime: unit.usageTime } : {}),
+      });
+
+      if (lowered.status === 'complete') {
+        maneuversComplete += 1;
+        compiledUnitKeys.add(unit.unitKey);
+      } else if (lowered.status === 'unsupported_engine_gap') {
+        engineGapUnitKeys.push(unit.unitKey);
+      } else {
+        lowerFailures.push(
+          `${unit.unitKey}: ${lowered.status} (${lowered.diagnostics[0]?.clauseText ?? ''})`,
+        );
+      }
+    }
+
+    expect(parseFailures).toEqual([]);
+    expect(lowerFailures).toEqual([]);
+    expect(maneuversParsed).toBeGreaterThanOrEqual(MIN_MANEUVERS_PARSED);
+    expect(maneuversComplete).toBe(MIN_MANEUVERS_COMPLETE);
+    expect(engineGapUnitKeys).toHaveLength(MAX_MANEUVERS_ENGINE_GAP);
+    expect(engineGapUnitKeys).toEqual(['maneuver:elite cleanse']);
 
     const compiled = compiledUnitKeys.size;
     const escapeHatchCount = Object.keys(ESCAPE_HATCH_REGISTRY).length;

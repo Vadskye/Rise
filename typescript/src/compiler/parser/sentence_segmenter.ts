@@ -179,7 +179,7 @@ export function segmentSentences(text: string): readonly RawSegment[] {
       body = body.slice(prefix[0].length).trim();
     }
 
-    const rankMatch = /^(\d+)\s+(.+)$/.exec(body);
+    const rankMatch = /^(\d+)\s+([A-Z].*)$/.exec(body);
     if (rankMatch) {
       segments.push({
         section: currentSection,

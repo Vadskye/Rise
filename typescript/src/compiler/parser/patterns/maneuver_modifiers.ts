@@ -258,6 +258,8 @@ export const MANEUVER_MODIFIER_PATTERNS: readonly PatternDef<ParsedClauseItem>[]
   },
   {
     id: 'brief_effect_target',
+    priorityGroup: 'brief_effect_target',
+    priority: 0,
     slots: [
       { kind: 'literal', text: 'the' },
       { kind: 'literal', text: 'target' },
@@ -269,6 +271,8 @@ export const MANEUVER_MODIFIER_PATTERNS: readonly PatternDef<ParsedClauseItem>[]
   },
   {
     id: 'brief_effect_self',
+    priorityGroup: 'brief_effect_self',
+    priority: 0,
     slots: [
       { kind: 'literal', text: 'you' },
       { kind: 'literal', text: 'are' },

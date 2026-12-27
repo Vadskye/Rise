@@ -310,11 +310,16 @@ export const MANEUVER_BRAWLING_FOLLOWUP_PATTERNS: readonly PatternDef<ParsedClau
     (m) => ({ kind: 'target_effect', effect: effectCapture(m, 'effect'), duration: 'condition' }),
     { priorityGroup: 'target_effect_state', priority: 12 },
   ),
-  pat('target_also_brief_effect', 'the target is also briefly {effect:effect}', (m) => ({
-    kind: 'target_effect',
-    effect: effectCapture(m, 'effect'),
-    duration: 'brief',
-  })),
+  pat(
+    'target_also_brief_effect',
+    'the target is also briefly {effect:effect}',
+    (m) => ({
+      kind: 'target_effect',
+      effect: effectCapture(m, 'effect'),
+      duration: 'brief',
+    }),
+    { priorityGroup: 'brief_effect_target', priority: 0 },
+  ),
   critEffectPat('on_crit_target_effect_condition', 'on a critical hit'),
   critEffectPat('if_crit_target_effect_condition', 'if you get a critical hit'),
   // --- Two-weapon rhythm, shield bashes, whirlwind, wide sweep, throws ---

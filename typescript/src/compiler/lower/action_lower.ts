@@ -10,7 +10,15 @@ import { ESCAPE_HATCH_REGISTRY, type EscapeHatchRegistry } from '@src/compiler/e
 import { assertStrictCompileResult, type LowerResult } from '@src/compiler/lower';
 import {
   extractExertionConditions,
+  extractHealHooks,
+  extractRemoveConditions,
+  extractRetaliateHooks,
   extractSpatialRiders,
+  extractSupportTargetScope,
+  failActionResult,
+  lowerHealAbility,
+  resolveDurationType,
+  resolveUsageTime,
 } from '@src/compiler/lower/action_support_lower';
 import type {
   CompiledActionIR,
@@ -18,11 +26,7 @@ import type {
   IrDurationType,
   IrUsageTime,
 } from '@src/compiler/lower/ir';
-import {
-  parseActiveAbility,
-  type AbilityTypeSpec,
-  type ParsedAbility,
-} from '@src/compiler/parser/ability_parser';
+import { parseActiveAbility, type ParsedAbility } from '@src/compiler/parser/ability_parser';
 import type { CompileDiagnostic, CorpusKind, IntermediateUnit } from '@src/compiler/types';
 import type { RiseDefense } from '@src/core_mechanics/attributes';
 import type { EngineEffectId } from '@src/core_mechanics/effect_ids';
@@ -37,23 +41,6 @@ export interface ActionLowerMeta {
   readonly usageTime?: string;
 }
 
-const VALID_USAGE_TIMES = new Set<string>(['standard', 'minor', 'elite', 'triggered']);
-
-function resolveUsageTime(
-  raw: string | undefined,
-):
-  | { readonly ok: true; readonly usageTime: IrUsageTime }
-  | { readonly ok: false; readonly reason: string } {
-  if (raw === undefined || raw.trim() === '') {
-    return { ok: true, usageTime: 'standard' };
-  }
-  const normalized = raw.trim().toLowerCase();
-  if (VALID_USAGE_TIMES.has(normalized)) {
-    return { ok: true, usageTime: normalized as IrUsageTime };
-  }
-  return { ok: false, reason: `Unsupported usageTime "${raw}".` };
-}
-
 type AttackSourceKind = 'maneuver' | 'spell' | 'cantrip' | 'feat_feature';
 type BuffSourceKind = 'maneuver' | 'spell' | 'cantrip';
 
@@ -65,52 +52,6 @@ function isAttackSourceKind(corpus: CorpusKind): corpus is AttackSourceKind {
 
 function isBuffSourceKind(corpus: CorpusKind): corpus is BuffSourceKind {
   return corpus === 'maneuver' || corpus === 'spell' || corpus === 'cantrip';
-}
-
-function failResult(
-  meta: ActionLowerMeta,
-  status: 'unsupported' | 'unsupported_engine_gap',
-  reasonCode: CompileDiagnostic['reasonCode'],
-  clauseText: string,
-): LowerResult<CompiledActionIR> {
-  return {
-    corpus: meta.corpus,
-    unitKey: meta.unitKey,
-    status,
-    diagnostics: [
-      {
-        corpus: meta.corpus,
-        unitKey: meta.unitKey,
-        status,
-        reasonCode,
-        clauseText,
-      },
-    ],
-  };
-}
-
-function resolveDurationType(abilityType: AbilityTypeSpec | undefined):
-  | {
-      readonly ok: true;
-      readonly durationType?: IrDurationType;
-    }
-  | {
-      readonly ok: false;
-      readonly reason: string;
-    } {
-  if (!abilityType) {
-    return { ok: true };
-  }
-  if (abilityType.kind === 'attune') {
-    return { ok: true, durationType: 'attune' };
-  }
-  if (abilityType.action === 'minor') {
-    return { ok: true, durationType: 'sustain_minor' };
-  }
-  if (abilityType.action === 'standard') {
-    return { ok: true, durationType: 'sustain_standard' };
-  }
-  return { ok: false, reason: `Unsupported sustain action "${abilityType.action}".` };
 }
 
 function resolvePowerMultiplier(parsed: ParsedAbility): 0 | 0.5 | 1 {
@@ -187,6 +128,9 @@ function extractAttackHooks(
     });
   }
 
+  hooks.push(...extractHealHooks(parsed));
+  hooks.push(...extractRetaliateHooks(parsed));
+
   return hooks;
 }
 
@@ -216,7 +160,7 @@ function lowerAttackAbility(
   escapeHatches: EscapeHatchRegistry,
 ): LowerResult<CompiledActionIR> {
   if (!isAttackSourceKind(meta.corpus)) {
-    return failResult(
+    return failActionResult(
       meta,
       'unsupported',
       'UNPARSED_CLAUSE',
@@ -226,17 +170,17 @@ function lowerAttackAbility(
 
   const duration = resolveDurationType(parsed.abilityType);
   if (!duration.ok) {
-    return failResult(meta, 'unsupported', 'UNPARSED_CLAUSE', duration.reason);
+    return failActionResult(meta, 'unsupported', 'UNPARSED_CLAUSE', duration.reason);
   }
 
   const usage = resolveUsageTime(meta.usageTime);
   if (!usage.ok) {
-    return failResult(meta, 'unsupported', 'UNPARSED_CLAUSE', usage.reason);
+    return failActionResult(meta, 'unsupported', 'UNPARSED_CLAUSE', usage.reason);
   }
 
   const hatch = escapeHatches[meta.unitKey];
   if (parsed.delayedHook && !hatch) {
-    return failResult(
+    return failActionResult(
       meta,
       'unsupported_engine_gap',
       'MISSING_HOOK_DELAYED_DMG',
@@ -244,7 +188,7 @@ function lowerAttackAbility(
     );
   }
   if (parsed.bespokeRider && !hatch) {
-    return failResult(
+    return failActionResult(
       meta,
       'unsupported_engine_gap',
       'BESPOKE_ESCAPE_HATCH',
@@ -277,6 +221,7 @@ function lowerAttackAbility(
   const postSelfEffects: readonly EngineEffectId[] = parsed.postEffects.map((e) => e.effect);
   const spatialRiders = extractSpatialRiders(parsed);
   const exertionConditions = extractExertionConditions(parsed);
+  const removeConditions = extractRemoveConditions(parsed);
   const usageTime: IrUsageTime = usage.usageTime;
 
   const output: CompiledActionIR = {
@@ -302,6 +247,7 @@ function lowerAttackAbility(
     ...(hasEscapeHatch ? { escapeHatch: true } : {}),
     ...(spatialRiders ? { spatialRiders } : {}),
     ...(exertionConditions ? { exertionConditions } : {}),
+    ...(removeConditions !== undefined ? { removeConditions } : {}),
   };
 
   const diagnostics: readonly CompileDiagnostic[] =
@@ -332,7 +278,7 @@ function lowerSelfBuffAbility(
   meta: ActionLowerMeta,
 ): LowerResult<CompiledActionIR> {
   if (!isBuffSourceKind(meta.corpus)) {
-    return failResult(
+    return failActionResult(
       meta,
       'unsupported',
       'UNPARSED_CLAUSE',
@@ -342,12 +288,12 @@ function lowerSelfBuffAbility(
 
   const duration = resolveDurationType(parsed.abilityType);
   if (!duration.ok) {
-    return failResult(meta, 'unsupported', 'UNPARSED_CLAUSE', duration.reason);
+    return failActionResult(meta, 'unsupported', 'UNPARSED_CLAUSE', duration.reason);
   }
 
   const usage = resolveUsageTime(meta.usageTime);
   if (!usage.ok) {
-    return failResult(meta, 'unsupported', 'UNPARSED_CLAUSE', usage.reason);
+    return failActionResult(meta, 'unsupported', 'UNPARSED_CLAUSE', usage.reason);
   }
 
   const durationType: IrDurationType = duration.durationType ?? 'instant';
@@ -376,9 +322,12 @@ function lowerSelfBuffAbility(
       powerMultiplier: parsed.reactiveAttack.damageFormula.powerFactor ?? 1,
     });
   }
+  hooks.push(...extractRetaliateHooks(parsed));
 
   const spatialRiders = extractSpatialRiders(parsed);
   const exertionConditions = extractExertionConditions(parsed);
+  const removeConditions = extractRemoveConditions(parsed);
+  const targetScope = extractSupportTargetScope(parsed);
   const staminaCost = parsed.cost?.kind === 'stamina' ? parsed.cost.amount : undefined;
   const usageTime: IrUsageTime = usage.usageTime;
   const output: CompiledActionIR = {
@@ -389,6 +338,7 @@ function lowerSelfBuffAbility(
     usageTime,
     durationType,
     ...(durationType === 'instant' ? { durationRemaining: 1 } : {}),
+    ...(targetScope ? { targetScope } : {}),
     ...(staminaCost !== undefined ? { staminaCost } : {}),
     // Blood Trance gates its buffs on inclusive `hp <= injuryPoint` (rip_and_tear.ts:316-322).
     ...(parsed.selfHpLossFraction !== undefined
@@ -400,6 +350,7 @@ function lowerSelfBuffAbility(
     ...(hooks.length > 0 ? { hooks } : {}),
     ...(spatialRiders ? { spatialRiders } : {}),
     ...(exertionConditions ? { exertionConditions } : {}),
+    ...(removeConditions !== undefined ? { removeConditions } : {}),
   };
 
   return {
@@ -434,15 +385,28 @@ export function lowerActiveAbility(
   if (hasAttackClause(parsed)) {
     return lowerAttackAbility(parsed, meta, escapeHatches);
   }
+  if (parsed.healSpec) {
+    return lowerHealAbility(parsed, meta);
+  }
   if (
     parsed.preEffects.length > 0 ||
     parsed.speedBonus !== undefined ||
     parsed.reactiveAttack !== undefined ||
-    parsed.selfHpLossFraction !== undefined
+    Boolean(parsed.retaliateSpecs?.length) ||
+    parsed.selfHpLossFraction !== undefined ||
+    parsed.removeConditions !== undefined
   ) {
     return lowerSelfBuffAbility(parsed, meta);
   }
-  return failResult(
+  if (parsed.conditionalCleanseOnly) {
+    return failActionResult(
+      meta,
+      'unsupported_engine_gap',
+      'UNPARSED_CLAUSE',
+      `Rolled conditional cleanse in "${meta.unitKey}" has no CombatHookEffect target.`,
+    );
+  }
+  return failActionResult(
     meta,
     'unsupported',
     'UNPARSED_CLAUSE',
@@ -465,7 +429,7 @@ export function compileActiveAbility(
   const parsed = parseActiveAbility(unit.normalizedText, unit.unitKey);
   if (!parsed.ok) {
     assertStrictCompileResult(
-      failResult(
+      failActionResult(
         { corpus: unit.corpus, unitKey: unit.unitKey, name: unit.name },
         'unsupported',
         parsed.reasonCode,

@@ -19,7 +19,7 @@ import {
 import { advance, createCursor, isAtEnd, peek } from '@src/compiler/combinators';
 import { matchWholeConstant, type BoilerplateConstantKey } from '@src/compiler/constants_match';
 import type { Token } from '@src/compiler/lexer';
-import type { SpatialControlRider } from '@src/compiler/lower/ir';
+import type { IrSupportTargetScope, SpatialControlRider } from '@src/compiler/lower/ir';
 import {
   activeAbilityRegistry,
   type ExertionConditionKind,
@@ -47,7 +47,7 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 export interface ParsedDotSpec {
   readonly trigger: 'hit' | 'injury';
   readonly effect: EngineEffectId;
-  readonly duration: 'brief';
+  readonly duration: 'brief' | 'condition';
   readonly formula:
     | { readonly kind: 'power_fraction'; readonly powerFactor: 0.5 | 1 }
     | { readonly kind: 'strike_damage' }
@@ -100,6 +100,24 @@ export interface ParsedReactiveAttack {
   readonly damageFormula: ParsedDamageFormula;
 }
 
+/** Structured retaliate hook specification for parry/counter maneuvers and reactive strikes. */
+export interface ParsedRetaliateSpec {
+  readonly trigger: 'onAttacked' | 'onBeingHit' | 'onMissAgainstSelf';
+  readonly defenses?: readonly RiseDefense[];
+  readonly damageFormula?: ParsedDamageFormula;
+  readonly flat?: number;
+  readonly isMagical: boolean;
+}
+
+/** Structured healing specification for standalone heal actions or attack-attached heal hooks. */
+export interface ParsedHealSpec {
+  readonly trigger?: 'onHit' | 'onInjury' | 'onCrit';
+  readonly dice?: DicePool;
+  readonly flat?: number;
+  readonly powerMultiplier?: 0 | 0.5 | 1;
+  readonly self?: boolean;
+}
+
 /** Structured delayed-detonation hook marker (e.g. `spell:delayed fireball`). */
 export interface DelayedHookSpec {
   readonly kind: 'delayed_detonation';
@@ -146,6 +164,7 @@ export interface ParsedAbility {
   readonly requireInjured?: boolean;
   readonly speedBonus?: { readonly amount: number; readonly bonusType: 'enhancement' };
   readonly reactiveAttack?: ParsedReactiveAttack;
+  readonly retaliateSpecs?: readonly ParsedRetaliateSpec[];
   readonly delayedHook?: DelayedHookSpec;
   readonly bespokeRider?: BespokeRiderSpec;
   readonly rankUpgrades: readonly ParsedRankUpgrade[];
@@ -164,6 +183,11 @@ export interface ParsedAbility {
   readonly surfaceExclusive?: boolean;
   readonly rangePenalties?: readonly ParsedRangePenalty[];
   readonly lineConstraint?: ParsedLineConstraint;
+  readonly targetScope?: IrSupportTargetScope;
+  readonly healSpec?: ParsedHealSpec;
+  readonly attackHealHooks?: readonly ParsedHealSpec[];
+  readonly removeConditions?: number;
+  readonly conditionalCleanseOnly?: boolean;
 }
 
 /** Parse failure payload for malformed or unrecognized clauses. */
@@ -197,6 +221,7 @@ export interface AbilityAccumulator {
   speedBonus?: { readonly amount: number; readonly bonusType: 'enhancement' };
   reactiveAttack?: ParsedReactiveAttack;
   pendingReactiveDefenses?: readonly RiseDefense[];
+  retaliateSpecs: ParsedRetaliateSpec[];
   beadSize?: 'fine' | AreaSizeCode;
   beadRange?: RangeBandCode;
   beadCancelType?: string;
@@ -223,6 +248,10 @@ export interface AbilityAccumulator {
   surfaceExclusive?: boolean;
   rangePenalties: ParsedRangePenalty[];
   lineConstraint?: ParsedLineConstraint;
+  targetScope?: IrSupportTargetScope;
+  rawHealSpecs: ParsedHealSpec[];
+  removeConditions?: number;
+  conditionalCleanseSeen: boolean;
 }
 
 const BRIEF_DURATION: DurationAst = { kind: 'duration_rounds', count: 1 };
@@ -254,6 +283,9 @@ function createAccumulator(): AbilityAccumulator {
     exertionConditions: [],
     spatialRiders: [],
     rangePenalties: [],
+    retaliateSpecs: [],
+    rawHealSpecs: [],
+    conditionalCleanseSeen: false,
   };
 }
 
@@ -283,6 +315,36 @@ function pushOrMergeSpatialRider(list: SpatialControlRider[], rider: SpatialCont
     const idx = list.findIndex((r) => r.kind === 'prone_size_based');
     if (idx !== -1) {
       list[idx] = rider;
+      return;
+    }
+  } else if (rider.kind === 'movement_path') {
+    const idx = list.findIndex((r) => r.kind === 'movement_path');
+    if (idx !== -1 && list[idx].kind === 'movement_path') {
+      const existing = list[idx];
+      const mode = existing.mode !== 'line' ? existing.mode : rider.mode;
+      list[idx] = {
+        kind: 'movement_path',
+        mode,
+        ...(existing.invisibleDuringMove || rider.invisibleDuringMove
+          ? { invisibleDuringMove: true }
+          : {}),
+      };
+      return;
+    }
+  } else if (rider.kind === 'random_target') {
+    const idx = list.findIndex((r) => r.kind === 'random_target');
+    if (idx !== -1) {
+      list[idx] = rider;
+      return;
+    }
+  } else if (rider.kind === 'surface_blast') {
+    const idx = list.findIndex((r) => r.kind === 'surface_blast');
+    if (idx !== -1) {
+      list[idx] = rider;
+      return;
+    }
+  } else if (rider.kind === 'drink_potion_free_hand') {
+    if (list.some((r) => r.kind === 'drink_potion_free_hand')) {
       return;
     }
   }
@@ -484,8 +546,19 @@ export function foldClauseItem(
         opts.globalMultiplier = item.globalMultiplier;
       }
       return;
-    case 'strike_target_area':
-      acc.areaSpec = toParsedAreaSpec(item.area);
+    case 'strike_target_area': {
+      const areaRange = item.area.range ?? acc.areaSpec?.range;
+      acc.areaSpec = toParsedAreaSpec(item.area, areaRange);
+      if (item.area.range) {
+        acc.targetRange = item.area.range;
+      }
+      if (item.globalMultiplier !== undefined) {
+        opts.globalMultiplier = item.globalMultiplier;
+      }
+      return;
+    }
+    case 'on_miss_half_damage':
+      opts.halfOnMiss = true;
       return;
     case 'attack_single':
       acc.hasAttack = true;
@@ -772,6 +845,73 @@ export function foldClauseItem(
         opts.isMelee = true;
       }
       return;
+    case 'boilerplate_constant':
+      applyBoilerplateConstant(acc, item.key);
+      return;
+    case 'retaliate_clause':
+      acc.retaliateSpecs.push({
+        trigger: item.trigger,
+        ...(item.defenses ? { defenses: item.defenses } : {}),
+        ...(item.damageFormula ? { damageFormula: item.damageFormula } : {}),
+        ...(item.flat !== undefined ? { flat: item.flat } : {}),
+        isMagical: item.isMagical,
+      });
+      if (item.redirectScope) {
+        pushOrMergeSpatialRider(acc.spatialRiders, {
+          kind: 'redirect_attack',
+          scope: item.redirectScope,
+        });
+      }
+      return;
+    case 'parry_sustain_buff':
+      for (const effect of item.effects) {
+        acc.preEffects.push({ effect, duration: 'brief' });
+      }
+      return;
+    case 'target_effect_pair':
+      if (item.defense) {
+        opts.conditionalExtra = {
+          ...opts.conditionalExtra,
+          defense: item.defense,
+          hitConditionEffect: item.effects[0],
+          triggerOn: trigger,
+        };
+      }
+      for (const effect of item.effects) {
+        pushTargetEffect({ effect, duration: item.duration });
+      }
+      return;
+    case 'self_effect_pair':
+      for (const effect of item.effects) {
+        (item.isThen || acc.hasAttack ? acc.postEffects : acc.preEffects).push({
+          effect,
+          duration: item.duration,
+        });
+      }
+      return;
+    case 'secondary_hit_effect_multi':
+      opts.conditionalExtra = {
+        ...opts.conditionalExtra,
+        defense: item.defenses[0],
+        hitConditionEffect: item.effect,
+        triggerOn: trigger,
+      };
+      pushTargetEffect({ effect: item.effect, duration: item.duration });
+      return;
+    case 'damage_and_effect':
+      if (item.formula) {
+        acc.damageFormula = item.formula;
+      }
+      if (item.globalMultiplier !== undefined) {
+        opts.globalMultiplier = item.globalMultiplier;
+      }
+      if (item.effect && item.duration) {
+        pushTargetEffect({ effect: item.effect, duration: item.duration });
+      }
+      if (item.becomesCondition) {
+        applyBoilerplateConstant(acc, 'CRIT_BECOMES_CONDITION');
+      }
+      return;
     case 'clause_annotation':
       if (item.tag === 'fragmentary_penalty') {
         if (item.accuracyModifier !== undefined) {
@@ -784,6 +924,54 @@ export function foldClauseItem(
         opts.accuracyModifier = item.accuracyModifier;
       } else if (item.tag === 'barrage_penalty' && item.accuracyModifier !== undefined) {
         opts.accuracyModifier = item.accuracyModifier;
+      }
+      return;
+    case 'dot_clause':
+      acc.dotSpecs.push({
+        trigger: item.trigger ?? trigger,
+        effect: item.effect,
+        duration: item.duration,
+        formula: item.formula,
+      });
+      return;
+    case 'sustain_self_effect':
+      for (const effect of item.effects) {
+        acc.preEffects.push({ effect, duration: 'brief' });
+      }
+      if (item.speedBonus !== undefined) {
+        acc.speedBonus = { amount: item.speedBonus, bonusType: 'enhancement' };
+      }
+      return;
+    case 'heal_clause':
+      if (item.targetScope && acc.targetScope !== 'self_and_allies') {
+        acc.targetScope = item.targetScope;
+      }
+      acc.rawHealSpecs.push({
+        ...(item.trigger ? { trigger: item.trigger } : {}),
+        ...(item.dice ? { dice: item.dice } : {}),
+        ...(item.flat !== undefined ? { flat: item.flat } : {}),
+        ...(item.powerMultiplier !== undefined ? { powerMultiplier: item.powerMultiplier } : {}),
+        ...(item.self !== undefined ? { self: item.self } : {}),
+      });
+      return;
+    case 'cleanse_clause':
+      if (item.isConditional) {
+        acc.conditionalCleanseSeen = true;
+        return;
+      }
+      acc.removeConditions = (acc.removeConditions ?? 0) + item.count;
+      if (item.targetScope && acc.targetScope !== 'self_and_allies') {
+        acc.targetScope = item.targetScope;
+      }
+      return;
+    case 'ally_boon_target':
+      if (acc.targetScope !== 'self_and_allies') {
+        acc.targetScope = item.targetScope;
+      }
+      if (item.effects) {
+        for (const effect of item.effects) {
+          acc.preEffects.push({ effect, duration: item.duration ?? 'brief' });
+        }
       }
       return;
   }
@@ -885,6 +1073,19 @@ export function buildParsedAbility(
     pushUniqueExertion(exertionConditions, cost.exertionCondition);
   }
 
+  const attackHealHooks: readonly ParsedHealSpec[] | undefined =
+    acc.hasAttack && acc.rawHealSpecs.length > 0
+      ? acc.rawHealSpecs.map((spec) => ({ ...spec, trigger: spec.trigger ?? 'onHit' }))
+      : undefined;
+  const healSpec: ParsedHealSpec | undefined =
+    !acc.hasAttack && acc.rawHealSpecs.length > 0 ? acc.rawHealSpecs[0] : undefined;
+  const conditionalCleanseOnly =
+    acc.conditionalCleanseSeen &&
+    !acc.hasAttack &&
+    acc.rawHealSpecs.length === 0 &&
+    acc.preEffects.length === 0 &&
+    acc.removeConditions === undefined;
+
   return {
     sourceKey,
     clause: combineClauses(sequence),
@@ -906,6 +1107,7 @@ export function buildParsedAbility(
     ...(acc.requireInjured ? { requireInjured: acc.requireInjured } : {}),
     ...(acc.speedBonus ? { speedBonus: acc.speedBonus } : {}),
     ...(acc.reactiveAttack ? { reactiveAttack: acc.reactiveAttack } : {}),
+    ...(acc.retaliateSpecs.length > 0 ? { retaliateSpecs: acc.retaliateSpecs } : {}),
     ...(delayedHook ? { delayedHook } : {}),
     ...(acc.bespokeRider ? { bespokeRider: acc.bespokeRider } : {}),
     rankUpgrades: acc.rankUpgrades,
@@ -919,6 +1121,11 @@ export function buildParsedAbility(
     ...(acc.surfaceExclusive ? { surfaceExclusive: true } : {}),
     ...(acc.rangePenalties.length > 0 ? { rangePenalties: acc.rangePenalties } : {}),
     ...(acc.lineConstraint ? { lineConstraint: acc.lineConstraint } : {}),
+    ...(acc.targetScope ? { targetScope: acc.targetScope } : {}),
+    ...(healSpec ? { healSpec } : {}),
+    ...(attackHealHooks ? { attackHealHooks } : {}),
+    ...(acc.removeConditions !== undefined ? { removeConditions: acc.removeConditions } : {}),
+    ...(conditionalCleanseOnly ? { conditionalCleanseOnly: true } : {}),
   };
 }
 

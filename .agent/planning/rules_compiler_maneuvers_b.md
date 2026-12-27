@@ -136,13 +136,13 @@ export interface ParsedHealSpec {
 - **Wave / Final Gate:** `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] Build `MANEUVER_PARRY_EFFECT_PATTERNS` using `pat()` templates covering:
+- [x] Build `MANEUVER_PARRY_EFFECT_PATTERNS` using `pat()` templates covering:
   - `abilities/constants.ts` riders (`CRIT_BECOMES_CONDITION`, `INJURY_CRIT`, `MULTIHIT_CRIT`, `BRIEF_PRONE`, `BRIEF_COOLDOWN`, `MINOR_STAMINA`, `BLEEDING_HALF`).
   - Brief/condition effect applications across all 27 maneuver effect macros in `ENGINE_EFFECT_IDS` (incl. `goaded`, `deafened`, `blinded`, `enraged`, `unsteady`, `exposed`, `panicked`, `resistant`), secondary defense checks, and size-based disclaimers.
   - Retaliate & parry maneuvers (`Counterstrike`, `Counter Sweep`, `Counter Flurry`, `Parry`, `Flamboyant/Redirecting/Reflective Parry` across `ebb_and_flow.ts`, `unbreakable_defense.ts`, `nonstyle_maneuvers.ts`).
-- [ ] Merge into `activeAbilityRegistry` in `clause_patterns.ts`, add `retaliateSpecs` + `foldClauseItem` cases in `ability_parser.ts`, and wire `extractRetaliateHooks` + `redirect_attack` spatial rider in `action_support_lower.ts` / `action_lower.ts`.
-- [ ] Add `maneuver_parries_effects.test.ts` covering non-magical maneuver retaliate, `onMissAgainstSelf`, `redirect_attack`, constant riders, and parameter-invariance checks; confirm monotonic dry-run count increase.
-- [ ] Update `SKILL.md` module map and `skill_map.test.ts` (`haveLength(32)` → `haveLength(33)`).
+- [x] Merge into `activeAbilityRegistry` in `clause_patterns.ts`, add `retaliateSpecs` + `foldClauseItem` cases in `ability_parser.ts`, and wire `extractRetaliateHooks` + `redirect_attack` spatial rider in `action_support_lower.ts` / `action_lower.ts`.
+- [x] Add `maneuver_parries_effects.test.ts` covering non-magical maneuver retaliate, `onMissAgainstSelf`, `redirect_attack`, constant riders, and parameter-invariance checks; confirm monotonic dry-run count increase.
+- [x] Update `SKILL.md` module map and `skill_map.test.ts` (`haveLength(32)` → `haveLength(33)`).
 
 ### Step 2: Debuff, Execute, Generator & Shout Riders
 - **Contracts:** `§2.1`
@@ -158,10 +158,10 @@ export interface ParsedHealSpec {
 - **Wave / Final Gate:** `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] Build `MANEUVER_DEBUFF_SHOUT_PATTERNS` using `pat()` templates covering debuff, execute, generator, shout, and utility-strike riders across `dirty_fighting.ts`, `herald_of_war.ts`, `ebb_and_flow.ts`, `flurry_of_blows.ts`, `rip_and_tear.ts`, `unbreakable_defense.ts`, and `brute_force.ts` (including `"with that deals"` typo tolerance in `brute_force.ts:255` and `Rapid Quaff` strike + `drink_potion_free_hand` rider).
-- [ ] Merge into `activeAbilityRegistry` in `clause_patterns.ts`, add `foldClauseItem` cases in `ability_parser.ts`, and handle `drink_potion_free_hand` in `action_support_lower.ts`.
-- [ ] Add `maneuver_debuffs_shouts.test.ts` with representative parses, `Rapid Quaff` `complete` check, typo tolerance test, and parameter-invariance checks; confirm monotonic dry-run count increase.
-- [ ] Update `SKILL.md` module map and `skill_map.test.ts` (`haveLength(33)` → `haveLength(34)`).
+- [x] Build `MANEUVER_DEBUFF_SHOUT_PATTERNS` using `pat()` templates covering debuff, execute, generator, shout, and utility-strike riders across `dirty_fighting.ts`, `herald_of_war.ts`, `ebb_and_flow.ts`, `flurry_of_blows.ts`, `rip_and_tear.ts`, `unbreakable_defense.ts`, and `brute_force.ts` (including `"with that deals"` typo tolerance in `brute_force.ts:255` and `Rapid Quaff` strike + `drink_potion_free_hand` rider).
+- [x] Merge into `activeAbilityRegistry` in `clause_patterns.ts`, add `foldClauseItem` cases in `ability_parser.ts`, and handle `drink_potion_free_hand` in `action_support_lower.ts`.
+- [x] Add `maneuver_debuffs_shouts.test.ts` with representative parses, `Rapid Quaff` `complete` check, typo tolerance test, and parameter-invariance checks; confirm monotonic dry-run count increase.
+- [x] Update `SKILL.md` module map and `skill_map.test.ts` (`haveLength(33)` → `haveLength(34)`).
 
 ### Step 3: Charges, Movement Paths, Multi-Strike & Special Geometry
 - **Contracts:** `§2.1`
@@ -177,10 +177,10 @@ export interface ParsedHealSpec {
 - **Wave / Final Gate:** `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] Build `MANEUVER_MOVEMENT_GEOMETRY_PATTERNS` using `pat()` templates covering multi-strike flurries (incl. `"targets against all creatures"` typo tolerance in `Deathseeking Flurry`/`+`), charges/leaps/lunges, invisible movement paths (`Flash Sweep`/`Flurry`/`Charge`), wild/random target swings, ground slams/shrapnel surface blasts, ricochets, penetrating shots, and `Forceful Smash`/`Quivering Palm`/`Knockdown`/`Boneshatter` across `mobile_hunter.ts`, `rip_and_tear.ts`, `flurry_of_blows.ts`, `brute_force.ts`, and `perfect_precision.ts`.
-- [ ] Merge into `activeAbilityRegistry` in `clause_patterns.ts`, add `foldClauseItem` cases in `ability_parser.ts`, and emit `movement_path`, `random_target`, and `surface_blast` riders in `action_support_lower.ts`.
-- [ ] Add `maneuver_movement_geometry.test.ts` covering `Deathseeking Flurry` typo tolerance, `Shrapnel Blast` `surface_blast`, `Wild Swing` `random_target`, invisible movement paths, and parameter-invariance checks; confirm monotonic dry-run count increase.
-- [ ] Update `SKILL.md` module map and `skill_map.test.ts` (`haveLength(34)` → `haveLength(35)`).
+- [x] Build `MANEUVER_MOVEMENT_GEOMETRY_PATTERNS` using `pat()` templates covering multi-strike flurries (incl. `"targets against all creatures"` typo tolerance in `Deathseeking Flurry`/`+`), charges/leaps/lunges, invisible movement paths (`Flash Sweep`/`Flurry`/`Charge`), wild/random target swings, ground slams/shrapnel surface blasts, ricochets, penetrating shots, and `Forceful Smash`/`Quivering Palm`/`Knockdown`/`Boneshatter` across `mobile_hunter.ts`, `rip_and_tear.ts`, `flurry_of_blows.ts`, `brute_force.ts`, and `perfect_precision.ts`.
+- [x] Merge into `activeAbilityRegistry` in `clause_patterns.ts`, add `foldClauseItem` cases in `ability_parser.ts`, and emit `movement_path`, `random_target`, and `surface_blast` riders in `action_support_lower.ts`.
+- [x] Add `maneuver_movement_geometry.test.ts` covering `Deathseeking Flurry` typo tolerance, `Shrapnel Blast` `surface_blast`, `Wild Swing` `random_target`, invisible movement paths, and parameter-invariance checks; confirm monotonic dry-run count increase.
+- [x] Update `SKILL.md` module map and `skill_map.test.ts` (`haveLength(34)` → `haveLength(35)`).
 
 ### Step 4: Sustain Stances, Healing, Cleanse & Ally Boons
 - **Contracts:** `§2.1, §2.2`
@@ -197,15 +197,15 @@ export interface ParsedHealSpec {
 - **Wave / Final Gate:** `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] Build `MANEUVER_SUPPORT_PATTERNS` using `pat()` templates covering:
+- [x] Build `MANEUVER_SUPPORT_PATTERNS` using `pat()` templates covering:
   - All `22` `Sustain (standard)` maneuvers across `herald_of_war.ts`, `mobile_hunter.ts`, `rip_and_tear.ts`, `unbreakable_defense.ts`, `ebb_and_flow.ts`, `flurry_of_blows.ts`.
   - All `6` non-potion `healing` maneuvers: standalone `heal` actions (`Encouraging Battlecry`/`+`, `Invigoration`, `Greater Invigoration`) and attack-attached `heal` hooks (`Revitalizing Blow`/`+`), including `\hprankthree`/`\hprankseven`/`\hprankthreelow`/`\hpranksevenlow`.
   - All `4` `cleanse` maneuvers (`Rally the Troops`, `Cleanse`, `Cleansing Blow`, `Elite Cleanse` incl. `"on an 7 or higher"` typo setting `conditionalCleanseOnly: true`).
   - All `10` `boon` maneuvers (`Empowering Roar`/`+`, `Watch Out`/`+`, `Stand Firm`/`+`, `Brace Yourself`/`Yourselves`, `Directing Shout`, `Battle Command`).
-- [ ] Merge into `activeAbilityRegistry` in `clause_patterns.ts`; add `targetScope`, `healSpec`, `attackHealHooks`, `removeConditions`, `conditionalCleanseOnly` in `ability_parser.ts`; implement `lowerHealAbility`, `extractHealHooks`, `removeConditions`, `targetScope` in `action_support_lower.ts`; wire the 5-branch dispatch in `action_lower.ts` (§2.2).
-- [ ] Run a full **302-maneuver diagnostic sweep** confirming **`0` `UNPARSED_CLAUSE`** across all `302/302` maneuvers and exact `unsupported_engine_gap` count (`Elite Cleanse` = 1).
-- [ ] Add `maneuver_support.test.ts` testing sustain stances, standalone + attack-attached `\hprank` heals, `cleanse`/`removeConditions`, `targetScope: 'self_and_allies'`, `Elite Cleanse` (`usageTime: 'triggered'`, `unsupported_engine_gap`), and parameter-invariance checks.
-- [ ] Update `SKILL.md` module map and `skill_map.test.ts` (`haveLength(35)` → `haveLength(36)`).
+- [x] Merge into `activeAbilityRegistry` in `clause_patterns.ts`; add `targetScope`, `healSpec`, `attackHealHooks`, `removeConditions`, `conditionalCleanseOnly` in `ability_parser.ts`; implement `lowerHealAbility`, `extractHealHooks`, `removeConditions`, `targetScope` in `action_support_lower.ts`; wire the 5-branch dispatch in `action_lower.ts` (§2.2).
+- [x] Run a full **302-maneuver diagnostic sweep** confirming **`0` `UNPARSED_CLAUSE`** across all `302/302` maneuvers and exact `unsupported_engine_gap` count (`Elite Cleanse` = 1).
+- [x] Add `maneuver_support.test.ts` testing sustain stances, standalone + attack-attached `\hprank` heals, `cleanse`/`removeConditions`, `targetScope: 'self_and_allies'`, `Elite Cleanse` (`usageTime: 'triggered'`, `unsupported_engine_gap`), and parameter-invariance checks.
+- [x] Update `SKILL.md` module map and `skill_map.test.ts` (`haveLength(35)` → `haveLength(36)`).
 
 ### Step 5: All-302 Corpus Ratchet, Doc Sync & Exit Verification
 - **Contracts:** `§1`
@@ -217,7 +217,7 @@ export interface ParsedHealSpec {
 - **Wave / Final Gate:** `npm.cmd run verify` + `npm.cmd run audit:rules -- --corpus maneuver --cluster-unparsed --min-count 2`
 - **Model:** `inherit`
 
-- [ ] Add all-`302` maneuver compilation sweep to `corpus.test.ts` locking `MIN_MANEUVERS_PARSED = 302`, exact `MIN_MANEUVERS_COMPLETE`, exact `MAX_MANEUVERS_ENGINE_GAP`, raised `MIN_COMPILED`, and `MAX_ESCAPE_HATCHES = 2` (failing on any regression, duplicate key, missing base, Rule-of-Two candidate, or unexpectedly `graduationReady` escape hatch).
-- [ ] Run `audit:rules -- --corpus maneuver --cluster-unparsed --min-count 2` and confirm `0` unmapped LaTeX macros across maneuvers (`\longreminder` gone), `0` missing bases, and `0` duplicate keys.
-- [ ] Sync `rules_compiler_plan.md` Stage `5e` status to **Done** with exact final counts and update `rules_compiler_maneuvers_reference.md` `Status:` to `Completed (<commit>)`.
-- [ ] Run full `npm.cmd run verify` in `typescript/` and verify clean PASS across all default gates.
+- [x] Add all-`302` maneuver compilation sweep to `corpus.test.ts` locking `MIN_MANEUVERS_PARSED = 302`, exact `MIN_MANEUVERS_COMPLETE`, exact `MAX_MANEUVERS_ENGINE_GAP`, raised `MIN_COMPILED`, and `MAX_ESCAPE_HATCHES = 2` (failing on any regression, duplicate key, missing base, Rule-of-Two candidate, or unexpectedly `graduationReady` escape hatch).
+- [x] Run `audit:rules -- --corpus maneuver --cluster-unparsed --min-count 2` and confirm `0` unmapped LaTeX macros across maneuvers (`\longreminder` gone), `0` missing bases, and `0` duplicate keys.
+- [x] Sync `rules_compiler_plan.md` Stage `5e` status to **Done** with exact final counts and update `rules_compiler_maneuvers_reference.md` `Status:` to `Completed (<commit>)`.
+- [x] Run full `npm.cmd run verify` in `typescript/` and verify clean PASS across all default gates.

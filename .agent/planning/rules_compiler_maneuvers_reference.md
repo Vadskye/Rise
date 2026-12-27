@@ -1,6 +1,6 @@
 # Reference Ledger: Stage 5e — Broad Active Maneuvers (`302`)
 
-- **Status:** Draft
+- **Status:** Completed (uncommitted changes on top of c73ac18c1)
 - **Plan Date:** 2026-12-27
 - **Baseline `HEAD`:** `Rise` `20290f04b` (`implement support for special materials`); working tree clean prior to plan authoring.
 - **Summary:** Standalone Phase 1 evidence ledger for compiling all `302` maneuvers in `typescript/src/abilities/combat_styles/` (`allCombatStyles`), shared by sub-plans `rules_compiler_maneuvers_a.md` (`5e-a`) and `rules_compiler_maneuvers_b.md` (`5e-b`). Captures live baseline counts, parser monolith LOCs, macro/effect/constant inventories, enforcement tiers, and design decisions. Retain permanently even if the paired plans are later deleted.

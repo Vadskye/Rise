@@ -218,6 +218,8 @@ export const CORE_ATTACK_DEFENSE_PATTERNS: readonly PatternDef<ParsedClauseItem>
   },
   {
     id: 'conditional_secondary_hit_effect',
+    priorityGroup: 'secondary_hit_effect',
+    priority: 0,
     slots: [
       { kind: 'literal', text: 'if' },
       { kind: 'literal', text: 'your' },
