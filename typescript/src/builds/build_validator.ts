@@ -63,18 +63,53 @@ const ATTRIBUTE_KEYS: readonly RiseAttribute[] = [
 const ATTRIBUTE_KEY_SET = new Set<string>(ATTRIBUTE_KEYS);
 
 /**
- * Feats lowered into mechanical modifiers by the Stage 5c compiler slice.
+ * Feats lowered into mechanical modifiers by the Stage 5c + 5g-1 compiler slices.
  * `UNCOMPILED_FEAT` warnings are suppressed only for names in this set.
  */
 export const COMPILED_FEATS: ReadonlySet<string> = new Set([
+  'Arbalist',
+  'Ascetic',
+  'Athletics Specialization',
+  'Battle Armory',
+  'Beef',
+  'Blindfighter',
+  'Brawler',
+  'Chameleon',
+  'Duelist',
+  'Endurance Specialization',
+  'Executioner',
+  'Flexibility Specialization',
+  "Fortune's Friend",
+  'Gestalt',
   'Ghostblade',
   'Greatweapon Warrior',
+  'Heavenly Warrior',
+  'Intimidate Specialization',
+  'Iron Will',
+  'Juggernaut',
+  'Knowledge Specialization',
+  'Leadership',
+  'Living Weapon',
+  'Martial Training',
+  'Medicine Specialization',
   'Mystic Synthesist',
+  'Null',
+  'Poise Specialization',
+  'Precognition',
   'Prepared Spellcasting',
+  'Rapid Reaction',
+  'Regenerator',
+  'Shieldbearer',
+  'Sniper',
   'Sphere Focus: Pyromancy',
+  'Stealth Specialization',
+  'Survival Specialization',
+  'Swiftrunner',
   'Toughness',
+  'Trickshot',
   'Twin-Weapon Fighting',
   'Weapon Focus',
+  'Whirlwind Warrior',
 ]);
 
 let featByExactName: Map<string, FeatRecord> | null = null;

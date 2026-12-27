@@ -63,7 +63,8 @@ export type CreaturePassiveMod =
         | 'speed'
         | 'vital_rolls'
         | 'weapon_dice_increment'
-        | 'durability';
+        | 'durability'
+        | 'initiative';
       value: number;
       sourceKey: string;
     }

@@ -12,7 +12,9 @@ import {
 import { StrictCompileError } from '@src/compiler/lower';
 import {
   EXCLUDED_FEAT_FEATURE_KEYS,
+  EXCLUDED_STAGE_5G1_FEAT_KEYS,
   STAGE_5C_FEATS,
+  STAGE_5G1_FEATS,
   compileFeatFeature,
   type FeatFeatureCompileOutput,
 } from '@src/compiler/lower/feat_passive_lower';
@@ -115,18 +117,18 @@ describe('feat_passive_lower (Stage 5c, 8 feats / 23 level <= 11 rows)', () => {
 
   function getPassiveMods(unitKey: string): CompiledPassiveIR['mods'] {
     const out = compiledByKey.get(unitKey);
-    if (!out || out.kind !== 'passive') {
-      throw new Error(`Expected passive output for "${unitKey}".`);
+    if (!out || out.kind !== 'bundle' || !out.bundle.passive) {
+      throw new Error(`Expected passive bundle output for "${unitKey}".`);
     }
-    return out.ir.mods;
+    return out.bundle.passive.mods;
   }
 
   function getAction(unitKey: string): CompiledActionIR {
     const out = compiledByKey.get(unitKey);
-    if (!out || out.kind !== 'action') {
-      throw new Error(`Expected action output for "${unitKey}".`);
+    if (!out || out.kind !== 'bundle' || out.bundle.actions.length === 0) {
+      throw new Error(`Expected action bundle output for "${unitKey}".`);
     }
-    return out.ir;
+    return out.bundle.actions[0];
   }
 
   it('covers exactly 8 feats and 23 level <= 11 rows (22 combat-relevant + 1 excluded)', () => {
@@ -266,9 +268,13 @@ describe('feat_passive_lower (Stage 5c, 8 feats / 23 level <= 11 rows)', () => {
     };
     const flatCompiled = compileFeatFeature(flatUnitOnly, { level: 11 });
     expect(flatCompiled.status).toBe('complete');
-    expect(flatCompiled.ast?.kind).toBe('action');
-    if (flatCompiled.ast?.kind === 'action' && flatCompiled.ast.ir.kind === 'attack') {
-      expect(flatCompiled.ast.ir.useHigherPower).toBe(true);
+    expect(flatCompiled.ast?.kind).toBe('bundle');
+    if (flatCompiled.ast?.kind === 'bundle') {
+      const firstAction = flatCompiled.ast.bundle.actions[0];
+      expect(firstAction?.kind).toBe('attack');
+      if (firstAction?.kind === 'attack') {
+        expect(firstAction.useHigherPower).toBe(true);
+      }
     }
   });
 
@@ -280,18 +286,21 @@ describe('feat_passive_lower (Stage 5c, 8 feats / 23 level <= 11 rows)', () => {
       ),
     );
     expect(cleaveScaled.ast).toEqual({
-      kind: 'passive',
-      ir: {
-        unitKey: 'feat_feature:Test Feat:1:0',
-        name: 'Cleave Variant',
-        mods: [
-          {
-            kind: 'conditional_weapon_tag',
-            grip: 'two_handed',
-            addTag: 'Cleaving (3)',
-            upgradeIncrement: 4,
-          },
-        ],
+      kind: 'bundle',
+      bundle: {
+        passive: {
+          unitKey: 'feat_feature:Test Feat:1:0',
+          name: 'Cleave Variant',
+          mods: [
+            {
+              kind: 'conditional_weapon_tag',
+              grip: 'two_handed',
+              addTag: 'Cleaving (3)',
+              upgradeIncrement: 4,
+            },
+          ],
+        },
+        actions: [],
       },
     });
 
@@ -302,11 +311,14 @@ describe('feat_passive_lower (Stage 5c, 8 feats / 23 level <= 11 rows)', () => {
       ),
     );
     expect(wfScaled.ast).toEqual({
-      kind: 'passive',
-      ir: {
-        unitKey: 'feat_feature:Test Feat:1:0',
-        name: 'Mighty Weapon Variant',
-        mods: [{ kind: 'weapon_dice_increment', bonus: 3, requiresSubChoice: true }],
+      kind: 'bundle',
+      bundle: {
+        passive: {
+          unitKey: 'feat_feature:Test Feat:1:0',
+          name: 'Mighty Weapon Variant',
+          mods: [{ kind: 'weapon_dice_increment', bonus: 3, requiresSubChoice: true }],
+        },
+        actions: [],
       },
     });
 
@@ -317,11 +329,14 @@ describe('feat_passive_lower (Stage 5c, 8 feats / 23 level <= 11 rows)', () => {
       ),
     );
     expect(accScaled.ast).toEqual({
-      kind: 'passive',
-      ir: {
-        unitKey: 'feat_feature:Test Feat:1:0',
-        name: 'Precise Focus Variant',
-        mods: [{ kind: 'strike_accuracy', bonus: 2, requiresSubChoice: true }],
+      kind: 'bundle',
+      bundle: {
+        passive: {
+          unitKey: 'feat_feature:Test Feat:1:0',
+          name: 'Precise Focus Variant',
+          mods: [{ kind: 'strike_accuracy', bonus: 2, requiresSubChoice: true }],
+        },
+        actions: [],
       },
     });
   });
@@ -438,6 +453,86 @@ describe('feat_passive_lower (Stage 5c, 8 feats / 23 level <= 11 rows)', () => {
     for (const filePath of [FEAT_LOWER_PATH, COMPILE_BUILD_PATH]) {
       const source = fs.readFileSync(filePath, 'utf8');
       expect(source, `forbidden import in ${filePath}`).not.toMatch(forbidden);
+    }
+  });
+});
+
+describe('feat_passive_lower (Stage 5g-1, 40 feats / 168 owned + 34 excluded rows)', () => {
+  const stage5g1Set = new Set(STAGE_5G1_FEATS);
+  const featUnits = extractFeatUnits(FEATS_DATA.filter((f) => stage5g1Set.has(f.name)));
+  const unitByKey = new Map(featUnits.map((u) => [u.unitKey, u]));
+
+  it('compiles 168/168 5g rows with 0 UNPARSED_CLAUSE and classifies 34/34 excluded rows', () => {
+    expect(STAGE_5G1_FEATS).toHaveLength(40);
+    expect(EXCLUDED_STAGE_5G1_FEAT_KEYS.size).toBe(34);
+    expect(featUnits).toHaveLength(202);
+
+    const excludedSeen: string[] = [];
+    const compiledSeen: string[] = [];
+    const failures: string[] = [];
+
+    for (const unit of featUnits) {
+      try {
+        const result = compileFeatFeature(unit, { level: unit.level ?? 21 });
+        if (result.status === 'excluded_non_combat') {
+          excludedSeen.push(unit.unitKey);
+        } else if (result.status === 'complete') {
+          compiledSeen.push(unit.unitKey);
+        } else {
+          failures.push(`${unit.unitKey}: unexpected status ${result.status}`);
+        }
+      } catch (err) {
+        failures.push(`${unit.unitKey}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    expect(failures).toEqual([]);
+    expect(excludedSeen.sort()).toEqual([...EXCLUDED_STAGE_5G1_FEAT_KEYS].sort());
+    expect(excludedSeen).toHaveLength(34);
+    expect(compiledSeen).toHaveLength(168);
+  });
+
+  it('remaps orphan \\plus links and distinguishes duplicate Sanctified Garb\\plus rows', () => {
+    const martial = compileFeatFeature(unitByKey.get('feat_feature:Martial Training:12:0')!);
+    expect(martial.ast?.kind).toBe('bundle');
+    if (martial.ast?.kind === 'bundle') {
+      expect(martial.ast.bundle.passive?.mods[0]).toMatchObject({
+        kind: 'rank_upgrade',
+        baseName: 'Equipment Expertise',
+      });
+    }
+
+    const swift = compileFeatFeature(unitByKey.get('feat_feature:Swiftrunner:18:1')!);
+    expect(swift.ast?.kind).toBe('bundle');
+    if (swift.ast?.kind === 'bundle') {
+      expect(swift.ast.bundle.passive?.mods[0]).toMatchObject({
+        kind: 'rank_upgrade',
+        baseName: 'Rapid Movement',
+        stat: 'speed',
+        newValue: 20,
+      });
+    }
+
+    const garb12 = compileFeatFeature(unitByKey.get('feat_feature:Ascetic:12:0')!);
+    expect(garb12.ast?.kind).toBe('bundle');
+    if (garb12.ast?.kind === 'bundle') {
+      expect(garb12.ast.bundle.passive?.mods[0]).toMatchObject({
+        kind: 'rank_upgrade',
+        baseName: 'Sanctified Garb',
+        stat: 'armor_defense',
+        newValue: 3,
+      });
+    }
+
+    const garb18 = compileFeatFeature(unitByKey.get('feat_feature:Ascetic:18:0')!);
+    expect(garb18.ast?.kind).toBe('bundle');
+    if (garb18.ast?.kind === 'bundle') {
+      expect(garb18.ast.bundle.passive?.mods[0]).toMatchObject({
+        kind: 'rank_upgrade',
+        baseName: 'Sanctified Garb',
+        stat: 'durability',
+        newValue: 3,
+      });
     }
   });
 });

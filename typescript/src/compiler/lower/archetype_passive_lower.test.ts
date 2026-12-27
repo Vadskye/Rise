@@ -7,6 +7,7 @@ import { StrictCompileError } from '@src/compiler/lower';
 import {
   ARCHETYPE_EMBEDDED_ABILITIES,
   STAGE_5C_ARCHETYPES,
+  STAGE_5G1_ARCHETYPES,
   compileArchetypePassive,
   parseArchetypePassiveUnit,
 } from '@src/compiler/lower/archetype_passive_lower';
@@ -90,7 +91,7 @@ describe('archetype_passive_lower (Stage 5c, 15 archetypes / 52 active RankAbili
 
   for (const unit of activeUnits) {
     const result = compileArchetypePassive(unit);
-    compiledByKey.set(unit.unitKey, result.ast!);
+    compiledByKey.set(unit.unitKey, result.ast!.passive!);
   }
 
   it('covers exactly 15 archetypes and 52 active RankAbility rows with status complete', () => {
@@ -103,7 +104,7 @@ describe('archetype_passive_lower (Stage 5c, 15 archetypes / 52 active RankAbili
       const result = compileArchetypePassive(unit);
       expect(result.status, `expected complete for ${unit.unitKey}`).toBe('complete');
       expect(
-        result.ast?.mods.length,
+        result.ast?.passive?.mods.length,
         `expected non-empty mods for ${unit.unitKey}`,
       ).toBeGreaterThan(0);
     }
@@ -199,12 +200,12 @@ describe('archetype_passive_lower (Stage 5c, 15 archetypes / 52 active RankAbili
       ),
     );
 
-    expect(con3.ast?.mods).toEqual([
+    expect(con3.ast?.passive?.mods).toEqual([
       { kind: 'derived_stat', stat: 'durability', value: 5 },
       { kind: 'derived_stat', stat: 'injury_point', value: 6 },
       { kind: 'derived_stat', stat: 'durability', value: 1, minConstitution: 3 },
     ]);
-    expect(con4.ast?.mods).toEqual([
+    expect(con4.ast?.passive?.mods).toEqual([
       { kind: 'derived_stat', stat: 'durability', value: 7 },
       { kind: 'derived_stat', stat: 'injury_point', value: 8 },
       { kind: 'derived_stat', stat: 'durability', value: 3, minConstitution: 4 },
@@ -216,7 +217,7 @@ describe('archetype_passive_lower (Stage 5c, 15 archetypes / 52 active RankAbili
         'Light or unarmored: You gain a +15 foot bonus to your speed. Medium: The maximum Armor defense bonus you can gain from Dexterity is +5. Heavy: You gain a +2 bonus to your Armor, Brawn, and Fortitude defenses.',
       ),
     );
-    expect(armorScaled.ast?.mods).toEqual([
+    expect(armorScaled.ast?.passive?.mods).toEqual([
       {
         kind: 'armor_class_conditional',
         lightSpeed: 15,
@@ -228,7 +229,9 @@ describe('archetype_passive_lower (Stage 5c, 15 archetypes / 52 active RankAbili
     const dex3 = compileArchetypePassive(
       makeUnit('Grace Variant', 'You gain a +3 bonus to your Dexterity.'),
     );
-    expect(dex3.ast?.mods).toEqual([{ kind: 'attribute', attribute: 'dexterity', value: 3 }]);
+    expect(dex3.ast?.passive?.mods).toEqual([
+      { kind: 'attribute', attribute: 'dexterity', value: 3 },
+    ]);
   });
 
   it('rejects empty, malformed, and unrecognized passive text fail-closed', () => {
@@ -254,5 +257,90 @@ describe('archetype_passive_lower (Stage 5c, 15 archetypes / 52 active RankAbili
       const source = fs.readFileSync(filePath, 'utf8');
       expect(source, `forbidden import in ${filePath}`).not.toMatch(forbidden);
     }
+  });
+});
+
+describe('archetype_passive_lower (Stage 5g-1, 25 martial archetypes / 172 RankAbility rows)', () => {
+  const units5g1: IntermediateUnit[] = [];
+  for (const archetypeId of STAGE_5G1_ARCHETYPES) {
+    const entry = ARCHETYPE_REGISTRY[archetypeId as keyof typeof ARCHETYPE_REGISTRY];
+    for (const ability of entry.getRankAbilities()) {
+      units5g1.push({
+        corpus: 'archetype',
+        unitKey: buildArchetypeUnitKey(archetypeId, ability.rank, ability.name, 0),
+        name: ability.name,
+        rank: ability.rank,
+        rawText: ability.description,
+        normalizedText: normalizeUnitText(ability.description),
+      });
+    }
+  }
+
+  it('parses and lowers all 172/172 RankAbility rows across STAGE_5G1_ARCHETYPES with 0 UNPARSED_CLAUSE', () => {
+    expect(STAGE_5G1_ARCHETYPES).toHaveLength(25);
+    expect(units5g1).toHaveLength(172);
+    const compiled = new Map<string, CompiledPassiveIR>();
+    for (const unit of units5g1) {
+      const parsed = parseArchetypePassiveUnit(unit);
+      expect(parsed.status, `parse failed for ${unit.unitKey}`).toBe('complete');
+      expect(parsed.diagnostics).toEqual([]);
+      const result = compileArchetypePassive(unit);
+      expect(result.status, `lower failed for ${unit.unitKey}`).toBe('complete');
+      expect(result.diagnostics).toEqual([]);
+      expect(result.ast?.passive?.mods.length).toBeGreaterThan(0);
+      compiled.set(unit.unitKey, result.ast!.passive!);
+    }
+    expect(compiled.size).toBe(172);
+  });
+
+  it('lowers key Stage 5g-1 passive patterns faithfully', () => {
+    const byKey = (key: string): CompiledPassiveIR => {
+      const unit = units5g1.find((u) => u.unitKey === key);
+      expect(unit, `missing unit ${key}`).toBeDefined();
+      return compileArchetypePassive(unit!).ast!.passive!;
+    };
+
+    // Outlandish Speed: +10 foot bonus to speed.
+    expect(byKey('archetype:OutlandSavage:5:Outlandish Speed:0').mods).toEqual([
+      { kind: 'derived_stat', stat: 'speed', value: 10 },
+    ]);
+
+    // Bulwark: +1 bonus to all defenses.
+    expect(byKey('archetype:Sentinel:1:Bulwark:0').mods).toEqual([
+      { kind: 'scoped_modifier', target: 'all_defenses', value: 1 },
+    ]);
+
+    // Amplified Anger: +1 mundane power + conditional Willpower >= 3 bonus.
+    expect(byKey('archetype:Battlerager:2:Amplified Anger:0').mods).toEqual([
+      { kind: 'derived_stat', stat: 'mundane_power', value: 1 },
+      {
+        kind: 'rank_upgrade',
+        baseName: 'conditional_willpower',
+        summary: 'willpower>=3:+1',
+        newValue: 1,
+      },
+    ]);
+
+    // Battle-Scarred+: detectChoiceContainer emits a rank_upgrade summarizing durability (+8),
+    // injury point (20), and conditional Con >= 7 (+2 durability).
+    const bsPlus = byKey('archetype:BattleforgedResilience:6:Battle-Scarred+:0').mods;
+    expect(bsPlus).toEqual([
+      {
+        kind: 'rank_upgrade',
+        baseName: 'Battle-Scarred',
+        newValue: 8,
+        summary:
+          'The durability bonus increases to +8, and the injury point modifier increases to 20. If your Constitution is 7 or higher, you gain an additional +2 durability bonus.',
+      },
+    ]);
+
+    // Totemist Animal Instincts: \beginraggeditemize choice list.
+    expect(byKey('archetype:Totemist:2:Animal Instincts:0').mods).toEqual([
+      {
+        kind: 'pending_choice',
+        owner: '5g',
+        choiceKind: 'itemhead_choice:animal_instincts:bear,crocodile,eagle,lion,shark',
+      },
+    ]);
   });
 });

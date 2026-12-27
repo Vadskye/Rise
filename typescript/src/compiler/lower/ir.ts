@@ -80,7 +80,13 @@ export type CompiledActionIR =
       readonly kind: 'attack';
       readonly unitKey: string;
       readonly name: string;
-      readonly sourceKind: 'maneuver' | 'spell' | 'cantrip' | 'feat_feature' | 'material';
+      readonly sourceKind:
+        | 'maneuver'
+        | 'spell'
+        | 'cantrip'
+        | 'feat_feature'
+        | 'archetype'
+        | 'material';
       readonly rank: number;
       readonly isMagical: boolean;
       readonly defenses: readonly RiseDefense[];
@@ -108,7 +114,8 @@ export type CompiledActionIR =
       readonly kind: 'self_buff';
       readonly unitKey: string;
       readonly name: string;
-      readonly sourceKind: 'maneuver' | 'spell' | 'cantrip';
+      readonly sourceKind: 'maneuver' | 'spell' | 'cantrip' | 'archetype' | 'feat_feature';
+      readonly isMagical?: boolean;
       readonly usageTime: IrUsageTime;
       readonly durationType: IrDurationType;
       readonly durationRemaining?: number;
@@ -130,7 +137,8 @@ export type CompiledActionIR =
       readonly kind: 'heal';
       readonly unitKey: string;
       readonly name: string;
-      readonly sourceKind: 'maneuver' | 'spell' | 'cantrip';
+      readonly sourceKind: 'maneuver' | 'spell' | 'cantrip' | 'archetype' | 'feat_feature';
+      readonly isMagical?: boolean;
       readonly usageTime: IrUsageTime;
       readonly durationType?: IrDurationType;
       readonly targetScope: IrSupportTargetScope;
@@ -150,6 +158,12 @@ export interface CompiledPassiveIR {
   readonly unitKey: string;
   readonly name: string;
   readonly mods: readonly PassiveModPayload[];
+}
+
+/** Bundle output emitted for an archetype or feat feature (surrounding passives + embedded actions). */
+export interface CompiledFeatureBundle {
+  readonly passive?: CompiledPassiveIR;
+  readonly actions: readonly CompiledActionIR[];
 }
 
 /** Complete pure IR output for a compiled character build. */

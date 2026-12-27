@@ -41,17 +41,27 @@ export interface ActionLowerMeta {
   readonly usageTime?: string;
 }
 
-type AttackSourceKind = 'maneuver' | 'spell' | 'cantrip' | 'feat_feature';
-type BuffSourceKind = 'maneuver' | 'spell' | 'cantrip';
+type AttackSourceKind = 'maneuver' | 'spell' | 'cantrip' | 'feat_feature' | 'archetype';
+type BuffSourceKind = 'maneuver' | 'spell' | 'cantrip' | 'feat_feature' | 'archetype';
 
 function isAttackSourceKind(corpus: CorpusKind): corpus is AttackSourceKind {
   return (
-    corpus === 'maneuver' || corpus === 'spell' || corpus === 'cantrip' || corpus === 'feat_feature'
+    corpus === 'maneuver' ||
+    corpus === 'spell' ||
+    corpus === 'cantrip' ||
+    corpus === 'feat_feature' ||
+    corpus === 'archetype'
   );
 }
 
 function isBuffSourceKind(corpus: CorpusKind): corpus is BuffSourceKind {
-  return corpus === 'maneuver' || corpus === 'spell' || corpus === 'cantrip';
+  return (
+    corpus === 'maneuver' ||
+    corpus === 'spell' ||
+    corpus === 'cantrip' ||
+    corpus === 'feat_feature' ||
+    corpus === 'archetype'
+  );
 }
 
 function resolvePowerMultiplier(parsed: ParsedAbility): 0 | 0.5 | 1 {

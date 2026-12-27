@@ -7,6 +7,7 @@
  * Zero imports from `src/combat/`, `src/builds/`, `classes/archetypes`, or Node I/O.
  */
 
+import type { PassiveModPayload } from '@src/compiler/ast';
 import type { EscapeHatchRegistry } from '@src/compiler/escape_hatches';
 import {
   assertStrictCompileResult,
@@ -14,12 +15,17 @@ import {
   parseOnly,
   type LowerResult,
 } from '@src/compiler/lower';
-import { compileActiveAbility } from '@src/compiler/lower/action_lower';
-import type { CompiledActionIR, CompiledPassiveIR } from '@src/compiler/lower/ir';
+import { routeEmbeddedAbility } from '@src/compiler/lower/embedded_action_lower';
+import type {
+  CompiledActionIR,
+  CompiledFeatureBundle,
+  CompiledPassiveIR,
+} from '@src/compiler/lower/ir';
 import { normalizeUnitText } from '@src/compiler/normalize';
 import {
   extractEmbeddedAbilities,
   parsePassiveAbility,
+  type EmbeddedAbilityBlock,
   type ParsedPassive,
 } from '@src/compiler/parser/passive_parser';
 import type { CompileResult, IntermediateUnit } from '@src/compiler/types';
@@ -41,10 +47,91 @@ export const EXCLUDED_FEAT_FEATURE_KEYS: ReadonlySet<string> = new Set([
   'feat_feature:Toughness:6:1',
 ]);
 
+/** Canonical sorted list of the 40 feats covered by the Stage `5g-1` slice. */
+export const STAGE_5G1_FEATS: readonly string[] = [
+  'Arbalist',
+  'Ascetic',
+  'Athletics Specialization',
+  'Battle Armory',
+  'Beef',
+  'Blindfighter',
+  'Brawler',
+  'Chameleon',
+  'Duelist',
+  'Endurance Specialization',
+  'Executioner',
+  'Flexibility Specialization',
+  "Fortune's Friend",
+  'Gestalt',
+  'Ghostblade',
+  'Greatweapon Warrior',
+  'Heavenly Warrior',
+  'Intimidate Specialization',
+  'Iron Will',
+  'Juggernaut',
+  'Knowledge Specialization',
+  'Leadership',
+  'Living Weapon',
+  'Martial Training',
+  'Medicine Specialization',
+  'Null',
+  'Poise Specialization',
+  'Precognition',
+  'Rapid Reaction',
+  'Regenerator',
+  'Shieldbearer',
+  'Sniper',
+  'Stealth Specialization',
+  'Survival Specialization',
+  'Swiftrunner',
+  'Toughness',
+  'Trickshot',
+  'Twin-Weapon Fighting',
+  'Weapon Focus',
+  'Whirlwind Warrior',
+];
+
+// Temporary until Stage 5h unifies 5c + 5g sets.
+export const EXCLUDED_STAGE_5G1_FEAT_KEYS: ReadonlySet<string> = new Set([
+  'feat_feature:Ascetic:1:2',
+  'feat_feature:Ascetic:6:0',
+  'feat_feature:Athletics Specialization:12:0',
+  'feat_feature:Athletics Specialization:18:0',
+  'feat_feature:Athletics Specialization:1:0',
+  'feat_feature:Athletics Specialization:6:0',
+  'feat_feature:Beef:6:0',
+  'feat_feature:Beef:6:1',
+  'feat_feature:Endurance Specialization:12:0',
+  'feat_feature:Endurance Specialization:1:0',
+  'feat_feature:Flexibility Specialization:12:0',
+  'feat_feature:Flexibility Specialization:18:1',
+  'feat_feature:Flexibility Specialization:1:0',
+  'feat_feature:Flexibility Specialization:6:1',
+  "feat_feature:Fortune's Friend:6:0",
+  'feat_feature:Gestalt:6:0',
+  'feat_feature:Intimidate Specialization:12:0',
+  'feat_feature:Intimidate Specialization:1:0',
+  'feat_feature:Knowledge Specialization:12:0',
+  'feat_feature:Knowledge Specialization:1:0',
+  'feat_feature:Medicine Specialization:12:0',
+  'feat_feature:Medicine Specialization:1:0',
+  'feat_feature:Poise Specialization:12:0',
+  'feat_feature:Poise Specialization:18:0',
+  'feat_feature:Poise Specialization:1:0',
+  'feat_feature:Stealth Specialization:12:0',
+  'feat_feature:Stealth Specialization:1:0',
+  'feat_feature:Stealth Specialization:6:0',
+  'feat_feature:Survival Specialization:12:0',
+  'feat_feature:Survival Specialization:18:0',
+  'feat_feature:Survival Specialization:1:0',
+  'feat_feature:Swiftrunner:12:1',
+  'feat_feature:Swiftrunner:18:0',
+  'feat_feature:Toughness:6:1',
+]);
+
 /** Discriminated output produced when compiling a single `feat_feature` unit. */
 export type FeatFeatureCompileOutput =
-  | { readonly kind: 'passive'; readonly ir: CompiledPassiveIR }
-  | { readonly kind: 'action'; readonly ir: CompiledActionIR }
+  | { readonly kind: 'bundle'; readonly bundle: CompiledFeatureBundle }
   | { readonly kind: 'excluded' };
 
 /** Options accepted by `compileFeatFeature`. */
@@ -57,48 +144,33 @@ export interface CompileFeatFeatureOptions {
 
 interface EmbeddedAbilityCarrier {
   readonly embeddedAbilities?: readonly {
+    readonly env?: string;
     readonly name: string;
     readonly rawText: string;
     readonly actionTypeRaw?: string;
   }[];
 }
 
-const EMBEDDED_HEADER_RE =
-  /^[^\n]*?(?:Standard action|Minor action|Move action|Triggered action|Free action|Elite action)\s*/i;
-
 /**
- * Resolves the embedded active ability unit for delegated feat features such as
- * `Ghostblade:6:0` (`Spectral Slice`), accepting either `FeatFeatureUnit` records
- * from `extractFeatUnits()` or flat `IntermediateUnit` records from `audit_rules`.
+ * Resolves all embedded ability blocks for a feat feature, accepting either
+ * `FeatFeatureUnit` records from `extractFeatUnits()` or flat `IntermediateUnit`
+ * records from `audit_rules`. Also returns any surrounding passive prose.
  */
-function resolveEmbeddedActionUnit(unit: IntermediateUnit): IntermediateUnit | undefined {
+function resolveEmbeddedBlocks(unit: IntermediateUnit): {
+  readonly blocks: readonly EmbeddedAbilityBlock[];
+  readonly remainingText: string;
+} {
+  const extracted = extractEmbeddedAbilities(unit.normalizedText, unit.name);
   const carrier = unit as IntermediateUnit & EmbeddedAbilityCarrier;
-  const firstEmbedded = carrier.embeddedAbilities?.[0];
-  if (firstEmbedded) {
-    return {
-      corpus: 'feat_feature',
-      unitKey: unit.unitKey,
-      name: firstEmbedded.name,
-      ...(unit.level !== undefined ? { level: unit.level } : {}),
-      rawText: firstEmbedded.rawText,
-      normalizedText: normalizeUnitText(firstEmbedded.rawText),
-    };
+  if (carrier.embeddedAbilities && carrier.embeddedAbilities.length > 0) {
+    const blocks: EmbeddedAbilityBlock[] = carrier.embeddedAbilities.map((entry) => ({
+      macro: (entry.env ?? 'activeability').toLowerCase(),
+      name: entry.name,
+      rawBody: normalizeUnitText(entry.rawText),
+    }));
+    return { blocks, remainingText: extracted.remainingText };
   }
-
-  const { embeddedAbilities } = extractEmbeddedAbilities(unit.normalizedText, unit.name);
-  if (embeddedAbilities.length === 0) {
-    return undefined;
-  }
-  const block = embeddedAbilities[0];
-  const body = block.rawBody.replace(EMBEDDED_HEADER_RE, '').trim();
-  return {
-    corpus: 'feat_feature',
-    unitKey: unit.unitKey,
-    name: block.name,
-    ...(unit.level !== undefined ? { level: unit.level } : {}),
-    rawText: body,
-    normalizedText: body,
-  };
+  return { blocks: extracted.embeddedAbilities, remainingText: extracted.remainingText };
 }
 
 /**
@@ -214,7 +286,10 @@ export function compileFeatFeature(
     });
   }
 
-  if (EXCLUDED_FEAT_FEATURE_KEYS.has(unit.unitKey)) {
+  if (
+    EXCLUDED_FEAT_FEATURE_KEYS.has(unit.unitKey) ||
+    EXCLUDED_STAGE_5G1_FEAT_KEYS.has(unit.unitKey)
+  ) {
     return {
       corpus: unit.corpus,
       unitKey: unit.unitKey,
@@ -232,17 +307,66 @@ export function compileFeatFeature(
     };
   }
 
-  const embeddedActionUnit = resolveEmbeddedActionUnit(unit);
-  if (embeddedActionUnit) {
-    const actionIr = compileActiveAbility(embeddedActionUnit, {
-      ...(options?.level !== undefined ? { level: options.level } : {}),
-      ...(options?.escapeHatches ? { escapeHatches: options.escapeHatches } : {}),
-    });
+  const { blocks, remainingText } = resolveEmbeddedBlocks(unit);
+  if (blocks.length > 0) {
+    const actions: CompiledActionIR[] = [];
+    const embeddedRefMods: PassiveModPayload[] = [];
+    for (const block of blocks) {
+      const outcome = routeEmbeddedAbility(block, {
+        corpus: 'feat_feature',
+        unitKey: unit.unitKey,
+        ...(options?.level !== undefined
+          ? { level: options.level }
+          : unit.level !== undefined
+            ? { level: unit.level }
+            : {}),
+        ...(options?.escapeHatches ? { escapeHatches: options.escapeHatches } : {}),
+      });
+      if (outcome.status === 'compiled') {
+        actions.push(outcome.ir);
+      } else {
+        embeddedRefMods.push({
+          kind: 'embedded_action_ref',
+          slug: outcome.slug,
+          status: outcome.status,
+          reason: outcome.reason,
+        });
+      }
+    }
+
+    let surroundingMods: readonly PassiveModPayload[] = [];
+    if (remainingText.trim().length > 0) {
+      const surroundingUnit: IntermediateUnit = {
+        ...unit,
+        normalizedText: remainingText,
+      };
+      const parsedSurrounding = assertStrictCompileResult(
+        parseOnly(surroundingUnit, parseFeatFeatureUnit),
+      );
+      const loweredSurrounding = assertStrictCompileResult(
+        lowerAst(parsedSurrounding.ast!, surroundingUnit, lowerFeatPassive),
+      );
+      surroundingMods = loweredSurrounding.output!.mods;
+    }
+
+    const passiveMods: readonly PassiveModPayload[] = [...surroundingMods, ...embeddedRefMods];
+    const bundle: CompiledFeatureBundle = {
+      ...(passiveMods.length > 0
+        ? {
+            passive: {
+              unitKey: unit.unitKey,
+              name: unit.name,
+              mods: passiveMods,
+            },
+          }
+        : {}),
+      actions,
+    };
     return {
       corpus: unit.corpus,
       unitKey: unit.unitKey,
       status: 'complete',
-      ast: { kind: 'action', ir: actionIr },
+      ast: { kind: 'bundle', bundle },
       diagnostics: [],
     };
   }
@@ -255,7 +379,7 @@ export function compileFeatFeature(
     corpus: loweredResult.corpus,
     unitKey: loweredResult.unitKey,
     status: loweredResult.status,
-    ast: { kind: 'passive', ir: loweredResult.output! },
+    ast: { kind: 'bundle', bundle: { passive: loweredResult.output!, actions: [] } },
     diagnostics: loweredResult.diagnostics,
   };
 }

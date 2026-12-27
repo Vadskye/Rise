@@ -29,7 +29,8 @@ export type CompileReasonCode =
   | 'MISSING_HOOK_ZONE_BARRIER'
   | 'UNPARSED_CLAUSE'
   | 'NON_COMBAT_CLAUSE'
-  | 'BESPOKE_ESCAPE_HATCH';
+  | 'BESPOKE_ESCAPE_HATCH'
+  | 'PENDING_CHOICE';
 
 /**
  * Half-open character range [start, end) into the normalized text string.

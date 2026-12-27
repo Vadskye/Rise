@@ -110,7 +110,28 @@ export type CompilerDerivedStatKey =
   | 'speed'
   | 'vital_rolls'
   | 'weapon_dice_increment'
-  | 'durability';
+  | 'durability'
+  | 'initiative';
+
+/** Closed union of target scopes for conditional passive modifiers. */
+export type ScopedModifierTarget =
+  | 'all_defenses'
+  | 'defenses_vs_magical'
+  | 'accuracy_vs_unaware'
+  | 'longshot_penalty_reduction'
+  | 'mount_defenses';
+
+/** Closed union of runtime roll-rule passive mechanics. */
+export type RollRuleKind =
+  | 'evasion'
+  | 'crit_negation_pct'
+  | 'minimum_roll_floor'
+  | 'lucky_numbers'
+  | 'power_attr_override'
+  | 'injury_con_suppression'
+  | 'ignore_vital_wounds'
+  | 'reload_speed'
+  | 'action_economy';
 
 /** Closed union of Rise area size codes. */
 export type AreaSizeCode = 'tiny' | 'small' | 'med' | 'large' | 'huge' | 'gargantuan';
@@ -211,6 +232,31 @@ export type PassiveModPayload =
       readonly kind: 'conditional_area_expand';
       readonly tag: string;
       readonly removesHalfOnMiss: true;
+    }
+  | {
+      readonly kind: 'scoped_modifier';
+      readonly target: ScopedModifierTarget;
+      readonly value: number;
+      readonly note?: string;
+    }
+  | {
+      readonly kind: 'roll_rule';
+      readonly rule: RollRuleKind;
+      readonly value?: number;
+      readonly note?: string;
+    }
+  | {
+      readonly kind: 'rank_upgrade';
+      readonly baseName: string;
+      readonly summary: string;
+      readonly stat?: CompilerDerivedStatKey;
+      readonly newValue?: number;
+    }
+  | {
+      readonly kind: 'embedded_action_ref';
+      readonly slug: string;
+      readonly status: 'compiled' | 'unsupported_engine_gap' | 'pending_choice';
+      readonly reason?: string;
     }
   | { readonly kind: 'pending_choice'; readonly owner: '5d' | '5g'; readonly choiceKind: string }
   | { readonly kind: 'non_combat_access'; readonly note: string };

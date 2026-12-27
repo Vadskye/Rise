@@ -314,13 +314,13 @@ describe('lowerActiveAbility: fail-closed and parameter invariance', () => {
 
     const parsedBuff = parseActiveAbility(
       'You gain a +10 foot enhancement bonus to your speed.',
-      'feat_feature:bad_buff',
+      'material:bad_buff',
     );
     expect(parsedBuff.ok).toBe(true);
     if (parsedBuff.ok) {
       const res = lowerActiveAbility(parsedBuff.ability, {
-        corpus: 'feat_feature',
-        unitKey: 'feat_feature:bad_buff',
+        corpus: 'material',
+        unitKey: 'material:bad_buff',
         name: 'Bad Buff',
       });
       expect(res.status).toBe('unsupported');

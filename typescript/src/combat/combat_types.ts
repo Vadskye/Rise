@@ -382,7 +382,9 @@ export interface BaseActionSpec {
     | 'cantrip'
     | 'default'
     | 'elite_default'
-    | 'material';
+    | 'material'
+    | 'archetype'
+    | 'feat_feature';
 }
 
 /** Secondary defense check triggered by an attack (e.g., Fake Out vs. Reflex). */

@@ -158,7 +158,7 @@ export const SEMANTIC_MACRO_MAP: Readonly<Record<string, string>> = {
 };
 
 const HEADER_UNWRAP_MACROS: ReadonlySet<string> = new Set(
-  'parhead parheadindent subcf subsk subparhead classbasics domainability magicaldomainability'.split(
+  'parhead parheadindent itemhead subcf subsk subparhead classbasics domainability magicaldomainability'.split(
     ' ',
   ),
 );
@@ -171,7 +171,7 @@ export const UNWRAP_FORMATTING_MACROS: ReadonlySet<string> = new Set([
     'creaturesubtype sphereterm pcref tref emph textit textbf textrm textmd textsf ' +
     'texttt textsc textsuperscript mbox tb spelldesc spell cantrip maneuver stance ' +
     'ritual ability combatstyle sphere magicitem mitem featref magicalfeatref itemref ' +
-    'itemname fn nth reminder target targets rank featlevel'
+    'itemname fn nth reminder target targets rank level featlevel'
   ).split(' '),
 ]);
 

@@ -1,6 +1,6 @@
 # Reference Ledger: Stage 5g (Archetypes, Non-Augment `\parhead` Sub-Choices & Feats)
 
-- **Status:** Draft (`5g-1` martial-first slice planned; `5g-2`/`5g-3` deferred)
+- **Status:** Completed (Stage `5g-1` martial-first slice Done; `5g-2`/`5g-3` deferred)
 - **Plan Date:** 2026-12-27
 - **Baseline `HEAD`:** `Rise` `15dbfe4ae` (`finish maneuver implementation`); clean working tree; `npm.cmd run verify -- --gates eol,feats-lock,typecheck,lint` PASS (`eol` `478` LF files, `feats-lock` `89`/`428`/`32` `sha256=f68c42d9a830`, `typecheck` `0` errors, `lint` `0` errors / `0` warnings).
 - **Summary:** Permanently retained ground-truth ledger for Stage `5g` of the Rise rules-text compiler. Stage `5f` (spells & cantrips) is intentionally skipped while `5g-1` validates end-to-end parsing, rank `1–7` parity, and combat simulation across the 5 core martial classes (`25` archetypes / `172` rows) and `40` martial/non-magical combat-relevant feats (`168` `5g` rows).

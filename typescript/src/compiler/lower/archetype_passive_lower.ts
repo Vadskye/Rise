@@ -6,13 +6,19 @@
  * Zero imports from `src/combat/`, `src/builds/`, `classes/archetypes`, or Node I/O.
  */
 
+import type { PassiveModPayload } from '@src/compiler/ast';
 import {
   assertStrictCompileResult,
   lowerAst,
   parseOnly,
   type LowerResult,
 } from '@src/compiler/lower';
-import type { CompiledPassiveIR } from '@src/compiler/lower/ir';
+import { routeEmbeddedAbility } from '@src/compiler/lower/embedded_action_lower';
+import type {
+  CompiledActionIR,
+  CompiledFeatureBundle,
+  CompiledPassiveIR,
+} from '@src/compiler/lower/ir';
 import {
   parsePassiveAbility,
   resolveEmbeddedAbilitySlug,
@@ -33,6 +39,68 @@ export const ARCHETYPE_EMBEDDED_ABILITIES: ReadonlySet<string> = new Set([
   'sneak_attack',
 ]);
 
+// Temporary until Stage 5h unifies 5c + 5g sets.
+/** All 52 new embedded ability slugs across the 25 Stage `5g-1` martial archetypes. */
+export const STAGE_5G1_EMBEDDED_ABILITIES: ReadonlySet<string> = new Set([
+  // barbarian.ts (3)
+  'rage',
+  'aggravated_violence',
+  'feral_frenzy',
+  // fighter.ts (13)
+  'cleansing_discipline',
+  'sentinel_s_challenge',
+  'dogpile',
+  'duck_and_cover',
+  'follow_my_lead',
+  'group_up',
+  'hold_the_line',
+  'keep_moving',
+  'lead_from_the_front',
+  'rush',
+  'stand_your_ground',
+  'coordinated_charge',
+  'shifting_stance',
+  // monk.ts (18)
+  'death_from_above',
+  'abandon_the_fragile_self',
+  'burst_of_blinding_speed',
+  'calm_the_inner_tempest',
+  'extend_the_flow_of_ki',
+  'flash_step',
+  'flurry_of_a_thousand_cuts',
+  'hear_the_rustling_wings',
+  'kindle_the_living_flame',
+  'leap_of_the_heavens',
+  'rest_atop_the_precipice',
+  'scale_the_highest_tower',
+  'shelter_from_falling_rain',
+  'step_between_the_mystic_worlds',
+  'thread_the_eye_of_the_storm',
+  'surpass_the_mortal_limits',
+  'invested_blow',
+  'perfect_blow',
+  // ranger.ts (15)
+  'animal_companion',
+  'tag_team_takedown',
+  'banestrike',
+  'quarry',
+  'anchoring',
+  'bring_down',
+  'coordinated_stealth',
+  'decoy',
+  'distraction',
+  'swarm_hunter',
+  'titanslayer',
+  'vigilant',
+  'wolfpack',
+  'no_escape',
+  'ambush',
+  // rogue.ts (3)
+  'assassination',
+  'fool_them_once',
+  'what_s_that_over_there',
+]);
+
 /** Canonical list of the 15 archetypes covered by the Stage `5c` starter-build slice. */
 export const STAGE_5C_ARCHETYPES: readonly string[] = [
   'ArcaneScholar',
@@ -50,6 +118,35 @@ export const STAGE_5C_ARCHETYPES: readonly string[] = [
   'PrimalWarrior',
   'SchoolSpecialist',
   'WizardArcaneMagic',
+];
+
+/** Canonical list of the 25 martial archetypes covered by Stage `5g-1` (Barbarian, Fighter, Monk, Ranger, Rogue). */
+export const STAGE_5G1_ARCHETYPES: readonly string[] = [
+  'Airdancer',
+  'Assassin',
+  'Bard',
+  'BattleforgedResilience',
+  'Battlerager',
+  'Beastmaster',
+  'BoundaryWarden',
+  'CombatDiscipline',
+  'CombatTrickster',
+  'EquipmentTraining',
+  'EsotericWarrior',
+  'Huntmaster',
+  'JackOfAllTrades',
+  'Ki',
+  'MartialMastery',
+  'OutlandSavage',
+  'PerfectedForm',
+  'PrimalWarrior',
+  'Scout',
+  'Sentinel',
+  'SuaveScoundrel',
+  'Tactician',
+  'Totemist',
+  'TranscendentSage',
+  'WildernessWarrior',
 ];
 
 /**
@@ -152,7 +249,7 @@ export function lowerArchetypePassive(
           ],
         };
       }
-    } else if (!ARCHETYPE_EMBEDDED_ABILITIES.has(slug)) {
+    } else if (!ARCHETYPE_EMBEDDED_ABILITIES.has(slug) && !STAGE_5G1_EMBEDDED_ABILITIES.has(slug)) {
       return {
         corpus: unit.corpus,
         unitKey: unit.unitKey,
@@ -185,18 +282,51 @@ export function lowerArchetypePassive(
 
 /**
  * Parses and strictly lowers an archetype `IntermediateUnit` into a fail-closed
- * `CompileResult<CompiledPassiveIR>`. Throws `StrictCompileError` on any non-complete result.
+ * `CompileResult<CompiledFeatureBundle>`. Throws `StrictCompileError` on any non-complete result.
  */
-export function compileArchetypePassive(unit: IntermediateUnit): CompileResult<CompiledPassiveIR> {
+export function compileArchetypePassive(
+  unit: IntermediateUnit,
+): CompileResult<CompiledFeatureBundle> {
   const parsedResult = assertStrictCompileResult(parseOnly(unit, parseArchetypePassiveUnit));
   const loweredResult = assertStrictCompileResult(
     lowerAst(parsedResult.ast!, unit, lowerArchetypePassive),
   );
+  const actions: CompiledActionIR[] = [];
+  const embeddedRefMods: PassiveModPayload[] = [];
+  for (const embedded of parsedResult.ast!.embeddedAbilities) {
+    const slug = resolveEmbeddedAbilitySlug(embedded.name);
+    if (slug === 'mage_armor') {
+      continue;
+    }
+    const outcome = routeEmbeddedAbility(embedded, {
+      corpus: 'archetype',
+      unitKey: unit.unitKey,
+      ...(unit.rank !== undefined ? { rank: unit.rank } : {}),
+    });
+    if (outcome.status === 'compiled') {
+      actions.push(outcome.ir);
+    } else {
+      embeddedRefMods.push({
+        kind: 'embedded_action_ref',
+        slug: outcome.slug,
+        status: outcome.status,
+        reason: outcome.reason,
+      });
+    }
+  }
+  const basePassive = loweredResult.output!;
+  const passive: CompiledPassiveIR =
+    embeddedRefMods.length > 0
+      ? { ...basePassive, mods: [...basePassive.mods, ...embeddedRefMods] }
+      : basePassive;
   return {
     corpus: loweredResult.corpus,
     unitKey: loweredResult.unitKey,
     status: loweredResult.status,
-    ast: loweredResult.output!,
+    ast: {
+      passive,
+      actions,
+    },
     diagnostics: loweredResult.diagnostics,
   };
 }

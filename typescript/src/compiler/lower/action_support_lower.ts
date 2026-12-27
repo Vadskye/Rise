@@ -195,10 +195,16 @@ export function extractSupportTargetScope(parsed: ParsedAbility): IrSupportTarge
   return parsed.targetScope;
 }
 
-type HealSourceKind = 'maneuver' | 'spell' | 'cantrip';
+type HealSourceKind = 'maneuver' | 'spell' | 'cantrip' | 'feat_feature' | 'archetype';
 
 function isHealSourceKind(corpus: CorpusKind): corpus is HealSourceKind {
-  return corpus === 'maneuver' || corpus === 'spell' || corpus === 'cantrip';
+  return (
+    corpus === 'maneuver' ||
+    corpus === 'spell' ||
+    corpus === 'cantrip' ||
+    corpus === 'feat_feature' ||
+    corpus === 'archetype'
+  );
 }
 
 /** Lowers a standalone `healSpec` ability into `CompiledActionIR` (`kind: 'heal'`). */

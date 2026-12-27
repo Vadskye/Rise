@@ -213,13 +213,13 @@ export const MARTIAL_PARITY_DRIFT_ALLOWLIST: readonly ExpectedParityDrift[];
 - **Model:** `inherit`
 
 Checklist:
-- [ ] Add `'itemhead'` handling and `\level` macro mapping in `src/compiler/normalize.ts` (minimal edit; do not expand unrelated macros).
-- [ ] Add `'PENDING_CHOICE'` to `CompileReasonCode` in `src/compiler/types.ts`.
-- [ ] Add `'initiative'` to `CompilerDerivedStatKey` and the 4 closed `PassiveModPayload` variants (`scoped_modifier`, `roll_rule`, `rank_upgrade`, `embedded_action_ref`) in `src/compiler/ast.ts`.
-- [ ] Update `src/compiler/lower/ir.ts` (`'archetype'` on all 3 variants, `'feat_feature'` on `self_buff`/`heal`, optional `isMagical?: boolean` on `self_buff`/`heal`, `CompiledFeatureBundle`) and widen `isAttackSourceKind` / `isBuffSourceKind` in `action_lower.ts:44–52` and `isHealSourceKind` in `action_support_lower.ts:199–203`.
-- [ ] Widen `BaseActionSpec['sourceKind']` in `src/combat/combat_types.ts:378–385` with `'archetype' | 'feat_feature'`.
-- [ ] Mirror `'initiative'` in `build_spec_types.ts` and `static_passives.ts`; update `compiler_adapter.ts` in **one pass** (`translatePassiveMod` exhaustive `switch` expanding `all_defenses` to the 5 defense `derived_stat` entries; `translateActionIr` passes `ir.sourceKind` straight through and computes `isMagical` / `power` from `ir.isMagical ?? (ir.sourceKind === 'spell' || ir.sourceKind === 'cantrip')`).
-- [ ] Switch `compileArchetypePassive` and `compileFeatFeature` (`FeatFeatureCompileOutput` → `{ kind: 'bundle'; bundle: CompiledFeatureBundle } | { kind: 'excluded' }`) to emit `CompiledFeatureBundle` (keeping Stage `5c` semantics green), harvest `bundle.passive` + `bundle.actions` in `compile_build.ts`, and update callers in `archetype_passive_lower.test.ts` and `feat_passive_lower.test.ts`.
+- [x] Add `'itemhead'` handling and `\level` macro mapping in `src/compiler/normalize.ts` (minimal edit; do not expand unrelated macros).
+- [x] Add `'PENDING_CHOICE'` to `CompileReasonCode` in `src/compiler/types.ts`.
+- [x] Add `'initiative'` to `CompilerDerivedStatKey` and the 4 closed `PassiveModPayload` variants (`scoped_modifier`, `roll_rule`, `rank_upgrade`, `embedded_action_ref`) in `src/compiler/ast.ts`.
+- [x] Update `src/compiler/lower/ir.ts` (`'archetype'` on all 3 variants, `'feat_feature'` on `self_buff`/`heal`, optional `isMagical?: boolean` on `self_buff`/`heal`, `CompiledFeatureBundle`) and widen `isAttackSourceKind` / `isBuffSourceKind` in `action_lower.ts:44–52` and `isHealSourceKind` in `action_support_lower.ts:199–203`.
+- [x] Widen `BaseActionSpec['sourceKind']` in `src/combat/combat_types.ts:378–385` with `'archetype' | 'feat_feature'`.
+- [x] Mirror `'initiative'` in `build_spec_types.ts` and `static_passives.ts`; update `compiler_adapter.ts` in **one pass** (`translatePassiveMod` exhaustive `switch` expanding `all_defenses` to the 5 defense `derived_stat` entries; `translateActionIr` passes `ir.sourceKind` straight through and computes `isMagical` / `power` from `ir.isMagical ?? (ir.sourceKind === 'spell' || ir.sourceKind === 'cantrip')`).
+- [x] Switch `compileArchetypePassive` and `compileFeatFeature` (`FeatFeatureCompileOutput` → `{ kind: 'bundle'; bundle: CompiledFeatureBundle } | { kind: 'excluded' }`) to emit `CompiledFeatureBundle` (keeping Stage `5c` semantics green), harvest `bundle.passive` + `bundle.actions` in `compile_build.ts`, and update callers in `archetype_passive_lower.test.ts` and `feat_passive_lower.test.ts`.
 
 ### Step 2: `passive_parser.ts` Split (`36 → 40`) & Clustered `5g-1` Dump
 - **Contracts:** `§2.1`
@@ -236,14 +236,14 @@ Checklist:
 - **Model:** `inherit`
 
 Checklist:
-- [ ] Extract verbatim helpers from `passive_parser.ts` (`850L`) into:
+- [x] Extract verbatim helpers from `passive_parser.ts` (`850L`) into:
   - `passive_embedded.ts`: `EmbeddedAbilityBlock`, `extractEmbeddedAbilities`, `resolveEmbeddedAbilitySlug`, `toPassiveSlug`, `splitPassiveSentences`, `parseMageArmorBlock`; widen `EMBEDDED_BLOCK_RE` (replacing `passive_parser.ts:43`) to match all ability environments in `normalize.ts:199–204`: `(?:magical)?(?:active|attune|triggered|elite)ability|(?:magical)?sustainability`.
   - `passive_stat_rules.ts`: `parseStatBonuses`, `parseArmorExpertise`, `parseConditionalModifiers` (add an extension hook so Wave 4a can append archetype-only choice/non-combat table entries without editing `passive_classifiers.ts` or `passive_parser.ts`).
   - `passive_feat_rules.ts`: `parseFeatPassiveModifiers` (add an extension hook so Wave 4b can append feat-only choice/non-combat table entries without editing `passive_classifiers.ts` or `passive_parser.ts`).
   - `passive_classifiers.ts`: shared `detectChoiceContainer` and `detectNonCombatAccess` (used by both archetypes and feats).
-- [ ] Leave `passive_parser.ts` as a thin orchestrator (`<= ~200L`) re-exporting all previously exported symbols so importers stay untouched; invoke corpus-local classifier hooks cleanly before failing closed.
-- [ ] Update `SKILL.md` module map (`36 → 40`) and `skill_map.test.ts` (`toHaveLength(40)`).
-- [ ] Run one deterministic scratch script (not committed to repo) saving all failing `5g-1` rows (`100` archetype + `135` feat, clustered by normalized shape) and the `64` new embedded ability blocks (`name`, `macro`, `unitKey`, `rawBody`) to `$env:TEMP/rise_5g1_clusters.json` so Steps 3, 4a, and 4b read directly from that dump instead of rediscovering the corpus.
+- [x] Leave `passive_parser.ts` as a thin orchestrator (`<= ~200L`) re-exporting all previously exported symbols so importers stay untouched; invoke corpus-local classifier hooks cleanly before failing closed.
+- [x] Update `SKILL.md` module map (`36 → 40`) and `skill_map.test.ts` (`toHaveLength(40)`).
+- [x] Run one deterministic scratch script (not committed to repo) saving all failing `5g-1` rows (`100` archetype + `135` feat, clustered by normalized shape) and the `64` new embedded ability blocks (`name`, `macro`, `unitKey`, `rawBody`) to `$env:TEMP/rise_5g1_clusters.json` so Steps 3, 4a, and 4b read directly from that dump instead of rediscovering the corpus.
 
 ### Step 3: Embedded Action Router (`40 → 41`) & `64`-Block Triage
 - **Contracts:** `§2.2, §2.3`
@@ -259,12 +259,12 @@ Checklist:
 - **Model:** `inherit`
 
 Checklist:
-- [ ] Read the `64`-block manifest from `$env:TEMP/rise_5g1_clusters.json`.
-- [ ] Create `src/compiler/lower/embedded_action_lower.ts` implementing `routeEmbeddedAbility()`: delegate engine-supported combat actions to `parseActiveAbility` + `lowerActiveAbility` (setting `isMagical` explicitly from `block.macro.startsWith('magical')` on `self_buff`/`heal`), and classify unmodeled companion/formation/utility blocks as `unsupported_engine_gap` or `pending_choice` with `'PENDING_CHOICE'` / `'NON_COMBAT_CLAUSE'` / `'UNPARSED_CLAUSE'` (e.g., `Animal Companion`, `Tag-Team Takedown`, `Group Up`, `Lead From the Front`, `Scale the Highest Tower`).
-- [ ] Export a separate `STAGE_5G1_EMBEDDED_ABILITIES` set in `archetype_passive_lower.ts` (`// Temporary until Stage 5h unifies 5c + 5g sets.`) with all `52` new martial archetype embedded slugs (`barbarian.ts` `3`, `fighter.ts` `13`, `monk.ts` `18`, `ranger.ts` `15`, `rogue.ts` `3`) — leaving `ARCHETYPE_EMBEDDED_ABILITIES` at the `9` Stage `5c` slugs — and route embedded blocks into `CompiledFeatureBundle.actions[]` (or `embedded_action_ref` passive entries for non-compiled outcomes).
-- [ ] Update `compileFeatFeature` / `resolveEmbeddedActionUnit` in `feat_passive_lower.ts` to process **all** embedded blocks in a feature without dropping surrounding passive prose, emitting both `bundle.passive` (with `embedded_action_ref` for non-compiled blocks) and `bundle.actions[]`, covering the `12` new `5g-1` feat embedded blocks (`Duelist`, `Heavenly Warrior` ×2, `Juggernaut`, `Leadership`, `Martial Training`, `Medicine Specialization`, `Null`, `Regenerator`, `Shieldbearer`, `Sniper`, `Whirlwind Warrior`).
-- [ ] Add `embedded_action_lower.test.ts` verifying all `52 + 12 = 64` new blocks (`0` silent drops, deterministic classification, valid `CompiledActionIR` with accurate `sourceKind` and `isMagical`).
-- [ ] Update `SKILL.md` module map (`40 → 41`) and `skill_map.test.ts` (`toHaveLength(41)`).
+- [x] Read the `64`-block manifest from `$env:TEMP/rise_5g1_clusters.json`.
+- [x] Create `src/compiler/lower/embedded_action_lower.ts` implementing `routeEmbeddedAbility()`: delegate engine-supported combat actions to `parseActiveAbility` + `lowerActiveAbility` (setting `isMagical` explicitly from `block.macro.startsWith('magical')` on `self_buff`/`heal`), and classify unmodeled companion/formation/utility blocks as `unsupported_engine_gap` or `pending_choice` with `'PENDING_CHOICE'` / `'NON_COMBAT_CLAUSE'` / `'UNPARSED_CLAUSE'` (e.g., `Animal Companion`, `Tag-Team Takedown`, `Group Up`, `Lead From the Front`, `Scale the Highest Tower`).
+- [x] Export a separate `STAGE_5G1_EMBEDDED_ABILITIES` set in `archetype_passive_lower.ts` (`// Temporary until Stage 5h unifies 5c + 5g sets.`) with all `52` new martial archetype embedded slugs (`barbarian.ts` `3`, `fighter.ts` `13`, `monk.ts` `18`, `ranger.ts` `15`, `rogue.ts` `3`) — leaving `ARCHETYPE_EMBEDDED_ABILITIES` at the `9` Stage `5c` slugs — and route embedded blocks into `CompiledFeatureBundle.actions[]` (or `embedded_action_ref` passive entries for non-compiled outcomes).
+- [x] Update `compileFeatFeature` / `resolveEmbeddedActionUnit` in `feat_passive_lower.ts` to process **all** embedded blocks in a feature without dropping surrounding passive prose, emitting both `bundle.passive` (with `embedded_action_ref` for non-compiled blocks) and `bundle.actions[]`, covering the `12` new `5g-1` feat embedded blocks (`Duelist`, `Heavenly Warrior` ×2, `Juggernaut`, `Leadership`, `Martial Training`, `Medicine Specialization`, `Null`, `Regenerator`, `Shieldbearer`, `Sniper`, `Whirlwind Warrior`).
+- [x] Add `embedded_action_lower.test.ts` verifying all `52 + 12 = 64` new blocks (`0` silent drops, deterministic classification, valid `CompiledActionIR` with accurate `sourceKind` and `isMagical`).
+- [x] Update `SKILL.md` module map (`40 → 41`) and `skill_map.test.ts` (`toHaveLength(41)`).
 
 ### Step 4a: Martial Archetype Passives (`25` Archetypes / `172` Rows) — *Parallel w/ 4b*
 - **Contracts:** `§2.1`
@@ -277,10 +277,10 @@ Checklist:
 - **Model:** `inherit`
 
 Checklist:
-- [ ] Read the `100` failing archetype clusters from `$env:TEMP/rise_5g1_clusters.json`.
-- [ ] Extend `passive_stat_rules.ts` using compact declarative pattern/lookup tables (target `<= ~400L`; split only if needed with `SKILL.md` sync — prefer table entries first) covering `foot`/`feet` speed bonuses (`Outlandish Speed`), `all defenses` (`Bulwark`), conditional attribute bonuses (`Amplified Anger` Willpower 3/6, `Battle-Scarred` Con 4/7), rank-upgrade deltas (`Battle-Scarred+`, `Amplified Anger+`, `Enduring Discipline+`), `\itemhead`-delimited choice lists (`Totemist` `Animal Instincts`/`+`), and archetype-only `pending_choice` / `roll_rule` / `non_combat_access` entries (`Totem Animal`, `Specialized Bulwark`, `Versatile Savagery`, `Limitless Recovery`, `Vital Discipline`, `Unbreakable`, `Insensible Rage`, `Titanic Rage`, `Primal Rush`, `Equipment Efficiency`, `Weapon Precision`, `Armor Expertise+`).
-- [ ] Export `STAGE_5G1_ARCHETYPES` (`25` archetypes across Barbarian, Fighter, Monk, Ranger, Rogue) in `archetype_passive_lower.ts` without removing `STAGE_5C_ARCHETYPES`.
-- [ ] Add unit tests in `archetype_passive_lower.test.ts` asserting **`172/172`** `RankAbility` rows across `STAGE_5G1_ARCHETYPES` parse **and** lower cleanly with `0` `UNPARSED_CLAUSE` (with targeted assertions for `Outlandish Speed`, `Bulwark`, `Amplified Anger`, `Battle-Scarred+`, and `Totemist` `\itemhead` parsing).
+- [x] Read the `100` failing archetype clusters from `$env:TEMP/rise_5g1_clusters.json`.
+- [x] Extend `passive_stat_rules.ts` using compact declarative pattern/lookup tables (target `<= ~400L`; split only if needed with `SKILL.md` sync — prefer table entries first) covering `foot`/`feet` speed bonuses (`Outlandish Speed`), `all defenses` (`Bulwark`), conditional attribute bonuses (`Amplified Anger` Willpower 3/6, `Battle-Scarred` Con 4/7), rank-upgrade deltas (`Battle-Scarred+`, `Amplified Anger+`, `Enduring Discipline+`), `\itemhead`-delimited choice lists (`Totemist` `Animal Instincts`/`+`), and archetype-only `pending_choice` / `roll_rule` / `non_combat_access` entries (`Totem Animal`, `Specialized Bulwark`, `Versatile Savagery`, `Limitless Recovery`, `Vital Discipline`, `Unbreakable`, `Insensible Rage`, `Titanic Rage`, `Primal Rush`, `Equipment Efficiency`, `Weapon Precision`, `Armor Expertise+`).
+- [x] Export `STAGE_5G1_ARCHETYPES` (`25` archetypes across Barbarian, Fighter, Monk, Ranger, Rogue) in `archetype_passive_lower.ts` without removing `STAGE_5C_ARCHETYPES`.
+- [x] Add unit tests in `archetype_passive_lower.test.ts` asserting **`172/172`** `RankAbility` rows across `STAGE_5G1_ARCHETYPES` parse **and** lower cleanly with `0` `UNPARSED_CLAUSE` (with targeted assertions for `Outlandish Speed`, `Bulwark`, `Amplified Anger`, `Battle-Scarred+`, and `Totemist` `\itemhead` parsing).
 
 ### Step 4b: Target Feats (`40` Feats / `168` Rows) & `COMPILED_FEATS` — *Parallel w/ 4a*
 - **Contracts:** `§2.1`
@@ -295,13 +295,13 @@ Checklist:
 - **Model:** `inherit`
 
 Checklist:
-- [ ] Read the `135` failing feat clusters from `$env:TEMP/rise_5g1_clusters.json`.
-- [ ] Extend `passive_feat_rules.ts` using compact declarative pattern/lookup tables (target `<= ~400L`) covering all `135` failing `5g`-owned rows across the `40` `5g-1` feats (`18` `Combat`, `1` `Combat, Magical`, `12` non-magical `General`, `9` non-magical `Skill`), including level `>= 12` rows of the `5` overlapping `5c` feats (`Ghostblade`, `Greatweapon Warrior`, `Toughness`, `Twin-Weapon Fighting`, `Weapon Focus`).
-- [ ] Export `STAGE_5G1_FEATS` (`40` feats) and a separate `EXCLUDED_STAGE_5G1_FEAT_KEYS` set (`// Temporary until Stage 5h unifies 5c + 5g sets.`) in `feat_passive_lower.ts` matching `src/compiler/data/combat_relevance_overrides.ts` / `audit_rules` (all `34` excluded rows within the `40` feats), leaving `STAGE_5C_FEATS` and `EXCLUDED_FEAT_FEATURE_KEYS` untouched.
-- [ ] Handle the `2` orphan `\plus` links (`Martial Training:12:0` `Equipment Training\plus` → `Equipment Expertise`; `Swiftrunner:18:1` `Rapid Movement\plus\plus` → `Rapid Movement`) and `Ascetic`'s duplicate `Sanctified Garb\plus` (lvl `12` and `18`) cleanly without editing `feats.generated.ts`.
-- [ ] Expand `COMPILED_FEATS` in `src/builds/build_validator.ts:69–78` from `8 → 43` (adding the `35` newly compiled `5g-1` feats while preserving the `3` `5c` caster feats `Mystic Synthesist`, `Prepared Spellcasting`, `Sphere Focus: Pyromancy`).
-- [ ] Update `src/builds/build_validator.test.ts` (`L212–225`, `L227–241`, `L280–290`): replace `'Arbalist'` with `'Blood Magic'` (verified `Casting, Magical` with non-empty `prerequisitesRaw`) and assert `COMPILED_FEATS.size === 43`, `has('Arbalist') === true`, and `has('Blood Magic') === false`.
-- [ ] Add unit tests in `feat_passive_lower.test.ts` asserting `168/168` `5g` rows compile with `0` `UNPARSED_CLAUSE` and `34/34` excluded rows classify `excluded_non_combat`.
+- [x] Read the `135` failing feat clusters from `$env:TEMP/rise_5g1_clusters.json`.
+- [x] Extend `passive_feat_rules.ts` using compact declarative pattern/lookup tables (target `<= ~400L`) covering all `135` failing `5g`-owned rows across the `40` `5g-1` feats (`18` `Combat`, `1` `Combat, Magical`, `12` non-magical `General`, `9` non-magical `Skill`), including level `>= 12` rows of the `5` overlapping `5c` feats (`Ghostblade`, `Greatweapon Warrior`, `Toughness`, `Twin-Weapon Fighting`, `Weapon Focus`).
+- [x] Export `STAGE_5G1_FEATS` (`40` feats) and a separate `EXCLUDED_STAGE_5G1_FEAT_KEYS` set (`// Temporary until Stage 5h unifies 5c + 5g sets.`) in `feat_passive_lower.ts` matching `src/compiler/data/combat_relevance_overrides.ts` / `audit_rules` (all `34` excluded rows within the `40` feats), leaving `STAGE_5C_FEATS` and `EXCLUDED_FEAT_FEATURE_KEYS` untouched.
+- [x] Handle the `2` orphan `\plus` links (`Martial Training:12:0` `Equipment Training\plus` → `Equipment Expertise`; `Swiftrunner:18:1` `Rapid Movement\plus\plus` → `Rapid Movement`) and `Ascetic`'s duplicate `Sanctified Garb\plus` (lvl `12` and `18`) cleanly without editing `feats.generated.ts`.
+- [x] Expand `COMPILED_FEATS` in `src/builds/build_validator.ts:69–78` from `8 → 43` (adding the `35` newly compiled `5g-1` feats while preserving the `3` `5c` caster feats `Mystic Synthesist`, `Prepared Spellcasting`, `Sphere Focus: Pyromancy`).
+- [x] Update `src/builds/build_validator.test.ts` (`L212–225`, `L227–241`, `L280–290`): replace `'Arbalist'` with `'Blood Magic'` (verified `Casting, Magical` with non-empty `prerequisitesRaw`) and assert `COMPILED_FEATS.size === 43`, `has('Arbalist') === true`, and `has('Blood Magic') === false`.
+- [x] Add unit tests in `feat_passive_lower.test.ts` asserting `168/168` `5g` rows compile with `0` `UNPARSED_CLAUSE` and `34/34` excluded rows classify `excluded_non_combat`.
 
 ### Step 5: Rank `1–7` Dual-Staging-`Creature` Martial Parity Suite
 - **Contracts:** `§2.4`
@@ -313,10 +313,10 @@ Checklist:
 - **Model:** `inherit`
 
 Checklist:
-- [ ] Author `src/builds/martial_parity.test.ts` iterating all `25` `STAGE_5G1_ARCHETYPES` × ranks `1..7` (`175` comparisons) by reusing `withBuiltCreature()` (`build_loader.ts:154`, minimal valid `CharacterBuildSpec` factory per archetype/rank, guaranteeing `finally` sheet cleanup and matching `build_loader.ts:249–297` pre-/post-recalc order), calling `diffCreatures()`, and explicitly comparing `compiled.initiative` vs. `legacy.initiative` (since `initiative` is absent from `DERIVED_STAT_READERS`).
-- [ ] Run the suite once to dump all diffs together, then populate `MARTIAL_PARITY_DRIFT_ALLOWLIST` in `src/builds/martial_parity_drift.ts` with every verified `.tex`-wins discrepancy (including `Battle-Scarred` Con `4/7`, `Savage Precision` `+1` Brawn, `Armor Expertise`, `Battlerager` Rage/size assumptions, `Totemist` Bear hardcode, `Sentinel` Fortitude hardcode, `Tactician` Defense hardcode, `PerfectedForm` Strength hardcode, and `JackOfAllTrades` Dex/Int hardcode).
-- [ ] Set deterministic baseline attributes/armor matching each class's canonical role (noting that `resetActiveAbilities()` isolates static stat parity; `stock_characters` active-ability grant parity remains Stage `5h`).
-- [ ] Assert **zero unlisted diffs** and **zero stale allowlist entries** across all `175` comparisons.
+- [x] Author `src/builds/martial_parity.test.ts` iterating all `25` `STAGE_5G1_ARCHETYPES` × ranks `1..7` (`175` comparisons) by reusing `withBuiltCreature()` (`build_loader.ts:154`, minimal valid `CharacterBuildSpec` factory per archetype/rank, guaranteeing `finally` sheet cleanup and matching `build_loader.ts:249–297` pre-/post-recalc order), calling `diffCreatures()`, and explicitly comparing `compiled.initiative` vs. `legacy.initiative` (since `initiative` is absent from `DERIVED_STAT_READERS`).
+- [x] Run the suite once to dump all diffs together, then populate `MARTIAL_PARITY_DRIFT_ALLOWLIST` in `src/builds/martial_parity_drift.ts` with every verified `.tex`-wins discrepancy (including `Battle-Scarred` Con `4/7`, `Savage Precision` `+1` Brawn, `Armor Expertise`, `Battlerager` Rage/size assumptions, `Totemist` Bear hardcode, `Sentinel` Fortitude hardcode, `Tactician` Defense hardcode, `PerfectedForm` Strength hardcode, and `JackOfAllTrades` Dex/Int hardcode).
+- [x] Set deterministic baseline attributes/armor matching each class's canonical role (noting that `resetActiveAbilities()` isolates static stat parity; `stock_characters` active-ability grant parity remains Stage `5h`).
+- [x] Assert **zero unlisted diffs** and **zero stale allowlist entries** across all `175` comparisons.
 
 ### Step 6: Seeded Martial Sim Smoke Suite, Ratchet & Single Exit Gate
 - **Contracts:** `§2.1, §2.2, §2.3, §2.4`
@@ -330,8 +330,8 @@ Checklist:
 - **Model:** `inherit`
 
 Checklist:
-- [ ] Add `src/builds/martial_sim_smoke.test.ts` constructing authored martial builds for all `5` core martial classes (`Barbarian`, `Fighter`, `Monk`, `Ranger`, `Rogue`) via `loadBuildSpec(..., { useCompiler: true })` combining `5g-1` archetypes (ranks `4–7`), `5g-1` feats (incl. `Arbalist`, `Shieldbearer`, `Duelist`, `Sniper`, `Whirlwind Warrior`, `Toughness`), `5e` maneuvers, and `5d` weapon special materials + augments.
-- [ ] Run seeded `createScenario(...).simulate(20, false, { seed: 42 })` fights verifying: zero exceptions, finite positive DPR, exact additive `DprAttribution` sum invariance (`materialBonus` / `augmentBonus` non-negative where equipped), identical replay across two runs with the same seed, and `< 5s` wall time per test.
-- [ ] Update `src/compiler/corpus.test.ts`: add collection/compile loops iterating `STAGE_5G1_ARCHETYPES` (`172` rows) and `STAGE_5G1_FEATS` (`168` `5g` rows), ratchet `MIN_COMPILED` upward to the exact verified `5g-1` compiled total (keeping `MAX_ESCAPE_HATCHES = 2`), and enforce `MIN_MARTIAL_ARCHETYPE_ROWS = 172` and `MIN_MARTIAL_FEAT_ROWS = 168` with `0` `UNPARSED_CLAUSE`.
-- [ ] Remove `$env:TEMP/rise_5g1_clusters.json`, update `rules_compiler_archetypes_feats_reference.md` `Status` to `Completed`, and update `.agent/planning/rules_compiler_plan.md` §0 tracker noting `5g-1` Done (`5f` intentionally skipped; `5g-2`/`5g-3` pending).
-- [ ] Run the **single** full `npm.cmd run verify` and confirm PASS across all default gates.
+- [x] Add `src/builds/martial_sim_smoke.test.ts` constructing authored martial builds for all `5` core martial classes (`Barbarian`, `Fighter`, `Monk`, `Ranger`, `Rogue`) via `loadBuildSpec(..., { useCompiler: true })` combining `5g-1` archetypes (ranks `4–7`), `5g-1` feats (incl. `Arbalist`, `Shieldbearer`, `Duelist`, `Sniper`, `Whirlwind Warrior`, `Toughness`), `5e` maneuvers, and `5d` weapon special materials + augments.
+- [x] Run seeded `createScenario(...).simulate(20, false, { seed: 42 })` fights verifying: zero exceptions, finite positive DPR, exact additive `DprAttribution` sum invariance (`materialBonus` / `augmentBonus` non-negative where equipped), identical replay across two runs with the same seed, and `< 5s` wall time per test.
+- [x] Update `src/compiler/corpus.test.ts`: add collection/compile loops iterating `STAGE_5G1_ARCHETYPES` (`172` rows) and `STAGE_5G1_FEATS` (`168` `5g` rows), ratchet `MIN_COMPILED` upward to the exact verified `5g-1` compiled total (keeping `MAX_ESCAPE_HATCHES = 2`), and enforce `MIN_MARTIAL_ARCHETYPE_ROWS = 172` and `MIN_MARTIAL_FEAT_ROWS = 168` with `0` `UNPARSED_CLAUSE`.
+- [x] Remove `$env:TEMP/rise_5g1_clusters.json`, update `rules_compiler_archetypes_feats_reference.md` `Status` to `Completed`, and update `.agent/planning/rules_compiler_plan.md` §0 tracker noting `5g-1` Done (`5f` intentionally skipped; `5g-2`/`5g-3` pending).
+- [x] Run the **single** full `npm.cmd run verify` and confirm PASS across all default gates.

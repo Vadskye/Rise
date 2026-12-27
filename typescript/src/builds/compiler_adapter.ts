@@ -406,6 +406,22 @@ export function translatePassiveMod(
     case 'hp_attr_override':
       // Applied post-recalc via `resolveGhostbladeHpDelta` in `build_loader.ts`.
       break;
+    case 'scoped_modifier':
+      if (mod.target === 'all_defenses') {
+        for (const stat of ['armor_defense', 'brawn', 'fortitude', 'reflex', 'mental'] as const) {
+          creaturePassives.push({
+            kind: 'derived_stat',
+            stat,
+            value: mod.value,
+            sourceKey: ctx.sourceKey,
+          });
+        }
+      }
+      // Other scoped_modifier targets are runtime-only until combat hook evaluation.
+      break;
+    case 'roll_rule':
+    case 'rank_upgrade':
+    case 'embedded_action_ref':
     case 'conditional_area_expand':
     case 'pending_choice':
     case 'non_combat_access':
@@ -519,16 +535,16 @@ export function translateActionIr(
   ir: CompiledActionIR,
   ctx: TranslateActionContext,
 ): CombatActionSpec {
-  const power =
+  const isMagical =
     ir.kind === 'attack'
-      ? ir.useHigherPower
-        ? Math.max(ctx.mundanePower, ctx.magicalPower)
-        : ir.isMagical
-          ? ctx.magicalPower
-          : ctx.mundanePower
-      : ir.sourceKind === 'maneuver'
-        ? ctx.mundanePower
-        : ctx.magicalPower;
+      ? ir.isMagical
+      : (ir.isMagical ?? (ir.sourceKind === 'spell' || ir.sourceKind === 'cantrip'));
+  const power =
+    ir.kind === 'attack' && ir.useHigherPower
+      ? Math.max(ctx.mundanePower, ctx.magicalPower)
+      : isMagical
+        ? ctx.magicalPower
+        : ctx.mundanePower;
   const usageTime = mapUsageTime(ir.usageTime);
   const durationType = mapDurationType(ir.durationType);
 
@@ -540,7 +556,7 @@ export function translateActionIr(
       usageTime,
       cooldown: 0,
       staminaCost: ir.staminaCost ?? 0,
-      isMagical: ir.sourceKind === 'spell' || ir.sourceKind === 'cantrip',
+      isMagical,
       tags: [],
       rank: ctx.defaultRank,
       ...(durationType ? { durationType } : {}),
@@ -570,7 +586,7 @@ export function translateActionIr(
       usageTime,
       cooldown: 0,
       staminaCost: ir.staminaCost ?? 0,
-      isMagical: ir.sourceKind === 'spell' || ir.sourceKind === 'cantrip',
+      isMagical,
       tags: [],
       rank: ctx.defaultRank,
       ...(durationType ? { durationType } : {}),
@@ -587,8 +603,6 @@ export function translateActionIr(
   const hooks = ir.hooks.map((h) => translateHookIr(h, power));
   const opts = ir.options;
   const conditionalExtra = mapConditionalSecondaryDefense(opts.conditionalExtra);
-  const sourceKind: AttackActionSpec['sourceKind'] =
-    ir.sourceKind === 'feat_feature' ? 'maneuver' : ir.sourceKind;
   const attackSpec: AttackActionSpec = {
     kind: 'attack',
     name: ir.name,
@@ -600,7 +614,7 @@ export function translateActionIr(
     rank: Math.min(7, Math.max(0, ir.rank)) as ActiveAbilityRank,
     ...(durationType ? { durationType } : {}),
     hooks,
-    sourceKind,
+    sourceKind: ir.sourceKind,
     isBrawling: false,
     isStrike: Boolean(opts.isStrike),
     isRanged: ir.range !== undefined && ir.range !== 'adjacent',

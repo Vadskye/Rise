@@ -60,10 +60,19 @@ export function compileBuildUnits(input: BuildCompileInput): CompiledBuildIR {
 
   for (const unit of input.archetypeUnits) {
     const result = assertStrictCompileResult(compileArchetypePassive(unit));
-    if (!result.ast) {
-      throw new Error(`Archetype unit "${unit.unitKey}" completed without CompiledPassiveIR.`);
+    const bundle = result.ast;
+    if (!bundle) {
+      throw new Error(`Archetype unit "${unit.unitKey}" completed without CompiledFeatureBundle.`);
     }
-    passives.push(result.ast);
+    if (bundle.passive) {
+      passives.push(bundle.passive);
+    }
+    for (const action of bundle.actions) {
+      actions.push(action);
+      if (action.kind === 'attack' && action.escapeHatch) {
+        escapeHatchUnitKeys.push(action.unitKey);
+      }
+    }
   }
 
   for (const unit of input.featUnits) {
@@ -81,12 +90,15 @@ export function compileBuildUnits(input: BuildCompileInput): CompiledBuildIR {
     if (!output) {
       throw new Error(`Feat unit "${unit.unitKey}" completed without output payload.`);
     }
-    if (output.kind === 'passive') {
-      passives.push(output.ir);
-    } else if (output.kind === 'action') {
-      actions.push(output.ir);
-      if (output.ir.kind === 'attack' && output.ir.escapeHatch) {
-        escapeHatchUnitKeys.push(output.ir.unitKey);
+    if (output.kind === 'bundle') {
+      if (output.bundle.passive) {
+        passives.push(output.bundle.passive);
+      }
+      for (const action of output.bundle.actions) {
+        actions.push(action);
+        if (action.kind === 'attack' && action.escapeHatch) {
+          escapeHatchUnitKeys.push(action.unitKey);
+        }
       }
     }
   }

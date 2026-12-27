@@ -31,6 +31,7 @@ const DERIVED_STAT_TO_SHEET_STAT: Record<DerivedStatKey, string> = {
   vital_rolls: 'vital_rolls',
   weapon_dice_increment: 'weapon_dice_increment',
   durability: 'durability',
+  initiative: 'initiative',
 };
 
 const SIMPLE_WEAPON_TAGS: Record<string, Exclude<WeaponTag, object>> = {
