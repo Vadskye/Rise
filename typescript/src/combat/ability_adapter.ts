@@ -18,6 +18,7 @@ import type {
 } from '@src/combat/combat_types';
 import { parseAttackEffect } from '@src/combat/parse_attack_effect';
 import { DicePool } from '@src/core_mechanics/dice_pool';
+import { normalizeTagString } from '@src/core_mechanics/tag_utils';
 import type { WeaponTag } from '@src/equipment/types';
 import { replacePowerScalingDamage } from '@src/latex/monsters/player_abilities';
 import { isWeapon } from '@src/monsters/equipment';
@@ -46,24 +47,6 @@ const WORD_NUMBERS: Record<string, number> = {
   seven: 7,
   eight: 8,
 };
-
-/**
- * Strips LaTeX macros (\at..., \glossterm{...}, \abilitytag{...}, \weapontag{...}),
- * braces, and excess whitespace, and lowercases the result.
- */
-export function normalizeTagString(raw: string): string {
-  if (!raw) {
-    return '';
-  }
-  return raw
-    .replace(/\\(?:glossterm|abilitytag|weapontag)\{([^}]*)\}/g, '$1')
-    .replace(/\\at([A-Za-z]+)/g, '$1')
-    .replace(/\\[A-Za-z]+/g, ' ')
-    .replace(/[{}]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
-}
 
 function parseTagDefenseSet(raw: string | undefined): ReadonlySet<string> {
   const result = new Set<string>();

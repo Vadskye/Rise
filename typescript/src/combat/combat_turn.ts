@@ -1,6 +1,6 @@
 import { SimulatorReadyAttack } from '@src/abilities/active_abilities';
 import { Creature } from '@src/character_sheet/creature';
-import { normalizeTagString } from '@src/combat/ability_adapter';
+import { normalizeTagString } from '@src/core_mechanics/tag_utils';
 import { selectBestAction } from '@src/combat/action_ai';
 import {
   applyNonCostStaminaLoss,

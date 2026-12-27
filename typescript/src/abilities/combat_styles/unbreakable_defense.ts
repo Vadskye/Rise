@@ -21,7 +21,6 @@ export const unbreakableDefense: CombatStyle = {
       name: 'Flamboyant Parry',
 
       functionsLike: {
-        abilityType: 'ability',
         exceptThat: `
           when you use this ability, choose a creature you can see.
           Until your next turn, whenever that creature misses you with a melee \\glossterm{strike}, it becomes \\distracted as a \\glossterm{condition}.
@@ -36,7 +35,6 @@ export const unbreakableDefense: CombatStyle = {
       name: 'Redirecting Parry',
 
       functionsLike: {
-        abilityType: 'ability',
         exceptThat: `
           when you use this ability, choose a creature you can see.
           Until your next turn, whenever that creature misses with a melee \\glossterm{strike}, it treats itself as a target of that strike in addition to any other targets.
@@ -52,7 +50,6 @@ export const unbreakableDefense: CombatStyle = {
       name: 'Reflective Parry',
 
       functionsLike: {
-        abilityType: 'ability',
         exceptThat: `
           when you use this ability, choose a creature you can see.
           Until your next turn, whenever that creature misses you with a \\glossterm{targeted} attack, it treats itself as a target of that attack in addition to any other targets.

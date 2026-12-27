@@ -1,4 +1,4 @@
-import { normalizeTagString } from '@src/combat/ability_adapter';
+import { normalizeTagString } from '@src/core_mechanics/tag_utils';
 import { canPayStaminaCost, canUseDesperateExertion } from '@src/combat/action_economy';
 import {
   computeContextAccuracy,

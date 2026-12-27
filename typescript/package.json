@@ -31,6 +31,7 @@
   "license": "OGL",
   "scripts": {
     "clean": "node -e \"['dist', 'tsconfig.tsbuildinfo'].forEach(d => require('fs').rmSync(d, { recursive: true, force: true }))\"",
+    "audit:rules": "tsx src/scripts/audit_rules_corpus.ts",
     "explain_monster": "tsx src/scripts/explain_monster.ts",
     "extract:feats": "tsx src/scripts/extract_feats.ts",
     "extract:feats:check": "tsx src/scripts/extract_feats.ts --check",

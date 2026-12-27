@@ -8,11 +8,11 @@ import {
 import {
   adaptActiveAbilityToActionSpec,
   adaptDefaultAttackToActionSpec,
-  normalizeTagString,
   parseStaminaCost,
   snapshotCreature,
 } from '@src/combat/ability_adapter';
 import { getDefaultAttack } from '@src/combat/combat_turn';
+import { normalizeTagString } from '@src/core_mechanics/tag_utils';
 import { getRawWeaponTags } from '@src/monsters/weapons';
 
 let nextSheetId = 0;

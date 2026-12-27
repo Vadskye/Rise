@@ -72,6 +72,85 @@ export default [
     },
   },
   {
+    files: ['src/compiler/**/*.ts'],
+    ignores: ['src/compiler/**/*.test.ts'],
+    rules: {
+      'no-restricted-globals': ['error', 'process'],
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            { name: 'fs', message: 'src/compiler/ must remain pure; move I/O to src/scripts/.' },
+            { name: 'node:fs', message: 'src/compiler/ must remain pure; move I/O to src/scripts/.' },
+            { name: 'path', message: 'src/compiler/ must remain pure; move I/O to src/scripts/.' },
+            { name: 'node:path', message: 'src/compiler/ must remain pure; move I/O to src/scripts/.' },
+            { name: 'process', message: 'src/compiler/ must remain pure; move process access to src/scripts/.' },
+            { name: 'node:process', message: 'src/compiler/ must remain pure; move process access to src/scripts/.' },
+            { name: 'typescript', message: 'src/compiler/ must remain pure; move TS AST reading to src/scripts/.' },
+          ],
+          patterns: [
+            CURRENT_SHEET_RELATIVE_IMPORT_PATTERN,
+            {
+              regex: '^(?:@src/character_sheet/creature|\\.\\.?/(?:.*/)?creature)(?:\\.[cm]?[jt]sx?)?$',
+              message: 'src/compiler/ must not import Creature.',
+            },
+            {
+              regex: '^(?:@src/monsters/weapons|\\.\\.?/(?:.*/)?weapons)(?:\\.[cm]?[jt]sx?)?$',
+              message: 'src/compiler/ must not import weapons.',
+            },
+            {
+              regex: '^(?:@src/core_mechanics/damage_calculation|\\.\\.?/(?:.*/)?damage_calculation)(?:\\.[cm]?[jt]sx?)?$',
+              message: 'src/compiler/ must not import damage_calculation (pulls in Creature).',
+            },
+            {
+              regex: '^(?:@src/character_sheet/sheet_worker|\\.\\.?/(?:.*/)?sheet_worker)(?:\\.[cm]?[jt]sx?)?$',
+              message: 'src/compiler/ must not import sheet_worker.',
+            },
+            {
+              regex: '^(?:@src/scripts/extract_feats|\\.\\.?/(?:.*/)?extract_feats)(?:\\.[cm]?[jt]sx?)?$',
+              message: 'src/compiler/ must not import extract_feats.',
+            },
+            {
+              regex: '^(?:@src/builds/|\\.\\.?/(?:.*/)?builds/)',
+              message: 'src/compiler/ must not import builds/.',
+            },
+            {
+              regex: '^(?:@src/classes/archetypes|\\.\\.?/(?:.*/)?classes/archetypes)',
+              message: 'src/compiler/ must not import classes/archetypes.',
+            },
+            {
+              regex: '^(?:@src/stock_characters/|\\.\\.?/(?:.*/)?stock_characters/)',
+              message: 'src/compiler/ must not import stock_characters/.',
+            },
+            {
+              regex: '^(?:@src/combat/|\\.\\.?/(?:.*/)?combat/)',
+              message: 'src/compiler/ must not import combat/.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'CallExpression[callee.object.name="JSON"][callee.property.name="stringify"]',
+          message: 'Do not use JSON.stringify for AST lookahead in src/compiler/.',
+        },
+        {
+          selector: 'MemberExpression[object.name="Math"][property.name="random"]',
+          message: 'src/compiler/ must be deterministic; do not call Math.random().',
+        },
+        {
+          selector: 'CallExpression[callee.name="setCurrentCharacterSheet"]',
+          message: 'Do not mutate the global character sheet singleton in src/compiler/.',
+        },
+        {
+          selector: 'ImportSpecifier[imported.name="setCurrentCharacterSheet"]',
+          message: 'Do not import setCurrentCharacterSheet in src/compiler/.',
+        },
+      ],
+    },
+  },
+  {
     files: PURE_COMBAT_MODULES,
     rules: {
       'no-restricted-imports': [

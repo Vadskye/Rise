@@ -1,0 +1,64 @@
+---
+name: rules-compiler
+description: Architecture, module map, purity boundary, vertical-slice conventions, and audit commands for the Rise rules-text compiler (`typescript/src/compiler/`).
+---
+
+# Rise Rules-Text Compiler
+
+Pure, deterministic, acyclic compiler infrastructure that parses Rise rules text across the 6 combat corpora (archetypes, archetype augments, feat features, maneuvers, cantrips/spells, and weapon special materials) into typed ASTs lowered onto immutable combat hooks.
+
+## Purity Boundary & Acyclic DAG (`typescript/src/compiler/`)
+
+ESLint (`typescript/eslint.config.mjs`) enforces that non-test `.ts` files in `src/compiler/` import **no** Node/compiler I/O (`fs`, `path`, `process`, `typescript`), **no** `Creature` / `weapons` / `damage_calculation` / `sheet_worker` / `extract_feats` / `builds/` / `classes/archetypes` / `stock_characters/` / `combat/`, and use **no** `JSON.stringify`, `Math.random()`, or `setCurrentCharacterSheet`.
+
+### Module Map (13 Pure Non-Test `.ts` Files)
+
+Every relative path below is enforced 1:1 against `typescript/src/compiler/` by `skill_map.test.ts`:
+
+| Relative Path | Layer | Role |
+| --- | --- | --- |
+| `types.ts` | 0 | Closed `CorpusKind`, `CompileStatus`, `CompileReasonCode`, `SourceSpan`, `CompileDiagnostic`, `IntermediateUnit`, and `CompileResult` contracts. |
+| `normalize.ts` | 0 | Comment-safe `stripLatexComments`, shared `canonicalizeWord`, `lib/*.tex`-seeded semantic macro map (`KNOWN_LATEX_MACROS`), proper-noun-preserving `normalizeUnitText`, and `normalizeForClustering` (keeps `.` intact for single-stream multi-sentence parsing). |
+| `escape_hatches.ts` | 0 | Closed `EscapeHatchCategory`, `unitKey`-keyed empty `ESCAPE_HATCH_REGISTRY`, explicit-input `evaluateEscapeHatches` (`graduationReady`), `findRuleOfTwoCandidates`, and `finally`-safe `withScopedEscapeHatches`. |
+| `data/combat_relevance_overrides.ts` | 0 | Small hand-maintained `COMBAT_RELEVANCE_OVERRIDES` map keyed on namespaced `unitKey` for judgment-call classifications (`5d`/`5g`/`excluded_non_combat`). |
+| `lexer.ts` | 1 | Total single-pass scanner over normalized text with exact normalized-string `SourceSpan`, unsigned `int` + `plus`/`minus`, `dice`, `range`, `ordinal`, `percent`, `punct` (incl. `.`), `macro`, `unknown`, and `eof`. |
+| `ast.ts` | 1 | Minimal closed discriminated unions (`ClauseAst`, `TargetAst`, `DurationAst`, `ActionAst`) with typed `EffectHandle` (`EngineEffectId`), `DefenseHandle` (`RiseDefense`), and `DicePool`. |
+| `constants_match.ts` | 1 | Whitespace-collapsed matcher for all 12 boilerplate constants from `src/abilities/constants.ts` (whole-field and multi-sentence). |
+| `resolve_functions_like.ts` | 1 | Immutable case-insensitive `buildAbilityIndex` and pure `resolveFunctionsLike` with `abilityType ?? callerKind` disambiguation, verbatim `{ trip, grapple }` universal base map, chained `exceptThatChain`, cycle guard, and loud `MISSING_BASE_ABILITY`. |
+| `combinators.ts` | 2 | Immutable `TokenCursor` parsing multi-sentence token streams with furthest-`pos` `Set<string>` `ParseErr` merging and compositional combinators. |
+| `visitor.ts` | 2 | Single `never`-exhaustive `getAstChildren`, `mapAst`, `walkAst`, and short-circuiting `foldAst` across all 4 AST unions. |
+| `pattern_dsl.ts` | 3 | Typed slot-pattern registry (`literal`, `int`, `dice`, `effect`, `defense`, `keyword`, open `rest`) with load-time duplicate, literal-prefix, finite-enum overlap, and unflagged-optional rejection. |
+| `lower.ts` | 3 | Separates `parseOnly` from `lowerAst` and enforces fail-closed `assertStrictCompileResult` (`partial` allowed only when `mode: 'audit'`). |
+| `frontends.ts` | 3 | Thin corpus adapters and canonical `unitKey` builders for maneuvers, spells/cantrips, feats (`FEATS_DATA` + `\plus` pairing), archetype `\rank{N}` / `\parhead` slicing, and materials. |
+
+### Outside Pure `src/compiler/` (`typescript/src/scripts/`)
+
+- `src/scripts/audit_rules.ts`: Live 6-corpus audit engine using `ts.createSourceFile` (no runtime import of `builds/archetype_registry.ts` or `classes/archetypes/*.ts`), read-only `Equipment.tex` + `Feats.tex` (`Dragon Types`), unmapped `\macro` reporting, `normalizeForClustering`, Rule-of-Two warnings, and Stage `5b` missing-mechanic shortlist.
+- `src/scripts/audit_rules_corpus.ts`: Thin CLI entrypoint invoked by `npm.cmd run audit:rules`.
+
+### Directory Growth Convention (Stage `5c`+)
+
+Keep Stage `5a` flat (`13` pure modules). When real-corpus lowering modules multiply in Stage `5c`+, split into `src/compiler/parser/` and `src/compiler/lower/` subdirectories and keep `SKILL.md` updated in lockstep (`skill_map.test.ts`).
+
+## Conventions & Gates
+
+1. **4-File Vertical Slice Rule:** Every new clause/mechanic lands end-to-end across AST/visitor (`ast.ts`, `visitor.ts`), parser (`pattern_dsl.ts`/domain parser), lowerer (`lower.ts`), and tests (including negative/reject tests for optional clauses and parameter-invariance checks).
+2. **Rule-of-Two Gate:** Escape hatches are keyed by full namespaced `unitKey` (never bare name). Any closed `EscapeHatchCategory` reaching `>= 2` entries emits `[RULE OF TWO CANDIDATE]` in `audit:rules` and must be promoted into a general compiler construct rather than adding another bespoke hatch.
+3. **Dynamic Overrides Workflow:** Automatic rules in `src/scripts/audit_rules.ts` classify the bulk of every corpus (`ritual`, `narrative`/`mobility`-only spells, maneuvers, combat spells, materials, `Combat`/`Casting` feats, `* Maneuver`/`* Spell` augments). Add an entry to `src/compiler/data/combat_relevance_overrides.ts` **only** for judgment calls (e.g., combat-relevant `Skill`/`General`/`Ancestry` feat features, non-augment `* Spell` headers like `Soulwoven Spell`, or combat-relevant non-augment `\parhead` headers like `Sphere Specialization` and `Covenant of ...`).
+4. **Pure-Leaf Sharing:** Share `normalizeTagString` from `@src/core_mechanics/tag_utils` and effect ID partitions from `@src/core_mechanics/effect_ids`. Never import `combat/ability_adapter.ts` into pure modules.
+
+## Audit & Verification Commands (from `typescript/`)
+
+```powershell
+# Full 6-corpus audit with clause clustering and Rule-of-Two checks
+npm.cmd run audit:rules -- --cluster-unparsed --min-count 3
+
+# Machine-readable audit output
+npm.cmd run audit:rules -- --json
+
+# Monotonic corpus ratchet & SKILL.md 1:1 module map parity
+npx.cmd vitest run src/compiler/corpus.test.ts src/compiler/skill_map.test.ts src/scripts/audit_rules.test.ts
+
+# Full batched verification gate
+npm.cmd run verify
+```
