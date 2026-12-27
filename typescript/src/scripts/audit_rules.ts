@@ -150,6 +150,9 @@ export interface AuditCliArgs {
   readonly clusterUnparsed: boolean;
   readonly minCount: number;
   readonly json: boolean;
+  readonly unparsed: boolean;
+  readonly filter?: string;
+  readonly limit: number;
   readonly corpus?: CorpusKind;
   readonly build?: string;
   readonly unit?: string;
@@ -206,6 +209,10 @@ export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
   let clusterUnparsed = false;
   let minCount = 2;
   let json = false;
+  let unparsed = false;
+  let filter: string | undefined;
+  let limit = 40;
+  let limitSet = false;
   let corpus: CorpusKind | undefined;
   let build: string | undefined;
   let unit: string | undefined;
@@ -216,6 +223,30 @@ export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
       clusterUnparsed = true;
     } else if (arg === '--json') {
       json = true;
+    } else if (arg === '--unparsed') {
+      unparsed = true;
+    } else if (arg === '--filter') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('--')) {
+        throw new Error('Missing value for --filter.');
+      }
+      try {
+        new RegExp(next, 'i');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        throw new Error(`Invalid --filter regex "${next}": ${msg}`);
+      }
+      filter = next;
+      i++;
+    } else if (arg === '--limit') {
+      const next = argv[i + 1];
+      const parsed = next && /^\d+$/.test(next) ? Number.parseInt(next, 10) : Number.NaN;
+      if (!Number.isFinite(parsed) || parsed < 1) {
+        throw new Error(`Invalid --limit value: "${next ?? ''}"`);
+      }
+      limit = parsed;
+      limitSet = true;
+      i++;
     } else if (arg === '--min-count') {
       const next = argv[i + 1];
       const parsed = next && /^\d+$/.test(next) ? Number.parseInt(next, 10) : Number.NaN;
@@ -255,10 +286,17 @@ export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
     }
   }
 
+  if (!unparsed && (filter !== undefined || limitSet)) {
+    throw new Error('--filter and --limit require --unparsed.');
+  }
+
   return {
     clusterUnparsed,
     minCount,
     json,
+    unparsed,
+    limit,
+    ...(filter !== undefined ? { filter } : {}),
     ...(corpus !== undefined ? { corpus } : {}),
     ...(build !== undefined ? { build } : {}),
     ...(unit !== undefined ? { unit } : {}),

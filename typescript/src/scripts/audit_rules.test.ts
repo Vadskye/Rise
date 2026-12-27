@@ -7,7 +7,13 @@ import {
   formatAuditReport,
   parseAuditCliArgs,
   runRulesAudit,
+  type ClassifiedUnit,
 } from '@src/scripts/audit_rules';
+import {
+  collectUnparsedAbilityUnits,
+  formatUnparsedAuditReport,
+  type UnparsedAuditSummary,
+} from '@src/scripts/audit_rules_unparsed';
 
 const auditReport = runRulesAudit();
 
@@ -144,6 +150,8 @@ describe('audit_rules', () => {
       clusterUnparsed: false,
       minCount: 2,
       json: false,
+      unparsed: false,
+      limit: 40,
     });
     expect(
       parseAuditCliArgs([
@@ -162,9 +170,27 @@ describe('audit_rules', () => {
       clusterUnparsed: true,
       minCount: 3,
       json: true,
+      unparsed: false,
+      limit: 40,
       corpus: 'maneuver',
       build: 'stock_fighter_11',
       unit: 'maneuver:heartpiercer',
+    });
+
+    expect(parseAuditCliArgs(['--unparsed'])).toEqual({
+      clusterUnparsed: false,
+      minCount: 2,
+      json: false,
+      unparsed: true,
+      limit: 40,
+    });
+    expect(parseAuditCliArgs(['--filter', 'foo', '--unparsed', '--limit', '15'])).toEqual({
+      clusterUnparsed: false,
+      minCount: 2,
+      json: false,
+      unparsed: true,
+      filter: 'foo',
+      limit: 15,
     });
 
     expect(() => parseAuditCliArgs(['--corpus'])).toThrow(/Missing value for --corpus/);
@@ -173,6 +199,31 @@ describe('audit_rules', () => {
     expect(() => parseAuditCliArgs(['--unit', '--json'])).toThrow(/Missing value for --unit/);
     expect(() => parseAuditCliArgs(['--min-count', '0'])).toThrow(/Invalid --min-count value/);
     expect(() => parseAuditCliArgs(['--min-count', '2x'])).toThrow(/Invalid --min-count value/);
+    expect(() => parseAuditCliArgs(['--unparsed', '--filter'])).toThrow(
+      /Missing value for --filter/,
+    );
+    expect(() => parseAuditCliArgs(['--unparsed', '--filter', ''])).toThrow(
+      /Missing value for --filter/,
+    );
+    expect(() => parseAuditCliArgs(['--unparsed', '--filter', '--json'])).toThrow(
+      /Missing value for --filter/,
+    );
+    expect(() => parseAuditCliArgs(['--unparsed', '--filter', '[unclosed'])).toThrow(
+      /Invalid --filter regex/,
+    );
+    expect(() => parseAuditCliArgs(['--unparsed', '--limit'])).toThrow(/Invalid --limit value/);
+    expect(() => parseAuditCliArgs(['--unparsed', '--limit', '0'])).toThrow(
+      /Invalid --limit value/,
+    );
+    expect(() => parseAuditCliArgs(['--unparsed', '--limit', '5x'])).toThrow(
+      /Invalid --limit value/,
+    );
+    expect(() => parseAuditCliArgs(['--filter', 'foo'])).toThrow(
+      /--filter and --limit require --unparsed/,
+    );
+    expect(() => parseAuditCliArgs(['--limit', '40'])).toThrow(
+      /--filter and --limit require --unparsed/,
+    );
     expect(() => parseAuditCliArgs(['--unknown'])).toThrow(/Unknown CLI argument/);
   });
 
@@ -240,5 +291,126 @@ describe('audit_rules', () => {
     expect(formattedSingle).toContain('[maneuver:heartpiercer]');
 
     expect(filterUnits(auditReport.units, { unitKey: 'maneuver:not-real' })).toEqual([]);
+  });
+
+  it('collects, filters, and truncates unparsed active ability units', () => {
+    const makeUnit = (
+      overrides: Pick<ClassifiedUnit, 'corpus' | 'unitKey' | 'normalizedText'> &
+        Partial<Pick<ClassifiedUnit, 'owner' | 'name'>>,
+    ): ClassifiedUnit => ({
+      corpus: overrides.corpus,
+      unitKey: overrides.unitKey,
+      name: overrides.name ?? overrides.unitKey,
+      owner: overrides.owner ?? '5e',
+      classificationSource: 'auto',
+      reason: 'Synthetic test unit.',
+      rawText: overrides.normalizedText,
+      normalizedText: overrides.normalizedText,
+    });
+
+    const units: ClassifiedUnit[] = [
+      makeUnit({
+        corpus: 'maneuver',
+        unitKey: 'maneuver:passing strike',
+        normalizedText: 'Make a strike with a +1 accuracy bonus.',
+      }),
+      makeUnit({
+        corpus: 'maneuver',
+        unitKey: 'maneuver:duck alpha',
+        normalizedText: 'Summon a flock of metaphysical ducks.',
+      }),
+      makeUnit({
+        corpus: 'spell',
+        unitKey: 'spell:banana beta',
+        normalizedText: 'Conjure a swirling tempest of porcelain spoons.',
+      }),
+      makeUnit({
+        corpus: 'cantrip',
+        unitKey: 'cantrip:gamma',
+        normalizedText: 'Summon another goose of radiant cheese.',
+      }),
+      makeUnit({
+        corpus: 'spell',
+        unitKey: 'spell:excluded narrative',
+        owner: 'excluded_non_combat',
+        normalizedText: 'Summon a flock of metaphysical ducks.',
+      }),
+      makeUnit({
+        corpus: 'archetype',
+        unitKey: 'archetype:Test:1:Ignored',
+        normalizedText: 'Summon a flock of metaphysical ducks.',
+      }),
+    ];
+
+    const all = collectUnparsedAbilityUnits(units);
+    expect(all.totalChecked).toBe(4);
+    expect(all.totalParsed).toBe(1);
+    expect(all.totalFailed).toBe(3);
+    expect(all.matchingFailed).toBe(3);
+    expect(all.shown).toBe(3);
+    expect(all.truncated).toBe(0);
+    expect(all.entries.map((e) => e.unitKey)).toEqual([
+      'maneuver:duck alpha',
+      'spell:banana beta',
+      'cantrip:gamma',
+    ]);
+
+    const byKey = collectUnparsedAbilityUnits(units, { filter: 'BANANA' });
+    expect(byKey.totalChecked).toBe(4);
+    expect(byKey.totalFailed).toBe(3);
+    expect(byKey.matchingFailed).toBe(1);
+    expect(byKey.entries.map((e) => e.unitKey)).toEqual(['spell:banana beta']);
+
+    const byClause = collectUnparsedAbilityUnits(units, { filter: 'metaphysical ducks' });
+    expect(byClause.matchingFailed).toBe(1);
+    expect(byClause.entries.map((e) => e.unitKey)).toEqual(['maneuver:duck alpha']);
+
+    const truncated = collectUnparsedAbilityUnits(units, { limit: 2 });
+    expect(truncated.matchingFailed).toBe(3);
+    expect(truncated.shown).toBe(2);
+    expect(truncated.truncated).toBe(1);
+    expect(truncated.entries.map((e) => e.unitKey)).toEqual([
+      'maneuver:duck alpha',
+      'spell:banana beta',
+    ]);
+
+    const empty = collectUnparsedAbilityUnits([]);
+    expect(empty).toEqual({
+      totalChecked: 0,
+      totalParsed: 0,
+      totalFailed: 0,
+      matchingFailed: 0,
+      shown: 0,
+      truncated: 0,
+      entries: [],
+    });
+    expect(() => collectUnparsedAbilityUnits(units, { limit: 0 })).toThrow(/Invalid --limit value/);
+  });
+
+  it('formats unparsed audit summary header and truncation footer', () => {
+    const summary: UnparsedAuditSummary = {
+      totalChecked: 10,
+      totalParsed: 6,
+      totalFailed: 4,
+      matchingFailed: 3,
+      shown: 1,
+      truncated: 2,
+      entries: [
+        {
+          unitKey: 'maneuver:duck alpha',
+          corpus: 'maneuver',
+          unparsedClauses: ['Summon a flock of metaphysical ducks.'],
+          message: 'Unparsed clause.',
+        },
+      ],
+    };
+
+    const output = formatUnparsedAuditReport(summary);
+    expect(output).toContain('Unparsed Ability Units: 4/10 failed (6 parsed)');
+    expect(output).toContain('Showing 1 of 3 matching failed units (4 total failed).');
+    expect(output).toContain(
+      '- [maneuver:duck alpha] (maneuver): Summon a flock of metaphysical ducks.',
+    );
+    expect(output.trimEnd().endsWith('... and 2 more')).toBe(true);
   });
 });

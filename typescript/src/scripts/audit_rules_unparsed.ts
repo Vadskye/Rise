@@ -1,0 +1,135 @@
+/**
+ * Filtered diagnostics for active ability units that fail `parseActiveAbility`.
+ */
+
+import { parseActiveAbility } from '@src/compiler/parser/ability_parser';
+import type { ClassifiedUnit } from '@src/scripts/audit_rules';
+
+export interface UnparsedUnitEntry {
+  readonly unitKey: string;
+  readonly corpus: 'maneuver' | 'cantrip' | 'spell';
+  readonly unparsedClauses: readonly string[];
+  readonly message: string;
+}
+
+export interface UnparsedAuditSummary {
+  readonly totalChecked: number;
+  readonly totalParsed: number;
+  readonly totalFailed: number;
+  readonly matchingFailed: number;
+  readonly shown: number;
+  readonly truncated: number;
+  readonly entries: readonly UnparsedUnitEntry[];
+}
+
+export interface UnparsedAuditOptions {
+  /** Case-insensitive RegExp source matched against `unitKey`, `unparsedClauses`, or `message`. */
+  readonly filter?: string;
+  /** Maximum number of failed entries to include in `entries` (default `40`, integer `>= 1`). */
+  readonly limit?: number;
+}
+
+const DEFAULT_UNPARSED_LIMIT = 40;
+
+function isActiveAbilityCorpus(
+  corpus: ClassifiedUnit['corpus'],
+): corpus is 'maneuver' | 'cantrip' | 'spell' {
+  return corpus === 'maneuver' || corpus === 'cantrip' || corpus === 'spell';
+}
+
+/**
+ * Parses combat-relevant maneuver, cantrip, and spell units with `parseActiveAbility`
+ * and collects a filtered, truncated summary of failures.
+ */
+export function collectUnparsedAbilityUnits(
+  units: readonly ClassifiedUnit[],
+  options?: UnparsedAuditOptions,
+): UnparsedAuditSummary {
+  const limit = options?.limit ?? DEFAULT_UNPARSED_LIMIT;
+  if (!Number.isInteger(limit) || limit < 1) {
+    throw new Error(`Invalid --limit value: "${String(options?.limit)}"`);
+  }
+
+  const filterRegex = options?.filter !== undefined ? new RegExp(options.filter, 'i') : undefined;
+
+  let totalChecked = 0;
+  let totalParsed = 0;
+  let totalFailed = 0;
+  const matched: UnparsedUnitEntry[] = [];
+
+  for (const unit of units) {
+    if (unit.owner === 'excluded_non_combat' || !isActiveAbilityCorpus(unit.corpus)) {
+      continue;
+    }
+
+    totalChecked++;
+    const res = parseActiveAbility(unit.normalizedText, unit.unitKey);
+    if (res.ok) {
+      totalParsed++;
+      continue;
+    }
+
+    totalFailed++;
+    const entry: UnparsedUnitEntry = {
+      unitKey: unit.unitKey,
+      corpus: unit.corpus,
+      unparsedClauses: res.unparsedClauses,
+      message: res.message,
+    };
+
+    if (filterRegex !== undefined) {
+      const matchesFilter =
+        filterRegex.test(entry.unitKey) ||
+        filterRegex.test(entry.message) ||
+        entry.unparsedClauses.some((clause) => filterRegex.test(clause));
+      if (!matchesFilter) {
+        continue;
+      }
+    }
+
+    matched.push(entry);
+  }
+
+  const matchingFailed = matched.length;
+  const entries = matched.slice(0, limit);
+  const shown = entries.length;
+  const truncated = matchingFailed - shown;
+
+  return {
+    totalChecked,
+    totalParsed,
+    totalFailed,
+    matchingFailed,
+    shown,
+    truncated,
+    entries,
+  };
+}
+
+/**
+ * Formats an `UnparsedAuditSummary` as a compact human-readable report.
+ */
+export function formatUnparsedAuditReport(summary: UnparsedAuditSummary): string {
+  const lines: string[] = [
+    `Unparsed Ability Units: ${summary.totalFailed}/${summary.totalChecked} failed (${summary.totalParsed} parsed)`,
+  ];
+
+  if (summary.matchingFailed !== summary.totalFailed || summary.truncated > 0) {
+    lines.push(
+      `Showing ${summary.shown} of ${summary.matchingFailed} matching failed units (${summary.totalFailed} total failed).`,
+    );
+  }
+
+  for (const entry of summary.entries) {
+    const detail = entry.unparsedClauses.some((clause) => clause.length > 0)
+      ? entry.unparsedClauses.join(' | ')
+      : entry.message;
+    lines.push(`- [${entry.unitKey}] (${entry.corpus}): ${detail}`);
+  }
+
+  if (summary.truncated > 0) {
+    lines.push(`... and ${summary.truncated} more`);
+  }
+
+  return lines.join('\n');
+}

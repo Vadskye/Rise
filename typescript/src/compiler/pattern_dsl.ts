@@ -256,7 +256,11 @@ export function compilePatternTemplate(
   const slots = tokens.map((tok, idx) =>
     compileSingleTemplateToken(patternId, tok, enumSets, true, idx === tokens.length - 1),
   );
-  validateOptionalFlagsAndRest(patternId, slots, true);
+  const errors: string[] = [];
+  validateOptionalFlagsAndRest(patternId, slots, true, errors);
+  if (errors.length > 0) {
+    throw new Error(errors[0]);
+  }
   return slots;
 }
 
@@ -277,26 +281,34 @@ function validateOptionalFlagsAndRest(
   patternId: string,
   slots: readonly PatternSlot[],
   isTopLevel: boolean,
-): void {
+  errors: string[],
+): boolean {
+  let valid = true;
   for (let i = 0; i < slots.length; i++) {
     const slot = slots[i];
     if (slot.kind === 'rest' && (!isTopLevel || i !== slots.length - 1)) {
-      throw new Error(
+      errors.push(
         `Pattern "${patternId}": open "rest" tail slot must only appear as the final top-level slot.`,
       );
+      valid = false;
     }
     if (slot.kind === 'optional') {
       if (typeof slot.capture !== 'string' || slot.capture.trim().length === 0) {
-        throw new Error(
+        errors.push(
           `Pattern "${patternId}": optional group must declare a non-empty "capture" flag name.`,
         );
+        valid = false;
       }
       if (slot.slots.length === 0) {
-        throw new Error(`Pattern "${patternId}": optional group "${slot.capture}" is empty.`);
+        errors.push(`Pattern "${patternId}": optional group "${slot.capture}" is empty.`);
+        valid = false;
       }
-      validateOptionalFlagsAndRest(patternId, slot.slots, false);
+      if (!validateOptionalFlagsAndRest(patternId, slot.slots, false, errors)) {
+        valid = false;
+      }
     }
   }
+  return valid;
 }
 
 function expandVariants(slots: readonly PatternSlot[]): readonly (readonly AtomicSlot[])[] {
@@ -406,10 +418,10 @@ function checkVariantPair(
   va: readonly AtomicSlot[],
   idB: string,
   vb: readonly AtomicSlot[],
-): void {
+): { readonly key: string; readonly message: string } | undefined {
   // Open-ended `rest` tails stay outside shadowing validation.
   if (hasRestTail(va) || hasRestTail(vb)) {
-    return;
+    return undefined;
   }
 
   const minLen = Math.min(va.length, vb.length);
@@ -419,7 +431,7 @@ function checkVariantPair(
   for (let i = 0; i < minLen; i++) {
     const overlap = slotsCanOverlap(va[i], vb[i]);
     if (overlap === 'none') {
-      return;
+      return undefined;
     }
     if (overlap === 'enum') {
       sawEnumOverlap = true;
@@ -429,44 +441,52 @@ function checkVariantPair(
     }
   }
 
+  let kind:
+    | 'Duplicate pattern template'
+    | 'Overlapping finite-enum slots'
+    | 'Literal-prefix / finite-enum collision'
+    | 'Literal-prefix collision';
+
   if (va.length === vb.length) {
     if (allExact) {
-      throw new Error(
-        `Duplicate pattern template between "${idA}" and "${idB}". Place them in a documented priorityGroup with distinct priority values if intentional.`,
-      );
+      kind = 'Duplicate pattern template';
+    } else if (sawEnumOverlap) {
+      kind = 'Overlapping finite-enum slots';
+    } else {
+      return undefined;
     }
-    if (sawEnumOverlap) {
-      throw new Error(
-        `Overlapping finite-enum slots between "${idA}" and "${idB}". Place them in a documented priorityGroup with distinct priority values if intentional.`,
-      );
-    }
-    return;
+  } else {
+    kind = sawEnumOverlap ? 'Literal-prefix / finite-enum collision' : 'Literal-prefix collision';
   }
 
-  const kind = sawEnumOverlap
-    ? 'Literal-prefix / finite-enum collision'
-    : 'Literal-prefix collision';
-  throw new Error(
-    `${kind} between "${idA}" and "${idB}". Place them in a documented priorityGroup with distinct priority values if intentional.`,
-  );
+  return {
+    key: `${idA}\0${idB}\0${kind}`,
+    message: `${kind} between "${idA}" and "${idB}". Place them in a documented priorityGroup with distinct priority values if intentional.`,
+  };
 }
 
 function validateRegistry<TOut>(defs: readonly PatternDef<TOut>[]): void {
   const seenIds = new Set<string>();
+  const errors: string[] = [];
   const expanded: {
     readonly def: PatternDef<TOut>;
     readonly variants: readonly (readonly AtomicSlot[])[];
   }[] = [];
 
   for (const def of defs) {
-    if (seenIds.has(def.id)) {
-      throw new Error(`Duplicate pattern id "${def.id}".`);
+    const isDuplicateId = seenIds.has(def.id);
+    if (isDuplicateId) {
+      errors.push(`Duplicate pattern id "${def.id}".`);
+    } else {
+      seenIds.add(def.id);
     }
-    seenIds.add(def.id);
-    validateOptionalFlagsAndRest(def.id, def.slots, true);
-    expanded.push({ def, variants: expandVariants(def.slots) });
+    const slotsValid = validateOptionalFlagsAndRest(def.id, def.slots, true, errors);
+    if (!isDuplicateId && slotsValid) {
+      expanded.push({ def, variants: expandVariants(def.slots) });
+    }
   }
 
+  const seenPairErrors = new Set<string>();
   for (let i = 0; i < expanded.length; i++) {
     for (let j = i + 1; j < expanded.length; j++) {
       const a = expanded[i];
@@ -476,10 +496,24 @@ function validateRegistry<TOut>(defs: readonly PatternDef<TOut>[]): void {
       }
       for (const va of a.variants) {
         for (const vb of b.variants) {
-          checkVariantPair(a.def.id, va, b.def.id, vb);
+          const hit = checkVariantPair(a.def.id, va, b.def.id, vb);
+          if (hit && !seenPairErrors.has(hit.key)) {
+            seenPairErrors.add(hit.key);
+            errors.push(hit.message);
+          }
         }
       }
     }
+  }
+
+  if (errors.length === 1) {
+    throw new Error(errors[0]);
+  }
+  if (errors.length > 1) {
+    throw new Error(
+      `Pattern registry validation failed with ${errors.length} error(s):\n` +
+        errors.map((err, idx) => `  ${idx + 1}. ${err}`).join('\n'),
+    );
   }
 }
 

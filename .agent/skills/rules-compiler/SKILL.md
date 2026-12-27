@@ -57,6 +57,7 @@ Every relative path below is enforced 1:1 against `typescript/src/compiler/` by 
 ### Outside Pure `src/compiler/` (`typescript/src/scripts/`)
 
 - `src/scripts/audit_rules.ts`: Live 6-corpus audit engine using `ts.createSourceFile` (no runtime import of `builds/archetype_registry.ts` or `classes/archetypes/*.ts`), read-only `Equipment.tex` + `Feats.tex` (`Dragon Types`), unmapped `\macro` reporting, `normalizeForClustering`, Rule-of-Two warnings, and Stage `5b` missing-mechanic shortlist.
+- `src/scripts/audit_rules_unparsed.ts`: Filtered unparsed active-ability helper (`collectUnparsedAbilityUnits`, `formatUnparsedAuditReport`) invoked by `--unparsed`.
 - `src/scripts/audit_rules_corpus.ts`: Thin CLI entrypoint invoked by `npm.cmd run audit:rules`.
 
 ### Directory Growth Convention (Stage `5c`+)
@@ -76,8 +77,14 @@ Keep Stage `5a` flat (`13` pure modules). When real-corpus lowering modules mult
 # Full 6-corpus audit with clause clustering and Rule-of-Two checks
 npm.cmd run audit:rules -- --cluster-unparsed --min-count 3
 
+# Filtered unparsed active-ability units (capped to --limit, default 40)
+npm.cmd run audit:rules -- --corpus <kind> --unparsed [--filter <regex>] [--limit <n>]
+
 # Machine-readable audit output
 npm.cmd run audit:rules -- --json
+
+# Pre-flight typecheck/registry load before parallel vitest on schema/registry edits
+npm.cmd run typecheck
 
 # Monotonic corpus ratchet & SKILL.md 1:1 module map parity
 npx.cmd vitest run src/compiler/corpus.test.ts src/compiler/skill_map.test.ts src/scripts/audit_rules.test.ts

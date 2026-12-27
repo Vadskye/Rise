@@ -200,6 +200,173 @@ describe('createPatternRegistry validation', () => {
       ]),
     ).toThrow(/non-empty "capture" flag name/);
   });
+
+  it('collects multiple simultaneous collisions in one thrown error', () => {
+    const defs: PatternDef[] = [
+      {
+        id: 'deal_a',
+        slots: [
+          { kind: 'literal', text: 'deal' },
+          { kind: 'int', capture: 'amount' },
+        ],
+      },
+      {
+        id: 'deal_b',
+        slots: [
+          { kind: 'literal', text: 'deal' },
+          { kind: 'int', capture: 'value' },
+        ],
+      },
+      {
+        id: 'prefix_short',
+        slots: [
+          { kind: 'literal', text: 'apply' },
+          { kind: 'literal', text: 'prone' },
+        ],
+      },
+      {
+        id: 'prefix_long',
+        slots: [
+          { kind: 'literal', text: 'apply' },
+          { kind: 'literal', text: 'prone' },
+          { kind: 'literal', text: 'briefly' },
+        ],
+      },
+      {
+        id: 'enum_a',
+        slots: [
+          { kind: 'literal', text: 'vs' },
+          { kind: 'defense', capture: 'def', values: ['Armor', 'Reflex'] },
+        ],
+      },
+      {
+        id: 'enum_b',
+        slots: [
+          { kind: 'literal', text: 'vs' },
+          { kind: 'defense', capture: 'def', values: ['Reflex', 'Mental'] },
+        ],
+      },
+    ];
+
+    let message = '';
+    try {
+      createPatternRegistry(defs);
+    } catch (err) {
+      message = err instanceof Error ? err.message : String(err);
+    }
+
+    expect(message).toContain('Pattern registry validation failed with 3 error(s):');
+    expect(message).toContain('1. Duplicate pattern template between "deal_a" and "deal_b".');
+    expect(message).toContain(
+      '2. Literal-prefix collision between "prefix_short" and "prefix_long".',
+    );
+    expect(message).toContain('3. Overlapping finite-enum slots between "enum_a" and "enum_b".');
+  });
+
+  it('reports duplicate id and invalid optional/rest together without cascading crash', () => {
+    const defs: PatternDef[] = [
+      {
+        id: 'dup_id',
+        slots: [{ kind: 'literal', text: 'strike' }],
+      },
+      {
+        id: 'dup_id',
+        slots: [
+          { kind: 'rest', capture: 'tail' },
+          { kind: 'optional', slots: [{ kind: 'literal', text: 'hard' }] },
+          {
+            kind: 'optional',
+            capture: 'outer',
+            slots: [{ kind: 'optional', slots: [{ kind: 'literal', text: 'nested' }] }],
+          },
+        ],
+      },
+    ];
+
+    let message = '';
+    try {
+      createPatternRegistry(defs);
+    } catch (err) {
+      message = err instanceof Error ? err.message : String(err);
+    }
+
+    expect(message).toContain('Pattern registry validation failed with 4 error(s):');
+    expect(message).toContain('1. Duplicate pattern id "dup_id".');
+    expect(message).toContain(
+      '2. Pattern "dup_id": open "rest" tail slot must only appear as the final top-level slot.',
+    );
+    expect(message).toContain(
+      '3. Pattern "dup_id": optional group must declare a non-empty "capture" flag name.',
+    );
+    expect(message).toContain(
+      '4. Pattern "dup_id": optional group must declare a non-empty "capture" flag name.',
+    );
+  });
+
+  it('preserves exact single collision error message without numbered wrapper', () => {
+    const defs: PatternDef[] = [
+      {
+        id: 'only_a',
+        slots: [
+          { kind: 'literal', text: 'deal' },
+          { kind: 'int', capture: 'amount' },
+        ],
+      },
+      {
+        id: 'only_b',
+        slots: [
+          { kind: 'literal', text: 'deal' },
+          { kind: 'int', capture: 'value' },
+        ],
+      },
+    ];
+
+    expect(() => createPatternRegistry(defs)).toThrow(
+      'Duplicate pattern template between "only_a" and "only_b". Place them in a documented priorityGroup with distinct priority values if intentional.',
+    );
+  });
+
+  it('deduplicates repeated pair errors across optional expansions to one entry', () => {
+    const defs: PatternDef[] = [
+      {
+        id: 'opt_a',
+        slots: [
+          { kind: 'literal', text: 'deal' },
+          { kind: 'optional', capture: 'hasElemA', slots: [{ kind: 'literal', text: 'fire' }] },
+          { kind: 'literal', text: 'damage' },
+        ],
+      },
+      {
+        id: 'opt_b',
+        slots: [
+          { kind: 'literal', text: 'deal' },
+          { kind: 'optional', capture: 'hasElemB', slots: [{ kind: 'literal', text: 'fire' }] },
+          { kind: 'literal', text: 'damage' },
+        ],
+      },
+      {
+        id: 'other_a',
+        slots: [{ kind: 'literal', text: 'shove' }],
+      },
+      {
+        id: 'other_b',
+        slots: [{ kind: 'literal', text: 'shove' }],
+      },
+    ];
+
+    let message = '';
+    try {
+      createPatternRegistry(defs);
+    } catch (err) {
+      message = err instanceof Error ? err.message : String(err);
+    }
+
+    expect(message).toContain('Pattern registry validation failed with 2 error(s):');
+    const occurrences =
+      message.split('Duplicate pattern template between "opt_a" and "opt_b".').length - 1;
+    expect(occurrences).toBe(1);
+    expect(message).toContain('2. Duplicate pattern template between "other_a" and "other_b".');
+  });
 });
 
 describe('PatternRegistry parsing and negative optional tests', () => {
