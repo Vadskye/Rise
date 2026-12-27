@@ -66,6 +66,7 @@ export interface IntermediateUnit {
   readonly cost?: string;
   readonly attack?: string;
   readonly type?: string;
+  readonly usageTime?: string;
   readonly metadata?: Readonly<Record<string, UnitMetadataValue>>;
 }
 

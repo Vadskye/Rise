@@ -2,6 +2,12 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { normalizeUnitText } from '@src/compiler/normalize';
 import { parseActiveAbility, type ParsedAbility } from '@src/compiler/parser/ability_parser';
+import {
+  sectionFromLabel,
+  segmentSentences,
+  splitIntoSentences,
+  stripHeaderMetadata,
+} from '@src/compiler/parser/sentence_segmenter';
 import { FEATS_DATA } from '@src/generated/feats.generated';
 import { runRulesAudit } from '@src/scripts/audit_rules';
 
@@ -409,5 +415,76 @@ describe('parseActiveAbility: negative / reject cases', () => {
         expect(parsed.ability.clause.options?.accuracyModifier).toBe(acc);
       }
     }
+  });
+});
+
+describe('sentence_segmenter', () => {
+  it('keeps abbreviations (vs., ft., lb., lbs., e.g., i.e.) inside a single sentence', () => {
+    expect(splitIntoSentences('5 ft. wide line from you.')).toEqual(['5 ft. wide line from you.']);
+    expect(
+      splitIntoSentences('Effects (e.g. fire, i.e. burn) weigh 5 lb. or 10 lbs. total. Next.'),
+    ).toEqual(['Effects (e.g. fire, i.e. burn) weigh 5 lb. or 10 lbs. total.', 'Next.']);
+    expect(splitIntoSentences('Attack vs. Armor. Hit: Deal damage.')).toEqual([
+      'Attack vs. Armor.',
+      'Hit: Deal damage.',
+    ]);
+  });
+
+  it('parses all 5 maneuver cost forms without leaving stray periods', () => {
+    const standard = stripHeaderMetadata(
+      normalizeUnitText('Cost: One \\glossterm{stamina}. Make a strike.'),
+    );
+    expect(standard.cost).toEqual({ kind: 'stamina', amount: 1 });
+    expect(standard.text).toBe('Make a strike.');
+
+    const seeTextParen = stripHeaderMetadata(
+      normalizeUnitText('Cost: One \\glossterm{stamina} (see text). Make a strike.'),
+    );
+    expect(seeTextParen.cost).toEqual({ kind: 'stamina', amount: 1 });
+    expect(seeTextParen.text).toBe('Make a strike.');
+
+    const vitalWound = stripHeaderMetadata(
+      normalizeUnitText(
+        'Cost: One \\glossterm{stamina}, unless you have a \\glossterm{vital wound}. Whenever you use this.',
+      ),
+    );
+    expect(vitalWound.cost).toEqual({
+      kind: 'stamina',
+      amount: 1,
+      exertionCondition: 'unless_vital_wound',
+    });
+    expect(vitalWound.text).toBe('Whenever you use this.');
+
+    const onlyIfHits = stripHeaderMetadata(
+      normalizeUnitText('Cost: One \\glossterm{stamina}, only if the strike hits. Make a strike.'),
+    );
+    expect(onlyIfHits.cost).toEqual({
+      kind: 'stamina',
+      amount: 1,
+      exertionCondition: 'only_if_hits',
+    });
+    expect(onlyIfHits.text).toBe('Make a strike.');
+
+    const noMove = stripHeaderMetadata(
+      normalizeUnitText("Cost: You can't move for the rest of your turn. Make a strike."),
+    );
+    expect(noMove.cost).toEqual({ kind: 'no_move_rest_of_turn' });
+    expect(noMove.text).toBe('Make a strike.');
+
+    const seeText = stripHeaderMetadata(normalizeUnitText('Cost: See text. Make a strike.'));
+    expect(seeText.cost).toEqual({ kind: 'see_text' });
+    expect(seeText.text).toBe('Make a strike.');
+  });
+
+  it('maps outcome section labels and preserves rank prefixes during segmentation', () => {
+    expect(sectionFromLabel('Hit')).toBe('hit');
+    expect(sectionFromLabel('Injury')).toBe('injury');
+    expect(sectionFromLabel('Critical hit')).toBe('crit');
+    expect(sectionFromLabel('Miss')).toBe('miss');
+    expect(segmentSentences('Make a strike. Hit: Target is dazed. 9 Deal double damage.')).toEqual([
+      { section: 'body', text: 'Make a strike.' },
+      { section: 'hit', text: 'Target is dazed.' },
+      { section: 'hit', rankLevel: 9, text: 'Deal double damage.' },
+    ]);
   });
 });

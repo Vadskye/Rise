@@ -1,12 +1,15 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { translateActionIr } from '@src/builds/compiler_adapter';
 import { ESCAPE_HATCH_REGISTRY, findRuleOfTwoCandidates } from '@src/compiler/escape_hatches';
+import { extractAbilityUnit } from '@src/compiler/frontends';
 import { assertStrictCompileResult, StrictCompileError } from '@src/compiler/lower';
 import { compileActiveAbility, lowerActiveAbility } from '@src/compiler/lower/action_lower';
 import type { CompiledActionIR } from '@src/compiler/lower/ir';
 import { normalizeUnitText } from '@src/compiler/normalize';
 import { parseActiveAbility } from '@src/compiler/parser/ability_parser';
 import type { IntermediateUnit } from '@src/compiler/types';
+import { DicePool } from '@src/core_mechanics/dice_pool';
 import { FEATS_DATA } from '@src/generated/feats.generated';
 import { runRulesAudit } from '@src/scripts/audit_rules';
 
@@ -370,6 +373,198 @@ describe('lowerActiveAbility: fail-closed and parameter invariance', () => {
       if (lowered.kind === 'self_buff') {
         expect(lowered.speedBonus).toBe(speed);
       }
+    }
+  });
+});
+
+describe('Step 3: usageTime propagation, retaliate isMagical, and adapter support', () => {
+  it('propagates usageTime through extractAbilityUnit and compileActiveAbility with standard default', () => {
+    const triggered = extractAbilityUnit('maneuver', {
+      name: 'Counter Guard',
+      usageTime: 'triggered',
+      effect: 'Make a strike with a +1 accuracy bonus.',
+    });
+    expect(triggered.unit.usageTime).toBe('triggered');
+    const loweredTriggered = compileActiveAbility(triggered.unit);
+    expect(loweredTriggered.usageTime).toBe('triggered');
+
+    const omitted = extractAbilityUnit('maneuver', {
+      name: 'Plain Strike',
+      effect: 'Make a strike with a +1 accuracy bonus.',
+    });
+    expect(omitted.unit.usageTime).toBeUndefined();
+    const loweredDefault = compileActiveAbility(omitted.unit);
+    expect(loweredDefault.usageTime).toBe('standard');
+
+    const invalid = extractAbilityUnit('maneuver', {
+      name: 'Bad Usage',
+      usageTime: 'bonus',
+      effect: 'Make a strike with a +1 accuracy bonus.',
+    });
+    expect(() => compileActiveAbility(invalid.unit)).toThrow(/Unsupported usageTime "bonus"/);
+  });
+
+  it('sets retaliate isMagical from corpus rather than hardcoding true', () => {
+    const shieldText = getUnit('spell:fire shield').normalizedText;
+    const parsed = parseActiveAbility(shieldText, 'test:retaliate');
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) {
+      return;
+    }
+
+    const maneuverRes = lowerActiveAbility(parsed.ability, {
+      corpus: 'maneuver',
+      unitKey: 'maneuver:test_retaliate',
+      name: 'Test Retaliate',
+    });
+    expect(maneuverRes.status).toBe('complete');
+    expect(maneuverRes.output?.kind).toBe('self_buff');
+    if (maneuverRes.output?.kind === 'self_buff') {
+      expect(maneuverRes.output.hooks?.[0].kind).toBe('retaliate');
+      expect(maneuverRes.output.hooks?.[0].isMagical).toBe(false);
+    }
+
+    const spellRes = lowerActiveAbility(parsed.ability, {
+      corpus: 'spell',
+      unitKey: 'spell:test_retaliate',
+      name: 'Test Retaliate Spell',
+    });
+    expect(spellRes.status).toBe('complete');
+    if (spellRes.output?.kind === 'self_buff') {
+      expect(spellRes.output.hooks?.[0].kind).toBe('retaliate');
+      expect(spellRes.output.hooks?.[0].isMagical).toBe(true);
+    }
+  });
+
+  it('selects mundanePower for maneuver self_buff/heal and forwards staminaCost', () => {
+    const ctx = { magicalPower: 12, mundanePower: 6, defaultRank: 2 as const };
+
+    const maneuverBuff: CompiledActionIR = {
+      kind: 'self_buff',
+      unitKey: 'maneuver:brace',
+      name: 'Brace',
+      sourceKind: 'maneuver',
+      usageTime: 'triggered',
+      durationType: 'instant',
+      staminaCost: 2,
+      effects: [{ effectId: 'empowered', duration: 'fixed' }],
+      hooks: [
+        {
+          trigger: 'onMissAgainstSelf',
+          kind: 'retaliate',
+          isMagical: false,
+          powerMultiplier: 1,
+        },
+        {
+          trigger: 'onAttacked',
+          kind: 'heal',
+          dice: DicePool.xdy(1, 6),
+          flat: 2,
+          powerMultiplier: 0.5,
+          self: true,
+        },
+      ],
+    };
+
+    const buffSpec = translateActionIr(maneuverBuff, ctx);
+    expect(buffSpec.kind).toBe('self_buff');
+    if (buffSpec.kind === 'self_buff') {
+      expect(buffSpec.isMagical).toBe(false);
+      expect(buffSpec.usageTime).toBe('triggered');
+      expect(buffSpec.staminaCost).toBe(2);
+      expect(buffSpec.hooks[0]).toEqual({
+        trigger: 'onMissAgainstSelf',
+        effect: { kind: 'retaliate', damageFlat: 6, isMagical: false },
+      });
+      expect(buffSpec.hooks[1].trigger).toBe('onAttacked');
+      expect(buffSpec.hooks[1].effect.kind).toBe('heal');
+      if (buffSpec.hooks[1].effect.kind === 'heal') {
+        expect(buffSpec.hooks[1].effect.dice?.toString()).toBe('1d6');
+        expect(buffSpec.hooks[1].effect.flat).toBe(5);
+        expect(buffSpec.hooks[1].effect.self).toBe(true);
+      }
+    }
+
+    const spellBuff: CompiledActionIR = {
+      ...maneuverBuff,
+      unitKey: 'spell:ward',
+      name: 'Ward',
+      sourceKind: 'spell',
+      staminaCost: undefined,
+      hooks: [{ trigger: 'onAttacked', kind: 'retaliate', isMagical: true, powerMultiplier: 1 }],
+    };
+    const spellBuffSpec = translateActionIr(spellBuff, ctx);
+    expect(spellBuffSpec.staminaCost).toBe(0);
+    expect(spellBuffSpec.hooks[0]).toEqual({
+      trigger: 'onAttacked',
+      effect: { kind: 'retaliate', damageFlat: 12, isMagical: true },
+    });
+  });
+
+  it('emits HealActionSpec with targetScope mapping and power selection', () => {
+    const ctx = { magicalPower: 14, mundanePower: 8, defaultRank: 3 as const };
+
+    const selfHeal = translateActionIr(
+      {
+        kind: 'heal',
+        unitKey: 'maneuver:second wind',
+        name: 'Second Wind',
+        sourceKind: 'maneuver',
+        usageTime: 'minor',
+        targetScope: 'self',
+        dice: DicePool.xdy(2, 4),
+        flat: 1,
+        powerMultiplier: 0.5,
+        staminaCost: 1,
+      },
+      ctx,
+    );
+    expect(selfHeal.kind).toBe('heal');
+    if (selfHeal.kind === 'heal') {
+      expect(selfHeal.isMagical).toBe(false);
+      expect(selfHeal.usageTime).toBe('minor');
+      expect(selfHeal.targetScope).toBe('self');
+      expect(selfHeal.staminaCost).toBe(1);
+      expect(selfHeal.dice?.toString()).toBe('2d4');
+      expect(selfHeal.flat).toBe(5);
+    }
+
+    const allyHeal = translateActionIr(
+      {
+        kind: 'heal',
+        unitKey: 'spell:mend',
+        name: 'Mend',
+        sourceKind: 'spell',
+        usageTime: 'standard',
+        targetScope: 'ally',
+        powerMultiplier: 1,
+      },
+      ctx,
+    );
+    expect(allyHeal.kind).toBe('heal');
+    if (allyHeal.kind === 'heal') {
+      expect(allyHeal.isMagical).toBe(true);
+      expect(allyHeal.targetScope).toBe('ally');
+      expect(allyHeal.flat).toBe(14);
+    }
+
+    const groupHeal = translateActionIr(
+      {
+        kind: 'heal',
+        unitKey: 'maneuver:rally',
+        name: 'Rally',
+        sourceKind: 'maneuver',
+        usageTime: 'standard',
+        targetScope: 'self_and_allies',
+        powerMultiplier: 1,
+      },
+      ctx,
+    );
+    expect(groupHeal.kind).toBe('heal');
+    if (groupHeal.kind === 'heal') {
+      expect(groupHeal.isMagical).toBe(false);
+      expect(groupHeal.targetScope).toBe('ally');
+      expect(groupHeal.flat).toBe(8);
     }
   });
 });

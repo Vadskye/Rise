@@ -180,6 +180,7 @@ export const STRIP_FORMATTING_MACROS: ReadonlySet<string> = new Set([
   'nonsectionlabel',
   'label',
   'hypertargetraised',
+  'longreminder',
 ]);
 
 const INLINE_NOOP_MACROS: ReadonlySet<string> = new Set(
@@ -471,7 +472,8 @@ export function normalizeUnitText(raw: string): string {
     .replace(/''/g, '"')
     .replace(/\u2019/g, "'");
   const expanded = expandMacros(quotesNormalized);
-  const collapsed = expanded.replace(/\s+/g, ' ').trim();
+  const withCreatureName = expanded.replace(/\$name\b/g, 'creature');
+  const collapsed = withCreatureName.replace(/\s+/g, ' ').trim();
   return rewriteNumberWordsPreservingProperNouns(collapsed);
 }
 

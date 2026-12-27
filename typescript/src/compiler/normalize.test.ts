@@ -95,6 +95,21 @@ describe('normalizeUnitText', () => {
     );
     expect(normalizeUnitText('No one can move.')).toBe('No one can move.');
   });
+
+  it('strips \\longreminder{...} completely and registers it in KNOWN_LATEX_MACROS', () => {
+    expect(
+      normalizeUnitText(
+        "Gain a \\plus10 foot bonus to speed. \\longreminder{This doesn't increase your \\glossterm{available movement} this turn.}",
+      ),
+    ).toBe('Gain a +10 foot bonus to speed.');
+    expect(KNOWN_LATEX_MACROS.has('longreminder')).toBe(true);
+  });
+
+  it('replaces literal $name with creature after macro expansion', () => {
+    expect(normalizeUnitText('At the end of its turn, the $name rolls 1d10.')).toBe(
+      'At the end of its turn, the creature rolls 1d10.',
+    );
+  });
 });
 
 describe('normalizeForClustering', () => {

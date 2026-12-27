@@ -1,0 +1,404 @@
+/**
+ * Shared enum sets, lookup maps, capture helpers, template builder, and clause
+ * payload types for active-ability pattern modules (Layer 3, pure).
+ */
+
+import type { AreaSizeCode, RangeBandCode } from '@src/compiler/ast';
+import type { ExertionCondition, SpatialControlRider } from '@src/compiler/lower/ir';
+import { createPatternBuilder, type PatternMatch } from '@src/compiler/pattern_dsl';
+import type { RiseDefense } from '@src/core_mechanics/attributes';
+import { DicePool } from '@src/core_mechanics/dice_pool';
+import { ENGINE_EFFECT_IDS, type EngineEffectId } from '@src/core_mechanics/effect_ids';
+
+export type ExertionConditionKind = ExertionCondition;
+
+export const MULTIPLIER_WORDS = ['double', 'triple', 'quadruple'] as const;
+
+export const DEFENSE_WORDS = ['armor', 'brawn', 'fortitude', 'reflex', 'mental'] as const;
+export const AREA_SIZE_WORDS = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'] as const;
+export const AREA_SHAPE_WORDS = ['burst', 'cone', 'line', 'radius'] as const;
+export const RANGE_BAND_WORDS = [
+  'adjacent',
+  'short',
+  'medium',
+  'long',
+  'distant',
+  'extreme',
+] as const;
+export const BEAD_SIZE_WORDS = ['fine', ...AREA_SIZE_WORDS] as const;
+export const ELEMENT_WORDS = [
+  'acid',
+  'air',
+  'cold',
+  'earth',
+  'electricity',
+  'fire',
+  'poison',
+] as const;
+export const SIGN_WORDS = ['+', '-'] as const;
+
+export const CLAUSE_ENUM_SETS = {
+  defense: DEFENSE_WORDS,
+  effect: ENGINE_EFFECT_IDS,
+  areaSize: AREA_SIZE_WORDS,
+  areaShape: AREA_SHAPE_WORDS,
+  rangeBand: RANGE_BAND_WORDS,
+  beadSize: BEAD_SIZE_WORDS,
+  element: ELEMENT_WORDS,
+  sign: SIGN_WORDS,
+  multWord: MULTIPLIER_WORDS,
+} as const;
+
+const DEFENSE_MAP: Readonly<Record<string, RiseDefense>> = {
+  armor: 'armor_defense',
+  brawn: 'brawn',
+  fortitude: 'fortitude',
+  reflex: 'reflex',
+  mental: 'mental',
+};
+
+const AREA_SIZE_MAP: Readonly<Record<string, AreaSizeCode>> = {
+  tiny: 'tiny',
+  small: 'small',
+  medium: 'med',
+  large: 'large',
+  huge: 'huge',
+  gargantuan: 'gargantuan',
+};
+
+const RANGE_BAND_MAP: Readonly<Record<string, RangeBandCode>> = {
+  adjacent: 'adjacent',
+  short: 'short',
+  medium: 'medium',
+  long: 'long',
+  distant: 'distant',
+  extreme: 'extreme',
+};
+
+/** Maps a canonicalized defense keyword (`armor`, `fortitude`, etc.) to `RiseDefense`. */
+export function toRiseDefense(word: string): RiseDefense {
+  const mapped = DEFENSE_MAP[word];
+  if (!mapped) {
+    throw new Error(`Unknown defense keyword: "${word}".`);
+  }
+  return mapped;
+}
+
+/** Maps a canonicalized size keyword (`medium`, `small`, etc.) to `AreaSizeCode`. */
+export function toAreaSizeCode(word: string): AreaSizeCode {
+  const mapped = AREA_SIZE_MAP[word];
+  if (!mapped) {
+    throw new Error(`Unknown area size keyword: "${word}".`);
+  }
+  return mapped;
+}
+
+/** Maps a canonicalized range keyword (`short`, `medium`, etc.) to `RangeBandCode`. */
+export function toRangeBandCode(word: string): RangeBandCode {
+  const mapped = RANGE_BAND_MAP[word];
+  if (!mapped) {
+    throw new Error(`Unknown range band keyword: "${word}".`);
+  }
+  return mapped;
+}
+
+/** Parses a canonicalized dice token such as `2d6` or `1d8` into a `DicePool`. */
+export function parseDiceToken(raw: string): DicePool {
+  const match = /^(\d+)d(\d+)$/i.exec(raw);
+  if (!match) {
+    throw new Error(`Invalid dice token: "${raw}".`);
+  }
+  return DicePool.xdy(Number.parseInt(match[1], 10), Number.parseInt(match[2], 10));
+}
+
+/** Reads a required string capture from a `PatternMatch`. */
+export function strCapture(match: PatternMatch, key: string): string {
+  const value = match.captures[key];
+  if (typeof value !== 'string') {
+    throw new Error(`Pattern "${match.patternId}": expected string capture "${key}".`);
+  }
+  return value;
+}
+
+/** Reads an optional string capture from a `PatternMatch`. */
+export function optStrCapture(match: PatternMatch, key: string): string | undefined {
+  const value = match.captures[key];
+  return typeof value === 'string' ? value : undefined;
+}
+
+/** Reads a required base-10 integer capture from a `PatternMatch`. */
+export function intCapture(match: PatternMatch, key: string): number {
+  return Number.parseInt(strCapture(match, key), 10);
+}
+
+/** Reads a signed integer modifier from adjacent sign (`+`/`-`) and magnitude captures. */
+export function signedModifier(match: PatternMatch, signKey: string, amountKey: string): number {
+  const sign = strCapture(match, signKey);
+  const amount = intCapture(match, amountKey);
+  return sign === '-' ? -amount : amount;
+}
+
+/** Reads a validated `EngineEffectId` capture from a `PatternMatch`. */
+export function effectCapture(match: PatternMatch, key: string): EngineEffectId {
+  return strCapture(match, key) as EngineEffectId;
+}
+
+/** Reads one or two defense captures (`def1`, optional `def2`). */
+export function defenseList(match: PatternMatch): readonly RiseDefense[] {
+  const defs: RiseDefense[] = [toRiseDefense(strCapture(match, 'def1'))];
+  const second = optStrCapture(match, 'def2');
+  if (second) {
+    defs.push(toRiseDefense(second));
+  }
+  return defs;
+}
+
+/** Parsed damage formula payload before lowering into `CompiledActionIR`. */
+export interface ParsedDamageFormula {
+  readonly dice: DicePool;
+  readonly powerFactor?: 0.5 | 1;
+  readonly powerPerDie?: { readonly die: DicePool; readonly powerPer: number };
+  readonly doubleExtraDamage?: boolean;
+}
+
+/** Parsed area metadata shared across `strike`, `attack_area`, and `strike_target_area`. */
+export interface ParsedClauseArea {
+  readonly shape: 'burst' | 'cone' | 'line' | 'radius';
+  readonly size?: AreaSizeCode;
+  readonly lengthFt?: number;
+  readonly widthFt?: number;
+  readonly maxTargets?: number;
+  readonly selector: 'everything' | 'enemies' | 'supported_by_surface' | 'creature_or_object';
+  readonly from?: 'you' | 'target_corner';
+  readonly adjacentDuringMovement?: boolean;
+  readonly groundedSameSurface?: boolean;
+}
+
+/** Parsed clause outcome emitted by the combined active-ability pattern registry. */
+export type ParsedClauseItem =
+  | {
+      readonly kind: 'strike';
+      readonly isMelee: boolean;
+      readonly isRanged?: boolean;
+      readonly isDualStrike: boolean;
+      readonly strikeCount: number;
+      readonly accuracyModifier?: number;
+      readonly weaponMultiplier?: number;
+      readonly globalMultiplier?: number;
+      readonly targetRange?: RangeBandCode;
+      readonly weaponRequirement?:
+        | 'natural_punch_kick'
+        | 'heavy'
+        | 'shield'
+        | 'projectile'
+        | 'thrown'
+        | 'two_weapons'
+        | 'grappling_creature';
+      readonly isAdditional?: boolean;
+      readonly extraDamagePowerFactor?: 0.5 | 1;
+      readonly area?: ParsedClauseArea;
+      readonly targetStableSurface?: boolean;
+      readonly surfaceExclusive?: boolean;
+    }
+  | {
+      readonly kind: 'strike_multiplier';
+      readonly weaponMultiplier?: number;
+      readonly globalMultiplier?: number;
+    }
+  | {
+      readonly kind: 'strike_target_area';
+      readonly area: ParsedClauseArea;
+    }
+  | {
+      readonly kind: 'attack_single';
+      readonly defenses: readonly RiseDefense[];
+      readonly range: RangeBandCode;
+    }
+  | {
+      readonly kind: 'attack_area';
+      readonly defenses: readonly RiseDefense[];
+      readonly shape: 'burst' | 'cone' | 'line' | 'radius';
+      readonly size: AreaSizeCode;
+      readonly range?: RangeBandCode;
+      readonly widthFt?: number;
+      readonly selector?: 'everything' | 'enemies';
+      readonly from?: 'you' | 'target_corner';
+      readonly groundedSameSurface?: boolean;
+    }
+  | {
+      readonly kind: 'line_direction_constraint';
+      readonly directlyAway: boolean;
+      readonly maxAdjacentSpaces?: number;
+    }
+  | {
+      readonly kind: 'range_penalty';
+      readonly mode: 'weapon_max_and_longshot' | 'adjacent_projectile_penalty' | 'reduce_longshot';
+      readonly amount?: number;
+    }
+  | {
+      readonly kind: 'exertion';
+      readonly condition: ExertionConditionKind;
+    }
+  | {
+      readonly kind: 'defense_override';
+      readonly defense: RiseDefense;
+      readonly replaces: RiseDefense;
+    }
+  | {
+      readonly kind: 'secondary_hit_effect';
+      readonly defense: RiseDefense;
+      readonly effect: EngineEffectId;
+      readonly isBrief: boolean;
+      readonly asCondition: boolean;
+    }
+  | {
+      readonly kind: 'secondary_hit_damage';
+      readonly defense: RiseDefense;
+      readonly extraDamagePowerFactor: 0.5;
+    }
+  | {
+      readonly kind: 'miss_accuracy_penalty';
+      readonly penalty: number;
+    }
+  | { readonly kind: 'crit_accuracy_bonus'; readonly bonus: number }
+  | { readonly kind: 'cannot_crit' }
+  | { readonly kind: 'cannot_desperate_exertion' }
+  | { readonly kind: 'reroll_lower' }
+  | {
+      readonly kind: 'reroll_spend_stamina';
+      readonly staminaCost: number;
+      readonly accuracyBonus: number;
+    }
+  | { readonly kind: 'extra_damage_prone'; readonly powerFactor: 0.5 }
+  | { readonly kind: 'extra_damage_sneak'; readonly dice: DicePool }
+  | { readonly kind: 'extra_damage_double_unaware' }
+  | { readonly kind: 'extra_damage_no_crit_immune' }
+  | { readonly kind: 'bleed_power_fraction'; readonly powerFactor: 0.5 }
+  | { readonly kind: 'bleed_strike_damage' }
+  | { readonly kind: 'brief_effect_target'; readonly effect: EngineEffectId }
+  | {
+      readonly kind: 'brief_effect_self';
+      readonly effect: EngineEffectId;
+      readonly isThen: boolean;
+    }
+  | { readonly kind: 'higher_power_basis' }
+  | { readonly kind: 'self_hp_loss_quarter' }
+  | {
+      readonly kind: 'then_injured_dual_buff';
+      readonly effects: readonly [EngineEffectId, EngineEffectId];
+    }
+  | { readonly kind: 'rank_double_weapon_damage' }
+  | { readonly kind: 'rank_extra_damage'; readonly dice?: DicePool; readonly powerFactor: 0.5 | 1 }
+  | { readonly kind: 'damage_formula'; readonly formula: ParsedDamageFormula }
+  | { readonly kind: 'burn_for_damage'; readonly formula: ParsedDamageFormula }
+  | { readonly kind: 'half_damage' }
+  | { readonly kind: 'speed_enhancement_bonus'; readonly amount: number }
+  | { readonly kind: 'sustain_self_buff'; readonly effect: EngineEffectId }
+  | { readonly kind: 'reactive_attack'; readonly defenses: readonly RiseDefense[] }
+  | {
+      readonly kind: 'delayed_bead_create';
+      readonly beadSize: 'fine' | AreaSizeCode;
+      readonly range: RangeBandCode;
+    }
+  | { readonly kind: 'delayed_bead_light' }
+  | { readonly kind: 'delayed_bead_cancel'; readonly damageType: string }
+  | {
+      readonly kind: 'delayed_bead_explode';
+      readonly defenses: readonly RiseDefense[];
+      readonly shape: 'burst' | 'cone' | 'line' | 'radius';
+      readonly size: AreaSizeCode;
+    }
+  | {
+      readonly kind: 'brawling_attack';
+      readonly defenses: readonly RiseDefense[];
+      readonly requiresFreeHand?: boolean;
+      readonly targetMode: 'touch' | 'grappling' | 'grappling_medium_or_larger';
+    }
+  | {
+      readonly kind: 'spatial_rider';
+      readonly rider: SpatialControlRider;
+      readonly defense?: RiseDefense;
+    }
+  | {
+      readonly kind: 'target_effect';
+      readonly effect: EngineEffectId;
+      readonly duration: 'brief' | 'condition';
+      readonly requiresCrit?: boolean;
+      readonly defense?: RiseDefense;
+    }
+  | {
+      readonly kind: 'self_effect';
+      readonly effect: EngineEffectId;
+      readonly duration: 'brief' | 'condition';
+      readonly isThen?: boolean;
+    }
+  | {
+      readonly kind: 'target_damage_clause';
+      readonly formula: ParsedDamageFormula;
+      readonly alsoProne?: boolean;
+    }
+  | { readonly kind: 'target_unable_to_stand'; readonly isBrief: boolean }
+  | { readonly kind: 'grapple_control_on_crit' }
+  | { readonly kind: 'grapple_muzzle'; readonly failurePercent: number }
+  | {
+      readonly kind: 'grapple_pin_penalty';
+      readonly doublesDefensePenalties?: boolean;
+      readonly escapePenalty?: number;
+      readonly isCritUpgrade?: boolean;
+    }
+  | {
+      readonly kind: 'called_shot_setup';
+      readonly low: number;
+      readonly high: number;
+      readonly globalMultiplier?: number;
+    }
+  | { readonly kind: 'reactive_strike_ready'; readonly isMelee: boolean }
+  | {
+      readonly kind: 'clause_annotation';
+      readonly tag:
+        | 'ignore_adjacent_projectile_penalty'
+        | 'treat_as_injured_on_crit'
+        | 'weight_limit_check'
+        | 'grapple_details_ref'
+        | 'non_stacking_note'
+        | 'body_bludgeon_rule'
+        | 'called_shot_rule'
+        | 'sweeping_bonus'
+        | 'ricochet_rule'
+        | 'barrage_penalty'
+        | 'chargebreaker_rule'
+        | 'pressure_point_rule'
+        | 'quickdraw_sheathe'
+        | 'steal_weapon_strike'
+        | 'deathseeking_target'
+        | 'rebounding_target'
+        | 'arrowguide_bonus'
+        | 'fragmentary_penalty'
+        | 'focusing_lunge_bonus'
+        | 'defense_penalty_hit';
+      readonly value?: number;
+      readonly accuracyModifier?: number;
+      readonly globalMultiplier?: number;
+      readonly defense?: RiseDefense;
+    };
+
+/** Builds a normalized `strike` clause outcome from common strike template flags. */
+export function buildStrike(match: PatternMatch, strikeCount: number): ParsedClauseItem {
+  const accuracyModifier = match.flags.hasAccuracyMod
+    ? signedModifier(match, 'accSign', 'accAmount')
+    : undefined;
+  const hasDouble = Boolean(match.flags.hasDouble);
+  const isWeaponDouble = Boolean(match.flags.isWeaponDouble);
+  return {
+    kind: 'strike',
+    isMelee: Boolean(match.flags.isMelee),
+    isDualStrike: Boolean(match.flags.isDual),
+    strikeCount,
+    ...(accuracyModifier !== undefined ? { accuracyModifier } : {}),
+    ...(hasDouble && isWeaponDouble ? { weaponMultiplier: 2 } : {}),
+    ...(hasDouble && !isWeaponDouble ? { globalMultiplier: 2 } : {}),
+  };
+}
+
+/** Terse template builder bound to active-ability enum sets. */
+export const pat = createPatternBuilder<ParsedClauseItem>(CLAUSE_ENUM_SETS);

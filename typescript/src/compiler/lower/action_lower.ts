@@ -8,6 +8,10 @@
 import type { AttackClauseOptions } from '@src/compiler/ast';
 import { ESCAPE_HATCH_REGISTRY, type EscapeHatchRegistry } from '@src/compiler/escape_hatches';
 import { assertStrictCompileResult, type LowerResult } from '@src/compiler/lower';
+import {
+  extractExertionConditions,
+  extractSpatialRiders,
+} from '@src/compiler/lower/action_support_lower';
 import type {
   CompiledActionIR,
   CompiledHookIR,
@@ -30,6 +34,24 @@ export interface ActionLowerMeta {
   readonly name: string;
   readonly rank?: number;
   readonly level?: number;
+  readonly usageTime?: string;
+}
+
+const VALID_USAGE_TIMES = new Set<string>(['standard', 'minor', 'elite', 'triggered']);
+
+function resolveUsageTime(
+  raw: string | undefined,
+):
+  | { readonly ok: true; readonly usageTime: IrUsageTime }
+  | { readonly ok: false; readonly reason: string } {
+  if (raw === undefined || raw.trim() === '') {
+    return { ok: true, usageTime: 'standard' };
+  }
+  const normalized = raw.trim().toLowerCase();
+  if (VALID_USAGE_TIMES.has(normalized)) {
+    return { ok: true, usageTime: normalized as IrUsageTime };
+  }
+  return { ok: false, reason: `Unsupported usageTime "${raw}".` };
 }
 
 type AttackSourceKind = 'maneuver' | 'spell' | 'cantrip' | 'feat_feature';
@@ -207,6 +229,11 @@ function lowerAttackAbility(
     return failResult(meta, 'unsupported', 'UNPARSED_CLAUSE', duration.reason);
   }
 
+  const usage = resolveUsageTime(meta.usageTime);
+  if (!usage.ok) {
+    return failResult(meta, 'unsupported', 'UNPARSED_CLAUSE', usage.reason);
+  }
+
   const hatch = escapeHatches[meta.unitKey];
   if (parsed.delayedHook && !hatch) {
     return failResult(
@@ -248,7 +275,9 @@ function lowerAttackAbility(
 
   const preSelfEffects: readonly EngineEffectId[] = parsed.preEffects.map((e) => e.effect);
   const postSelfEffects: readonly EngineEffectId[] = parsed.postEffects.map((e) => e.effect);
-  const usageTime: IrUsageTime = 'standard';
+  const spatialRiders = extractSpatialRiders(parsed);
+  const exertionConditions = extractExertionConditions(parsed);
+  const usageTime: IrUsageTime = usage.usageTime;
 
   const output: CompiledActionIR = {
     kind: 'attack',
@@ -271,6 +300,8 @@ function lowerAttackAbility(
     ...(preSelfEffects.length > 0 ? { preSelfEffects } : {}),
     ...(postSelfEffects.length > 0 ? { postSelfEffects } : {}),
     ...(hasEscapeHatch ? { escapeHatch: true } : {}),
+    ...(spatialRiders ? { spatialRiders } : {}),
+    ...(exertionConditions ? { exertionConditions } : {}),
   };
 
   const diagnostics: readonly CompileDiagnostic[] =
@@ -314,6 +345,11 @@ function lowerSelfBuffAbility(
     return failResult(meta, 'unsupported', 'UNPARSED_CLAUSE', duration.reason);
   }
 
+  const usage = resolveUsageTime(meta.usageTime);
+  if (!usage.ok) {
+    return failResult(meta, 'unsupported', 'UNPARSED_CLAUSE', usage.reason);
+  }
+
   const durationType: IrDurationType = duration.durationType ?? 'instant';
   const effectDuration: 'fixed' | 'attuned' | 'sustained' =
     durationType === 'attune' || durationType === 'attune_deep'
@@ -334,14 +370,17 @@ function lowerSelfBuffAbility(
     hooks.push({
       trigger: 'onAttacked',
       kind: 'retaliate',
-      isMagical: true,
+      isMagical: meta.corpus === 'spell' || meta.corpus === 'cantrip',
       defenses: parsed.reactiveAttack.defenses,
       dice: parsed.reactiveAttack.damageFormula.dice,
       powerMultiplier: parsed.reactiveAttack.damageFormula.powerFactor ?? 1,
     });
   }
 
-  const usageTime: IrUsageTime = 'standard';
+  const spatialRiders = extractSpatialRiders(parsed);
+  const exertionConditions = extractExertionConditions(parsed);
+  const staminaCost = parsed.cost?.kind === 'stamina' ? parsed.cost.amount : undefined;
+  const usageTime: IrUsageTime = usage.usageTime;
   const output: CompiledActionIR = {
     kind: 'self_buff',
     unitKey: meta.unitKey,
@@ -350,6 +389,7 @@ function lowerSelfBuffAbility(
     usageTime,
     durationType,
     ...(durationType === 'instant' ? { durationRemaining: 1 } : {}),
+    ...(staminaCost !== undefined ? { staminaCost } : {}),
     // Blood Trance gates its buffs on inclusive `hp <= injuryPoint` (rip_and_tear.ts:316-322).
     ...(parsed.selfHpLossFraction !== undefined
       ? { selfDamageFractionMaxHp: parsed.selfHpLossFraction }
@@ -358,6 +398,8 @@ function lowerSelfBuffAbility(
     effects,
     ...(parsed.speedBonus ? { speedBonus: parsed.speedBonus.amount } : {}),
     ...(hooks.length > 0 ? { hooks } : {}),
+    ...(spatialRiders ? { spatialRiders } : {}),
+    ...(exertionConditions ? { exertionConditions } : {}),
   };
 
   return {
@@ -445,6 +487,7 @@ export function compileActiveAbility(
       ...(options?.level !== undefined || unit.level !== undefined
         ? { level: options?.level ?? unit.level }
         : {}),
+      ...(unit.usageTime !== undefined ? { usageTime: unit.usageTime } : {}),
     },
     options?.escapeHatches,
   );

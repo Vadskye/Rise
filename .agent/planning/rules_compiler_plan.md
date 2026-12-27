@@ -55,7 +55,7 @@
 | `5b`  | Engine Hook Extensions (3 Internal Vertical Slices) | `rules_compiler_engine_hooks.md`                         | `5a` audit + `effect_ids.ts` | 1–2           | Own sub-plan session    | **Done** (`2026-12-27`)          |
 | `5c`  | Outlier-First & Benchmark Vertical Slice            | `rules_compiler_outlier_slice.md`                        | `5a`, `5b`                   | 1–2           | Own sub-plan session    | **Done** (unlocks `5d`/`6a`)     |
 | `5d`  | Weapon Special Materials & Archetype Augments       | `rules_compiler_materials_augments.md`                   | `5b`, `5c`                   | 1             | Own sub-plan session    | **Done** (`2026-12-27`)          |
-| `5e`  | Broad Active Maneuvers (`302`)                      | `rules_compiler_maneuvers.md`                            | `5b`, `5c`                   | 1–2           | Own sub-plan session    | Pending                          |
+| `5e`  | Broad Active Maneuvers (`302`)                      | `rules_compiler_maneuvers_a.md` + `rules_compiler_maneuvers_b.md` | `5b`, `5c`                   | 2             | 2 sub-plan sessions     | Pending                          |
 | `5f`  | Broad Active Spells & Cantrips (`978`)              | `rules_compiler_spells_*.md` (split if needed)           | `5b`, `5c`                   | 2–3           | Own sub-plan session(s) | Pending                          |
 | `5g`  | Broad Archetypes (`459`) & Feats (`428`)            | `rules_compiler_archetypes_feats_*.md` (split if needed) | `5b`, `5c`                   | 2–3           | Own sub-plan session(s) | Pending                          |
 | `5h`  | Legacy Retirement & Parity Cutover                  | `rules_compiler_retirement.md`                           | `5d`–`5g`                    | 1–2           | Own sub-plan session    | Pending                          |
@@ -292,7 +292,7 @@ export interface CompileDiagnostic {
 
 ### Stage `5e` — Broad Active Maneuvers (`302`)
 
-- **Sub-plan required:** `Rise/.agent/planning/rules_compiler_maneuvers.md`
+- **Sub-plan required:** `Rise/.agent/planning/rules_compiler_maneuvers_a.md` (foundations, IR & core attacks) and `Rise/.agent/planning/rules_compiler_maneuvers_b.md` (riders, support & corpus ratchet), sharing `rules_compiler_maneuvers_reference.md`.
 - **Depends on:** `5b`, `5c`.
 - **Scope & deliverables:**
   1. Compile all remaining maneuvers across `allCombatStyles` (`302` total; `38` already have `.attack`, `13` use `functionsLike` — `9/13` via `abilityType: 'ability'` using `5a`'s universal-ability base map — and `0` `narrative`/`mobility`-only).

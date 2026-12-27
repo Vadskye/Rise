@@ -181,6 +181,7 @@ export function extractAbilityUnit(
     ...(costRaw ? { cost: costRaw } : {}),
     ...(attackRaw ? { attack: attackRaw } : {}),
     ...(typeRaw ? { type: typeRaw } : {}),
+    ...(ability.usageTime ? { usageTime: ability.usageTime } : {}),
     ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
   };
 

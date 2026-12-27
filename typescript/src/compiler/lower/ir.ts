@@ -25,12 +25,47 @@ export type IrDurationType =
   | 'attune'
   | 'attune_deep';
 
-/** Serialized combat hook attached to a compiled attack or self-buff action. */
+/** Spatial/control riders carried alongside maneuver or spell actions. */
+export type SpatialControlRider =
+  | {
+      readonly kind: 'fling_feet';
+      readonly feet: number;
+      readonly trigger: 'hit' | 'injury' | 'crit';
+    }
+  | { readonly kind: 'grapple'; readonly controlsOnCrit?: boolean; readonly muzzles?: boolean }
+  | { readonly kind: 'prone_size_based'; readonly maxSizeDelta: number }
+  | {
+      readonly kind: 'movement_path';
+      readonly mode: 'charge' | 'line' | 'move_and_strike' | 'backstep';
+      readonly invisibleDuringMove?: boolean;
+    }
+  | { readonly kind: 'disarm'; readonly stealWeapon?: boolean }
+  | { readonly kind: 'redirect_attack'; readonly scope: 'melee_strike' | 'targeted_attack' }
+  | { readonly kind: 'random_target'; readonly candidateCount: number }
+  | { readonly kind: 'surface_blast'; readonly feetPerDamage: number }
+  | { readonly kind: 'drink_potion_free_hand' };
+
+/** Conditional gating on desperate exertion stamina costs. */
+export type ExertionCondition = 'unless_vital_wound' | 'no_move_rest_of_turn' | 'only_if_hits';
+
+/** Target scope for support (`self_buff` and `heal`) actions. */
+export type IrSupportTargetScope = 'self' | 'ally' | 'self_and_allies';
+
+/** Serialized combat hook attached to a compiled attack, self-buff, or heal action. */
 export interface CompiledHookIR {
-  readonly trigger: 'onHit' | 'onCrit' | 'onInjury' | 'onMiss' | 'onAttacked' | 'onBeingHit';
-  readonly kind: 'dot' | 'apply_effect' | 'retaliate' | 'delayed_damage' | 'multihit_crit';
+  readonly trigger:
+    | 'onHit'
+    | 'onCrit'
+    | 'onInjury'
+    | 'onMiss'
+    | 'onAttacked'
+    | 'onBeingHit'
+    | 'onMissAgainstSelf';
+  readonly kind: 'dot' | 'apply_effect' | 'retaliate' | 'delayed_damage' | 'multihit_crit' | 'heal';
   readonly effectId?: EngineEffectId;
   readonly dice?: DicePool;
+  readonly flat?: number;
+  readonly self?: boolean;
   readonly powerMultiplier?: 0 | 0.5 | 1;
   readonly isMagical?: boolean;
   readonly defenses?: readonly RiseDefense[];
@@ -65,6 +100,9 @@ export type CompiledActionIR =
       readonly cannotDualStrike?: boolean;
       readonly cooldown?: number;
       readonly escapeHatch?: boolean;
+      readonly spatialRiders?: readonly SpatialControlRider[];
+      readonly exertionConditions?: readonly ExertionCondition[];
+      readonly removeConditions?: number;
     }
   | {
       readonly kind: 'self_buff';
@@ -74,6 +112,8 @@ export type CompiledActionIR =
       readonly usageTime: IrUsageTime;
       readonly durationType: IrDurationType;
       readonly durationRemaining?: number;
+      readonly targetScope?: IrSupportTargetScope;
+      readonly staminaCost?: number;
       readonly selfDamageFractionMaxHp?: number;
       readonly requireInjured?: boolean;
       readonly effects: readonly {
@@ -82,6 +122,27 @@ export type CompiledActionIR =
       }[];
       readonly speedBonus?: number;
       readonly hooks?: readonly CompiledHookIR[];
+      readonly exertionConditions?: readonly ExertionCondition[];
+      readonly removeConditions?: number;
+      readonly spatialRiders?: readonly SpatialControlRider[];
+    }
+  | {
+      readonly kind: 'heal';
+      readonly unitKey: string;
+      readonly name: string;
+      readonly sourceKind: 'maneuver' | 'spell' | 'cantrip';
+      readonly usageTime: IrUsageTime;
+      readonly durationType?: IrDurationType;
+      readonly targetScope: IrSupportTargetScope;
+      readonly dice?: DicePool;
+      readonly flat?: number;
+      readonly powerMultiplier?: 0 | 0.5 | 1;
+      readonly staminaCost?: number;
+      readonly exertionConditions?: readonly ExertionCondition[];
+      readonly removeConditions?: number;
+      readonly effects?: readonly EngineEffectId[];
+      readonly hooks?: readonly CompiledHookIR[];
+      readonly spatialRiders?: readonly SpatialControlRider[];
     };
 
 /** Compiled passive modifier group emitted for an archetype rank, feat feature, or material. */

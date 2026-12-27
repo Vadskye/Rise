@@ -31,6 +31,7 @@ import type {
   CombatActionSpec,
   CombatHookEntry,
   ConditionalSecondaryDefense,
+  HealActionSpec,
   SelfBuffActionSpec,
   WeaponSnapshot,
 } from '@src/combat/combat_types';
@@ -496,6 +497,18 @@ function translateHookIr(hook: CompiledHookIR, power: number): CombatHookEntry {
           ...(hook.defenses ? { defenses: [...hook.defenses] } : {}),
         },
       };
+    case 'heal': {
+      const totalFlat = (hook.flat ?? 0) + flatPower;
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'heal',
+          ...(hook.dice ? { dice: hook.dice } : {}),
+          ...(totalFlat > 0 ? { flat: totalFlat } : {}),
+          ...(hook.self !== undefined ? { self: hook.self } : {}),
+        },
+      };
+    }
   }
 }
 
@@ -513,7 +526,9 @@ export function translateActionIr(
         : ir.isMagical
           ? ctx.magicalPower
           : ctx.mundanePower
-      : ctx.magicalPower;
+      : ir.sourceKind === 'maneuver'
+        ? ctx.mundanePower
+        : ctx.magicalPower;
   const usageTime = mapUsageTime(ir.usageTime);
   const durationType = mapDurationType(ir.durationType);
 
@@ -524,7 +539,7 @@ export function translateActionIr(
       name: ir.name,
       usageTime,
       cooldown: 0,
-      staminaCost: 0,
+      staminaCost: ir.staminaCost ?? 0,
       isMagical: ir.sourceKind === 'spell' || ir.sourceKind === 'cantrip',
       tags: [],
       rank: ctx.defaultRank,
@@ -541,6 +556,30 @@ export function translateActionIr(
         ? { selfDamageFractionMaxHp: ir.selfDamageFractionMaxHp }
         : {}),
       ...(ir.requireInjured !== undefined ? { requireInjured: ir.requireInjured } : {}),
+    };
+    return spec;
+  }
+
+  if (ir.kind === 'heal') {
+    const hooks = (ir.hooks ?? []).map((h) => translateHookIr(h, power));
+    const flatPower = ir.powerMultiplier ? Math.floor(power * ir.powerMultiplier) : 0;
+    const totalFlat = (ir.flat ?? 0) + flatPower;
+    const spec: HealActionSpec = {
+      kind: 'heal',
+      name: ir.name,
+      usageTime,
+      cooldown: 0,
+      staminaCost: ir.staminaCost ?? 0,
+      isMagical: ir.sourceKind === 'spell' || ir.sourceKind === 'cantrip',
+      tags: [],
+      rank: ctx.defaultRank,
+      ...(durationType ? { durationType } : {}),
+      hooks,
+      sourceKind: ir.sourceKind,
+      ...(ir.dice ? { dice: ir.dice } : {}),
+      ...(totalFlat > 0 ? { flat: totalFlat } : {}),
+      // HealActionSpec supports 'self' | 'ally' until Stage 5h widens it.
+      targetScope: ir.targetScope === 'self' ? 'self' : 'ally',
     };
     return spec;
   }

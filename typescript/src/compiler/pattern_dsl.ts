@@ -64,7 +64,214 @@ export interface PatternRegistry<TOut = PatternMatch> {
   parse(cursor: TokenCursor): ParseResult<TOut>;
 }
 
+/** Concise string-template builder producing validated `PatternDef` records. */
+export interface PatternBuilder<TOut> {
+  (
+    id: string,
+    template: string,
+    build: (match: PatternMatch) => TOut,
+    opts?: { readonly priority?: number; readonly priorityGroup?: string },
+  ): PatternDef<TOut>;
+}
+
 type AtomicSlot = Exclude<PatternSlot, { readonly kind: 'optional' }>;
+
+function readTemplateTokens(patternId: string, template: string): readonly string[] {
+  const tokens: string[] = [];
+  let i = 0;
+  while (i < template.length) {
+    while (i < template.length && /\s/.test(template[i])) {
+      i++;
+    }
+    if (i >= template.length) {
+      break;
+    }
+    const ch = template[i];
+    if (ch === '[') {
+      let end = i + 1;
+      while (end < template.length && template[end] !== ']') {
+        if (template[end] === '[') {
+          throw new Error(
+            `Pattern "${patternId}": nested optional group "[" is not supported in template.`,
+          );
+        }
+        end++;
+      }
+      if (end >= template.length) {
+        throw new Error(`Pattern "${patternId}": unclosed optional group "[" in template.`);
+      }
+      tokens.push(template.slice(i, end + 1));
+      i = end + 1;
+      continue;
+    }
+    if (ch === ']') {
+      throw new Error(`Pattern "${patternId}": unexpected "]" in template.`);
+    }
+    let end = i;
+    while (
+      end < template.length &&
+      !/\s/.test(template[end]) &&
+      template[end] !== '[' &&
+      template[end] !== ']'
+    ) {
+      end++;
+    }
+    tokens.push(template.slice(i, end));
+    i = end;
+  }
+  return tokens;
+}
+
+function compileSingleTemplateToken(
+  patternId: string,
+  token: string,
+  enumSets: Readonly<Record<string, readonly string[]>>,
+  isTopLevel: boolean,
+  isLast: boolean,
+): PatternSlot {
+  if (token.startsWith('[')) {
+    const inner = token.slice(1, -1).trim();
+    const colonIdx = inner.indexOf(':');
+    if (colonIdx === -1) {
+      throw new Error(
+        `Pattern "${patternId}": optional group "${token}" must declare an explicit "flag:" prefix.`,
+      );
+    }
+    const flagName = inner.slice(0, colonIdx).trim();
+    if (flagName.length === 0 || /\s/.test(flagName)) {
+      throw new Error(
+        `Pattern "${patternId}": optional group "${token}" has an invalid capture flag name "${flagName}".`,
+      );
+    }
+    const body = inner.slice(colonIdx + 1).trim();
+    const innerTokens = readTemplateTokens(patternId, body);
+    if (innerTokens.length === 0) {
+      throw new Error(`Pattern "${patternId}": optional group "${flagName}" is empty.`);
+    }
+    const innerSlots = innerTokens.map((innerTok, idx) =>
+      compileSingleTemplateToken(
+        patternId,
+        innerTok,
+        enumSets,
+        false,
+        idx === innerTokens.length - 1,
+      ),
+    );
+    return { kind: 'optional', capture: flagName, slots: innerSlots };
+  }
+
+  if (token.startsWith('{') && token.endsWith('}')) {
+    const spec = token.slice(1, -1);
+    const colonIdx = spec.indexOf(':');
+    if (colonIdx === -1) {
+      throw new Error(
+        `Pattern "${patternId}": placeholder "${token}" must have the form "{name:type}".`,
+      );
+    }
+    const capture = spec.slice(0, colonIdx).trim();
+    if (capture.length === 0 || /\s/.test(capture)) {
+      throw new Error(
+        `Pattern "${patternId}": placeholder "${token}" has an invalid capture name "${capture}".`,
+      );
+    }
+    const typeSpec = spec.slice(colonIdx + 1).trim();
+    if (typeSpec.length === 0) {
+      throw new Error(`Pattern "${patternId}": placeholder "${token}" is missing a slot type.`);
+    }
+
+    if (typeSpec === 'int') {
+      return { kind: 'int', capture };
+    }
+    if (typeSpec === 'dice') {
+      return { kind: 'dice', capture };
+    }
+    if (typeSpec === '...') {
+      if (!isTopLevel || !isLast) {
+        throw new Error(
+          `Pattern "${patternId}": open "rest" tail slot must only appear as the final top-level slot.`,
+        );
+      }
+      return { kind: 'rest', capture };
+    }
+    if (typeSpec === 'effect' || typeSpec === 'defense') {
+      if (!Object.prototype.hasOwnProperty.call(enumSets, typeSpec)) {
+        throw new Error(
+          `Pattern "${patternId}": missing required enum set "${typeSpec}" for placeholder "${token}".`,
+        );
+      }
+      const values = enumSets[typeSpec];
+      if (values.length === 0) {
+        throw new Error(
+          `Pattern "${patternId}": enum set "${typeSpec}" for placeholder "${token}" is empty.`,
+        );
+      }
+      return { kind: typeSpec, capture, values };
+    }
+    if (typeSpec.includes('|')) {
+      const options = typeSpec.split('|');
+      for (const option of options) {
+        if (option.trim().length === 0) {
+          throw new Error(
+            `Pattern "${patternId}": inline keyword list "${token}" contains an empty option.`,
+          );
+        }
+      }
+      return { kind: 'keyword', capture, values: options };
+    }
+    if (!Object.prototype.hasOwnProperty.call(enumSets, typeSpec)) {
+      throw new Error(
+        `Pattern "${patternId}": unknown slot kind or enum key "${typeSpec}" in placeholder "${token}".`,
+      );
+    }
+    const values = enumSets[typeSpec];
+    if (values.length === 0) {
+      throw new Error(
+        `Pattern "${patternId}": enum set "${typeSpec}" for placeholder "${token}" is empty.`,
+      );
+    }
+    return { kind: 'keyword', capture, values };
+  }
+
+  if (token.includes('{') || token.includes('}')) {
+    throw new Error(`Pattern "${patternId}": malformed placeholder token "${token}".`);
+  }
+
+  return { kind: 'literal', text: token };
+}
+
+/**
+ * Compiles a terse space-delimited pattern template into standard `PatternSlot[]`.
+ * Throws loudly on unknown kinds/enum keys, unclosed or nested `[`, missing `flag:`,
+ * empty inline keyword options, or non-final / optional `{name:...}` rest tails.
+ */
+export function compilePatternTemplate(
+  patternId: string,
+  template: string,
+  enumSets: Readonly<Record<string, readonly string[]>>,
+): readonly PatternSlot[] {
+  const tokens = readTemplateTokens(patternId, template);
+  if (tokens.length === 0) {
+    throw new Error(`Pattern "${patternId}": template must not be empty.`);
+  }
+  const slots = tokens.map((tok, idx) =>
+    compileSingleTemplateToken(patternId, tok, enumSets, true, idx === tokens.length - 1),
+  );
+  validateOptionalFlagsAndRest(patternId, slots, true);
+  return slots;
+}
+
+/** Creates a reusable builder that compiles string templates into `PatternDef<TOut>`. */
+export function createPatternBuilder<TOut>(
+  enumSets: Readonly<Record<string, readonly string[]>>,
+): PatternBuilder<TOut> {
+  return (id, template, build, opts) => ({
+    id,
+    slots: compilePatternTemplate(id, template, enumSets),
+    build,
+    ...(opts?.priority !== undefined ? { priority: opts.priority } : {}),
+    ...(opts?.priorityGroup !== undefined ? { priorityGroup: opts.priorityGroup } : {}),
+  });
+}
 
 function validateOptionalFlagsAndRest(
   patternId: string,
