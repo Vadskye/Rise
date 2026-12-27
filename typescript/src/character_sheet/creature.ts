@@ -502,11 +502,9 @@ export class Creature implements CreaturePropertyMap {
       throw new Error(`Cannot explain nonexistant property: ${propertyName}`);
     }
 
-    const explanationName = (
-      {
-        armor: 'armor_defense_explanation',
-      }[propertyName as string] || `${propertyName}_explanation`
-    ) as keyof CreaturePropertyMap;
+    const explanationName = ({
+      armor: 'armor_defense_explanation',
+    }[propertyName as string] || `${propertyName}_explanation`) as keyof CreaturePropertyMap;
     const explanationValue = this.getPropertyValue(explanationName);
     if (explanationValue === undefined) {
       throw new Error(

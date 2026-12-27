@@ -9,7 +9,7 @@ globs: "**/*.tex, rust/**/*.rs, typescript/**/*.ts"
 - **Simplicity**: Prioritize clarity and simplicity over defensive edge-case handling.
 - **Errors Are Fine**: Throw a clear error rather than limping forward on unexpected state.
 - **LaTeX Backslashes**: Escape backslashes in TypeScript strings (high-level find/replace may need `\\\\` for a literal `\\` in final output).
-- **Path Aliases**: Use `@src/` for imports under `typescript/src/` (`current_character_sheet` relative imports, `no-explicit-any`, `no-unused-vars`, stale `.js` files, and `StockCharacters` test isolation are enforced by ESLint / `npm.cmd run verify`).
+- **Path Aliases**: Use `@src/` for imports under `typescript/src/` (`current_character_sheet` relative imports, `no-explicit-any`, `no-unused-vars`, and formatting are enforced by ESLint / Prettier via `npm.cmd run verify`).
 
 # Testing (`vitest`)
 

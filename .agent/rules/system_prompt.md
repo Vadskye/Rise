@@ -8,8 +8,8 @@ Concise workspace map, canonical commands, and domain-rule pointers. Mechanical 
 
 ## Canonical Commands (`typescript/` unless noted)
 
-- **Verify changes (batched gate):** `npm.cmd run verify` (supports `--gates eol,stale-js,typecheck,lint,prettier-check,test,test-isolation,validate`, `--all-lint`, `--all-prettier`)
-- **Typecheck (both configs):** `npm.cmd run typecheck` (runs `tsconfig.json` and `tsconfig.test.json` via `verify.ts`)
+- **Verify changes (batched gate):** `npm.cmd run verify` (default gates: `eol,feats-lock,typecheck,lint,prettier-check,test,validate:stamina,validate:monsters`; opt-in: `lint:latex`, `--negative-grep <path>=<regex>`; also supports `--changed`, `--test-path <path>`, `--show-warnings`, `--max-errors <n>`, `--json`)
+- **Typecheck (both configs):** `npm.cmd run typecheck` (runs `tsc --noEmit` on `tsconfig.json` and `tsconfig.test.json`)
 - **Run full tests:** `npm.cmd run test` (runs `vitest run --reporter=minimal` directly against `src/**/*.test.ts`)
 - **Run single test:** `npx.cmd vitest run src/<path>.test.ts`
 - **Validate domain rules:** `npm.cmd run validate_stamina`, `npm.cmd run validate_monsters`, `npm.cmd run validate_spells -- --all`

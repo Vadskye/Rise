@@ -50,7 +50,7 @@
     "lint:latex": "tsx src/scripts/lint_latex.ts",
     "parse_latex_log": "tsx src/scripts/parse_latex_log.ts",
     "plan:check": "tsx src/scripts/update_plan_checkbox.ts",
-    "typecheck": "tsx src/scripts/verify.ts --gates typecheck",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "verify": "tsx src/scripts/verify.ts",
     "format_archetype": "tsx src/scripts/format_archetype_description.ts",
     "simulate_fight": "tsx src/scripts/simulate_fight.ts",

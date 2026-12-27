@@ -445,8 +445,7 @@ export function reformatAsMonsterAbility(monster: Creature, ability: ActiveAbili
 }
 
 function reformatAbilityScaling(ability: ActiveAbility) {
-  const specialScaling =
-    typeof ability.scaling === 'object' ? ability.scaling.special : undefined;
+  const specialScaling = typeof ability.scaling === 'object' ? ability.scaling.special : undefined;
   // We can automatically handle this kind of simple scaling
   if (specialScaling && /\bBoth instances of damage\b/.test(specialScaling)) {
     ability.scaling = 'damage';

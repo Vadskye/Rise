@@ -87,11 +87,7 @@ export function printBarChart(
   }
 }
 
-export function calculateBreakdown<
-  T,
-  AbilityType,
-  E extends { name: string } = MysticSphere,
->(
+export function calculateBreakdown<T, AbilityType, E extends { name: string } = MysticSphere>(
   spheres: E[],
   keys: readonly T[],
   getAbilityKeys: (ability: AbilityType) => T[] | T | undefined,

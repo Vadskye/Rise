@@ -5,7 +5,7 @@ description: Rise-specific vitest test design guidelines (real implementations, 
 
 # Rise Test Design (`vitest`)
 
-Follow the global `writing-tests` skill (`C:\Users\vadsk\.gemini\config\skills\writing-tests\SKILL.md`), plus these Rise-specific conventions (mechanical checks like `no-explicit-any`, `no-unused-vars`, relative `current_character_sheet` imports, and `clearAllCharacterSheets()` presence are enforced automatically by ESLint and `npm.cmd run verify -- --gates lint,test-isolation`):
+Follow the global `writing-tests` skill (`C:\Users\vadsk\.gemini\config\skills\writing-tests\SKILL.md`), plus these Rise-specific conventions (mechanical checks like `no-explicit-any`, `no-unused-vars`, and relative `current_character_sheet` imports are enforced automatically by ESLint and `npm.cmd run verify -- --gates lint`):
 
 1. **Framework & Running**:
    - Import only the helpers used from `'vitest'` (e.g. `import { beforeEach, describe, expect, it } from 'vitest';`).

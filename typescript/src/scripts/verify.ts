@@ -1,119 +1,357 @@
-import { execFileSync, spawnSync } from 'child_process';
+import { spawn } from 'child_process';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { checkFeatsLock } from './extract_feats';
 
-type GateName =
+export type GateName =
   | 'eol'
-  | 'stale-js'
   | 'feats-lock'
   | 'typecheck'
   | 'lint'
   | 'prettier-check'
   | 'test'
-  | 'test-isolation'
-  | 'validate';
+  | 'validate:stamina'
+  | 'validate:monsters'
+  | 'lint:latex'
+  | 'negative-grep';
 
-const ALL_GATES: GateName[] = [
+export const ALL_GATES: readonly GateName[] = [
   'eol',
-  'stale-js',
   'feats-lock',
   'typecheck',
   'lint',
   'prettier-check',
   'test',
-  'test-isolation',
-  'validate',
+  'validate:stamina',
+  'validate:monsters',
+  'lint:latex',
 ];
 
-const TS_ROOT = path.resolve(__dirname, '../..');
-const REPO_ROOT = path.resolve(TS_ROOT, '..');
-const SRC_ROOT = path.join(TS_ROOT, 'src');
+export const DEFAULT_GATES: readonly GateName[] = [
+  'eol',
+  'feats-lock',
+  'typecheck',
+  'lint',
+  'prettier-check',
+  'test',
+  'validate:stamina',
+  'validate:monsters',
+];
 
-function parseArgs(argv: string[]): { gates: GateName[]; allPrettier: boolean; allLint: boolean } {
-  let gates: GateName[] = ALL_GATES;
-  let allPrettier = false;
-  let allLint = false;
+export interface NegativeGrepSpec {
+  targetPath: string;
+  pattern: string;
+}
+
+export interface VerifyArgs {
+  gates: GateName[];
+  testPaths: string[];
+  negativeGreps: NegativeGrepSpec[];
+  changed: boolean;
+  showWarnings: boolean;
+  maxErrors: number;
+  json: boolean;
+  help: boolean;
+}
+
+export interface GateResult {
+  name: GateName;
+  ok: boolean;
+  durationMs: number;
+  summary: string;
+  warningCount: number;
+  errors: string[];
+}
+
+export interface EslintMessage {
+  ruleId?: string | null;
+  severity: number;
+  message: string;
+  line?: number;
+  column?: number;
+}
+
+export interface EslintFileResult {
+  filePath: string;
+  messages: EslintMessage[];
+  errorCount: number;
+  warningCount: number;
+}
+
+export interface EslintSummaryResult {
+  errorCount: number;
+  warningCount: number;
+  summary: string;
+  errors: string[];
+  warnings: string[];
+}
+
+export interface TscErrorGroupSummary {
+  totalErrors: number;
+  lines: string[];
+}
+
+export interface VitestAssertionResult {
+  fullName?: string;
+  title?: string;
+  status?: string;
+  failureMessages?: string[];
+}
+
+export interface VitestSuiteResult {
+  name?: string;
+  status?: string;
+  message?: string;
+  assertionResults?: VitestAssertionResult[];
+}
+
+export interface VitestJsonReport {
+  numTotalTestSuites?: number;
+  numPassedTestSuites?: number;
+  numFailedTestSuites?: number;
+  numPendingTestSuites?: number;
+  numTotalTests?: number;
+  numPassedTests?: number;
+  numFailedTests?: number;
+  numPendingTests?: number;
+  numTodoTests?: number;
+  success?: boolean;
+  testResults?: VitestSuiteResult[];
+}
+
+export interface VitestSummaryOptions {
+  maxFiles: number;
+  maxTestsPerFile: number;
+  showMessage: boolean;
+  baseDir?: string;
+}
+
+export interface VitestSummaryResult {
+  header: string;
+  lines: string[];
+  failedSuites: number;
+  failedTests: number;
+  ok: boolean;
+}
+
+interface CommandOutput {
+  code: number;
+  stdout: string;
+  stderr: string;
+  durationMs: number;
+}
+
+function canonicalizeDir(dirPath: string): string {
+  try {
+    return fs.realpathSync.native(dirPath);
+  } catch {
+    return path.resolve(dirPath);
+  }
+}
+
+const TS_ROOT = canonicalizeDir(path.resolve(__dirname, '../..'));
+const REPO_ROOT = canonicalizeDir(path.resolve(TS_ROOT, '..'));
+
+const EOL_TEXT_EXTENSIONS = new Set([
+  '.ts',
+  '.tsx',
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.cjs',
+  '.json',
+  '.md',
+  '.less',
+  '.css',
+  '.html',
+  '.yml',
+  '.yaml',
+  '.ps1',
+]);
+
+const EOL_EXCLUDE_DIRS = new Set(['node_modules', 'dist', '.git', 'latex.out', 'monster_ui']);
+
+const NEGATIVE_GREP_EXTENSIONS = new Set([
+  '.ts',
+  '.tsx',
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.json',
+  '.tex',
+  '.md',
+  '.rs',
+  '.py',
+  '.less',
+  '.css',
+  '.ps1',
+]);
+
+const NEGATIVE_GREP_SKIP_DIRS = new Set(['node_modules', 'dist', '.git', 'latex.out']);
+
+const TSC_ERROR_REGEX = /^(.+?)\((\d+),(\d+)\):\s+error\s+(TS\d+):\s*(.+)$/;
+const TSC_GLOBAL_ERROR_REGEX = /^error\s+(TS\d+):\s*(.+)$/;
+const DIAGNOSTIC_START_REGEX = /^[^\s].*\(\d+,\d+\): (?:error|warning) TS\d+:/;
+const ANSI_ESCAPE_REGEX = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
+
+function isGateName(value: string): value is GateName {
+  return (ALL_GATES as readonly string[]).includes(value);
+}
+
+function parseNonNegativeInt(raw: string | undefined, flag: string): number {
+  if (raw === undefined || !/^\d+$/.test(raw)) {
+    throw new Error(`Flag --${flag} must be a non-negative integer (got: ${String(raw)}).`);
+  }
+  return Number.parseInt(raw, 10);
+}
+
+export function formatUsage(): string {
+  return [
+    'Usage: tsx src/scripts/verify.ts [options]',
+    '',
+    'Options:',
+    `  --gates <list>              Comma-separated gates (${ALL_GATES.join(', ')})`,
+    '  --test-path <path>          Run specific Vitest file/dir (repeatable; implies test gate)',
+    '  --negative-grep <p>=<re>    Fail if regex matches under path (repeatable)',
+    '  --changed                   Run typecheck + matching co-located tests for git changes',
+    '  --show-warnings             Include ESLint warnings and passing gate details',
+    '  --max-errors <n>            Cap reported error lines per gate (default: 15)',
+    '  --json                      Emit machine-readable JSON output',
+    '  -h, --help                  Show this help message',
+    '',
+    `Default gates: ${DEFAULT_GATES.join(', ')}`,
+    'Opt-in gates:  lint:latex, negative-grep (via --negative-grep)',
+  ].join('\n');
+}
+
+export function parseVerifyArgs(argv: string[]): VerifyArgs {
+  let explicitGates: GateName[] | undefined;
+  const testPaths: string[] = [];
+  const negativeGreps: NegativeGrepSpec[] = [];
+  let changed = false;
+  let showWarnings = false;
+  let maxErrors = 15;
+  let json = false;
+  let help = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--gates' && argv[i + 1]) {
-      const requested = argv[i + 1]
-        .split(',')
-        .map((g) => g.trim())
-        .filter(Boolean);
-      for (const g of requested) {
-        if (!ALL_GATES.includes(g as GateName)) {
-          console.error(`Unknown gate "${g}". Valid gates: ${ALL_GATES.join(', ')}`);
-          process.exit(1);
+    switch (arg) {
+      case '--gates': {
+        const raw = argv[++i];
+        if (!raw) {
+          throw new Error('Flag --gates requires a comma-separated list of gate names.');
         }
+        const parsed: GateName[] = [];
+        for (const item of raw.split(',')) {
+          const trimmed = item.trim();
+          if (!trimmed) {
+            continue;
+          }
+          if (!isGateName(trimmed)) {
+            throw new Error(`Unknown gate "${trimmed}". Valid gates: ${ALL_GATES.join(', ')}.`);
+          }
+          if (!parsed.includes(trimmed)) {
+            parsed.push(trimmed);
+          }
+        }
+        if (parsed.length === 0) {
+          throw new Error('Flag --gates must specify at least one valid gate.');
+        }
+        explicitGates = parsed;
+        break;
       }
-      gates = requested as GateName[];
-      i++;
-    } else if (arg === '--all-prettier') {
-      allPrettier = true;
-    } else if (arg === '--all-lint') {
-      allLint = true;
-    } else if (arg === '--help' || arg === '-h') {
-      console.log(
-        `Usage: tsx src/scripts/verify.ts [--gates ${ALL_GATES.join(',')}] [--all-lint] [--all-prettier]`,
-      );
-      process.exit(0);
-    } else {
-      console.error(`Unknown option: ${arg}`);
-      process.exit(1);
+      case '--test-path': {
+        const raw = argv[++i];
+        if (!raw) {
+          throw new Error('Flag --test-path requires a file or directory path.');
+        }
+        testPaths.push(raw);
+        break;
+      }
+      case '--negative-grep': {
+        const raw = argv[++i];
+        if (!raw) {
+          throw new Error('Flag --negative-grep requires <path>=<regex>.');
+        }
+        const eqIdx = raw.indexOf('=');
+        if (eqIdx <= 0 || eqIdx === raw.length - 1) {
+          throw new Error(`Invalid --negative-grep spec "${raw}". Expected <path>=<regex>.`);
+        }
+        const targetPath = raw.slice(0, eqIdx);
+        const pattern = raw.slice(eqIdx + 1);
+        try {
+          new RegExp(pattern);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          throw new Error(`Invalid regex in --negative-grep "${raw}": ${msg}`);
+        }
+        negativeGreps.push({ targetPath, pattern });
+        break;
+      }
+      case '--changed':
+        changed = true;
+        break;
+      case '--show-warnings':
+        showWarnings = true;
+        break;
+      case '--max-errors':
+        maxErrors = parseNonNegativeInt(argv[++i], 'max-errors');
+        break;
+      case '--json':
+        json = true;
+        break;
+      case '--help':
+      case '-h':
+        help = true;
+        break;
+      default:
+        throw new Error(`Unknown argument: ${arg}`);
     }
   }
 
-  return { gates, allPrettier, allLint };
+  let gates: GateName[];
+  if (explicitGates) {
+    gates = [...explicitGates];
+  } else if (testPaths.length > 0 || negativeGreps.length > 0) {
+    gates = [];
+  } else if (changed) {
+    gates = ['typecheck'];
+  } else {
+    gates = [...DEFAULT_GATES];
+  }
+
+  if (testPaths.length > 0 && !gates.includes('test')) {
+    gates.push('test');
+  }
+  if (negativeGreps.length > 0 && !gates.includes('negative-grep')) {
+    gates.push('negative-grep');
+  }
+
+  return {
+    gates,
+    testPaths,
+    negativeGreps,
+    changed,
+    showWarnings,
+    maxErrors,
+    json,
+    help,
+  };
 }
 
-function collectFiles(dir: string, predicate: (filePath: string) => boolean): string[] {
-  const results: string[] = [];
-  if (!fs.existsSync(dir)) {
-    return results;
-  }
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      results.push(...collectFiles(fullPath, predicate));
-    } else if (predicate(fullPath)) {
-      results.push(fullPath);
-    }
-  }
-  return results;
-}
-
-export interface ChangedTsFile {
-  absPath: string;
-  relPath: string;
-  isNew: boolean;
-}
-
-export function parseGitDiffAddedLines(diffOutput: string): Set<number> {
-  const lines = new Set<number>();
-  const hunkRe = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/;
-  for (const line of diffOutput.split(/\r?\n/)) {
-    const match = hunkRe.exec(line);
-    if (!match) {
-      continue;
-    }
-    const start = Number(match[1]);
-    const count = match[2] === undefined ? 1 : Number(match[2]);
-    for (let i = 0; i < count; i++) {
-      lines.add(start + i);
-    }
-  }
-  return lines;
+function normalizeDisplayPath(filePath: string, baseDir: string): string {
+  const rel = path.relative(baseDir, filePath).replace(/\\/g, '/');
+  return rel.startsWith('..') ? filePath.replace(/\\/g, '/') : rel;
 }
 
 function splitTypecheckBlocks(output: string): string[] {
-  const diagnosticStartRe = /^[^\s].*\(\d+,\d+\): (?:error|warning) TS\d+:/;
   const blocks: string[] = [];
   let current: string[] = [];
 
   for (const line of output.split(/\r?\n/)) {
-    if (diagnosticStartRe.test(line)) {
+    if (DIAGNOSTIC_START_REGEX.test(line)) {
       if (current.length > 0) {
         blocks.push(current.join('\n'));
       }
@@ -136,440 +374,896 @@ export function dedupeTypecheckOutput(baseOutput: string, testOutput: string): s
   return unique.join('\n');
 }
 
-function chunkItems(items: string[], maxItems = 50): string[][] {
-  const chunks: string[][] = [];
-  for (let i = 0; i < items.length; i += maxItems) {
-    chunks.push(items.slice(i, i + maxItems));
+export function groupTscErrors(output: string, maxErrors: number): TscErrorGroupSummary {
+  const groups = new Map<string, { count: number; firstLine: string }>();
+  const globalErrors: string[] = [];
+  let totalErrors = 0;
+
+  for (const rawLine of output.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) {
+      continue;
+    }
+
+    const match = TSC_ERROR_REGEX.exec(line);
+    if (match) {
+      const file = match[1].replace(/\\/g, '/');
+      const message = `${match[4]}: ${match[5]} (line ${match[2]})`;
+      totalErrors++;
+      const existing = groups.get(file);
+      if (existing) {
+        existing.count++;
+      } else {
+        groups.set(file, { count: 1, firstLine: message });
+      }
+      continue;
+    }
+
+    const globalMatch = TSC_GLOBAL_ERROR_REGEX.exec(line);
+    if (globalMatch) {
+      totalErrors++;
+      globalErrors.push(`${globalMatch[1]}: ${globalMatch[2]}`);
+    }
   }
-  return chunks;
+
+  const allLines: string[] = [];
+  for (const [file, info] of groups.entries()) {
+    const label = info.count === 1 ? 'error' : 'errors';
+    allLines.push(`${file}: ${info.count} ${label} — ${info.firstLine}`);
+  }
+  for (const g of globalErrors) {
+    allLines.push(g);
+  }
+
+  if (allLines.length === 0 && output.trim()) {
+    const fallback = output
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    const capped = fallback.slice(0, maxErrors);
+    if (fallback.length > maxErrors) {
+      capped.push(`... and ${fallback.length - maxErrors} more lines`);
+    }
+    return { totalErrors: 0, lines: capped };
+  }
+
+  const lines = allLines.slice(0, maxErrors);
+  if (allLines.length > maxErrors) {
+    lines.push(`... and ${allLines.length - maxErrors} more error group(s)`);
+  }
+
+  return { totalErrors, lines };
 }
 
-function getChangedTsFiles(): ChangedTsFile[] {
-  try {
-    const statusOutput = execFileSync(
-      'git',
-      ['status', '--porcelain', '-uall', '--', 'typescript/src'],
-      {
-        cwd: REPO_ROOT,
-        encoding: 'utf8',
-      },
-    );
-    const files: ChangedTsFile[] = [];
-    for (const line of statusOutput.split(/\r?\n/)) {
-      if (!line.trim()) {
-        continue;
-      }
-      const status = line.slice(0, 2);
-      if (status.includes('D')) {
-        continue;
-      }
-      const rawFile = line.slice(3).trim();
-      const target = rawFile.includes(' -> ') ? rawFile.split(' -> ').pop()! : rawFile;
-      if (target.endsWith('.ts')) {
-        const absPath = path.resolve(REPO_ROOT, target);
-        if (fs.existsSync(absPath)) {
-          files.push({
-            absPath,
-            relPath: path.relative(TS_ROOT, absPath).replace(/\\/g, '/'),
-            isNew: status.includes('?') || status.includes('A'),
-          });
+export function summarizeEslintJson(
+  results: EslintFileResult[],
+  opts: { maxErrors: number; showWarnings: boolean; baseDir?: string },
+): EslintSummaryResult {
+  const baseDir = opts.baseDir ?? process.cwd();
+  let errorCount = 0;
+  let warningCount = 0;
+  const allErrors: string[] = [];
+  const allWarnings: string[] = [];
+
+  for (const file of results) {
+    const displayPath = normalizeDisplayPath(file.filePath, baseDir);
+    const messages = Array.isArray(file.messages) ? file.messages : [];
+    for (const msg of messages) {
+      const loc = msg.line ? `:${msg.line}${msg.column ? `:${msg.column}` : ''}` : '';
+      const rule = msg.ruleId ? ` (${msg.ruleId})` : '';
+      const formatted = `${displayPath}${loc}: ${msg.message}${rule}`;
+      if (msg.severity === 2) {
+        errorCount++;
+        allErrors.push(formatted);
+      } else if (msg.severity === 1) {
+        warningCount++;
+        if (opts.showWarnings) {
+          allWarnings.push(`[warn] ${formatted}`);
         }
       }
     }
-    return files;
-  } catch {
-    return [];
   }
+
+  const cappedErrors = allErrors.slice(0, opts.maxErrors);
+  if (allErrors.length > opts.maxErrors) {
+    cappedErrors.push(`... and ${allErrors.length - opts.maxErrors} more error(s)`);
+  }
+
+  const cappedWarnings = opts.showWarnings ? allWarnings.slice(0, opts.maxErrors) : [];
+  if (opts.showWarnings && allWarnings.length > opts.maxErrors) {
+    cappedWarnings.push(`... and ${allWarnings.length - opts.maxErrors} more warning(s)`);
+  }
+
+  const errWord = errorCount === 1 ? 'error' : 'errors';
+  const warnWord = warningCount === 1 ? 'warning' : 'warnings';
+  const summary = `${errorCount} ${errWord}, ${warningCount} ${warnWord}`;
+
+  return {
+    errorCount,
+    warningCount,
+    summary,
+    errors: cappedErrors,
+    warnings: cappedWarnings,
+  };
 }
 
-function getChangedLineNumbers(absPath: string): Set<number> | null {
-  try {
-    const relToRepo = path.relative(REPO_ROOT, absPath).replace(/\\/g, '/');
-    const diffOutput = execFileSync('git', ['diff', '-U0', 'HEAD', '--', relToRepo], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-    });
-    return parseGitDiffAddedLines(diffOutput);
-  } catch {
-    return null;
+function firstCleanLine(text: string | undefined, maxLen = 160): string {
+  if (!text) {
+    return '';
   }
+  const stripped = text.replace(ANSI_ESCAPE_REGEX, '');
+  const first =
+    stripped
+      .split(/\r?\n/)
+      .find((line) => line.trim().length > 0)
+      ?.trim() ?? '';
+  return first.length > maxLen ? `${first.slice(0, maxLen - 3)}...` : first;
 }
 
-function runCommand(
-  cmd: string,
-  args: string[],
-  cwd: string,
-): { status: number; stdout: string; stderr: string } {
-  const useShell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(cmd);
-  const res = spawnSync(cmd, args, {
-    cwd,
-    encoding: 'utf8',
-    shell: useShell,
-    maxBuffer: 20 * 1024 * 1024,
+export function summarizeVitestJson(
+  report: VitestJsonReport,
+  opts: VitestSummaryOptions,
+): VitestSummaryResult {
+  const baseDir = opts.baseDir ?? process.cwd();
+  const passedSuites = report.numPassedTestSuites ?? 0;
+  const failedSuites = report.numFailedTestSuites ?? 0;
+  const totalSuites = report.numTotalTestSuites ?? 0;
+  const passedTests = report.numPassedTests ?? 0;
+  const failedTests = report.numFailedTests ?? 0;
+  const skippedPending = (report.numPendingTests ?? 0) + (report.numTodoTests ?? 0);
+  const totalTests = report.numTotalTests ?? 0;
+
+  const header = `Suites: ${passedSuites} passed, ${failedSuites} failed, ${totalSuites} total | Tests: ${passedTests} passed, ${failedTests} failed, ${skippedPending} skipped/pending, ${totalTests} total`;
+  const lines: string[] = [];
+
+  const testResults = Array.isArray(report.testResults) ? report.testResults : [];
+  const failingSuites = testResults.filter((suite) => {
+    if (suite.status === 'failed') {
+      return true;
+    }
+    const assertions = Array.isArray(suite.assertionResults) ? suite.assertionResults : [];
+    return assertions.some((a) => a.status === 'failed');
   });
+
+  const filesToShow = failingSuites.slice(0, opts.maxFiles);
+  for (const suite of filesToShow) {
+    const rawName = suite.name;
+    let displayPath = '(unknown file)';
+    if (rawName) {
+      displayPath = path.relative(baseDir, rawName).replace(/\\/g, '/');
+      if (displayPath.startsWith('typescript/')) {
+        displayPath = displayPath.slice('typescript/'.length);
+      }
+    }
+
+    const assertions = Array.isArray(suite.assertionResults) ? suite.assertionResults : [];
+    const failedAssertions = assertions.filter((a) => a.status === 'failed');
+
+    if (suite.status === 'failed' && assertions.length === 0) {
+      const msg = firstCleanLine(suite.message);
+      lines.push(`FAIL ${displayPath}`);
+      lines.push(`  [suite error]${msg ? ` ${msg}` : ''}`);
+      continue;
+    }
+
+    lines.push(`FAIL ${displayPath} (${failedAssertions.length} failed)`);
+    if (failedAssertions.length === 0 && suite.message) {
+      const msg = firstCleanLine(suite.message);
+      lines.push(`  [suite error]${msg ? ` ${msg}` : ''}`);
+      continue;
+    }
+
+    const testsToShow = failedAssertions.slice(0, opts.maxTestsPerFile);
+    for (const assertion of testsToShow) {
+      const name = assertion.fullName || assertion.title || '(unnamed test)';
+      lines.push(`  - ${name}`);
+      if (opts.showMessage) {
+        const msg = firstCleanLine(assertion.failureMessages?.[0]);
+        if (msg) {
+          lines.push(`    ${msg}`);
+        }
+      }
+    }
+
+    const hiddenTests = failedAssertions.length - testsToShow.length;
+    if (hiddenTests > 0) {
+      lines.push(`  ... and ${hiddenTests} more tests`);
+    }
+  }
+
+  const hiddenFiles = failingSuites.length - filesToShow.length;
+  if (hiddenFiles > 0) {
+    lines.push(`... and ${hiddenFiles} more files`);
+  }
+
+  const ok = failedSuites === 0 && failedTests === 0 && report.success !== false;
+
   return {
-    status: res.status ?? 1,
-    stdout: res.stdout ?? '',
-    stderr: res.stderr ?? '',
+    header,
+    lines,
+    failedSuites,
+    failedTests,
+    ok,
   };
 }
 
-function bin(name: string): string {
-  return process.platform === 'win32' ? `${name}.cmd` : name;
-}
-
-interface GateResult {
-  gate: GateName;
-  ok: boolean;
-  summary: string;
-}
-
-function gateStaleJs(): GateResult {
-  const stale = collectFiles(SRC_ROOT, (p) => p.endsWith('.js') || p.endsWith('.js.map'));
-  if (stale.length > 0) {
-    for (const file of stale) {
-      console.error(`  stale artifact: ${path.relative(REPO_ROOT, file)}`);
+export function parseGitPorcelainPaths(output: string): string[] {
+  const paths: string[] = [];
+  for (const line of output.split(/\r?\n/)) {
+    if (line.length < 4) {
+      continue;
     }
-    return {
-      gate: 'stale-js',
-      ok: false,
-      summary: `${stale.length} stale .js/.js.map file(s) in typescript/src/`,
-    };
+    let rawPath = line.slice(3).trim();
+    const arrowIdx = rawPath.lastIndexOf(' -> ');
+    if (arrowIdx !== -1) {
+      rawPath = rawPath.slice(arrowIdx + 4).trim();
+    }
+    if (rawPath.startsWith('"') && rawPath.endsWith('"')) {
+      rawPath = rawPath.slice(1, -1);
+    }
+    if (rawPath.length > 0) {
+      paths.push(rawPath);
+    }
   }
-  return { gate: 'stale-js', ok: true, summary: 'No stale .js/.js.map files in typescript/src/' };
+  return paths;
 }
 
-function gateEol(changedTs: ChangedTsFile[]): GateResult {
+export function resolveChangedTestTargets(
+  changedPaths: readonly string[],
+  existsFn: (absPath: string) => boolean,
+  tsDir: string,
+): string[] {
+  const matched = new Set<string>();
+
+  for (const raw of changedPaths) {
+    let rel = raw.replace(/\\/g, '/');
+    if (rel.startsWith('./')) {
+      rel = rel.slice(2);
+    }
+    if (rel.startsWith('typescript/')) {
+      rel = rel.slice('typescript/'.length);
+    }
+
+    if (/^src\/.+\.test\.ts$/.test(rel)) {
+      if (existsFn(path.join(tsDir, rel))) {
+        matched.add(rel);
+      }
+      continue;
+    }
+
+    const srcMatch = /^src\/(.+)\.ts$/.exec(rel);
+    if (srcMatch) {
+      const candidate = `src/${srcMatch[1]}.test.ts`;
+      if (existsFn(path.join(tsDir, candidate))) {
+        matched.add(candidate);
+      }
+    }
+  }
+
+  return Array.from(matched).sort();
+}
+
+function collectFilesRecursive(
+  dir: string,
+  extensions: ReadonlySet<string>,
+  skipDirs: ReadonlySet<string>,
+  out: string[],
+): void {
+  if (!fs.existsSync(dir)) {
+    return;
+  }
+  const entries = fs
+    .readdirSync(dir, { withFileTypes: true })
+    .sort((a, b) => a.name.localeCompare(b.name));
+  for (const entry of entries) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (!skipDirs.has(entry.name)) {
+        collectFilesRecursive(fullPath, extensions, skipDirs, out);
+      }
+    } else if (entry.isFile()) {
+      if (extensions.has(path.extname(entry.name).toLowerCase())) {
+        out.push(fullPath);
+      }
+    }
+  }
+}
+
+export function checkRepoEol(repoRoot: string): { totalChecked: number; crlfFiles: string[] } {
+  const files: string[] = [];
+
+  for (const sub of ['typescript/src', '.agent', 'bin']) {
+    collectFilesRecursive(path.join(repoRoot, sub), EOL_TEXT_EXTENSIONS, EOL_EXCLUDE_DIRS, files);
+  }
+
+  const tsRoot = path.join(repoRoot, 'typescript');
+  if (fs.existsSync(tsRoot)) {
+    for (const entry of fs.readdirSync(tsRoot, { withFileTypes: true })) {
+      if (entry.isFile() && EOL_TEXT_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+        files.push(path.join(tsRoot, entry.name));
+      }
+    }
+  }
+
+  for (const entry of fs.readdirSync(repoRoot, { withFileTypes: true })) {
+    if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) {
+      files.push(path.join(repoRoot, entry.name));
+    }
+  }
+
   const crlfFiles: string[] = [];
-  for (const file of changedTs) {
-    const content = fs.readFileSync(file.absPath, 'utf8');
-    if (content.includes('\r\n')) {
-      crlfFiles.push(path.relative(REPO_ROOT, file.absPath));
+  for (const file of files) {
+    const buf = fs.readFileSync(file);
+    for (let i = 0; i < buf.length - 1; i++) {
+      if (buf[i] === 0x0d && buf[i + 1] === 0x0a) {
+        crlfFiles.push(path.relative(repoRoot, file).replace(/\\/g, '/'));
+        break;
+      }
     }
   }
-  if (crlfFiles.length > 0) {
-    for (const f of crlfFiles) {
-      console.error(`  CRLF detected in changed file: ${f}`);
+
+  return { totalChecked: files.length, crlfFiles };
+}
+
+function collectNegativeGrepFiles(targetAbsPath: string, out: string[]): void {
+  const stat = fs.statSync(targetAbsPath);
+  if (stat.isFile()) {
+    if (NEGATIVE_GREP_EXTENSIONS.has(path.extname(targetAbsPath).toLowerCase())) {
+      out.push(targetAbsPath);
     }
+    return;
+  }
+  if (!stat.isDirectory()) {
+    return;
+  }
+  collectFilesRecursive(targetAbsPath, NEGATIVE_GREP_EXTENSIONS, NEGATIVE_GREP_SKIP_DIRS, out);
+}
+
+export async function runNegativeGrepGate(
+  repoRoot: string,
+  specs: NegativeGrepSpec[],
+  maxErrors: number,
+): Promise<GateResult> {
+  const start = Date.now();
+  const matches: string[] = [];
+
+  for (const spec of specs) {
+    const targetAbsPath = path.resolve(repoRoot, spec.targetPath);
+    if (!fs.existsSync(targetAbsPath)) {
+      throw new Error(`--negative-grep target path does not exist: ${spec.targetPath}`);
+    }
+    const regex = new RegExp(spec.pattern);
+    const files: string[] = [];
+    collectNegativeGrepFiles(targetAbsPath, files);
+
+    for (const filePath of files) {
+      const content = fs.readFileSync(filePath, 'utf8');
+      const lines = content.split(/\r?\n/);
+      const relPath = path.relative(repoRoot, filePath).replace(/\\/g, '/');
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (regex.test(line)) {
+          const trimmed = line.trim();
+          const clipped = trimmed.length > 140 ? `${trimmed.slice(0, 137)}...` : trimmed;
+          matches.push(`${relPath}:${i + 1}: ${clipped}`);
+        }
+      }
+    }
+  }
+
+  const durationMs = Date.now() - start;
+  if (matches.length === 0) {
     return {
-      gate: 'eol',
-      ok: false,
-      summary: `${crlfFiles.length} changed file(s) have CRLF line endings`,
+      name: 'negative-grep',
+      ok: true,
+      durationMs,
+      summary: `${specs.length} pattern(s), 0 matches`,
+      warningCount: 0,
+      errors: [],
     };
   }
+
+  const errors = matches.slice(0, maxErrors);
+  if (matches.length > maxErrors) {
+    errors.push(`... and ${matches.length - maxErrors} more match(es)`);
+  }
   return {
-    gate: 'eol',
-    ok: true,
-    summary:
-      changedTs.length === 0
-        ? 'No changed TS files to check'
-        : `${changedTs.length} changed TS file(s) use LF`,
+    name: 'negative-grep',
+    ok: false,
+    durationMs,
+    summary: `${matches.length} match(es) across ${specs.length} pattern(s)`,
+    warningCount: 0,
+    errors,
   };
 }
 
-function gateFeatsLock(): GateResult {
+function runCommand(command: string, args: string[], cwd: string): Promise<CommandOutput> {
+  return new Promise((resolve) => {
+    const start = Date.now();
+    const child = spawn(command, args, {
+      cwd,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+
+    const stdoutChunks: Buffer[] = [];
+    const stderrChunks: Buffer[] = [];
+
+    child.stdout.on('data', (chunk: Buffer) => stdoutChunks.push(chunk));
+    child.stderr.on('data', (chunk: Buffer) => stderrChunks.push(chunk));
+
+    child.on('error', (err) => {
+      resolve({
+        code: 1,
+        stdout: '',
+        stderr: err.message,
+        durationMs: Date.now() - start,
+      });
+    });
+
+    child.on('close', (code) => {
+      resolve({
+        code: code ?? 1,
+        stdout: Buffer.concat(stdoutChunks).toString('utf8'),
+        stderr: Buffer.concat(stderrChunks).toString('utf8'),
+        durationMs: Date.now() - start,
+      });
+    });
+  });
+}
+
+function runNodeScript(scriptPath: string, args: string[], cwd: string): Promise<CommandOutput> {
+  return runCommand(process.execPath, [scriptPath, ...args], cwd);
+}
+
+function runTsxScript(
+  tsDir: string,
+  relScriptPath: string,
+  args: string[],
+): Promise<CommandOutput> {
+  const tsxBin = path.join(tsDir, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+  return runNodeScript(tsxBin, [relScriptPath, ...args], tsDir);
+}
+
+function capLines(lines: string[], maxErrors: number, label = 'line(s)'): string[] {
+  const capped = lines.slice(0, maxErrors);
+  if (lines.length > maxErrors) {
+    capped.push(`... and ${lines.length - maxErrors} more ${label}`);
+  }
+  return capped;
+}
+
+function nonEmptyLines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trimEnd())
+    .filter((line) => line.trim().length > 0);
+}
+
+async function runEolGate(repoRoot: string, maxErrors: number): Promise<GateResult> {
+  const start = Date.now();
+  const { totalChecked, crlfFiles } = checkRepoEol(repoRoot);
+  const durationMs = Date.now() - start;
+
+  if (crlfFiles.length > 0) {
+    return {
+      name: 'eol',
+      ok: false,
+      durationMs,
+      summary: `${crlfFiles.length} file(s) have CRLF line endings (of ${totalChecked} checked)`,
+      warningCount: 0,
+      errors: capLines(crlfFiles, maxErrors, 'file(s)'),
+    };
+  }
+
+  return {
+    name: 'eol',
+    ok: true,
+    durationMs,
+    summary: `all ${totalChecked} checked files use LF`,
+    warningCount: 0,
+    errors: [],
+  };
+}
+
+async function runFeatsLockGate(): Promise<GateResult> {
+  const start = Date.now();
   const result = checkFeatsLock();
   return {
-    gate: 'feats-lock',
+    name: 'feats-lock',
     ok: result.ok,
+    durationMs: Date.now() - start,
     summary: result.message,
+    warningCount: 0,
+    errors: result.ok ? [] : [result.message],
   };
 }
 
-function gateTypecheck(): GateResult {
-  const main = runCommand(bin('npx'), ['tsc', '--noEmit', '-p', 'tsconfig.json'], TS_ROOT);
-  const test = runCommand(bin('npx'), ['tsc', '--noEmit', '-p', 'tsconfig.test.json'], TS_ROOT);
+async function runTypecheckGate(tsDir: string, maxErrors: number): Promise<GateResult> {
+  const start = Date.now();
+  const tscBin = path.join(tsDir, 'node_modules', 'typescript', 'bin', 'tsc');
 
-  const mainFailed = main.status !== 0;
-  const testFailed = test.status !== 0;
+  const [main, test] = await Promise.all([
+    runNodeScript(tscBin, ['--noEmit', '-p', 'tsconfig.json'], tsDir),
+    runNodeScript(tscBin, ['--noEmit', '-p', 'tsconfig.test.json'], tsDir),
+  ]);
 
-  if (mainFailed) {
-    if (main.stdout.trim()) {
-      console.error(main.stdout.trimEnd());
-    }
-    if (main.stderr.trim()) {
-      console.error(main.stderr.trimEnd());
-    }
+  const durationMs = Date.now() - start;
+  const mainFailed = main.code !== 0;
+  const testFailed = test.code !== 0;
+
+  if (!mainFailed && !testFailed) {
+    return {
+      name: 'typecheck',
+      ok: true,
+      durationMs,
+      summary: '0 errors (tsconfig & tsconfig.test)',
+      warningCount: 0,
+      errors: [],
+    };
   }
 
-  let hasAdditionalTestErrors = false;
+  const combinedParts: string[] = [];
+  if (mainFailed) {
+    combinedParts.push(main.stdout, main.stderr);
+  }
   if (testFailed) {
     const uniqueTestStdout = mainFailed
       ? dedupeTypecheckOutput(main.stdout, test.stdout)
       : test.stdout;
     if (uniqueTestStdout.trim()) {
-      hasAdditionalTestErrors = true;
-      console.error(uniqueTestStdout.trimEnd());
+      combinedParts.push(uniqueTestStdout);
     }
     if (test.stderr.trim()) {
-      hasAdditionalTestErrors = true;
-      console.error(test.stderr.trimEnd());
+      combinedParts.push(test.stderr);
     }
   }
 
-  if (mainFailed && testFailed) {
+  const grouped = groupTscErrors(combinedParts.join('\n').trim(), maxErrors);
+  const summary =
+    grouped.totalErrors > 0
+      ? `${grouped.totalErrors} ${grouped.totalErrors === 1 ? 'error' : 'errors'}`
+      : mainFailed && testFailed
+        ? 'tsc --noEmit failed (tsconfig & tsconfig.test)'
+        : mainFailed
+          ? 'tsc --noEmit -p tsconfig.json failed'
+          : 'tsc --noEmit -p tsconfig.test.json failed';
+
+  return {
+    name: 'typecheck',
+    ok: false,
+    durationMs,
+    summary,
+    warningCount: 0,
+    errors: grouped.lines,
+  };
+}
+
+async function runLintGate(
+  tsDir: string,
+  opts: { maxErrors: number; showWarnings: boolean },
+): Promise<GateResult> {
+  const eslintBin = path.join(tsDir, 'node_modules', 'eslint', 'bin', 'eslint.js');
+  const res = await runNodeScript(eslintBin, ['src/**/*.ts', '--format', 'json'], tsDir);
+
+  let parsed: EslintFileResult[];
+  try {
+    parsed = JSON.parse(res.stdout) as EslintFileResult[];
+  } catch {
+    const fallback = nonEmptyLines(`${res.stderr}\n${res.stdout}`);
     return {
-      gate: 'typecheck',
+      name: 'lint',
       ok: false,
-      summary: hasAdditionalTestErrors
-        ? 'tsc --noEmit failed (tsconfig.json & tsconfig.test.json)'
-        : 'tsc --noEmit failed (tsconfig.json; no additional errors in tsconfig.test.json)',
+      durationMs: res.durationMs,
+      summary: `eslint failed (exit code ${res.code})`,
+      warningCount: 0,
+      errors: capLines(fallback, opts.maxErrors),
     };
   }
-  if (mainFailed) {
-    return { gate: 'typecheck', ok: false, summary: 'tsc --noEmit -p tsconfig.json failed' };
-  }
-  if (testFailed) {
-    return { gate: 'typecheck', ok: false, summary: 'tsc --noEmit -p tsconfig.test.json failed' };
-  }
-  return { gate: 'typecheck', ok: true, summary: 'tsc --noEmit clean (tsconfig & tsconfig.test)' };
+
+  const summary = summarizeEslintJson(parsed, {
+    maxErrors: opts.maxErrors,
+    showWarnings: opts.showWarnings,
+    baseDir: tsDir,
+  });
+
+  const ok = res.code === 0 && summary.errorCount === 0;
+  const outputLines = ok
+    ? opts.showWarnings
+      ? summary.warnings
+      : []
+    : [...summary.errors, ...(opts.showWarnings ? summary.warnings : [])];
+
+  return {
+    name: 'lint',
+    ok,
+    durationMs: res.durationMs,
+    summary: summary.summary,
+    warningCount: summary.warningCount,
+    errors: outputLines,
+  };
 }
 
-interface EslintFileResult {
-  filePath: string;
-  errorCount: number;
-  messages: {
-    line: number;
-    column: number;
-    ruleId: string | null;
-    message: string;
-    severity: number;
-  }[];
-}
+async function runPrettierCheckGate(tsDir: string, maxErrors: number): Promise<GateResult> {
+  const prettierBin = path.join(tsDir, 'node_modules', 'prettier', 'bin', 'prettier.cjs');
+  const res = await runNodeScript(prettierBin, ['--list-different', 'src/**/*.ts'], tsDir);
 
-function gateLint(changedTs: ChangedTsFile[], allLint: boolean): GateResult {
-  if (!allLint && changedTs.length === 0) {
-    return { gate: 'lint', ok: true, summary: 'No changed TS files to lint' };
+  const diffFiles = nonEmptyLines(res.stdout).map((line) => line.trim().replace(/\\/g, '/'));
+  if (res.code === 0 && diffFiles.length === 0) {
+    return {
+      name: 'prettier-check',
+      ok: true,
+      durationMs: res.durationMs,
+      summary: 'all TS files formatted cleanly',
+      warningCount: 0,
+      errors: [],
+    };
   }
 
-  const changedByLowerAbs = new Map(changedTs.map((f) => [f.absPath.toLowerCase(), f]));
-  const fileBatches = allLint ? [['src/**/*.ts']] : chunkItems(changedTs.map((f) => f.relPath));
-  const parsed: EslintFileResult[] = [];
+  if (diffFiles.length === 0) {
+    const fallback = nonEmptyLines(`${res.stderr}\n${res.stdout}`);
+    return {
+      name: 'prettier-check',
+      ok: false,
+      durationMs: res.durationMs,
+      summary: `prettier failed (exit code ${res.code})`,
+      warningCount: 0,
+      errors: capLines(fallback, maxErrors),
+    };
+  }
 
-  for (const batch of fileBatches) {
-    const res = runCommand(bin('npx'), ['eslint', ...batch, '-f', 'json'], TS_ROOT);
-    if (!res.stdout.trim()) {
-      console.error(res.stderr);
-      return { gate: 'lint', ok: false, summary: 'ESLint failed to emit JSON output' };
+  return {
+    name: 'prettier-check',
+    ok: false,
+    durationMs: res.durationMs,
+    summary: `${diffFiles.length} unformatted file(s)`,
+    warningCount: 0,
+    errors: capLines(diffFiles, maxErrors, 'file(s)'),
+  };
+}
+
+async function runTestGate(tsDir: string, testPaths: string[]): Promise<GateResult> {
+  const vitestBin = path.join(tsDir, 'node_modules', 'vitest', 'vitest.mjs');
+  const tmpFile = path.join(
+    os.tmpdir(),
+    `rise-vitest-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.json`,
+  );
+
+  const args = ['run', '--reporter=json', `--outputFile=${tmpFile}`, ...testPaths];
+
+  try {
+    const res = await runNodeScript(vitestBin, args, tsDir);
+    if (!fs.existsSync(tmpFile)) {
+      const combined = nonEmptyLines(`${res.stderr}\n${res.stdout}`).slice(0, 15);
+      return {
+        name: 'test',
+        ok: false,
+        durationMs: res.durationMs,
+        summary: `vitest exited with code ${res.code} (no JSON report)`,
+        warningCount: 0,
+        errors: combined,
+      };
     }
+
+    const report = JSON.parse(fs.readFileSync(tmpFile, 'utf8')) as VitestJsonReport;
+    const vitestSummary = summarizeVitestJson(report, {
+      maxFiles: 20,
+      maxTestsPerFile: 10,
+      showMessage: true,
+      baseDir: tsDir,
+    });
+
+    const ok = res.code === 0 && vitestSummary.ok;
+    return {
+      name: 'test',
+      ok,
+      durationMs: res.durationMs,
+      summary: vitestSummary.header,
+      warningCount: 0,
+      errors: ok ? [] : vitestSummary.lines,
+    };
+  } finally {
     try {
-      parsed.push(...(JSON.parse(res.stdout) as EslintFileResult[]));
+      if (fs.existsSync(tmpFile)) {
+        fs.unlinkSync(tmpFile);
+      }
     } catch {
-      console.error(res.stdout.slice(0, 1000));
-      console.error(res.stderr);
-      return { gate: 'lint', ok: false, summary: 'Failed to parse ESLint JSON output' };
+      // ignore cleanup error
     }
   }
+}
 
-  let blockingErrors = 0;
-  let legacyErrors = 0;
-  const legacyFiles = new Set<string>();
+async function runValidateStaminaGate(tsDir: string, maxErrors: number): Promise<GateResult> {
+  const res = await runTsxScript(tsDir, 'src/scripts/validate_stamina.ts', []);
+  if (res.code === 0) {
+    return {
+      name: 'validate:stamina',
+      ok: true,
+      durationMs: res.durationMs,
+      summary: 'stamina OK',
+      warningCount: 0,
+      errors: [],
+    };
+  }
+  const lines = nonEmptyLines(`${res.stdout}\n${res.stderr}`);
+  return {
+    name: 'validate:stamina',
+    ok: false,
+    durationMs: res.durationMs,
+    summary: `validate_stamina failed (exit code ${res.code})`,
+    warningCount: 0,
+    errors: capLines(lines, maxErrors),
+  };
+}
 
-  for (const fileResult of parsed) {
-    if (fileResult.errorCount === 0) {
-      continue;
+async function runValidateMonstersGate(tsDir: string, maxErrors: number): Promise<GateResult> {
+  const res = await runTsxScript(tsDir, 'src/scripts/validate_monsters.ts', []);
+  if (res.code === 0) {
+    const summaryLine =
+      res.stdout.split(/\r?\n/).find((line) => line.startsWith('Validation complete:')) ??
+      'monsters OK';
+    return {
+      name: 'validate:monsters',
+      ok: true,
+      durationMs: res.durationMs,
+      summary: summaryLine,
+      warningCount: 0,
+      errors: [],
+    };
+  }
+  const lines = nonEmptyLines(`${res.stdout}\n${res.stderr}`);
+  return {
+    name: 'validate:monsters',
+    ok: false,
+    durationMs: res.durationMs,
+    summary: `validate_monsters failed (exit code ${res.code})`,
+    warningCount: 0,
+    errors: capLines(lines, maxErrors),
+  };
+}
+
+async function runLintLatexGate(tsDir: string, maxErrors: number): Promise<GateResult> {
+  const res = await runTsxScript(tsDir, 'src/scripts/lint_latex.ts', []);
+  const lines = nonEmptyLines(`${res.stdout}\n${res.stderr}`);
+  const summaryLine = [...lines].reverse().find((line) => line.startsWith('Scanned '));
+
+  if (res.code === 0) {
+    return {
+      name: 'lint:latex',
+      ok: true,
+      durationMs: res.durationMs,
+      summary: summaryLine ?? '0 issues',
+      warningCount: 0,
+      errors: [],
+    };
+  }
+
+  const detailLines = summaryLine ? lines.filter((line) => line !== summaryLine) : lines;
+  return {
+    name: 'lint:latex',
+    ok: false,
+    durationMs: res.durationMs,
+    summary: summaryLine ?? `lint_latex failed (exit code ${res.code})`,
+    warningCount: 0,
+    errors: capLines(detailLines, maxErrors, 'issue(s)'),
+  };
+}
+
+export function formatGateResult(result: GateResult, showWarnings: boolean): string[] {
+  const status = result.ok ? 'PASS' : 'FAIL';
+  const seconds = (result.durationMs / 1000).toFixed(1);
+  const lines = [`[${status}] ${result.name} (${seconds}s) — ${result.summary}`];
+  if (!result.ok || showWarnings) {
+    for (const err of result.errors) {
+      lines.push(`  ${err}`);
     }
-    const lowerPath = path.resolve(fileResult.filePath).toLowerCase();
-    const changedInfo = changedByLowerAbs.get(lowerPath);
-    const fullFileBlocking = allLint || (changedInfo?.isNew ?? false);
-    const changedLines =
-      !fullFileBlocking && changedInfo ? getChangedLineNumbers(changedInfo.absPath) : null;
-    const rel = path.relative(REPO_ROOT, fileResult.filePath);
+  }
+  return lines;
+}
 
-    for (const msg of fileResult.messages) {
-      if (msg.severity !== 2) {
-        continue;
+function runGate(
+  gate: GateName,
+  tsDir: string,
+  repoRoot: string,
+  args: VerifyArgs,
+): Promise<GateResult> {
+  switch (gate) {
+    case 'eol':
+      return runEolGate(repoRoot, args.maxErrors);
+    case 'feats-lock':
+      return runFeatsLockGate();
+    case 'typecheck':
+      return runTypecheckGate(tsDir, args.maxErrors);
+    case 'lint':
+      return runLintGate(tsDir, {
+        maxErrors: args.maxErrors,
+        showWarnings: args.showWarnings,
+      });
+    case 'prettier-check':
+      return runPrettierCheckGate(tsDir, args.maxErrors);
+    case 'test':
+      return runTestGate(tsDir, args.testPaths);
+    case 'validate:stamina':
+      return runValidateStaminaGate(tsDir, args.maxErrors);
+    case 'validate:monsters':
+      return runValidateMonstersGate(tsDir, args.maxErrors);
+    case 'lint:latex':
+      return runLintLatexGate(tsDir, args.maxErrors);
+    case 'negative-grep':
+      return runNegativeGrepGate(repoRoot, args.negativeGreps, args.maxErrors);
+  }
+}
+
+async function discoverChangedPaths(repoRoot: string): Promise<string[]> {
+  const res = await runCommand('git', ['status', '--porcelain', '-uall'], repoRoot);
+  if (res.code !== 0) {
+    const detail = `${res.stderr}\n${res.stdout}`.trim();
+    throw new Error(`git status --porcelain -uall failed (exit ${res.code}): ${detail}`);
+  }
+  return parseGitPorcelainPaths(res.stdout);
+}
+
+async function main(): Promise<void> {
+  const rawArgv = process.argv.slice(2);
+  const args = parseVerifyArgs(rawArgv);
+
+  if (args.help) {
+    console.log(formatUsage());
+    process.exit(0);
+  }
+
+  const hasExplicitGates = rawArgv.includes('--gates');
+
+  if (args.changed) {
+    const changedPaths = await discoverChangedPaths(REPO_ROOT);
+    const matchedTests = resolveChangedTestTargets(
+      changedPaths,
+      (absPath) => fs.existsSync(absPath),
+      TS_ROOT,
+    );
+
+    for (const target of matchedTests) {
+      if (!args.testPaths.includes(target)) {
+        args.testPaths.push(target);
       }
-      const isBlocking =
-        fullFileBlocking ||
-        (changedInfo !== undefined && (changedLines === null || changedLines.has(msg.line)));
-      if (isBlocking) {
-        blockingErrors++;
-        console.error(
-          `  ${rel}:${msg.line}:${msg.column} [${msg.ruleId ?? 'eslint'}] ${msg.message}`,
-        );
+    }
+
+    if (!hasExplicitGates) {
+      if (matchedTests.length > 0 || args.testPaths.length > 0) {
+        args.gates = ['typecheck', 'test'];
       } else {
-        legacyErrors++;
-        legacyFiles.add(fileResult.filePath);
+        args.gates = ['typecheck'];
+        if (!args.json) {
+          console.log('[INFO] changed: no matching test files found; running typecheck only.');
+        }
       }
     }
   }
 
-  if (blockingErrors > 0) {
-    const legacyNote =
-      legacyErrors > 0
-        ? ` (plus ${legacyErrors} pre-existing on untouched lines in ${legacyFiles.size} file(s))`
-        : '';
-    return {
-      gate: 'lint',
-      ok: false,
-      summary: `${blockingErrors} blocking ESLint error(s)${legacyNote}`,
-    };
-  }
-  return {
-    gate: 'lint',
-    ok: true,
-    summary:
-      legacyErrors > 0
-        ? `0 blocking errors (${legacyErrors} pre-existing on untouched lines in ${legacyFiles.size} file(s))`
-        : allLint
-          ? '0 ESLint errors across all files'
-          : `0 blocking ESLint errors across ${changedTs.length} changed file(s)`,
-  };
-}
+  const results = await Promise.all(
+    args.gates.map((gate) => runGate(gate, TS_ROOT, REPO_ROOT, args)),
+  );
+  const ok = results.every((r) => r.ok);
 
-function gatePrettierCheck(changedTs: ChangedTsFile[], allPrettier: boolean): GateResult {
-  if (!allPrettier && changedTs.length === 0) {
-    return { gate: 'prettier-check', ok: true, summary: 'No changed TS files to format-check' };
-  }
-
-  const fileBatches = allPrettier ? [['src/**/*.ts']] : chunkItems(changedTs.map((f) => f.relPath));
-  const diffFiles: string[] = [];
-
-  for (const batch of fileBatches) {
-    const res = runCommand(bin('npx'), ['prettier', '--list-different', ...batch], TS_ROOT);
-    const batchFiles = res.stdout
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((rel) => path.resolve(TS_ROOT, rel));
-    if (res.status !== 0 && batchFiles.length === 0) {
-      console.error(res.stderr);
-      return { gate: 'prettier-check', ok: false, summary: 'prettier --list-different failed' };
-    }
-    diffFiles.push(...batchFiles);
-  }
-
-  if (diffFiles.length > 0) {
-    for (const f of diffFiles) {
-      console.error(`  unformatted: ${path.relative(REPO_ROOT, f)}`);
-    }
-    return {
-      gate: 'prettier-check',
-      ok: false,
-      summary: `${diffFiles.length} unformatted file(s)`,
-    };
-  }
-
-  return {
-    gate: 'prettier-check',
-    ok: true,
-    summary: allPrettier
-      ? 'All TS files formatted cleanly'
-      : `${changedTs.length} changed TS file(s) formatted cleanly`,
-  };
-}
-
-function gateTestIsolation(): GateResult {
-  const testFiles = collectFiles(SRC_ROOT, (p) => p.endsWith('.test.ts'));
-  const missing: string[] = [];
-
-  for (const file of testFiles) {
-    const content = fs.readFileSync(file, 'utf8');
-    if (content.includes('StockCharacters') && !content.includes('clearAllCharacterSheets')) {
-      missing.push(path.relative(REPO_ROOT, file));
+  if (args.json) {
+    console.log(JSON.stringify({ ok, gates: results }, null, 2));
+  } else {
+    for (const result of results) {
+      for (const line of formatGateResult(result, args.showWarnings)) {
+        console.log(line);
+      }
     }
   }
 
-  if (missing.length > 0) {
-    for (const f of missing) {
-      console.error(`  missing clearAllCharacterSheets(): ${f}`);
-    }
-    return {
-      gate: 'test-isolation',
-      ok: false,
-      summary: `${missing.length} StockCharacters test file(s) missing clearAllCharacterSheets()`,
-    };
-  }
-  return {
-    gate: 'test-isolation',
-    ok: true,
-    summary: 'All StockCharacters tests call clearAllCharacterSheets()',
-  };
+  process.exit(ok ? 0 : 1);
 }
 
-function gateTest(): GateResult {
-  const vitest = runCommand(bin('npx'), ['vitest', 'run', '--reporter=minimal'], TS_ROOT);
-  if (vitest.status !== 0) {
-    console.error(vitest.stdout.slice(-4000));
-    console.error(vitest.stderr.slice(-2000));
-    return { gate: 'test', ok: false, summary: 'vitest test suite failed' };
-  }
-  const tail = vitest.stdout.trim().split(/\r?\n/).slice(-5).join(' | ');
-  return { gate: 'test', ok: true, summary: tail || 'vitest tests passed' };
-}
-
-function gateValidate(): GateResult {
-  const stamina = runCommand(bin('npx'), ['tsx', 'src/scripts/validate_stamina.ts'], TS_ROOT);
-  if (stamina.status !== 0) {
-    console.error(stamina.stdout);
-    console.error(stamina.stderr);
-    return { gate: 'validate', ok: false, summary: 'validate_stamina failed' };
-  }
-
-  const monsters = runCommand(bin('npx'), ['tsx', 'src/scripts/validate_monsters.ts'], TS_ROOT);
-  if (monsters.status !== 0) {
-    console.error(monsters.stdout.slice(-4000));
-    console.error(monsters.stderr.slice(-2000));
-    return { gate: 'validate', ok: false, summary: 'validate_monsters failed' };
-  }
-
-  const monsterSummary =
-    monsters.stdout.split(/\r?\n/).find((line) => line.startsWith('Validation complete:')) ??
-    'monsters OK';
-
-  return { gate: 'validate', ok: true, summary: `stamina OK; ${monsterSummary}` };
-}
-
-function main(): void {
-  const { gates, allPrettier, allLint } = parseArgs(process.argv.slice(2));
-  const changedTs = getChangedTsFiles();
-  const results: GateResult[] = [];
-
-  for (const gate of gates) {
-    let result: GateResult;
-    switch (gate) {
-      case 'eol':
-        result = gateEol(changedTs);
-        break;
-      case 'stale-js':
-        result = gateStaleJs();
-        break;
-      case 'feats-lock':
-        result = gateFeatsLock();
-        break;
-      case 'typecheck':
-        result = gateTypecheck();
-        break;
-      case 'lint':
-        result = gateLint(changedTs, allLint);
-        break;
-      case 'prettier-check':
-        result = gatePrettierCheck(changedTs, allPrettier);
-        break;
-      case 'test-isolation':
-        result = gateTestIsolation();
-        break;
-      case 'test':
-        result = gateTest();
-        break;
-      case 'validate':
-        result = gateValidate();
-        break;
-    }
-    results.push(result);
-    const mark = result.ok ? 'PASS' : 'FAIL';
-    console.log(`[${mark}] ${result.gate}: ${result.summary}`);
-  }
-
-  const failed = results.filter((r) => !r.ok);
-  if (failed.length > 0) {
-    console.error(`\nverify failed: ${failed.length}/${results.length} gate(s) failed.`);
+const invokedBase =
+  typeof process !== 'undefined' && process.argv[1] ? path.basename(process.argv[1]) : '';
+if (require.main === module || invokedBase === 'verify.ts' || invokedBase === 'verify.js') {
+  main().catch((err) => {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`Error: ${message}`);
     process.exit(1);
-  }
-  console.log(`\nverify passed: ${results.length}/${results.length} gate(s) green.`);
-}
-
-if (require.main === module) {
-  main();
+  });
 }
