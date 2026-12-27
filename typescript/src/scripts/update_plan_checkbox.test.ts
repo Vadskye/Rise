@@ -43,4 +43,72 @@ describe('updateCheckboxes', () => {
       'matched the same line L1',
     );
   });
+
+  it('collects all missing, ambiguous, and duplicate-line errors in one pass', () => {
+    const raw = ['- [ ] Unique task alpha', '- [ ] Item one', '- [ ] Item two'].join('\n');
+    let errMessage = '';
+    try {
+      updateCheckboxes(raw, ['Unique', 'alpha', 'Item', 'Missing'], false, 'plan.md');
+    } catch (err) {
+      errMessage = err instanceof Error ? err.message : String(err);
+    }
+    expect(errMessage).toContain('matched the same line L1');
+    expect(errMessage).toContain('Ambiguous match (2 lines) for "Item"');
+    expect(errMessage).toContain('No checkbox line matched "Missing"');
+  });
+
+  it('updates every checkbox when options.all is true and preserves CRLF', () => {
+    const raw = ['# Plan', '- [ ] First', '- [ ] Second', '- [x] Third'].join('\r\n');
+    const checked = updateCheckboxes(raw, [], false, 'plan.md', { all: true });
+    expect(checked.content).toBe(
+      ['# Plan', '- [x] First', '- [x] Second', '- [x] Third'].join('\r\n'),
+    );
+    expect(checked.updated.map((u) => u.lineNumber)).toEqual([2, 3, 4]);
+
+    const unchecked = updateCheckboxes(checked.content, [], true, 'plan.md', { all: true });
+    expect(unchecked.content).toBe(
+      ['# Plan', '- [ ] First', '- [ ] Second', '- [ ] Third'].join('\r\n'),
+    );
+  });
+
+  it('updates checkboxes under the matching section including nested headings', () => {
+    const raw = [
+      '# Plan',
+      '## Step 1: Setup',
+      '- [ ] Top item',
+      '### Subtask',
+      '- [ ] Nested item',
+      '## Step 2: Finish',
+      '- [ ] Later item',
+    ].join('\n');
+    const result = updateCheckboxes(raw, [], false, 'plan.md', { section: 'Step 1' });
+    expect(result.content).toBe(
+      [
+        '# Plan',
+        '## Step 1: Setup',
+        '- [x] Top item',
+        '### Subtask',
+        '- [x] Nested item',
+        '## Step 2: Finish',
+        '- [ ] Later item',
+      ].join('\n'),
+    );
+    expect(result.updated.map((u) => u.lineNumber)).toEqual([3, 5]);
+  });
+
+  it('rejects invalid flag combinations and unmatched or empty sections', () => {
+    const raw = '## Empty\nJust prose\n## Work\n- [ ] Task';
+    expect(() =>
+      updateCheckboxes(raw, [], false, 'plan.md', { all: true, section: 'Work' }),
+    ).toThrow('mutually exclusive');
+    expect(() => updateCheckboxes(raw, ['Task'], false, 'plan.md', { all: true })).toThrow(
+      'Cannot combine',
+    );
+    expect(() => updateCheckboxes(raw, [], false, 'plan.md', { section: 'Missing' })).toThrow(
+      'No heading matched "Missing"',
+    );
+    expect(() => updateCheckboxes(raw, [], false, 'plan.md', { section: 'Empty' })).toThrow(
+      'No checkbox lines found in section "Empty"',
+    );
+  });
 });

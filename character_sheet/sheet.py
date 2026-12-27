@@ -20,6 +20,7 @@ from subprocess import call
 import sys
 import os
 import shutil
+from pathlib import Path
 from typing import Literal
 
 if len(sys.argv) > 1 and sys.argv[1] == "pretty":
@@ -29,14 +30,15 @@ if len(sys.argv) > 1 and sys.argv[1] == "pretty":
 
 @click.command()
 @click.option("-d", "--destination", type=click.Choice(["paper", "roll20"]), default="paper")
-def main(destination: Literal["paper", "roll20"] = "paper") -> None:
+@click.option("--skip-less", is_flag=True, help="Skip LESS -> CSS compilation (HTML/LESS only).")
+def main(destination: Literal["paper", "roll20"] = "paper", skip_less: bool = False) -> None:
 
     cgi.DESTINATION = destination
 
     if destination == "paper":
         os.makedirs("paper_sheet", exist_ok=True)
-        run_lessc("sheet.less", "paper_sheet/sheet.css")
-        run_lessc("paper_sheet.less", "paper_sheet/paper_sheet.css")
+        run_lessc("sheet.less", "paper_sheet/sheet.css", skip_less=skip_less)
+        run_lessc("paper_sheet.less", "paper_sheet/paper_sheet.css", skip_less=skip_less)
         for i, (name, module) in enumerate(
             [
                 ("first_page", first_page),
@@ -59,7 +61,7 @@ def main(destination: Literal["paper", "roll20"] = "paper") -> None:
                     )
                     + "\n"
                 )
-            _ = run_lessc(f"{name}.less", f"paper_sheet/page{page}.css")
+            _ = run_lessc(f"{name}.less", f"paper_sheet/page{page}.css", skip_less=skip_less)
     else:
         with open("roll20.html", "w", encoding="utf-8") as fh:
             _ = fh.write(sheet_worker.generate_script())
@@ -110,18 +112,37 @@ def main(destination: Literal["paper", "roll20"] = "paper") -> None:
             _ = output_file.write(rolltemplate.rolltemplate_css())
             _ = output_file.write("\n")
 
-        run_lessc("roll20.less", "roll20.css")
+        run_lessc("roll20.less", "roll20.css", skip_less=skip_less)
 
 
-def run_lessc(input_file: str, output_file: str) -> None:
-    # Try finding lessc in PATH
+def find_lessc() -> str | None:
     lessc = shutil.which("lessc")
     if lessc:
-        _ = call([lessc, input_file, output_file])
-    else:
-        # Fallback to npx lessc
-        # shell=True is often required on Windows for npx/npm since they are cmd/batch files
-        _ = call(["npx", "-p", "less", "lessc", input_file, output_file], shell=(os.name == "nt"))
+        return lessc
+    bin_name = "lessc.cmd" if os.name == "nt" else "lessc"
+    local_lessc = Path(__file__).resolve().parent.parent / "typescript" / "node_modules" / ".bin" / bin_name
+    if local_lessc.is_file():
+        return str(local_lessc)
+    return None
+
+
+def run_lessc(input_file: str, output_file: str, skip_less: bool = False) -> None:
+    if skip_less:
+        click.echo(f"Skipping LESS compilation for {output_file} (--skip-less).", err=True)
+        return
+    lessc = find_lessc()
+    if not lessc:
+        raise click.ClickException(
+            f"lessc not found in PATH or typescript/node_modules/.bin while compiling {input_file}. "
+            "Run `npm.cmd install` in typescript/ or pass --skip-less for HTML-only builds."
+        )
+    use_shell = os.name == "nt" and lessc.lower().endswith((".cmd", ".bat"))
+    rc = call([lessc, input_file, output_file], shell=use_shell)
+    if rc != 0:
+        raise click.ClickException(
+            f"lessc failed (exit {rc}) compiling {input_file} -> {output_file}. "
+            "Fix the LESS error or pass --skip-less for HTML-only builds."
+        )
 
 
 def debug_stylesheets(page_number: int, destination: str) -> str:

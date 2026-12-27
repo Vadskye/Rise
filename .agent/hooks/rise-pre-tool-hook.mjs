@@ -2,10 +2,12 @@
 /**
  * Rise-specific PreToolUse hook.
  *
- * Enforces two deterministic repository guardrails:
+ * Enforces three deterministic repository guardrails:
  * 1. Denies direct edit_file / write_file calls against generated outputs.
  * 2. Denies unbounded read_file calls (>500 lines or missing StartLine/EndLine)
  *    on *.log files and oversized character-sheet monoliths.
+ * 3. Denies bare npm/npx (vitest/tsc/prettier) run_command calls from the Rise
+ *    root when no cwd switch into typescript/ or --prefix flag is present.
  */
 
 import path from 'node:path';
@@ -44,6 +46,10 @@ const BOUNDED_READ_EXACT_SUFFIXES = [
   'typescript/src/character_sheet/sheet_worker.ts',
 ];
 
+const TYPESCRIPT_NPX_TOOLS = new Set(['vitest', 'tsc', 'prettier']);
+const CD_COMMANDS = new Set(['cd', 'set-location', 'sl', 'push-location', 'pushd']);
+const NPX_VALUE_FLAGS = new Set(['-p', '--package', '-c', '--call']);
+
 function normalizePath(rawPath) {
   return String(rawPath).replace(/\\/g, '/').replace(/\/+/g, '/');
 }
@@ -59,8 +65,191 @@ function getRepoRelativePath(rawPath) {
   return normalized.replace(/^\.\//, '');
 }
 
+function splitCommandSegments(commandLine) {
+  const segments = [];
+  let current = '';
+  let quote = null;
+
+  for (let i = 0; i < commandLine.length; i++) {
+    const ch = commandLine[i];
+    if (quote === "'") {
+      current += ch;
+      if (ch === "'") {
+        quote = null;
+      }
+      continue;
+    }
+    if (quote === '"') {
+      current += ch;
+      if (ch === '"') {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if (commandLine.startsWith('&&', i) || commandLine.startsWith('||', i)) {
+      segments.push(current);
+      current = '';
+      i++;
+      continue;
+    }
+    if (ch === ';') {
+      segments.push(current);
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+
+  segments.push(current);
+  return segments;
+}
+
+function tokenizeSimple(segment) {
+  const tokens = [];
+  let current = '';
+  let quote = null;
+
+  for (let i = 0; i < segment.length; i++) {
+    const ch = segment[i];
+    if (quote) {
+      if (ch === quote) {
+        quote = null;
+      } else {
+        current += ch;
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      if (current) {
+        tokens.push(current);
+        current = '';
+      }
+      continue;
+    }
+    current += ch;
+  }
+
+  if (current) {
+    tokens.push(current);
+  }
+  return tokens;
+}
+
+function classifyCwd(rawCwd) {
+  const normalized = normalizePath(rawCwd).replace(/\/$/, '').toLowerCase();
+  if (/\/rise\/typescript(?:\/|$)/.test(normalized)) {
+    return 'typescript';
+  }
+  if (normalized.endsWith('/rise') || normalized.includes('/rise/')) {
+    return 'rise-root';
+  }
+  return 'other';
+}
+
+function hasPrefixFlag(tokens) {
+  return tokens.some((tok) => tok === '--prefix' || tok.startsWith('--prefix='));
+}
+
+function getNpxTool(tokens) {
+  for (let i = 1; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (tok === '--') {
+      return tokens[i + 1]?.toLowerCase() ?? null;
+    }
+    if (tok.startsWith('-')) {
+      if (NPX_VALUE_FLAGS.has(tok) || tok === '--prefix') {
+        i++;
+      }
+      continue;
+    }
+    return tok.toLowerCase();
+  }
+  return null;
+}
+
+function evaluateRiseCommandCwd(payload) {
+  const args = payload?.toolCall?.args ?? {};
+  const commandLine = args.CommandLine ?? args.commandLine ?? args.command ?? args.cmd;
+  if (typeof commandLine !== 'string' || !commandLine.trim()) {
+    return { decision: 'allow' };
+  }
+
+  const rawCwd = payload?.cwd ?? payload?.workingDirectory ?? args.Cwd ?? args.cwd;
+  let cwdState = typeof rawCwd === 'string' && rawCwd.trim() ? classifyCwd(rawCwd) : 'rise-root';
+
+  for (const rawSegment of splitCommandSegments(commandLine)) {
+    const tokens = tokenizeSimple(rawSegment.trim());
+    if (tokens.length === 0) {
+      continue;
+    }
+
+    const head = tokens[0].toLowerCase();
+    if (CD_COMMANDS.has(head)) {
+      let target = tokens[1];
+      if (target && (target.toLowerCase() === '-path' || target.toLowerCase() === '-literalpath')) {
+        target = tokens[2];
+      }
+      if (!target) {
+        continue;
+      }
+      const normTarget = normalizePath(target).replace(/\/$/, '');
+      const lowerTarget = normTarget.toLowerCase();
+      if (/(?:^|\/)typescript(?:\/|$)/.test(lowerTarget)) {
+        cwdState = 'typescript';
+      } else if (cwdState === 'typescript' && !lowerTarget.startsWith('..') && !/^[a-z]:\//.test(lowerTarget) && !lowerTarget.startsWith('/')) {
+        // Relative cd inside typescript/ (e.g., monster_ui) stays inside typescript/.
+        cwdState = 'typescript';
+      } else if (lowerTarget === '..' || lowerTarget.endsWith('/rise')) {
+        cwdState = 'rise-root';
+      } else if (/^[a-z]:\//.test(lowerTarget) || lowerTarget.startsWith('/')) {
+        cwdState = classifyCwd(normTarget);
+      } else {
+        cwdState = 'rise-root';
+      }
+      continue;
+    }
+
+    if (cwdState !== 'rise-root' || hasPrefixFlag(tokens)) {
+      continue;
+    }
+
+    if (head === 'npm' || head === 'npm.cmd') {
+      return {
+        decision: 'deny',
+        reason:
+          'Run npm.cmd from Rise/typescript/ (e.g., Set-Location typescript; npm.cmd ...) or pass --prefix typescript.',
+      };
+    }
+
+    if (head === 'npx' || head === 'npx.cmd') {
+      const tool = getNpxTool(tokens);
+      if (tool && TYPESCRIPT_NPX_TOOLS.has(tool)) {
+        return {
+          decision: 'deny',
+          reason: `Run npx.cmd ${tool} from Rise/typescript/ (e.g., Set-Location typescript; npx.cmd ${tool} ...) or pass --prefix typescript.`,
+        };
+      }
+    }
+  }
+
+  return { decision: 'allow' };
+}
+
 export function evaluateRisePreToolUse(payload) {
   const toolName = String(payload?.toolCall?.name ?? '').toLowerCase();
+  if (toolName === 'run_command') {
+    return evaluateRiseCommandCwd(payload);
+  }
+
   const args = payload?.toolCall?.args ?? {};
   const rawPath = args.Path ?? args.path;
 

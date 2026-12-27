@@ -17,7 +17,7 @@ Concise workspace map, canonical commands, and domain-rule pointers. Mechanical 
 - **Generate TypeScript → LaTeX:** `bin/rtgen.ps1` (Windows) / `bin/rtgen` (Unix) from repo root
 - **Generate art & assets:** `bin/rgen` from repo root
 - **Generate Rust → LaTeX:** run `cargo` / `./rust/src/bin/generate_rust_files.fish` from repo root (ignore `rust/target/` in searches)
-- **Plan checkbox helper:** `npm.cmd run plan:check -- [--uncheck] <plan-file> <match-substring>...`
+- **Plan checkbox helper:** `npm.cmd run plan:check -- [--uncheck] [--all | --section <heading>] <plan-file> [match-substring...]`
 
 ## Conditional Domain Rules (read when relevant)
 

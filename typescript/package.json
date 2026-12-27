@@ -7,6 +7,7 @@
     "@types/react": "^18.3.12",
     "eslint": "^9.9.1",
     "globals": "^15.9.0",
+    "less": "^4.9.1",
     "prettier": "^3.3.3",
     "prettier-plugin-curly": "^0.4.1",
     "source-map-support": "^0.5.21",

@@ -26,5 +26,19 @@
         ]
       }
     ]
+  },
+  "rise-typescript-cwd-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .agent/hooks/rise-pre-tool-hook.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
   }
 }
