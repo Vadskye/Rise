@@ -1,6 +1,67 @@
 import fs from 'fs';
 import path from 'path';
 
+export interface CheckboxUpdateResult {
+  content: string;
+  updated: { lineNumber: number; line: string }[];
+}
+
+export function updateCheckboxes(
+  raw: string,
+  matchTexts: string[],
+  uncheck: boolean,
+  fileLabel = 'plan file',
+): CheckboxUpdateResult {
+  if (matchTexts.length === 0) {
+    throw new Error('Expected at least one <match-substring>.');
+  }
+
+  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
+  const lines = raw.split(/\r?\n/);
+  const checkboxRe = /^(\s*[-*]\s+)\[([ xX])\](\s+.*)$/;
+  const matchedLineToQuery = new Map<number, string>();
+  const targets: number[] = [];
+
+  for (const matchText of matchTexts) {
+    const matches: number[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      if (checkboxRe.test(lines[i]) && lines[i].includes(matchText)) {
+        matches.push(i);
+      }
+    }
+
+    if (matches.length === 0) {
+      throw new Error(`No checkbox line matched "${matchText}" in ${fileLabel}.`);
+    }
+    if (matches.length > 1) {
+      const details = matches.map((idx) => `  L${idx + 1}: ${lines[idx]}`).join('\n');
+      throw new Error(
+        `Ambiguous match (${matches.length} lines) for "${matchText}" in ${fileLabel}:\n${details}`,
+      );
+    }
+
+    const targetIdx = matches[0];
+    const existingQuery = matchedLineToQuery.get(targetIdx);
+    if (existingQuery !== undefined) {
+      throw new Error(
+        `Multiple substrings ("${existingQuery}" and "${matchText}") matched the same line L${targetIdx + 1} in ${fileLabel}.`,
+      );
+    }
+    matchedLineToQuery.set(targetIdx, matchText);
+    targets.push(targetIdx);
+  }
+
+  const newState = uncheck ? ' ' : 'x';
+  const updated: { lineNumber: number; line: string }[] = [];
+  for (const targetIdx of targets) {
+    const m = checkboxRe.exec(lines[targetIdx])!;
+    lines[targetIdx] = `${m[1]}[${newState}]${m[3]}`;
+    updated.push({ lineNumber: targetIdx + 1, line: lines[targetIdx] });
+  }
+
+  return { content: lines.join(eol), updated };
+}
+
 function main(): void {
   const args = process.argv.slice(2);
   let uncheck = false;
@@ -11,7 +72,7 @@ function main(): void {
       uncheck = true;
     } else if (arg === '--help' || arg === '-h') {
       console.log(
-        'Usage: tsx src/scripts/update_plan_checkbox.ts [--uncheck] <plan-file> <match-substring>',
+        'Usage: tsx src/scripts/update_plan_checkbox.ts [--uncheck] <plan-file> <match-substring>...',
       );
       process.exit(0);
     } else {
@@ -19,12 +80,12 @@ function main(): void {
     }
   }
 
-  if (positional.length !== 2) {
-    console.error('Expected <plan-file> and <match-substring>.');
+  if (positional.length < 2) {
+    console.error('Expected <plan-file> and at least one <match-substring>.');
     process.exit(1);
   }
 
-  const [fileArg, matchText] = positional;
+  const [fileArg, ...matchTexts] = positional;
   const filePath = path.resolve(fileArg);
   if (!fs.existsSync(filePath)) {
     console.error(`Plan file not found: ${filePath}`);
@@ -32,37 +93,20 @@ function main(): void {
   }
 
   const raw = fs.readFileSync(filePath, 'utf8');
-  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
-  const lines = raw.split(/\r?\n/);
-
-  const checkboxRe = /^(\s*[-*]\s+)\[([ xX])\](\s+.*)$/;
-  const matches: number[] = [];
-
-  for (let i = 0; i < lines.length; i++) {
-    if (checkboxRe.test(lines[i]) && lines[i].includes(matchText)) {
-      matches.push(i);
-    }
-  }
-
-  if (matches.length === 0) {
-    console.error(`No checkbox line matched "${matchText}" in ${fileArg}.`);
-    process.exit(1);
-  }
-  if (matches.length > 1) {
-    console.error(`Ambiguous match (${matches.length} lines) for "${matchText}" in ${fileArg}:`);
-    for (const idx of matches) {
-      console.error(`  L${idx + 1}: ${lines[idx]}`);
-    }
+  let result: CheckboxUpdateResult;
+  try {
+    result = updateCheckboxes(raw, matchTexts, uncheck, fileArg);
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
     process.exit(1);
   }
 
-  const targetIdx = matches[0];
-  const m = checkboxRe.exec(lines[targetIdx])!;
-  const newState = uncheck ? ' ' : 'x';
-  lines[targetIdx] = `${m[1]}[${newState}]${m[3]}`;
-
-  fs.writeFileSync(filePath, lines.join(eol), 'utf8');
-  console.log(`Updated line ${targetIdx + 1}: ${lines[targetIdx]}`);
+  fs.writeFileSync(filePath, result.content, 'utf8');
+  for (const item of result.updated) {
+    console.log(`Updated line ${item.lineNumber}: ${item.line}`);
+  }
 }
 
-main();
+if (require.main === module) {
+  main();
+}

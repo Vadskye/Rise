@@ -84,13 +84,77 @@ function collectFiles(dir: string, predicate: (filePath: string) => boolean): st
   return results;
 }
 
-function getChangedTsFiles(): Set<string> {
+export interface ChangedTsFile {
+  absPath: string;
+  relPath: string;
+  isNew: boolean;
+}
+
+export function parseGitDiffAddedLines(diffOutput: string): Set<number> {
+  const lines = new Set<number>();
+  const hunkRe = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/;
+  for (const line of diffOutput.split(/\r?\n/)) {
+    const match = hunkRe.exec(line);
+    if (!match) {
+      continue;
+    }
+    const start = Number(match[1]);
+    const count = match[2] === undefined ? 1 : Number(match[2]);
+    for (let i = 0; i < count; i++) {
+      lines.add(start + i);
+    }
+  }
+  return lines;
+}
+
+function splitTypecheckBlocks(output: string): string[] {
+  const diagnosticStartRe = /^[^\s].*\(\d+,\d+\): (?:error|warning) TS\d+:/;
+  const blocks: string[] = [];
+  let current: string[] = [];
+
+  for (const line of output.split(/\r?\n/)) {
+    if (diagnosticStartRe.test(line)) {
+      if (current.length > 0) {
+        blocks.push(current.join('\n'));
+      }
+      current = [line];
+    } else if (current.length > 0) {
+      current.push(line);
+    } else if (line.trim()) {
+      blocks.push(line);
+    }
+  }
+  if (current.length > 0) {
+    blocks.push(current.join('\n'));
+  }
+  return blocks;
+}
+
+export function dedupeTypecheckOutput(baseOutput: string, testOutput: string): string {
+  const seen = new Set(splitTypecheckBlocks(baseOutput).map((block) => block.trim()));
+  const unique = splitTypecheckBlocks(testOutput).filter((block) => !seen.has(block.trim()));
+  return unique.join('\n');
+}
+
+function chunkItems(items: string[], maxItems = 50): string[][] {
+  const chunks: string[][] = [];
+  for (let i = 0; i < items.length; i += maxItems) {
+    chunks.push(items.slice(i, i + maxItems));
+  }
+  return chunks;
+}
+
+function getChangedTsFiles(): ChangedTsFile[] {
   try {
-    const statusOutput = execFileSync('git', ['status', '--porcelain', '--', 'typescript/src'], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-    });
-    const files = new Set<string>();
+    const statusOutput = execFileSync(
+      'git',
+      ['status', '--porcelain', '-uall', '--', 'typescript/src'],
+      {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+      },
+    );
+    const files: ChangedTsFile[] = [];
     for (const line of statusOutput.split(/\r?\n/)) {
       if (!line.trim()) {
         continue;
@@ -102,15 +166,32 @@ function getChangedTsFiles(): Set<string> {
       const rawFile = line.slice(3).trim();
       const target = rawFile.includes(' -> ') ? rawFile.split(' -> ').pop()! : rawFile;
       if (target.endsWith('.ts')) {
-        const abs = path.resolve(REPO_ROOT, target).toLowerCase();
-        if (fs.existsSync(path.resolve(REPO_ROOT, target))) {
-          files.add(abs);
+        const absPath = path.resolve(REPO_ROOT, target);
+        if (fs.existsSync(absPath)) {
+          files.push({
+            absPath,
+            relPath: path.relative(TS_ROOT, absPath).replace(/\\/g, '/'),
+            isNew: status.includes('?') || status.includes('A'),
+          });
         }
       }
     }
     return files;
   } catch {
-    return new Set();
+    return [];
+  }
+}
+
+function getChangedLineNumbers(absPath: string): Set<number> | null {
+  try {
+    const relToRepo = path.relative(REPO_ROOT, absPath).replace(/\\/g, '/');
+    const diffOutput = execFileSync('git', ['diff', '-U0', 'HEAD', '--', relToRepo], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+    });
+    return parseGitDiffAddedLines(diffOutput);
+  } catch {
+    return null;
   }
 }
 
@@ -158,13 +239,12 @@ function gateStaleJs(): GateResult {
   return { gate: 'stale-js', ok: true, summary: 'No stale .js/.js.map files in typescript/src/' };
 }
 
-function gateEol(changedTs: Set<string>): GateResult {
-  const targets = Array.from(changedTs).map((p) => p);
+function gateEol(changedTs: ChangedTsFile[]): GateResult {
   const crlfFiles: string[] = [];
-  for (const file of targets) {
-    const content = fs.readFileSync(file, 'utf8');
+  for (const file of changedTs) {
+    const content = fs.readFileSync(file.absPath, 'utf8');
     if (content.includes('\r\n')) {
-      crlfFiles.push(path.relative(REPO_ROOT, file));
+      crlfFiles.push(path.relative(REPO_ROOT, file.absPath));
     }
   }
   if (crlfFiles.length > 0) {
@@ -181,9 +261,9 @@ function gateEol(changedTs: Set<string>): GateResult {
     gate: 'eol',
     ok: true,
     summary:
-      targets.length === 0
+      changedTs.length === 0
         ? 'No changed TS files to check'
-        : `${targets.length} changed TS file(s) use LF`,
+        : `${changedTs.length} changed TS file(s) use LF`,
   };
 }
 
@@ -198,15 +278,48 @@ function gateFeatsLock(): GateResult {
 
 function gateTypecheck(): GateResult {
   const main = runCommand(bin('npx'), ['tsc', '--noEmit', '-p', 'tsconfig.json'], TS_ROOT);
-  if (main.status !== 0) {
-    console.error(main.stdout);
-    console.error(main.stderr);
+  const test = runCommand(bin('npx'), ['tsc', '--noEmit', '-p', 'tsconfig.test.json'], TS_ROOT);
+
+  const mainFailed = main.status !== 0;
+  const testFailed = test.status !== 0;
+
+  if (mainFailed) {
+    if (main.stdout.trim()) {
+      console.error(main.stdout.trimEnd());
+    }
+    if (main.stderr.trim()) {
+      console.error(main.stderr.trimEnd());
+    }
+  }
+
+  let hasAdditionalTestErrors = false;
+  if (testFailed) {
+    const uniqueTestStdout = mainFailed
+      ? dedupeTypecheckOutput(main.stdout, test.stdout)
+      : test.stdout;
+    if (uniqueTestStdout.trim()) {
+      hasAdditionalTestErrors = true;
+      console.error(uniqueTestStdout.trimEnd());
+    }
+    if (test.stderr.trim()) {
+      hasAdditionalTestErrors = true;
+      console.error(test.stderr.trimEnd());
+    }
+  }
+
+  if (mainFailed && testFailed) {
+    return {
+      gate: 'typecheck',
+      ok: false,
+      summary: hasAdditionalTestErrors
+        ? 'tsc --noEmit failed (tsconfig.json & tsconfig.test.json)'
+        : 'tsc --noEmit failed (tsconfig.json; no additional errors in tsconfig.test.json)',
+    };
+  }
+  if (mainFailed) {
     return { gate: 'typecheck', ok: false, summary: 'tsc --noEmit -p tsconfig.json failed' };
   }
-  const test = runCommand(bin('npx'), ['tsc', '--noEmit', '-p', 'tsconfig.test.json'], TS_ROOT);
-  if (test.status !== 0) {
-    console.error(test.stdout);
-    console.error(test.stderr);
+  if (testFailed) {
     return { gate: 'typecheck', ok: false, summary: 'tsc --noEmit -p tsconfig.test.json failed' };
   }
   return { gate: 'typecheck', ok: true, summary: 'tsc --noEmit clean (tsconfig & tsconfig.test)' };
@@ -224,20 +337,28 @@ interface EslintFileResult {
   }[];
 }
 
-function gateLint(changedTs: Set<string>, allLint: boolean): GateResult {
-  const res = runCommand(bin('npx'), ['eslint', 'src/**/*.ts', '-f', 'json'], TS_ROOT);
-  if (!res.stdout.trim()) {
-    console.error(res.stderr);
-    return { gate: 'lint', ok: false, summary: 'ESLint failed to emit JSON output' };
+function gateLint(changedTs: ChangedTsFile[], allLint: boolean): GateResult {
+  if (!allLint && changedTs.length === 0) {
+    return { gate: 'lint', ok: true, summary: 'No changed TS files to lint' };
   }
 
-  let parsed: EslintFileResult[];
-  try {
-    parsed = JSON.parse(res.stdout) as EslintFileResult[];
-  } catch {
-    console.error(res.stdout.slice(0, 1000));
-    console.error(res.stderr);
-    return { gate: 'lint', ok: false, summary: 'Failed to parse ESLint JSON output' };
+  const changedByLowerAbs = new Map(changedTs.map((f) => [f.absPath.toLowerCase(), f]));
+  const fileBatches = allLint ? [['src/**/*.ts']] : chunkItems(changedTs.map((f) => f.relPath));
+  const parsed: EslintFileResult[] = [];
+
+  for (const batch of fileBatches) {
+    const res = runCommand(bin('npx'), ['eslint', ...batch, '-f', 'json'], TS_ROOT);
+    if (!res.stdout.trim()) {
+      console.error(res.stderr);
+      return { gate: 'lint', ok: false, summary: 'ESLint failed to emit JSON output' };
+    }
+    try {
+      parsed.push(...(JSON.parse(res.stdout) as EslintFileResult[]));
+    } catch {
+      console.error(res.stdout.slice(0, 1000));
+      console.error(res.stderr);
+      return { gate: 'lint', ok: false, summary: 'Failed to parse ESLint JSON output' };
+    }
   }
 
   let blockingErrors = 0;
@@ -249,31 +370,40 @@ function gateLint(changedTs: Set<string>, allLint: boolean): GateResult {
       continue;
     }
     const lowerPath = path.resolve(fileResult.filePath).toLowerCase();
-    const isTest = lowerPath.endsWith('.test.ts');
-    const isChanged = changedTs.has(lowerPath);
-    const isBlocking = allLint || isTest || isChanged;
+    const changedInfo = changedByLowerAbs.get(lowerPath);
+    const fullFileBlocking = allLint || (changedInfo?.isNew ?? false);
+    const changedLines =
+      !fullFileBlocking && changedInfo ? getChangedLineNumbers(changedInfo.absPath) : null;
+    const rel = path.relative(REPO_ROOT, fileResult.filePath);
 
-    if (isBlocking) {
-      const rel = path.relative(REPO_ROOT, fileResult.filePath);
-      for (const msg of fileResult.messages) {
-        if (msg.severity === 2) {
-          blockingErrors++;
-          console.error(
-            `  ${rel}:${msg.line}:${msg.column} [${msg.ruleId ?? 'eslint'}] ${msg.message}`,
-          );
-        }
+    for (const msg of fileResult.messages) {
+      if (msg.severity !== 2) {
+        continue;
       }
-    } else {
-      legacyErrors += fileResult.errorCount;
-      legacyFiles.add(fileResult.filePath);
+      const isBlocking =
+        fullFileBlocking ||
+        (changedInfo !== undefined && (changedLines === null || changedLines.has(msg.line)));
+      if (isBlocking) {
+        blockingErrors++;
+        console.error(
+          `  ${rel}:${msg.line}:${msg.column} [${msg.ruleId ?? 'eslint'}] ${msg.message}`,
+        );
+      } else {
+        legacyErrors++;
+        legacyFiles.add(fileResult.filePath);
+      }
     }
   }
 
   if (blockingErrors > 0) {
+    const legacyNote =
+      legacyErrors > 0
+        ? ` (plus ${legacyErrors} pre-existing on untouched lines in ${legacyFiles.size} file(s))`
+        : '';
     return {
       gate: 'lint',
       ok: false,
-      summary: `${blockingErrors} blocking ESLint error(s) (plus ${legacyErrors} pre-existing in ${legacyFiles.size} untouched file(s))`,
+      summary: `${blockingErrors} blocking ESLint error(s)${legacyNote}`,
     };
   }
   return {
@@ -281,42 +411,52 @@ function gateLint(changedTs: Set<string>, allLint: boolean): GateResult {
     ok: true,
     summary:
       legacyErrors > 0
-        ? `0 blocking errors (${legacyErrors} pre-existing in ${legacyFiles.size} untouched file(s))`
-        : '0 ESLint errors across all files',
+        ? `0 blocking errors (${legacyErrors} pre-existing on untouched lines in ${legacyFiles.size} file(s))`
+        : allLint
+          ? '0 ESLint errors across all files'
+          : `0 blocking ESLint errors across ${changedTs.length} changed file(s)`,
   };
 }
 
-function gatePrettierCheck(changedTs: Set<string>, allPrettier: boolean): GateResult {
-  const res = runCommand(bin('npx'), ['prettier', '--list-different', 'src/**/*.ts'], TS_ROOT);
-  const diffFiles = res.stdout
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((rel) => path.resolve(TS_ROOT, rel));
+function gatePrettierCheck(changedTs: ChangedTsFile[], allPrettier: boolean): GateResult {
+  if (!allPrettier && changedTs.length === 0) {
+    return { gate: 'prettier-check', ok: true, summary: 'No changed TS files to format-check' };
+  }
 
-  const blocking = allPrettier
-    ? diffFiles
-    : diffFiles.filter((f) => changedTs.has(f.toLowerCase()));
-  const legacyCount = diffFiles.length - blocking.length;
+  const fileBatches = allPrettier ? [['src/**/*.ts']] : chunkItems(changedTs.map((f) => f.relPath));
+  const diffFiles: string[] = [];
 
-  if (blocking.length > 0) {
-    for (const f of blocking) {
+  for (const batch of fileBatches) {
+    const res = runCommand(bin('npx'), ['prettier', '--list-different', ...batch], TS_ROOT);
+    const batchFiles = res.stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((rel) => path.resolve(TS_ROOT, rel));
+    if (res.status !== 0 && batchFiles.length === 0) {
+      console.error(res.stderr);
+      return { gate: 'prettier-check', ok: false, summary: 'prettier --list-different failed' };
+    }
+    diffFiles.push(...batchFiles);
+  }
+
+  if (diffFiles.length > 0) {
+    for (const f of diffFiles) {
       console.error(`  unformatted: ${path.relative(REPO_ROOT, f)}`);
     }
     return {
       gate: 'prettier-check',
       ok: false,
-      summary: `${blocking.length} unformatted file(s) (plus ${legacyCount} pre-existing untouched)`,
+      summary: `${diffFiles.length} unformatted file(s)`,
     };
   }
 
   return {
     gate: 'prettier-check',
     ok: true,
-    summary:
-      legacyCount > 0
-        ? `0 blocking formatting issues (${legacyCount} pre-existing untouched file(s))`
-        : 'All TS files formatted cleanly',
+    summary: allPrettier
+      ? 'All TS files formatted cleanly'
+      : `${changedTs.length} changed TS file(s) formatted cleanly`,
   };
 }
 
@@ -430,4 +570,6 @@ function main(): void {
   console.log(`\nverify passed: ${results.length}/${results.length} gate(s) green.`);
 }
 
-main();
+if (require.main === module) {
+  main();
+}

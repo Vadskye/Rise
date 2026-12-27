@@ -63,11 +63,13 @@ const DEFAULT_EXPLOSION_PREDICATE: ExplosionPredicate = {
 };
 
 const MATH_RANDOM_RNG: SeededRng = {
+  // eslint-disable-next-line no-restricted-syntax -- Fallback RNG only when caller omits seed.
   next: () => Math.random(),
   rollDie: (sides: number) => {
     if (!Number.isInteger(sides) || sides < 1) {
       throw new Error(`Invalid die size: ${sides}`);
     }
+    // eslint-disable-next-line no-restricted-syntax -- Fallback RNG only when caller omits seed.
     return Math.floor(Math.random() * sides) + 1;
   },
   getState: () => 0,

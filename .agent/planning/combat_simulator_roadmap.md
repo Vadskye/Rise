@@ -204,7 +204,7 @@ Every benchmark CLI emits structured JSON + concise human-readable summary cover
   4. **Core Modular Skills (`.agent/skills/`):**
      - `project-plan/SKILL.md` (Rise overrides for `create-project-plan`, paths in `.agent/planning/`, Rise `verify` gates).
      - `test-design/SKILL.md` (`tap` test design & real-implementation guidance, leaving mechanical checks to ESLint/`verify`).
-     - _(Create `combat-engine/SKILL.md` during Phase 2 and `rules-compiler/SKILL.md` during Phase 5 once those module maps are real.)_
+     - _(Combat-engine invariants — no `Math.random`, no `setCurrentCharacterSheet`, and pure-module import boundaries — are enforced via `eslint.config.mjs` and tests rather than a separate skill. Defer `combat-engine/SKILL.md` unless a real Phase 5/6 workflow emerges; create `rules-compiler/SKILL.md` during Phase 5 once that module map is real.)_
 - **Exit gate:** `antigravity-tools` hook tests pass with the new Unix-utility guard; Rise `PreToolUse` hooks verified against generated-file edit and monolith/log read test cases; `npm run verify` (including `stale-js`, ESLint `no-explicit-any` + `no-restricted-imports`, `test-isolation`, and `validate`), `lint:latex`, and `parse_latex_log` pass cleanly on `HEAD`; all `.agent/` links valid; `characters.md` reflects Stamina.
 
 ### Phase 2: Combat Engine Foundations (Non-Grid Tactical Engine)
