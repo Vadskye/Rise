@@ -40,10 +40,13 @@ export function replaceAbilityPlaceholders(
   latex: string,
   context: ReplacementContext,
 ) {
+  const maybeMagicWeaponCreature = monster as Creature & {
+    isWeaponMagical?: (weapon?: MonsterWeapon) => boolean;
+  };
   const isMagical =
     context.isMagical ||
-    (typeof (monster as any).isWeaponMagical === 'function' &&
-      (monster as any).isWeaponMagical(context.weapon)) ||
+    (typeof maybeMagicWeaponCreature.isWeaponMagical === 'function' &&
+      maybeMagicWeaponCreature.isWeaponMagical(context.weapon)) ||
     false;
 
   latex = replacePowerTerms(latex, monster, isMagical);

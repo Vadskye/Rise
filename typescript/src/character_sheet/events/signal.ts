@@ -3,7 +3,7 @@ export type Unsubscriber = () => void;
 
 export interface BatchContext {
   isActive: boolean;
-  queuedHandlers: Map<Handler<any, any>, { source: any; value: any }>;
+  queuedHandlers: Map<object, () => void>;
 }
 
 export const globalBatchContext: BatchContext = {
@@ -34,7 +34,7 @@ export class SignalEmitter<Source, T> {
     if (globalBatchContext.isActive) {
       for (const handler of this.handlers.slice(0)) {
         if (!globalBatchContext.queuedHandlers.has(handler)) {
-          globalBatchContext.queuedHandlers.set(handler, { source, value });
+          globalBatchContext.queuedHandlers.set(handler, () => handler(source, value));
         }
       }
     } else {

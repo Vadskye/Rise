@@ -1,5 +1,9 @@
 // TODO: what type is t?
-export function multilineEqual(t: any, expected: string, actual: string) {
+export function multilineEqual(
+  t: { match: (expected: string[], actual: string[]) => void },
+  expected: string,
+  actual: string,
+) {
   t.match(
     expected
       .trim()

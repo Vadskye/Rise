@@ -34,7 +34,156 @@ const STANDARD_MOVEMENT_MODES = [
   { name: 'Walk', hasLimit: false },
 ];
 
-function parseSense(senseStr: string) {
+interface ParsedSense {
+  type: string;
+  customName?: string;
+  range?: number;
+}
+
+interface ParsedMovementSpeed {
+  mode: string;
+  customMode?: string;
+  category: 'slow' | 'average' | 'fast';
+  limitType?: string;
+  limitValue?: number;
+}
+
+interface KnowledgeResults {
+  easy?: string;
+  normal?: string;
+  hard?: string;
+  legendary?: string;
+}
+
+interface RawRequiredProperties {
+  alignment?: string;
+  base_class?: string;
+  elite?: boolean;
+  creature_origin?: string;
+  creature_types?: string[];
+  creature_type?: string;
+  size?: string;
+  level?: number | string;
+}
+
+interface NormalizedRequiredProperties {
+  alignment?: string;
+  base_class?: string;
+  elite: boolean;
+  creature_origin: string;
+  creature_types: string[];
+  size?: string;
+  level: number;
+}
+
+interface EquippedArmorConfig {
+  bodyArmor?: string;
+  shield?: string;
+}
+
+type AbilityOptions = Record<string, unknown>;
+
+interface StandardAbility {
+  type: 'maneuver' | 'spell';
+  name: string;
+  options: Record<string, unknown>;
+}
+
+interface CustomAbility {
+  type: 'spell' | 'maneuver';
+  [key: string]: unknown;
+}
+
+interface PassiveAbilityInput {
+  name?: unknown;
+  effect?: unknown;
+  isMagical?: unknown;
+}
+
+interface PassiveAbility {
+  name?: unknown;
+  effect?: unknown;
+  isMagical: boolean;
+}
+
+interface WeaponEntry {
+  name: string;
+}
+
+interface SerializedMonster {
+  name: string;
+  folder?: string;
+  requiredProperties: NormalizedRequiredProperties;
+  freeformCode: string;
+  baseAttributes?: number[];
+  trainedSkills?: string[];
+  knowledge?: KnowledgeResults;
+  traits?: string[];
+  customSenses?: ParsedSense[];
+  customMovementSpeeds?: ParsedMovementSpeed[];
+  immunities?: string[];
+  resistances?: string[];
+  vulnerabilities?: string[];
+  equippedArmor?: string;
+  equippedShield?: string;
+  properties?: Record<string, unknown>;
+  standardAbilities?: StandardAbility[];
+  customAbilities?: CustomAbility[];
+  passiveAbilities?: PassiveAbility[];
+  weapons?: WeaponEntry[];
+  rituals?: string[];
+}
+
+interface SerializedMonsterGroup {
+  name: string;
+  folder?: string;
+  hasArt: boolean;
+  sharedFreeformCode: string;
+  monsters: SerializedMonster[];
+  knowledge?: KnowledgeResults;
+  description?: string;
+  traits?: string[];
+  customSenses?: ParsedSense[];
+  customMovementSpeeds?: ParsedMovementSpeed[];
+  immunities?: string[];
+  resistances?: string[];
+  vulnerabilities?: string[];
+  equippedArmor?: string;
+  equippedShield?: string;
+  properties?: Record<string, unknown>;
+  standardAbilities?: StandardAbility[];
+  customAbilities?: CustomAbility[];
+  passiveAbilities?: PassiveAbility[];
+  weapons?: WeaponEntry[];
+  rituals?: string[];
+}
+
+type CreatureInitializer = (creature: MockCreature) => void;
+
+interface MonsterGroupConfig {
+  name: string;
+  hasArt?: boolean;
+  description?: string;
+  knowledge?: KnowledgeResults;
+  sharedInitializer?: CreatureInitializer;
+}
+
+interface MonsterGroupEntry {
+  config: MonsterGroupConfig;
+  initializers: [string, CreatureInitializer][];
+}
+
+interface MonsterEntry {
+  name: string;
+  initializer: CreatureInitializer;
+}
+
+interface MonsterDatabase {
+  monsterGroups: SerializedMonsterGroup[];
+  monsters: SerializedMonster[];
+}
+
+function parseSense(senseStr: string): ParsedSense {
   const match = senseStr.match(/^([^(]+)\s*\((\d+)\s*ft\.\)$/);
   if (match) {
     const typeCandidate = match[1].trim();
@@ -60,7 +209,7 @@ function parseSense(senseStr: string) {
   }
 }
 
-function parseMovementSpeed(speedStr: string) {
+function parseMovementSpeed(speedStr: string): ParsedMovementSpeed | null {
   const match = speedStr.match(/^([^(]+)\s*\(([^)]+)\)$/);
   if (!match) {
     return null;
@@ -106,27 +255,27 @@ function parseMovementSpeed(speedStr: string) {
 }
 
 class MockCreature {
-  public requiredProperties: any = {};
+  public requiredProperties: RawRequiredProperties = {};
   public baseAttributes: number[] = [];
   public trainedSkills: string[] = [];
-  public knowledge: any = {};
+  public knowledge: KnowledgeResults = {};
 
   public traits: string[] = [];
-  public customSenses: any[] = [];
-  public customMovementSpeeds: any[] = [];
+  public customSenses: ParsedSense[] = [];
+  public customMovementSpeeds: ParsedMovementSpeed[] = [];
   public immunities: string[] = [];
   public resistances: string[] = [];
   public vulnerabilities: string[] = [];
   public equippedArmor?: string;
   public equippedShield?: string;
-  public properties: any = {};
-  public standardAbilities: any[] = [];
-  public customAbilities: any[] = [];
-  public passiveAbilities: any[] = [];
-  public weapons: any[] = [];
+  public properties: Record<string, unknown> = {};
+  public standardAbilities: StandardAbility[] = [];
+  public customAbilities: CustomAbility[] = [];
+  public passiveAbilities: PassiveAbility[] = [];
+  public weapons: WeaponEntry[] = [];
   public rituals: string[] = [];
 
-  setRequiredProperties(props: any) {
+  setRequiredProperties(props: RawRequiredProperties) {
     this.requiredProperties = { ...this.requiredProperties, ...props };
   }
   setBaseAttributes(attrs: number[]) {
@@ -135,7 +284,7 @@ class MockCreature {
   setTrainedSkills(skills: string[]) {
     this.trainedSkills = skills;
   }
-  setKnowledgeResults(kn: any) {
+  setKnowledgeResults(kn: KnowledgeResults) {
     this.knowledge = { ...this.knowledge, ...kn };
   }
   addTrait(trait: string) {
@@ -160,7 +309,7 @@ class MockCreature {
   addVulnerability(vulnerability: string) {
     this.vulnerabilities.push(vulnerability);
   }
-  setEquippedArmorName(config: any) {
+  setEquippedArmorName(config: EquippedArmorConfig) {
     if (config.bodyArmor) {
       this.equippedArmor = config.bodyArmor;
     }
@@ -168,13 +317,13 @@ class MockCreature {
       this.equippedShield = config.shield;
     }
   }
-  setProperties(props: any) {
+  setProperties(props: Record<string, unknown>) {
     this.properties = { ...this.properties, ...props };
   }
   addWeapon(name: string) {
     this.weapons.push({ name });
   }
-  addWeaponMult(weapon: string, options?: any) {
+  addWeaponMult(weapon: string, options?: AbilityOptions) {
     this.standardAbilities.push({
       type: 'maneuver',
       name: 'Weapon Multiplier',
@@ -185,7 +334,7 @@ class MockCreature {
       },
     });
   }
-  addGrapplingStrike(weapon: string, options?: any) {
+  addGrapplingStrike(weapon: string, options?: AbilityOptions) {
     this.standardAbilities.push({
       type: 'maneuver',
       name: 'Grappling Strike',
@@ -196,7 +345,7 @@ class MockCreature {
       },
     });
   }
-  addSneakAttack(weapon: string, options?: any) {
+  addSneakAttack(weapon: string, options?: AbilityOptions) {
     this.standardAbilities.push({
       type: 'maneuver',
       name: 'Sneak Attack',
@@ -207,7 +356,7 @@ class MockCreature {
       },
     });
   }
-  addLatchOn(weapon: string, options?: any) {
+  addLatchOn(weapon: string, options?: AbilityOptions) {
     this.standardAbilities.push({
       type: 'maneuver',
       name: 'Latch On',
@@ -218,7 +367,7 @@ class MockCreature {
       },
     });
   }
-  addManeuver(name: string, options?: any) {
+  addManeuver(name: string, options?: AbilityOptions) {
     this.standardAbilities.push({
       type: 'maneuver',
       name,
@@ -228,7 +377,7 @@ class MockCreature {
       },
     });
   }
-  addSpell(name: string, options?: any) {
+  addSpell(name: string, options?: AbilityOptions) {
     this.standardAbilities.push({
       type: 'spell',
       name,
@@ -238,19 +387,19 @@ class MockCreature {
       },
     });
   }
-  addCustomSpell(ability: any) {
+  addCustomSpell(ability: Record<string, unknown>) {
     this.customAbilities.push({
       type: 'spell',
       ...ability,
     });
   }
-  addCustomManeuver(ability: any) {
+  addCustomManeuver(ability: Record<string, unknown>) {
     this.customAbilities.push({
       type: 'maneuver',
       ...ability,
     });
   }
-  addPassiveAbility(ability: any) {
+  addPassiveAbility(ability: PassiveAbilityInput) {
     const { name, effect, isMagical } = ability;
     this.passiveAbilities.push({
       name,
@@ -263,15 +412,15 @@ class MockCreature {
   }
 }
 
-function createMockCreature() {
+function createMockCreature(): MockCreature {
   const creature = new MockCreature();
   return new Proxy(creature, {
-    get(target: any, prop: string) {
+    get(target: MockCreature, prop: string | symbol) {
       if (prop in target) {
-        return target[prop];
+        return Reflect.get(target, prop) as unknown;
       }
-      return (...args: any[]) => {
-        console.warn(`[WARNING] Unhandled creature method: ${prop} with args:`, args);
+      return (...args: unknown[]) => {
+        console.warn(`[WARNING] Unhandled creature method: ${String(prop)} with args:`, args);
         return target;
       };
     },
@@ -279,14 +428,14 @@ function createMockCreature() {
 }
 
 class MockGrimoire {
-  public monsterGroups: any[] = [];
-  public monsters: any[] = [];
+  public monsterGroups: MonsterGroupEntry[] = [];
+  public monsters: MonsterEntry[] = [];
 
-  addMonster(name: string, initializer: any) {
+  addMonster(name: string, initializer: CreatureInitializer) {
     this.monsters.push({ name, initializer });
   }
 
-  addMonsterGroup(config: any, initializers: [string, any][]) {
+  addMonsterGroup(config: MonsterGroupConfig, initializers: [string, CreatureInitializer][]) {
     this.monsterGroups.push({ config, initializers });
   }
 }
@@ -319,7 +468,7 @@ async function main() {
   console.log(`Loading database...`);
   const dbPath = path.resolve(process.cwd(), 'monster_ui/monsters_from_ui.json');
   const rawDb = fs.readFileSync(dbPath, 'utf8');
-  const db = JSON.parse(rawDb);
+  const db: MonsterDatabase = JSON.parse(rawDb) as MonsterDatabase;
 
   console.log(`Processing registered monster groups...`);
   for (const group of mockGrimoire.monsterGroups) {
@@ -327,14 +476,14 @@ async function main() {
     const groupName = groupConfig.name;
     console.log(`  - Processing group: ${groupName}`);
 
-    const sharedCreature = createMockCreature() as any;
+    const sharedCreature = createMockCreature();
     if (groupConfig.sharedInitializer) {
       groupConfig.sharedInitializer(sharedCreature);
     }
 
-    const monstersJson = [];
+    const monstersJson: SerializedMonster[] = [];
     for (const [monsterName, initializer] of group.initializers) {
-      const monsterCreature = createMockCreature() as any;
+      const monsterCreature = createMockCreature();
       initializer(monsterCreature);
 
       const finalSkills = [
@@ -358,7 +507,7 @@ async function main() {
         level: Number(monsterCreature.requiredProperties.level),
       };
 
-      const normalizedKn: any = {};
+      const normalizedKn: KnowledgeResults = {};
       if (monsterCreature.knowledge) {
         const kn = monsterCreature.knowledge;
         if (kn.easy) {
@@ -375,7 +524,7 @@ async function main() {
         }
       }
 
-      const monsterObj: any = {
+      const monsterObj: SerializedMonster = {
         name: monsterName,
         requiredProperties: normalizedProps,
         freeformCode: '',
@@ -436,7 +585,7 @@ async function main() {
       monstersJson.push(monsterObj);
     }
 
-    const groupObj: any = {
+    const groupObj: SerializedMonsterGroup = {
       name: groupName,
       folder: KNOWN_FOLDERS[groupName] || defaultFolder || undefined,
       hasArt: Boolean(groupConfig.hasArt),
@@ -444,7 +593,7 @@ async function main() {
       monsters: monstersJson,
     };
 
-    const normalizedGroupKn: any = {};
+    const normalizedGroupKn: KnowledgeResults = {};
     if (groupConfig.knowledge) {
       const kn = groupConfig.knowledge;
       if (kn.easy) {
@@ -518,7 +667,7 @@ async function main() {
     }
 
     const existingGroupIndex = db.monsterGroups.findIndex(
-      (g: any) => g.name.toLowerCase() === groupName.toLowerCase(),
+      (g: SerializedMonsterGroup) => g.name.toLowerCase() === groupName.toLowerCase(),
     );
     if (existingGroupIndex !== -1) {
       console.log(`  Updating existing group "${groupName}" in DB.`);
@@ -532,7 +681,7 @@ async function main() {
   console.log(`Processing registered individual monsters...`);
   for (const m of mockGrimoire.monsters) {
     console.log(`  - Processing monster: ${m.name}`);
-    const monsterCreature = createMockCreature() as any;
+    const monsterCreature = createMockCreature();
     m.initializer(monsterCreature);
 
     const normalizedProps = {
@@ -549,7 +698,7 @@ async function main() {
       level: Number(monsterCreature.requiredProperties.level),
     };
 
-    const normalizedKn: any = {};
+    const normalizedKn: KnowledgeResults = {};
     if (monsterCreature.knowledge) {
       const kn = monsterCreature.knowledge;
       if (kn.easy) {
@@ -566,7 +715,7 @@ async function main() {
       }
     }
 
-    const monsterObj: any = {
+    const monsterObj: SerializedMonster = {
       name: m.name,
       folder: KNOWN_FOLDERS[m.name] || defaultFolder || undefined,
       requiredProperties: normalizedProps,
@@ -626,7 +775,7 @@ async function main() {
     }
 
     const existingMonsterIndex = db.monsters.findIndex(
-      (x: any) => x.name.toLowerCase() === m.name.toLowerCase(),
+      (x: SerializedMonster) => x.name.toLowerCase() === m.name.toLowerCase(),
     );
     if (existingMonsterIndex !== -1) {
       console.log(`  Updating existing monster "${m.name}" in DB.`);

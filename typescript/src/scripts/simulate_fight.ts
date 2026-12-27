@@ -47,7 +47,7 @@ function resolveCreature(name: string, stock: StockCharacters): Creature {
     try {
       creature = cloneMonster(name);
       return creature; // Already cloned with unique name
-    } catch (e) {
+    } catch {
       throw new Error(`Could not find character or monster named "${name}"`);
     }
   }

@@ -135,7 +135,7 @@ function parseDamage(ability: ActiveAbility, creature: Creature): DicePool {
   if (text.toLowerCase().includes('strike') || (ability.weapon && !ability.attack)) {
     try {
       return calculateStrikeDamage(creature, ability, ability.isMagical);
-    } catch (e) {
+    } catch {
       // If strike parsing fails, return empty pool
       return DicePool.empty();
     }

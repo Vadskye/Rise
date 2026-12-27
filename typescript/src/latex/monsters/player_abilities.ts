@@ -58,9 +58,12 @@ function replaceGenericTerms(
 ): string {
   function replace(
     pattern: RegExp,
-    replacement: string | ((substring: string, ...args: any[]) => string),
+    replacement: string | ((substring: string, ...args: string[]) => string),
   ) {
-    abilityPart = abilityPart.replace(pattern, replacement as any);
+    abilityPart =
+      typeof replacement === 'string'
+        ? abilityPart.replace(pattern, replacement)
+        : abilityPart.replace(pattern, replacement);
   }
 
   // Assume monsters always pay the stamina and don't track it. Cheating!
@@ -264,9 +267,12 @@ export function replacePowerScalingDamage(
 ): string {
   function replace(
     pattern: RegExp,
-    replacement: string | ((substring: string, ...args: any[]) => string),
+    replacement: string | ((substring: string, ...args: string[]) => string),
   ) {
-    text = text.replace(pattern, replacement as any);
+    text =
+      typeof replacement === 'string'
+        ? text.replace(pattern, replacement)
+        : text.replace(pattern, replacement);
   }
 
   // This is lazy; we should support other extra damage variants, like 2x power or damage
@@ -439,7 +445,8 @@ export function reformatAsMonsterAbility(monster: Creature, ability: ActiveAbili
 }
 
 function reformatAbilityScaling(ability: ActiveAbility) {
-  const specialScaling: string = ability.scaling && (ability.scaling as any).special;
+  const specialScaling =
+    typeof ability.scaling === 'object' ? ability.scaling.special : undefined;
   // We can automatically handle this kind of simple scaling
   if (specialScaling && /\bBoth instances of damage\b/.test(specialScaling)) {
     ability.scaling = 'damage';
@@ -783,7 +790,6 @@ export function calculateStrikeDamage(
       `${monster.id}.${ability.name}: Cannot calculate strike damage for an ability that does not make a strike`,
     );
   }
-  const strikeSentence: string = strikeSentenceMatch[1];
 
   let globalDamageMultiplier = 1;
   const sentences = (ability.effect || '').split(/[.\n]/);

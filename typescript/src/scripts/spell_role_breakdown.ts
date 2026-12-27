@@ -11,7 +11,7 @@ const config: BreakdownConfig<MysticSphere, SpellDefinition, AbilityRole> = {
   getItems: (sphere) => sphere.spells,
   groups: ABILITY_ROLES,
   groupType: 'Role',
-  processOptions: (options: any, groups: readonly AbilityRole[]) => {
+  processOptions: (options: Record<string, unknown>, groups: readonly AbilityRole[]) => {
     if (options.attune === false) {
       return groups.filter((role) => role !== 'attune');
     }

@@ -1,5 +1,4 @@
 import { MysticSphere } from '@src/abilities/mystic_spheres';
-import { ActiveAbility } from '@src/abilities';
 
 type Counts = Record<string, number>;
 type Breakdown = Record<string, Counts>;
@@ -88,11 +87,15 @@ export function printBarChart(
   }
 }
 
-export function calculateBreakdown<T, AbilityType extends ActiveAbility>(
-  spheres: MysticSphere[],
+export function calculateBreakdown<
+  T,
+  AbilityType,
+  E extends { name: string } = MysticSphere,
+>(
+  spheres: E[],
   keys: readonly T[],
   getAbilityKeys: (ability: AbilityType) => T[] | T | undefined,
-  getAbilities: (sphere: MysticSphere) => AbilityType[],
+  getAbilities: (sphere: E) => AbilityType[],
 ): {
   fullBreakdown: Breakdown;
   totals: Counts;

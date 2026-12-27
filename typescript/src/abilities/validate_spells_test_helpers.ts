@@ -1,5 +1,5 @@
 import { SpellDefinition } from './active_abilities';
-import { MysticSphere } from './mystic_spheres';
+import { MysticSphere, SphereName } from './mystic_spheres';
 
 export function makeMockSpell(props: Partial<SpellDefinition>): SpellDefinition {
   return {
@@ -12,9 +12,9 @@ export function makeMockSpell(props: Partial<SpellDefinition>): SpellDefinition 
 
 export function makeMockSphere(name: string, spells: SpellDefinition[]): MysticSphere {
   return {
-    name: name as any,
+    name: name as SphereName,
     shortDescription: 'Mock description',
-    sources: ['arcane'] as any,
+    sources: ['arcane'],
     spells,
   };
 }

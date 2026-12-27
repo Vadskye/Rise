@@ -1,6 +1,6 @@
 import { sortByRankAndLevel } from '@src/latex';
 import { MysticSphere, mysticSpheres, rituals } from '@src/abilities/mystic_spheres';
-import { CantripDefinition, SpellDefinition } from '@src/abilities';
+import { CantripDefinition, RitualDefinition, SpellDefinition } from '@src/abilities';
 import { validateSpellsPairwise } from '@src/abilities/validate_spells';
 import _ from 'lodash';
 
@@ -50,7 +50,7 @@ function generateSpellsSummary(
     .join(', ')}`;
 }
 
-function generateRitualsSummary(category: string, ritualsList: any[]): string {
+function generateRitualsSummary(category: string, ritualsList: RitualDefinition[]): string {
   if (!(ritualsList?.length > 0)) {
     return '';
   }

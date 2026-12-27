@@ -11,7 +11,7 @@ export interface EventInfo {
   sourceAttribute: string;
   triggerName: string;
 }
-export type Attrs = Record<string, any>;
+export type Attrs = Record<string, SimpleValue>;
 
 type CustomModifierType = 'attuned' | 'legacy' | 'temporary' | 'permanent';
 const CUSTOM_MODIFIER_TYPES: CustomModifierType[] = ['attuned', 'legacy', 'temporary', 'permanent'];
@@ -388,7 +388,7 @@ type V = {
   elite?: boolean;
   monster_type?: MonsterType;
   size?: CreatureSize;
-} & Record<string, any>;
+} & Record<string, SimpleValue | EventInfo>;
 
 function roundToFiveFootIncrements(val: number): number {
   return Math.floor(Math.floor(val) / 5) * 5;
@@ -414,11 +414,36 @@ interface OnGetVariables {
   string: string[];
 }
 
-interface OnGetOptions {
+interface VariableNames<
+  BoolKey extends string = string,
+  NumKey extends string = string,
+  StrKey extends string = string,
+> {
+  boolean?: readonly BoolKey[];
+  miscName?: string;
+  numeric?: readonly NumKey[];
+  string?: readonly StrKey[];
+}
+
+interface OnGetOptions<
+  BoolKey extends string = string,
+  NumKey extends string = string,
+  StrKey extends string = string,
+> {
   includeLevel?: boolean;
   runOnSheetOpen?: boolean;
-  variablesWithoutListen?: Partial<OnGetVariables>;
+  variablesWithoutListen?: VariableNames<BoolKey, NumKey, StrKey>;
 }
+
+type OnGetValues<BoolKey extends string, NumKey extends string, StrKey extends string> = {
+  eventInfo: EventInfo;
+  misc: number;
+  miscExplanation: string;
+  level: number;
+} & Record<BoolKey, boolean> &
+  Record<NumKey, number> &
+  Record<StrKey, string> &
+  Record<string, SimpleValue | EventInfo>;
 
 /**
  * Convenience function for setting up Roll20 sheet worker listeners and fetching their associated values.
@@ -474,17 +499,19 @@ interface OnGetOptions {
  * });
  * ```
  */
-function onGet(args: {
-  variables: Partial<OnGetVariables>;
-  options?: OnGetOptions;
-  callback: (v: V) => void;
+function onGet<
+  BoolKey extends string = never,
+  NumKey extends string = never,
+  StrKey extends string = never,
+>(args: {
+  variables: VariableNames<BoolKey, NumKey, StrKey>;
+  options?: OnGetOptions<BoolKey, NumKey, StrKey>;
+  callback: (v: OnGetValues<BoolKey, NumKey, StrKey>) => void;
 }): void {
   const options = args.options ? args.options : { includeLevel: true, runOnSheetOpen: true };
   const callback = args.callback;
-  const { variables, variablesWithoutListen } = initializeOnGetVariables({
-    variables: args.variables,
-    variablesWithoutListen: options.variablesWithoutListen || {},
-  });
+  const variables = normalizeVariables(args.variables);
+  const variablesWithoutListen = normalizeVariables(options.variablesWithoutListen);
   if (options.includeLevel && !variables.numeric.includes('level')) {
     variables.numeric.push('level');
   }
@@ -528,28 +555,21 @@ function onGet(args: {
         .map((e) => attrs[e])
         .filter(Boolean)
         .join(',');
-      callback(v);
+      callback(v as OnGetValues<BoolKey, NumKey, StrKey>);
     });
   });
 }
 
-function initializeOnGetVariables(args: {
-  variables: Partial<OnGetVariables>;
-  variablesWithoutListen: Partial<OnGetVariables>;
-}): { variables: OnGetVariables; variablesWithoutListen: OnGetVariables } {
-  const { variables, variablesWithoutListen } = args;
-  for (const varType of ['boolean' as const, 'numeric' as const, 'string' as const]) {
-    variables[varType] = variables[varType] || [];
-    variablesWithoutListen[varType] = variablesWithoutListen[varType] || [];
-  }
-
+function normalizeVariables(vars?: VariableNames): OnGetVariables {
   return {
-    variables: variables as OnGetVariables,
-    variablesWithoutListen: variablesWithoutListen as OnGetVariables,
+    boolean: [...(vars?.boolean ?? [])],
+    miscName: vars?.miscName,
+    numeric: [...(vars?.numeric ?? [])],
+    string: [...(vars?.string ?? [])],
   };
 }
 
-function boolifySheetValue(val: string | number | boolean | undefined): boolean {
+function boolifySheetValue(val: SimpleValue): boolean {
   return Boolean(val === 'on' || val === '1' || val === 1 || val === true);
 }
 
@@ -870,7 +890,7 @@ function handleAccuracy() {
     },
     callback: (v) => {
       const attribute = v.accuracy_attribute || 'perception';
-      const attributeVal = v[attribute] || 0;
+      const attributeVal = Number(v[attribute]) || 0;
       const levelModifier = v.level / 2;
       const attributeModifier = attributeVal / 2;
       const levelishModifier = Math.floor(levelModifier + attributeModifier);
@@ -1191,7 +1211,7 @@ function handleAttackTargeting() {
       },
       options: { includeLevel: false },
       callback: (v) => {
-        setAttackTargeting(repeatingSection, v);
+        setAttackTargeting(repeatingSection, v as Attrs);
       },
     });
     on('change:level', () => {
@@ -1219,9 +1239,9 @@ function handleAttackTargeting() {
 
 function setAttackTargeting(sectionPrefix: string, attrs: Attrs) {
   const { defenseText, tagsText, targetText } = calcAttackTargeting(
-    attrs[`${sectionPrefix}_is_targeted`],
-    attrs[`${sectionPrefix}_attack_defense`],
-    attrs[`${sectionPrefix}_tags`],
+    Boolean(attrs[`${sectionPrefix}_is_targeted`]),
+    String(attrs[`${sectionPrefix}_attack_defense`] ?? ''),
+    String(attrs[`${sectionPrefix}_tags`] ?? ''),
   );
   setAttrs({
     [`${sectionPrefix}_targeting_text`]: targetText,
@@ -1436,31 +1456,32 @@ function handleCustomModifiers() {
                 ? '1'
                 : values[formatIsActiveId(id)];
               if (boolifySheetValue(isActive)) {
-                const modifierName =
+                const modifierName = String(
                   modifierType === 'legacy'
                     ? values.legacy_item_name
-                    : values[formatNameId(id)] || 'Unknown';
+                    : values[formatNameId(id)] || 'Unknown',
+                );
                 // Handle numeric statistic modifiers
                 for (let i = 0; i < nestedCustomStatisticCount; i++) {
-                  const modifiedStatistic = values[formatStatisticId(id, i)];
+                  const modifiedStatistic = String(values[formatStatisticId(id, i)] ?? '');
                   const value = Number(values[formatValueId(id, i)]) || 0;
                   namedModifierMap.addNamedModifier(modifiedStatistic, modifierName, value);
                 }
 
                 // Handle special defenses
                 if (values[formatImmuneId(id)]) {
-                  immuneTo.push(values[formatImmuneId(id)]);
+                  immuneTo.push(String(values[formatImmuneId(id)]));
                 }
                 if (values[formatResistantId(id)]) {
-                  resistantTo.push(values[formatResistantId(id)]);
+                  resistantTo.push(String(values[formatResistantId(id)]));
                 }
                 if (values[formatVulnerableId(id)]) {
-                  vulnerableTo.push(values[formatVulnerableId(id)]);
+                  vulnerableTo.push(String(values[formatVulnerableId(id)]));
                 }
 
                 // Handle attack header
                 if (values[formatAttackHeaderId(id)]) {
-                  const headerText = values[formatAttackHeaderId(id)].trim();
+                  const headerText = String(values[formatAttackHeaderId(id)]).trim();
                   attackHeaders.push(`{{${modifierName}=${headerText}}}`);
                 }
               }
@@ -2317,7 +2338,7 @@ function handleMundanePower() {
     },
     callback: (v) => {
       const attribute = v.mundane_power_attribute || 'strength';
-      const attributeVal = v[attribute] || 0;
+      const attributeVal = Number(v[attribute]) || 0;
       const monsterBonus = v.is_monster ? calcMonsterPowerBonus(v.level) : 0;
       const eliteModifier = v.elite ? 2 : 0;
       const totalValue = Math.max(
@@ -2446,7 +2467,7 @@ function handleTrainedSkills() {
         (v) => {
           let trainedSkillRaw = v[`${rowPrefix}_trained_skill`];
           const subskillName = v[`${rowPrefix}_subskill_name`];
-          const oldTrainedSkill = v[lastSkillKey];
+          const oldTrainedSkill = String(v[lastSkillKey] ?? '');
 
           if (
             subskillName &&
@@ -2467,7 +2488,7 @@ function handleTrainedSkills() {
           const attrs: Attrs = {};
           attrs[lastSkillKey] = trainedSkill || '';
 
-          const baseSkill = trainedSkillRaw ? trainedSkillRaw.split(' ')[0] : '';
+          const baseSkill = trainedSkillRaw ? String(trainedSkillRaw).split(' ')[0] : '';
           attrs[`${rowPrefix}_has_subskill`] = baseSkill === 'Profession' ? '1' : '0';
 
           if (trainedSkill) {
@@ -2583,7 +2604,7 @@ function handleTrainedSkills() {
           if (skillName) {
             setValues[`${skillName}_is_trained`] = '1';
           }
-          const baseSkill = rawName ? rawName.split(' ')[0] : '';
+          const baseSkill = rawName ? String(rawName).split(' ')[0] : '';
           setValues[`repeating_trainedskills_${id}_has_subskill`] =
             baseSkill === 'Profession' ? '1' : '0';
         }
@@ -2765,8 +2786,8 @@ function getDicePoolAttrs(keyPrefix: string, dicePoolKey: string, callback: Dice
   getAttrs(['mundane_power', 'magical_power', dicePoolKey, isMagicalKey], function (attrs) {
     callback(
       calculateDicePoolModifier({
-        dicePool: attrs[dicePoolKey],
-        power: attrs[isMagicalKey] ? attrs.magical_power : attrs.mundane_power,
+        dicePool: String(attrs[dicePoolKey] ?? ''),
+        power: String((attrs[isMagicalKey] ? attrs.magical_power : attrs.mundane_power) ?? ''),
       }),
     );
   });
@@ -2871,16 +2892,18 @@ function handleStrikeAttacks() {
         const weaponPowerDamage: number[] = [];
         const weaponExtraDamage: string[] = [];
         for (let i = 0; i < supportedWeaponCount; i++) {
-          weaponDice.push(v[`weapon_${i}_effective_damage_dice`] || v[`weapon_${i}_damage_dice`]);
+          weaponDice.push(
+            String(v[`weapon_${i}_effective_damage_dice`] || v[`weapon_${i}_damage_dice`] || ''),
+          );
           weaponPowerDamage.push(Number(v[`weapon_${i}_${dice_type}_power_damage`] || 0));
-          weaponExtraDamage.push(v[`weapon_${i}_extra_damage`]);
+          weaponExtraDamage.push(String(v[`weapon_${i}_extra_damage`] ?? ''));
           weaponExistence[`repeating_strikeattacks_${sectionId}weapon_${i}_exists_local`] = Boolean(
             v[`weapon_${i}_exists`],
           );
         }
 
         callback({
-          extraDamage: v[extra_damage_key],
+          extraDamage: String(v[extra_damage_key] ?? ''),
           weaponDamageMultiplier: v[multiplier_key] ? Number(v[multiplier_key]) : 1,
           damageMultiplier: v[damage_multiplier_key] ? Number(v[damage_multiplier_key]) : 1,
           weaponDice,
@@ -2981,7 +3004,7 @@ function handleUniversalAbilities() {
         escape_grapple_accuracy: Math.max(
           v.accuracy,
           Math.floor(v.level / 2) + v.strength,
-          v.flexibility_total,
+          Number(v.flexibility_total),
         ),
         maintain_grapple_accuracy: Math.max(v.accuracy, Math.floor(v.level / 2) + v.strength),
       });
@@ -3075,7 +3098,7 @@ function handleVitalWounds() {
           (id) => `repeating_vitalwounds_${id}_vital_wound_roll`,
         );
         getAttrs(vitalWoundRollIds, (values) => {
-          const rolls = Object.values(values);
+          const rolls = Object.values(values).map(Number);
           const accuracy_penalty = -countRolls(rolls, 2);
           const speed_penalty = countRolls(rolls, 3) * -5;
           const maximum_stamina_penalty = -countRolls(rolls, 4) * 2;

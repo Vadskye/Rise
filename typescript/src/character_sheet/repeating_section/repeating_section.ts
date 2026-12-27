@@ -40,7 +40,7 @@ const OTHER_SECTION_NAMES = [
 ] as const;
 
 export type RepeatingSectionName = ModifierSectionName | AbilitySectionName | OtherSectionName;
-const REPEATING_SECTION_NAMES: Set<RepeatingSectionName> = new Set([
+const REPEATING_SECTION_NAMES: ReadonlySet<string> = new Set([
   ...MODIFIER_SECTION_NAMES,
   ...ABILITY_SECTION_NAMES,
   ...OTHER_SECTION_NAMES,
@@ -209,7 +209,7 @@ export function splitPropertyName(propertyName: FullPropertyName): SplitProperty
   const underscorePattern = /^repeating_([^_:]+)_([0-9]+)_([^:]+)/;
   let match = underscorePattern.exec(propertyName);
   if (match) {
-    if (!REPEATING_SECTION_NAMES.has(match[1] as any)) {
+    if (!REPEATING_SECTION_NAMES.has(match[1])) {
       throw new Error(`Unrecognized repeating section name: '${propertyName}'`);
     }
     return {
@@ -222,7 +222,7 @@ export function splitPropertyName(propertyName: FullPropertyName): SplitProperty
   const changePropertyPattern = /^repeating_([^_:]+):(.+)/;
   match = changePropertyPattern.exec(propertyName);
   if (match) {
-    if (!REPEATING_SECTION_NAMES.has(match[1] as any)) {
+    if (!REPEATING_SECTION_NAMES.has(match[1])) {
       throw new Error(`Unrecognized repeating section name: '${propertyName}'`);
     }
     return {
@@ -235,7 +235,7 @@ export function splitPropertyName(propertyName: FullPropertyName): SplitProperty
   const getPropertyPattern = /^repeating_([^_:]+)_([^:]+)/;
   match = getPropertyPattern.exec(propertyName);
   if (match) {
-    if (!REPEATING_SECTION_NAMES.has(match[1] as any)) {
+    if (!REPEATING_SECTION_NAMES.has(match[1])) {
       throw new Error(`Unrecognized repeating section name: '${propertyName}'`);
     }
     return {
@@ -248,7 +248,7 @@ export function splitPropertyName(propertyName: FullPropertyName): SplitProperty
   const changeAnythingPattern = /^repeating_([^_]+)$/;
   match = changeAnythingPattern.exec(propertyName);
   if (match) {
-    if (!REPEATING_SECTION_NAMES.has(match[1] as any)) {
+    if (!REPEATING_SECTION_NAMES.has(match[1])) {
       throw new Error(`Unrecognized repeating section name: '${propertyName}'`);
     }
     return {

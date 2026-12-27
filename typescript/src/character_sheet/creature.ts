@@ -5,7 +5,7 @@ import {
   resetDefaultCharacterSheet,
   createCharacterSheetFromSnapshot,
 } from '@src/character_sheet/current_character_sheet';
-import { MonsterAttackUsageTime } from '@src/character_sheet/sheet_worker';
+import { MonsterAttackUsageTime, SimpleValue } from '@src/character_sheet/sheet_worker';
 import {
   RiseAlignment,
   RiseBaseClass,
@@ -373,7 +373,7 @@ export class Creature implements CreaturePropertyMap {
   // propertyNames?
   getPropertyValues(propertyNames: readonly CreatureProperty[]): Partial<CreaturePropertyMap> {
     // We can't make these types match neatly. That's the point of this wrapper.
-    return this.sheet.getPropertyValues(propertyNames) as any;
+    return this.sheet.getPropertyValues(propertyNames) as Partial<CreaturePropertyMap>;
   }
 
   private getPropertyValue<T extends keyof CreaturePropertyMap>(
@@ -383,7 +383,7 @@ export class Creature implements CreaturePropertyMap {
       return this.cachedProperties[propertyName] as CreaturePropertyMap[T];
     }
     const value = this.sheet.getPropertyValues([propertyName])[propertyName];
-    this.cachedProperties[propertyName] = value;
+    this.cachedProperties[propertyName] = value as CreaturePropertyMap[T];
     return value as CreaturePropertyMap[T];
   }
 
@@ -493,7 +493,7 @@ export class Creature implements CreaturePropertyMap {
       'weapon_3_name',
     ];
     const equippedItemMap = this.sheet.getPropertyValues(keys);
-    return keys.map((key) => equippedItemMap[key]).filter(Boolean);
+    return keys.map((key) => equippedItemMap[key]).filter(Boolean) as EquippedItem[];
   }
 
   explainProperty(propertyName: keyof CreaturePropertyMap) {
@@ -502,10 +502,11 @@ export class Creature implements CreaturePropertyMap {
       throw new Error(`Cannot explain nonexistant property: ${propertyName}`);
     }
 
-    const explanationName: any =
+    const explanationName = (
       {
         armor: 'armor_defense_explanation',
-      }[propertyName as string] || `${propertyName}_explanation`;
+      }[propertyName as string] || `${propertyName}_explanation`
+    ) as keyof CreaturePropertyMap;
     const explanationValue = this.getPropertyValue(explanationName);
     if (explanationValue === undefined) {
       throw new Error(
@@ -1070,13 +1071,13 @@ export class Creature implements CreaturePropertyMap {
 
   setProperties(properties: Partial<CreaturePropertyMap>) {
     setCurrentCharacterSheet(this.sheet.characterName);
-    const sheetProperties: any = {};
+    const sheetProperties: Record<string, SimpleValue> = {};
     for (const key of Object.keys(properties)) {
       if (key === 'creature_types') {
-        const types = (properties as any).creature_types;
+        const types = properties.creature_types;
         sheetProperties.creature_types = Array.isArray(types) ? types.join(', ') : '';
       } else {
-        sheetProperties[key] = (properties as any)[key];
+        sheetProperties[key] = properties[key as keyof CreaturePropertyMap] as SimpleValue;
       }
     }
     this.sheet.setProperties(sheetProperties);
@@ -1177,7 +1178,7 @@ export class Creature implements CreaturePropertyMap {
   }
 
   public get creature_types(): RiseCreatureType[] {
-    const val = this.getPropertyValue('creature_types' as any) as any;
+    const val: unknown = this.getPropertyValue('creature_types');
     if (typeof val === 'string' && val) {
       return val
         .split(',')
@@ -1185,10 +1186,10 @@ export class Creature implements CreaturePropertyMap {
         .filter(Boolean);
     }
     if (Array.isArray(val) && val.length > 0) {
-      return val;
+      return val as RiseCreatureType[];
     }
     // Fallback to legacy creature_type
-    const legacyType = this.getPropertyValue('creature_type' as any) as any;
+    const legacyType: unknown = this.sheet.getPropertyValue('creature_type');
     if (legacyType) {
       return [legacyType as RiseCreatureType];
     }

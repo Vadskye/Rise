@@ -14,7 +14,7 @@ export class CharacterSheet {
   private properties: Record<string, Property<SimpleValue>>;
   private repeatingSections: Record<string, RepeatingSection>;
   private latestRowId: number | null = null;
-  public cachedValidationResult?: any;
+  public cachedValidationResult?: unknown;
   public cachedInputJson?: string;
   private static signalCache: Record<
     string,
@@ -89,7 +89,7 @@ export class CharacterSheet {
       CharacterSheet.signalCache[listenString];
     const unsubscribers: Unsubscriber[] = [];
 
-    const wrapper = (_: any, eventInfo: EventInfo) => {
+    const wrapper = (_: unknown, eventInfo: EventInfo) => {
       callback(eventInfo);
     };
 
@@ -211,11 +211,11 @@ export class CharacterSheet {
         globalBatchContext.isActive = false;
 
         while (globalBatchContext.queuedHandlers.size > 0) {
-          const handlersToRun = Array.from(globalBatchContext.queuedHandlers.entries());
+          const handlersToRun = Array.from(globalBatchContext.queuedHandlers.values());
           globalBatchContext.queuedHandlers.clear();
 
-          for (const [handler, { source, value }] of handlersToRun) {
-            handler(source, value);
+          for (const runHandler of handlersToRun) {
+            runHandler();
           }
         }
       }

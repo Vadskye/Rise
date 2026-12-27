@@ -15,11 +15,13 @@ export interface BreakdownConfig<E extends Entity, I, G extends string | number>
   getItems: (entity: E) => I[];
   groups: readonly G[];
   groupType: string;
-  processOptions?: (options: any, groups: readonly G[]) => readonly G[];
+  processOptions?: (options: Record<string, unknown>, groups: readonly G[]) => readonly G[];
   tableOrientation: TableOrientation;
 }
 
-export function run(config: BreakdownConfig<any, any, any>) {
+export function run<E extends Entity, I, G extends string | number>(
+  config: BreakdownConfig<E, I, G>,
+) {
   const command = new cli.Command();
   command
     .option('--chart', 'Display data as a bar chart')

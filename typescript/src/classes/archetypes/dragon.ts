@@ -29,7 +29,7 @@ export function dragon(): RankAbility[] {
           \\abilitycost You \\briefly can't use this ability again.
           \\rankline
           This ability gains your dragon type's tag (see \\pcref{Dragon Species Types}).
-          If your dragon's source is \magical, this ability is also magical, which means you use your \\glossterm{magical power} for damage instead of your mundane power.
+          If your dragon's source is \\magical, this ability is also magical, which means you use your \\glossterm{magical power} for damage instead of your mundane power.
           Make an attack vs. Reflex and one other defense against everything in the area defined by your dragon type.
           The additional defense depends on your dragon type.
           \\hit \\damagerankthree.

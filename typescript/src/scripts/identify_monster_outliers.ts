@@ -1,10 +1,6 @@
 import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { Grimoire } from '@src/monsters/grimoire';
-import {
-  CombatScenario,
-  createStandardAdventuringParty,
-  createTeam,
-} from '@src/combat/combat_scenario';
+import { CombatScenario, createTeam } from '@src/combat/combat_scenario';
 import { Creature } from '@src/character_sheet/creature';
 import cli from 'commander';
 import * as fs from 'fs';
@@ -28,7 +24,7 @@ interface MonsterSimulationResult {
   targetHitRateEnemy: number;
 }
 
-async function main(options: {
+interface OutlierOptions {
   iterations: number;
   level?: number;
   monster?: string;
@@ -36,7 +32,9 @@ async function main(options: {
   maxWinRate: number;
   output?: string;
   verbose: boolean;
-}) {
+}
+
+async function main(options: OutlierOptions) {
   const {
     iterations,
     level,
@@ -191,8 +189,9 @@ async function main(options: {
       });
 
       console.log(`Done. Party Win Rate: ${partyWinRate.toFixed(1)}% | Category: ${category}`);
-    } catch (err: any) {
-      console.log(`ERROR: ${err.message}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.log(`ERROR: ${message}`);
     }
   }
 
@@ -294,7 +293,7 @@ function printConsoleTable(list: MonsterSimulationResult[]) {
 }
 
 function generateMarkdownReport(
-  options: any,
+  options: OutlierOptions,
   all: MonsterSimulationResult[],
   dangerous: MonsterSimulationResult[],
   weak: MonsterSimulationResult[],

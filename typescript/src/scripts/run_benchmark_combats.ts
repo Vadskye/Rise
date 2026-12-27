@@ -2,6 +2,7 @@ import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { Grimoire } from '@src/monsters/grimoire';
 import {
   CombatScenario,
+  CombatSimulationResult,
   CombatTeam,
   createStandardAdventuringParty,
   createTeam,
@@ -87,7 +88,7 @@ async function main({ verbose = false }: { verbose?: boolean } = {}) {
   }
 }
 
-function logResults(results: any) {
+function logResults(results: CombatSimulationResult) {
   console.log(`Average Turns: ${results.averageTurns.toFixed(2)}`);
   for (const teamName in results.winRates) {
     console.log(

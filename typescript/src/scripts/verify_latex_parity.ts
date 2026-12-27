@@ -23,8 +23,9 @@ export function readFileNormalized(path: string): string {
     } else {
       content = buffer.toString('utf8');
     }
-  } catch (e: any) {
-    console.error(`Error reading file: ${path}\n  ${e.message}`);
+  } catch (e: unknown) {
+    const message = e instanceof Error ? e.message : String(e);
+    console.error(`Error reading file: ${path}\n  ${message}`);
     process.exit(1);
   }
   return content;

@@ -1,4 +1,4 @@
-import { ActiveAbility } from '@src/abilities/active_abilities';
+import { ActiveAbility, ActiveAbilityRank } from '@src/abilities/active_abilities';
 import { MonsterAttackUsageTime } from '@src/character_sheet/sheet_worker';
 
 export interface RankAbility {
@@ -88,7 +88,7 @@ export function parseArchetypeActiveAbility(
     usageTime: usageTime,
     kind: ability.isMagical || kind === 'magicalactiveability' ? 'spell' : 'maneuver',
     isMagical: ability.isMagical || kind === 'magicalactiveability',
-    rank: ability.rank as any,
+    rank: ability.rank as ActiveAbilityRank,
     effect: effect.replace(/\s+/g, ' ').trim(),
     roles: [],
   };

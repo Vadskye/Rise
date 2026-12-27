@@ -147,8 +147,6 @@ export class DicePool {
   }
 
   calcScaledPool(powerScalings: PowerScaling[], power: number): DicePool {
-    let combinedPool: DicePool = this;
-
     // Add flat modifier
     let addedFlat = 0;
     for (const scaling of powerScalings) {
@@ -156,7 +154,7 @@ export class DicePool {
         addedFlat += Math.floor(power / scaling.powerPerPlus1Modifier);
       }
     }
-    combinedPool = combinedPool.addModifier(addedFlat);
+    let combinedPool = this.addModifier(addedFlat);
 
     // Add extra dice
     for (const scaling of powerScalings) {
