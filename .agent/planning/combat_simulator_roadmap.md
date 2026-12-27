@@ -6,41 +6,42 @@
 
 ## §0 Baseline, Inventory & Session Protocol
 
-- **Verified `HEAD` (Rise):** `9e19b3a65` (`partially explain bonus tags`).
-- **Pre-existing dirty state:** `M .agent/skills/conversation_review/SKILL.md` (unrelated; leave untouched).
-- **Compile baseline:** `npx.cmd --prefix c:\Users\vadsk\github\Rise\typescript tsc --noEmit -p c:\Users\vadsk\github\Rise\typescript\tsconfig.json` exited `0` (clean).
+- **Verified `HEAD` (Rise):** `3d65a652e` (`improve verify script`).
+- **Pre-existing dirty state:** Clean working tree (`.agent/skills/conversation_review/SKILL.md` was removed in `6491cc91a`; completed sub-plans `combat_engine_foundations.md`, `damage_calculation_plan.md`, and `migrate_tap_to_vitest.md` were cleaned up in `1f3e8eef8`).
+- **Verification baseline:** Batched gate `npm.cmd run verify` (in `typescript/`) runs `eol,feats-lock,typecheck,lint,prettier-check,test,validate:stamina,validate:monsters` by default using **Vitest** (migrated from `tap` in `f742ca8cf`), with opt-in `lint:latex` and `--negative-grep`.
 - **Verified corpus inventory on `HEAD`:**
-  - `typescript/src/combat/`: 15 files (`combat_scenario.ts` 388L, `combat_turn.ts` 410L, `parse_attack_effect.ts` 448L, `parse_archetype_active_ability.ts` 95L, `dice.ts` 25L, plus targeting & tests).
-  - `typescript/src/character_sheet/`: `creature.ts` (1,861L), `sheet_worker.ts` (3,436L), `stock_characters.ts` (92L) + 11 per-class stock files + `misc.ts` (hardcoded levels 1–21).
+  - `typescript/src/combat/`: **31 files** (15 runtime + 16 tests): `combat_scenario.ts` (500L), `combat_turn.ts` (843L), `action_economy.ts` (980L), `effects.ts` (774L), `action_ai.ts` (737L), `combat_math.ts` (638L), `ability_adapter.ts` (545L), `combat_types.ts` (383L), `combat_context.ts` (299L), `dice.ts` (238L), `vital_wounds.ts` (234L), `combat_targeting.ts` (46L), `static_creatures.ts` (8L), plus legacy parsers `parse_attack_effect.ts` (448L) and `parse_archetype_active_ability.ts` (95L).
+  - `typescript/src/generated/`: `feats.generated.ts` (4,742L) + `feats.lock.json` (`extractorVersion: 1`, `featCount: 89`, `featureCount: 428`).
+  - `typescript/src/character_sheet/`: `creature.ts` (1,864L), `sheet_worker.ts` (3,459L), `stock_characters.ts` (111L) + 11 per-class stock files + `misc.ts` (hardcoded levels 1–21).
   - `typescript/src/classes/archetypes/`: 21 archetype source files (+ `apply_archetypes.ts` 29L and `apply_archetypes.test.ts`). `ClassArchetype` has 66 variants: 11 base classes (5 each = 55) + 10 uncommon species archetypes + `Blank`.
   - `typescript/src/abilities/`: ~326 maneuvers in `combat_styles/`, ~1,314 spells/cantrips/rituals in `mystic_spheres/`.
   - `comprehensive_codex/Feats.tex`: 2,535 lines; **89 uncommented** `\begin{feat}`/`\begin{magicalfeat}` blocks (91 total lines minus 2 commented-out) and **428 uncommented** `\ff`/`\magicalff` feature declarations (434 total). Nested envs (total/uncommented where differing): `activeability` (10), `magicalactiveability` (11), `raggeditemize` (10), `sustainability` (5), `magicalsustainability` (2), `magicalattuneability` (3 total / 2 uncommented; 1 inside commented _Herbalist_), `triggeredability` (1), `magicaltriggeredability` (1).
   - `comprehensive_codex/Combat.tex`: 1,344 lines; defines attack outcome order (`Miss → Crit → Hit`, L13–16), multi-crits (`+10` per increment; double crit = `×3`, multiplicative with other doublings, L22–36), exploding `d10` attacks (L39–41), extra damage & damage penalties (L84–109), Vital Wounds & negative-HP reset (L113–176), Dual/Split Strikes (L622–674), Universal Abilities (L676–791), and Attuned/Sustained durations (L1269–1334).
   - `comprehensive_codex/characters/resources.tex` & `calculation_guidelines.tex`: defines non-regenerating **Stamina** with negative-stamina penalties (`-1` to `-4`, unconscious at `-5`), non-stacking rules (same-named abilities, `enhancement` bonuses), min/max modifier ordering, and rounding rules.
   - `core_book/Reference.tex` & `core_book/Glossary.tex`: canonical definitions for buffs/debuffs (`empowered`, `focused`, `honed`, `maximized`, `primed`, `exposed`, `sickened`, `steeled`, `resistant`, `vulnerable`, `immune`, DoTs), ability tags (`Impact`, `Keen`, etc.), and **Reactive Attack** restrictions.
-  - Known simulator & rules-doc bugs verified on `HEAD`:
-    1. `dice.ts`: `rollDice()` only parses `^(\d+)d(\d+)([+-]\d+)?$` (fails on compound pools like `1d8+1d6+5` emitted by `DicePool.toString()`); `rollD10()` only explodes once on a literal `10` without first-die vs. bonus-die explosion predicates.
-    2. `combat_turn.ts`: omits `weaponAccuracy` (`getWeaponAccuracy` is an unused import on L8), `accuracy_with_strikes`, `brawling_accuracy`, and excess-rank `scaling` accuracy; string-round-trips `DicePool` via `toString()` → `rollDice()`; `halfOnMiss` is parsed into `SimulatorReadyAttack` but `calculateDamageDealt()` returns `0` on `Miss`; `defenses` are averaged instead of requiring hitting all listed defenses (`max`); crits only support `×2` (no multi-crits or crit-only accuracy bonuses); kills PCs at `HP ≤ 0` instead of tracking Vital Wounds; only `standard` (and monster `elite`) actions execute; `applyDamageAndEffects()` / `removeDebuffs()` mutate global `Creature` character-sheet state via `setProperties()` and `setCurrentCharacterSheet()`.
-    3. `parse_attack_effect.ts` / `parse_archetype_active_ability.ts`: ad-hoc regexes drop passives, triggers, buffs, augments, explosion-range modifiers, and feat effects.
-    4. `.agent/rules/characters.md`: still describes the retired **Fatigue** system instead of **Stamina** (to be fixed in Phase 1).
+  - Status of originally identified simulator & rules-doc bugs:
+    1. **Resolved (Phase 2, `e81bd57a4`):** `dice.ts` now exposes `createSeededRng()`, `rollDicePool()`, `rollD10WithPredicate()` (first-die vs. bonus-die predicates, `maxExplosions: 2`), compound `rollDice()`, and structured `DamageBreakdown`.
+    2. **Resolved (Phase 2, `e81bd57a4`):** `combat_turn.ts` & pure modules (`combat_math.ts`, `vital_wounds.ts`, `effects.ts`, `action_economy.ts`, `action_ai.ts`, `ability_adapter.ts`, `combat_context.ts`) implement full accuracy/multi-crit/outcome-order math, `halfOnMiss`, PC Vital Wounds, stamina, action economy, reactive attacks, and immutable `FightState` (zero `setProperties()` / `setCurrentCharacterSheet()` mutations during combat; enforced by ESLint).
+    3. **Open (Phase 5):** `parse_attack_effect.ts` (448L) and `parse_archetype_active_ability.ts` (95L) remain the active ad-hoc regex parsers and still drop passives, triggers, buffs, augments, explosion-range modifiers, and feat effects.
+    4. **Resolved (Phase 1, `89d881497`):** `.agent/rules/characters.md` now documents the **Stamina** system (`resources.tex`).
 
 ### Multi-Session Execution Overview
 
 | Phase | Name                                                 | Session Scope | Sub-Plan Required? | Depends On                       | Status | Primary Output                                                                                                                      |
 | :---- | :--------------------------------------------------- | :------------ | :----------------- | :------------------------------- | :----- | :---------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Agentic Foundations (Hooks, Scripts, Rules & Skills) | 1–2 sessions  | Yes (lightweight)  | —                                | Done   | Deterministic `PreToolUse` hooks, ESLint/verify gates, LaTeX helper scripts, slim `.agent/` rules (incl. Stamina fix) & core skills |
-| 2     | Combat Engine Foundations (Non-Grid Tactical Engine) | 1–2 sessions  | Yes                | Phase 1                          | Done   | Accurate, immutable non-grid engine (Vital Wounds, Stamina, Reactive Attacks, Dual Strikes)                                         |
-| 3     | `Feats.tex` Extractor & Checksum Lock                | 1 session     | Optional (compact) | Phase 1                          | Done   | `feats.generated.ts` + normalized SHA-256 freshness check                                                                           |
-| 4     | Declarative JSON Build Spec & Roll20 Exporter        | 1–2 sessions  | Yes                | Phases 2, 3                      | Pending | `CharacterBuildSpec` + `sheetSnapshot` schema, loader, Roll20 exporter, outlier builds                                              |
-| 5     | Rules-Text Compiler (Outlier-First → Broad Combat)   | 3–5 sessions  | Yes (split!)       | Phases 2, 3                      | Pending | `boardgame`-inspired compiler (`5a` core, `5b` outlier-first slice, `5c` broad combat coverage)                                     |
-| 6     | Balance Diagnostics & Damage Investigation           | 1–2 sessions  | Yes                | Phases 4, 5b (early) / 5c (full) | Pending | DPR attribution, TTK matrix, combat-relevant coverage audit, outlier flagging & report                                              |
+| 1     | Agentic Foundations (Hooks, Scripts, Rules & Skills) | 1–2 sessions  | Yes (lightweight)  | —                                | Done (`89d881497`) | Deterministic `PreToolUse` hooks, ESLint/verify gates (Vitest as of `f742ca8cf`), LaTeX helper scripts, slim `.agent/` rules (incl. Stamina fix) & core skills |
+| 2     | Combat Engine Foundations (Non-Grid Tactical Engine) | 1–2 sessions  | Yes                | Phase 1                          | Done (`e81bd57a4`) | Accurate, immutable non-grid engine (Vital Wounds, Stamina, Reactive Attacks, Dual Strikes)                                         |
+| 3     | `Feats.tex` Extractor & Checksum Lock                | 1 session     | Optional (compact) | Phase 1                          | Done (`75e2433ae`) | `feats.generated.ts` (89 feats, 428 features) + normalized SHA-256 freshness check                                                  |
+| 4     | Declarative JSON Build Spec & Roll20 Exporter        | 1–2 sessions  | Yes                | Phases 2, 3 (Done)               | Pending (**Next**) | `CharacterBuildSpec` + `sheetSnapshot` schema, loader, Roll20 exporter, outlier builds                                              |
+| 5     | Rules-Text Compiler (Outlier-First → Broad Combat)   | 3–5 sessions  | Yes (split!)       | Phases 2, 3 (Done)               | Pending            | `boardgame`-inspired compiler (`5a` core, `5b` outlier-first slice, `5c` broad combat coverage)                                     |
+| 6     | Balance Diagnostics & Damage Investigation           | 1–2 sessions  | Yes                | Phases 4, 5b (early) / 5c (full) | Pending            | DPR attribution, TTK matrix, combat-relevant coverage audit, outlier flagging & report                                              |
 
-**Wave-ordering note:** Phases **2** and **3** are 100% disjoint and may be planned/run in parallel after Phase 1. Phase **4** can begin its schema/Roll20 exporter work once Phase 3 lands (and integrate fully with Phase 2). An **early Phase 6a diagnostic pass** can run immediately after Phases **4** and **5b** (outlier-first compiler slice) land, before expanding to broad combat coverage in **5c** and finalizing the **6b** audit.
+**Wave-ordering note:** Phases **1**, **2**, and **3** are complete. **Phase 4** (schema/Roll20 exporter & outlier builds) and **Phase 5a** (corpus audit & compiler foundations) are now unblocked and can run sequentially or in parallel across separate sessions. An **early Phase 6a diagnostic pass** can run immediately after Phases **4** and **5b** (outlier-first compiler slice) land, before expanding to broad combat coverage in **5c** and finalizing the **6b** audit.
 
 ### Cross-Session Handoff Rules
 
-- Always re-verify `git status` and `tsc` / `verify` at session start before editing.
-- Keep `creature.ts` (1,861L) and `sheet_worker.ts` (3,436L) out of monolithic rewrites; read only via `rg -n` + line slices.
+- Always re-verify `git status` and `npm.cmd run verify` (in `typescript/`) at session start before editing.
+- Keep `creature.ts` (1,864L) and `sheet_worker.ts` (3,459L) out of monolithic rewrites; read only via `rg -n` + line slices.
 - Do not start Phase `N+1` inside a Phase `N` session; stop after passing Phase `N`'s exit gate and updating this table's status.
 
 ---
@@ -90,6 +91,8 @@ These contracts keep separate sessions aligned without locking down internal imp
 
 ### §2.1 `Feats.tex` Extraction & Checksum Contract (Design Check)
 
+> **Status: Implemented (Phase 3, `75e2433ae`).** Generated files live at `typescript/src/generated/feats.generated.ts` and `typescript/src/generated/feats.lock.json` (`extractorVersion: 1`, `89` feats, `428` features), produced by `typescript/src/scripts/extract_feats.ts` and verified by the `feats-lock` gate in `npm.cmd run verify`.
+
 - **Human source of truth:** `comprehensive_codex/Feats.tex`.
 - **Generated intermediate:** `typescript/src/generated/feats.generated.ts` (never hand-edited) + lock metadata (e.g., `typescript/src/generated/feats.lock.json` containing normalized SHA-256 of `Feats.tex` and extractor version).
 - **Normalization rule:** Convert `\r\n` → `\n` before hashing so Windows/Unix checkouts never cause spurious drift.
@@ -119,6 +122,8 @@ These contracts keep separate sessions aligned without locking down internal imp
 - **Stock character integration (single committed path):** Keep `StockCharacters` returning `Creature` for existing callers (`explain_stock_character.ts`, `determine_*_scaling.ts`, tests). Phase 4 adds a `Creature -> CharacterBuildSpec` snapshot/baseline exporter so stock characters and Roll20-exported builds run through the exact same simulator pipeline. Any deletion of manual `*Modifiers()` in Phase 5b must first migrate `StockCharacters` callers to compiled modifiers (verified via parity tests).
 
 ### §2.3 Non-Grid Tactical Combat Engine
+
+> **Status: Implemented (Phase 2, `e81bd57a4`).** Engine runtime lives across `combat_types.ts`, `dice.ts`, `combat_math.ts`, `vital_wounds.ts`, `effects.ts`, `action_economy.ts`, `action_ai.ts`, `ability_adapter.ts`, `combat_context.ts`, `combat_turn.ts`, and `combat_scenario.ts`, with pure-module import and RNG/singleton rules enforced by `typescript/eslint.config.mjs`.
 
 - **Pure, immutable combat state per fight:** Remove all `target.setProperties(...)` and `setCurrentCharacterSheet(...)` mutations from combat execution (`combat_turn.ts`). Snapshot immutable combatant stats/modifiers at fight init; store dynamic HP, Vital Wounds, stamina, attunements, cooldowns, buffs, debuffs, conditions, stacks, and delayed/ongoing effects inside `FightState`.
 - **Structured dice & canonical Rise combat math:**
@@ -168,7 +173,13 @@ Every benchmark CLI emits structured JSON + concise human-readable summary cover
 
 ## §3 Detailed Phase Plans
 
-### Phase 1: Agentic Foundations (Hooks, Scripts, Rules & Skills)
+### Phase 1: Agentic Foundations (Hooks, Scripts, Rules & Skills) — Done (`89d881497`)
+
+> **Completed summary:** Shipped in `89d881497`, then refined by the Vitest migration (`f742ca8cf`–`76cba3ad8`) and verify/ESLint hardening (`ce39f3b9f`, `8123038c0`, `3d65a652e`).
+> - **Hooks:** `Rise/.agent/hooks.json` + `.agent/hooks/rise-pre-tool-hook.mjs` guard generated-file edits and unbounded reads on `*.log`, `creature.ts`, and `sheet_worker.ts`; `antigravity-tools` (`src/command-guards.ts`) guards Windows Unix-only utilities (`sed`, `awk`, `xargs`).
+> - **ESLint & verify gate:** `typescript/eslint.config.mjs` enforces `no-restricted-imports` (singleton integrity for `current_character_sheet`, pure-combat boundaries forbidding `creature.ts`/`weapons.ts`) and `no-restricted-syntax` (forbidding `Math.random()` and `setCurrentCharacterSheet` in `src/combat/`). `typescript/src/scripts/verify.ts` runs default gates `eol,feats-lock,typecheck,lint,prettier-check,test,validate:stamina,validate:monsters` (using Vitest) plus opt-in `lint:latex` and `--negative-grep`.
+> - **Scripts:** `lint_latex.ts`, `parse_latex_log.ts`, and `update_plan_checkbox.ts` (with tests for `verify.ts` and `update_plan_checkbox.ts`).
+> - **Rules & skills:** Added `.agent/rules/system_prompt.md`, retired `.agent/rules/tooling.md` and `.agent/workflows/generate-*-latex.md`, updated `.agent/rules/characters.md` from Fatigue to Stamina, tightened remaining rules, and added `.agent/skills/project-plan/SKILL.md` and `.agent/skills/test-design/SKILL.md`.
 
 - **Goal:** Establish a **deterministic-first** foundation for Rise — enforcing mechanical invariants via lifecycle hooks, ESLint rules, and verification scripts, and reserving `.agent/rules/` and `.agent/skills/` strictly for domain knowledge and judgment-based workflows.
 - **Why first:** Every subsequent phase spawns fresh planning/implementation sessions that rely on hard guardrails, fast automated gates, and lean, accurate domain docs without wasting context on prose reminders.
@@ -207,7 +218,12 @@ Every benchmark CLI emits structured JSON + concise human-readable summary cover
      - _(Combat-engine invariants — no `Math.random`, no `setCurrentCharacterSheet`, and pure-module import boundaries — are enforced via `eslint.config.mjs` and tests rather than a separate skill. Defer `combat-engine/SKILL.md` unless a real Phase 5/6 workflow emerges; create `rules-compiler/SKILL.md` during Phase 5 once that module map is real.)_
 - **Exit gate:** `antigravity-tools` hook tests pass with the new Unix-utility guard; Rise `PreToolUse` hooks verified against generated-file edit and monolith/log read test cases; `npm run verify` (including `stale-js`, ESLint `no-explicit-any` + `no-restricted-imports`, `test-isolation`, and `validate`), `lint:latex`, and `parse_latex_log` pass cleanly on `HEAD`; all `.agent/` links valid; `characters.md` reflects Stamina.
 
-### Phase 2: Combat Engine Foundations (Non-Grid Tactical Engine)
+### Phase 2: Combat Engine Foundations (Non-Grid Tactical Engine) — Done (`e81bd57a4`)
+
+> **Completed summary:** Shipped in `e81bd57a4` (sub-plan `combat_engine_foundations.md` removed after completion in `1f3e8eef8`).
+> - Added pure/immutable modules and unit tests: `combat_types.ts`, `combat_math.ts`, `vital_wounds.ts`, `effects.ts`, `action_economy.ts`, `action_ai.ts`, `ability_adapter.ts`, and `combat_context.ts`.
+> - Upgraded `dice.ts` (seeded PRNG, `rollDicePool`, `rollD10WithPredicate` with `maxExplosions: 2`, compound `rollDice`, additive `DamageBreakdown`), `combat_targeting.ts`, `combat_turn.ts`, and `combat_scenario.ts` (exposing `averageVitalWoundsByTeam` and per-source damage breakdown accumulation) with zero `Creature` / `setCurrentCharacterSheet` mutations during simulation.
+> - Minor follow-up adjustments landed in `ce39f3b9f` (strict ESLint combat guards + `dice.ts`) and `3d65a652e`.
 
 - **Goal:** Replace the simplified `combat_turn.ts` loop with a realistic, immutable, seeded non-grid tactical engine capable of executing Rise's real mechanics.
 - **Sub-plan needed:** Yes — split internally into ~2 sessions if needed:
@@ -216,7 +232,12 @@ Every benchmark CLI emits structured JSON + concise human-readable summary cover
 - **Important constraint:** Define canonical runtime types (including structured damage-component breakdown) so Phase 4 (builds), Phase 5 (compiler lowerer), and Phase 6 (DPR attribution) target a stable API. Include a fast single-run perf sanity check (e.g., 200 fights) so hot-path regressions surface immediately.
 - **Exit gate:** Targeted engine unit tests (covering Vital Wounds, negative stamina, 2-explosion predicates, Reactive Attacks, Dual Strikes, stacking rules) + full `verify` pass; zero mutations to `Creature` character sheets during `CombatScenario.simulate()`; existing stock benchmarks run within budget and produce reproducible results with a fixed seed.
 
-### Phase 3: `Feats.tex` Extractor & Checksum Lock
+### Phase 3: `Feats.tex` Extractor & Checksum Lock — Done (`75e2433ae`)
+
+> **Completed summary:** Shipped in `75e2433ae`.
+> - Added `typescript/src/scripts/extract_feats.ts` (839L) and `extract_feats.test.ts` (324L).
+> - Generated `typescript/src/generated/feats.generated.ts` (4,742L) and `typescript/src/generated/feats.lock.json` (`extractorVersion: 1`, `featCount: 89`, `featureCount: 428`, normalized SHA-256 `f68c42d9a8307e842fb5dc791112c4cc884d0d675b8ee058c9e6158d21cfa723`).
+> - Wired `extract:feats`, `extract:feats:check` in `typescript/package.json`, and the `feats-lock` default gate in `typescript/src/scripts/verify.ts`.
 
 - **Goal:** Generate `typescript/src/generated/feats.generated.ts` + `feats.lock.json` from `comprehensive_codex/Feats.tex` without coupling extraction to simulator parsing.
 - **Sub-plan needed:** Optional (compact 1-session plan).
@@ -227,7 +248,7 @@ Every benchmark CLI emits structured JSON + concise human-readable summary cover
   - Dry-run audit confirming **89/89** uncommented feats and **428/428** uncommented features extracted cleanly with zero silent drops.
 - **Exit gate:** Extractor test suite + `--check` freshness gate pass; re-running extraction is byte-identical.
 
-### Phase 4: Declarative JSON Build Spec & Roll20 Exporter
+### Phase 4: Declarative JSON Build Spec & Roll20 Exporter (Next)
 
 - **Goal:** Enable exporting complex, specialized character builds from Roll20 into versioned JSON and running them directly in the simulator without double-counting custom modifiers.
 - **Sub-plan needed:** Yes (1–2 sessions).
@@ -262,6 +283,8 @@ Every benchmark CLI emits structured JSON + concise human-readable summary cover
 
 ---
 
-## §4 Next-Session Kickoff Prompt (Phase 1)
+## §4 Next-Session Kickoff Prompt (Phase 4)
 
-> "Start Phase 1 of [combat_simulator_roadmap.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/combat_simulator_roadmap.md). Draft a lightweight Phase 1 plan following the deterministic-first split: (1) extend `safe-command-hook` in `antigravity-tools` for Windows Unix-utility guards and add Rise's generated-file & monolith/log `PreToolUse` hooks in `Rise/.agent/hooks.json`; (2) tighten `eslint.config.mjs` (`no-restricted-imports` for `current_character_sheet`, `no-explicit-any` error in `*.test.ts`); (3) build `npm run verify` (with `stale-js`, `test-isolation`, and existing `validate_*` scripts) plus `lint:latex` and `parse_latex_log`; (4) slim `.agent/rules/` (retiring `tooling.md`, updating `characters.md` to Stamina, fixing stale paths/workflows) and add `project-plan` + `test-design` skills."
+> "Start Phase 4 of [combat_simulator_roadmap.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/combat_simulator_roadmap.md). Phases 1–3 are complete on `HEAD`. Draft a grounded Phase 4 sub-plan (`Rise/.agent/planning/declarative_build_spec.md`) covering: (1) `CharacterBuildSpec` (`schemaVersion: 1`) + optional `sheetSnapshot` TypeScript types and Node-side validator using `typescript/src/generated/feats.generated.ts`; (2) build loader producing a Phase 2 `CombatantSnapshot` (with `sheetSnapshot` parity-diffing that never double-counts `repeating_modifiers`); (3) self-contained Roll20 sheet exporter in `character_sheet/sheet_worker.ts` (respecting `sheet_worker.py`'s `prune_irrelevant_lines` rule — zero imports beyond `roll20_shim`, no Roll20 HTML overhaul) outputting copy-pasteable draft JSON; (4) `Creature -> CharacterBuildSpec` adapter for `StockCharacters`; and (5) a starter benchmark library of stock baselines + high-damage specialization builds with a CLI smoke test running through Phase 2's engine."
+
+_(Optional parallel session: **Phase 5a** — combat-relevant corpus audit & compiler foundations — is also unblocked and can be planned separately.)_
