@@ -3,10 +3,12 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { checkFeatsLock } from './extract_feats';
+import { checkMaterialsLock } from './extract_materials';
 
 export type GateName =
   | 'eol'
   | 'feats-lock'
+  | 'materials-lock'
   | 'typecheck'
   | 'lint'
   | 'prettier-check'
@@ -19,6 +21,7 @@ export type GateName =
 export const ALL_GATES: readonly GateName[] = [
   'eol',
   'feats-lock',
+  'materials-lock',
   'typecheck',
   'lint',
   'prettier-check',
@@ -31,6 +34,7 @@ export const ALL_GATES: readonly GateName[] = [
 export const DEFAULT_GATES: readonly GateName[] = [
   'eol',
   'feats-lock',
+  'materials-lock',
   'typecheck',
   'lint',
   'prettier-check',
@@ -879,6 +883,19 @@ async function runFeatsLockGate(): Promise<GateResult> {
   };
 }
 
+async function runMaterialsLockGate(): Promise<GateResult> {
+  const start = Date.now();
+  const result = checkMaterialsLock();
+  return {
+    name: 'materials-lock',
+    ok: result.ok,
+    durationMs: Date.now() - start,
+    summary: result.message,
+    warningCount: 0,
+    errors: result.ok ? [] : [result.message],
+  };
+}
+
 async function runTypecheckGate(tsDir: string, maxErrors: number): Promise<GateResult> {
   const start = Date.now();
   const tscBin = path.join(tsDir, 'node_modules', 'typescript', 'bin', 'tsc');
@@ -1172,6 +1189,8 @@ function runGate(
       return runEolGate(repoRoot, args.maxErrors);
     case 'feats-lock':
       return runFeatsLockGate();
+    case 'materials-lock':
+      return runMaterialsLockGate();
     case 'typecheck':
       return runTypecheckGate(tsDir, args.maxErrors);
     case 'lint':

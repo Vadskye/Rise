@@ -9,19 +9,99 @@ import {
   evaluateEscapeHatches,
   findRuleOfTwoCandidates,
 } from '@src/compiler/escape_hatches';
+import { extractArchetypeFeatureUnits } from '@src/compiler/frontends';
 import { parseOnly } from '@src/compiler/lower';
+import { compileAugment } from '@src/compiler/lower/augment_lower';
+import { compileMaterial } from '@src/compiler/lower/material_lower';
+import { normalizeUnitText } from '@src/compiler/normalize';
 import { parseActiveAbility } from '@src/compiler/parser/ability_parser';
 import type { IntermediateUnit } from '@src/compiler/types';
+import { DRAGON_TYPES_DATA, MATERIALS_DATA } from '@src/generated/materials.generated';
 import { runRulesAudit } from '@src/scripts/audit_rules';
+import ts from 'typescript';
 
 /**
  * Monotonic corpus ratchet for the Rise rules compiler.
- * Raise `MIN_COMPILED` and tighten `MAX_ESCAPE_HATCHES` as Stages 5d-5h land.
+ * Raise `MIN_COMPILED` and tighten `MAX_ESCAPE_HATCHES` as Stages 5e-5h land.
  */
-const MIN_COMPILED = 100;
+const MIN_COMPILED = 166;
 const MAX_ESCAPE_HATCHES = 2;
 
 const BUILDS_DIR = path.resolve(__dirname, '../../data/builds');
+const ARCHETYPES_DIR = path.resolve(__dirname, '../classes/archetypes');
+const NON_AUGMENT_SPELL_HEADERS = new Set(['Soulwoven Spell']);
+
+function collectAll5dAugmentUnits(): IntermediateUnit[] {
+  const units: IntermediateUnit[] = [];
+  const files = fs
+    .readdirSync(ARCHETYPES_DIR)
+    .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+    .sort();
+
+  for (const file of files) {
+    const filePath = path.join(ARCHETYPES_DIR, file);
+    const archetypeId = file.replace(/\.ts$/, '');
+    const sourceText = fs.readFileSync(filePath, 'utf8');
+    const sourceFile = ts.createSourceFile(filePath, sourceText, ts.ScriptTarget.Latest, true);
+
+    const visit = (node: ts.Node): void => {
+      if (ts.isObjectLiteralExpression(node)) {
+        let name: string | undefined;
+        let description: string | undefined;
+
+        for (const prop of node.properties) {
+          if (!ts.isPropertyAssignment(prop)) {
+            continue;
+          }
+          const key = ts.isIdentifier(prop.name)
+            ? prop.name.text
+            : ts.isStringLiteral(prop.name)
+              ? prop.name.text
+              : undefined;
+          if (
+            key === 'name' &&
+            (ts.isStringLiteral(prop.initializer) ||
+              ts.isNoSubstitutionTemplateLiteral(prop.initializer))
+          ) {
+            name = prop.initializer.text;
+          } else if (
+            key === 'description' &&
+            (ts.isStringLiteral(prop.initializer) ||
+              ts.isNoSubstitutionTemplateLiteral(prop.initializer))
+          ) {
+            description = prop.initializer.text;
+          }
+        }
+
+        if (name && description) {
+          const extracted = extractArchetypeFeatureUnits({
+            archetypeId,
+            name,
+            rawText: description,
+            sourcePath: filePath,
+          });
+          for (const unit of extracted) {
+            if (unit.corpus !== 'augment') {
+              continue;
+            }
+            const normalizedName = normalizeUnitText(unit.name);
+            if (NON_AUGMENT_SPELL_HEADERS.has(normalizedName)) {
+              continue;
+            }
+            if (name === 'Augmented Maneuvers' || normalizedName.endsWith(' Spell')) {
+              units.push(unit);
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+
+    visit(sourceFile);
+  }
+
+  return units;
+}
 
 function loadAllStarterBuilds(): CharacterBuildSpec[] {
   return fs
@@ -32,7 +112,7 @@ function loadAllStarterBuilds(): CharacterBuildSpec[] {
 }
 
 describe('corpus ratchet', () => {
-  it('enforces Stage 5c corpus invariants, compiled floor, and escape-hatch ceilings', () => {
+  it('enforces Stage 5d corpus invariants, compiled floor, and escape-hatch ceilings', () => {
     const report = runRulesAudit();
     const builds = loadAllStarterBuilds();
     expect(builds).toHaveLength(8);
@@ -52,6 +132,33 @@ describe('corpus ratchet', () => {
       for (const action of ir.actions) {
         compiledUnitKeys.add(action.unitKey);
       }
+    }
+
+    // Stage 5d: 15/15 weapon special materials & 12/12 Dragon Types
+    expect(MATERIALS_DATA).toHaveLength(15);
+    expect(DRAGON_TYPES_DATA).toHaveLength(12);
+    for (const material of MATERIALS_DATA) {
+      const compiledMat = compileMaterial(
+        material,
+        material.requiresDragonType ? DRAGON_TYPES_DATA[0] : undefined,
+      );
+      compiledUnitKeys.add(`material:${compiledMat.materialId}`);
+    }
+    const ancientDragonfang = MATERIALS_DATA.find((m) => m.id === 'ancient dragonfang')!;
+    for (const dragonType of DRAGON_TYPES_DATA) {
+      const compiledAncient = compileMaterial(ancientDragonfang, dragonType);
+      expect(compiledAncient.embeddedAction?.sourceKind).toBe('material');
+    }
+
+    // Stage 5d: 51/51 archetype augments compile strictly complete
+    const augmentUnits = collectAll5dAugmentUnits();
+    expect(augmentUnits).toHaveLength(51);
+    for (const unit of augmentUnits) {
+      const result = compileAugment(unit);
+      expect(result.status, `${unit.unitKey}: ${result.diagnostics[0]?.clauseText ?? ''}`).toBe(
+        'complete',
+      );
+      compiledUnitKeys.add(unit.unitKey);
     }
 
     const compiled = compiledUnitKeys.size;

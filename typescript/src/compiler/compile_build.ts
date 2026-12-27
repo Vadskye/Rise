@@ -9,9 +9,24 @@ import type { EscapeHatchRegistry } from '@src/compiler/escape_hatches';
 import { assertStrictCompileResult } from '@src/compiler/lower';
 import { compileActiveAbility } from '@src/compiler/lower/action_lower';
 import { compileArchetypePassive } from '@src/compiler/lower/archetype_passive_lower';
+import { compileAugment } from '@src/compiler/lower/augment_lower';
 import { compileFeatFeature } from '@src/compiler/lower/feat_passive_lower';
-import type { CompiledActionIR, CompiledBuildIR, CompiledPassiveIR } from '@src/compiler/lower/ir';
+import type {
+  CompiledActionIR,
+  CompiledAugmentIR,
+  CompiledBuildIR,
+  CompiledMaterialIR,
+  CompiledPassiveIR,
+} from '@src/compiler/lower/ir';
+import { compileMaterial } from '@src/compiler/lower/material_lower';
 import type { IntermediateUnit } from '@src/compiler/types';
+import type { DragonTypeRecord, MaterialRecord } from '@src/generated/materials.generated';
+
+/** Weapon special material record paired with optional dragon type for Dragonfang materials. */
+export interface BuildMaterialEntry {
+  readonly record: MaterialRecord;
+  readonly dragonType?: DragonTypeRecord;
+}
 
 /** Pure self-contained input contract for compiling all active units of a character build. */
 export interface BuildCompileInput {
@@ -21,6 +36,10 @@ export interface BuildCompileInput {
   readonly featUnits: readonly IntermediateUnit[];
   /** Active maneuver, spell, and cantrip units referenced by the build. */
   readonly actionUnits: readonly IntermediateUnit[];
+  /** Optional weapon special material entries for the build (defaults to empty). */
+  readonly materialEntries?: readonly BuildMaterialEntry[];
+  /** Optional archetype augment units for the build (defaults to empty). */
+  readonly augmentUnits?: readonly IntermediateUnit[];
   /** Optional build level for level-scaled feat/action rank upgrades (e.g. Spectral Slice). */
   readonly buildLevel?: number;
   /** Optional escape-hatch registry override (defaults to `ESCAPE_HATCH_REGISTRY`). */
@@ -34,6 +53,8 @@ export interface BuildCompileInput {
 export function compileBuildUnits(input: BuildCompileInput): CompiledBuildIR {
   const passives: CompiledPassiveIR[] = [];
   const actions: CompiledActionIR[] = [];
+  const materials: CompiledMaterialIR[] = [];
+  const augments: CompiledAugmentIR[] = [];
   const escapeHatchUnitKeys: string[] = [];
   const excludedUnitKeys: string[] = [];
 
@@ -81,9 +102,23 @@ export function compileBuildUnits(input: BuildCompileInput): CompiledBuildIR {
     }
   }
 
+  for (const entry of input.materialEntries ?? []) {
+    materials.push(compileMaterial(entry.record, entry.dragonType));
+  }
+
+  for (const unit of input.augmentUnits ?? []) {
+    const result = assertStrictCompileResult(compileAugment(unit));
+    if (!result.output) {
+      throw new Error(`Augment unit "${unit.unitKey}" completed without CompiledAugmentIR.`);
+    }
+    augments.push(result.output);
+  }
+
   return {
     passives,
     actions,
+    materials,
+    augments,
     escapeHatchUnitKeys,
     excludedUnitKeys,
   };

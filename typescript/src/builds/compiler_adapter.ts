@@ -60,6 +60,7 @@ import type {
   CreaturePassiveMod,
   SnapshotPassiveMod,
 } from './build_spec_types';
+import { extractAugmentUnits, extractMaterialEntries } from './material_augment_adapter';
 
 // Mirrors PLURAL_WEAPONS normalization from src/combat/ability_adapter.ts:33-39.
 const PLURAL_WEAPONS: Readonly<Record<string, string>> = {
@@ -553,7 +554,7 @@ export function translateActionIr(
     kind: 'attack',
     name: ir.name,
     usageTime,
-    cooldown: 0,
+    cooldown: ir.cooldown ?? 0,
     staminaCost: opts.staminaCost ?? 0,
     isMagical: ir.isMagical,
     tags: [],
@@ -592,6 +593,7 @@ export function translateActionIr(
       ? { rerollAccuracyBonus: opts.reroll.accuracyBonus }
       : {}),
     ...(opts.cannotDesperateExertion ? { cannotDesperateExertion: true } : {}),
+    ...(ir.cannotDualStrike ? { cannotDualStrike: true } : {}),
     ...(opts.cannotCrit ? { cannotCrit: true } : {}),
     ...(opts.strikeCount !== undefined ? { strikeCount: opts.strikeCount } : {}),
     ...(opts.isDualStrike ? { isDualStrike: true } : {}),
@@ -656,6 +658,9 @@ export function mergeCompiledActions(
           ? { rerollAccuracyBonus: compiled.rerollAccuracyBonus }
           : {}),
         ...(compiled.cannotDesperateExertion ? { cannotDesperateExertion: true } : {}),
+        ...(compiled.cannotDualStrike ? { cannotDualStrike: true } : {}),
+        ...(compiled.cooldown > 0 ? { cooldown: compiled.cooldown } : {}),
+        ...(compiled.weaponIndex !== undefined ? { weaponIndex: compiled.weaponIndex } : {}),
         ...(compiled.cannotCrit ? { cannotCrit: true } : {}),
         ...(compiled.strikeCount !== undefined ? { strikeCount: compiled.strikeCount } : {}),
         ...(compiled.isDualStrike ? { isDualStrike: true } : {}),
@@ -728,10 +733,15 @@ export function extractBuildCompileInput(spec: CharacterBuildSpec): BuildCompile
     }
   }
 
+  const materialEntries = extractMaterialEntries(spec);
+  const augmentUnits = extractAugmentUnits(spec);
+
   return {
     archetypeUnits,
     featUnits,
     actionUnits,
+    ...(materialEntries.length > 0 ? { materialEntries } : {}),
+    ...(augmentUnits.length > 0 ? { augmentUnits } : {}),
     buildLevel: spec.identity.level,
     escapeHatches: ESCAPE_HATCH_REGISTRY,
   };

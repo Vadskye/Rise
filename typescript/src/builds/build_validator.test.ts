@@ -308,7 +308,7 @@ describe('specialMaterials validation', () => {
           weapons: ['smallsword', 'smallsword'],
           specialMaterials: [
             { weaponIndex: 0, material: 'diamondsteel' },
-            { weaponIndex: 1, material: 'Dragonfang', dragonType: 'fire' },
+            { weaponIndex: 1, material: 'Dragonfang', dragonType: 'Red' },
           ],
         },
       }),
@@ -318,7 +318,7 @@ describe('specialMaterials validation', () => {
     expect(result.diagnostics).toEqual([]);
     expect(result.spec?.equipment.specialMaterials).toEqual([
       { weaponIndex: 0, material: 'diamondsteel' },
-      { weaponIndex: 1, material: 'Dragonfang', dragonType: 'fire' },
+      { weaponIndex: 1, material: 'Dragonfang', dragonType: 'Red' },
     ]);
   });
 
@@ -384,5 +384,226 @@ describe('specialMaterials validation', () => {
       'equipment.specialMaterials[1].dragonType',
     ]);
     expect(result.diagnostics.every((d) => d.code === 'SCHEMA_ERROR')).toBe(true);
+  });
+
+  it('rejects UNKNOWN_MATERIAL for unrecognized material IDs', () => {
+    const result = validateBuildSpec(
+      makeMinimalSpec({
+        equipment: {
+          weapons: ['greatsword'],
+          specialMaterials: [{ weaponIndex: 0, material: 'unobtainium' }],
+        },
+      }),
+    );
+
+    expect(result.spec).toBeNull();
+    expect(result.diagnostics).toEqual([
+      expect.objectContaining({
+        severity: 'error',
+        code: 'UNKNOWN_MATERIAL',
+        path: 'equipment.specialMaterials[0].material',
+      }),
+    ]);
+  });
+
+  it('enforces INVALID_DRAGON_TYPE errors for missing/unknown Dragonfang types and warns on non-Dragonfang', () => {
+    const missingAndInvalid = validateBuildSpec(
+      makeMinimalSpec({
+        equipment: {
+          weapons: ['smallsword', 'smallsword'],
+          specialMaterials: [
+            { weaponIndex: 0, material: 'Dragonfang' },
+            { weaponIndex: 1, material: 'Ancient Dragonfang', dragonType: 'Plasma' },
+          ],
+        },
+      }),
+    );
+
+    expect(missingAndInvalid.spec).toBeNull();
+    expect(missingAndInvalid.diagnostics.filter((d) => d.code === 'INVALID_DRAGON_TYPE')).toEqual([
+      expect.objectContaining({
+        severity: 'error',
+        path: 'equipment.specialMaterials[0].dragonType',
+      }),
+      expect.objectContaining({
+        severity: 'error',
+        path: 'equipment.specialMaterials[1].dragonType',
+      }),
+    ]);
+
+    const extraOnNonDragonfang = validateBuildSpec(
+      makeMinimalSpec({
+        equipment: {
+          weapons: ['greatsword'],
+          specialMaterials: [{ weaponIndex: 0, material: 'diamondsteel', dragonType: 'Red' }],
+        },
+      }),
+    );
+
+    expect(extraOnNonDragonfang.spec).not.toBeNull();
+    expect(extraOnNonDragonfang.diagnostics).toEqual([
+      expect.objectContaining({
+        severity: 'warning',
+        code: 'INVALID_DRAGON_TYPE',
+        path: 'equipment.specialMaterials[0].dragonType',
+      }),
+    ]);
+  });
+
+  it('emits MATERIAL_STRENGTH_WARNING when character Strength is below material requirement', () => {
+    const result = validateBuildSpec(
+      makeMinimalSpec({
+        baseAttributes: {
+          strength: 1,
+          dexterity: 1,
+          constitution: 1,
+          intelligence: 0,
+          perception: 0,
+          willpower: 0,
+        },
+        attributeScaling: {},
+        equipment: {
+          weapons: ['greatsword'], // Heavy weapon
+          specialMaterials: [{ weaponIndex: 0, material: 'adamantine' }], // minStrHeavy = 2
+        },
+      }),
+    );
+
+    expect(result.spec).not.toBeNull();
+    expect(result.diagnostics).toEqual([
+      expect.objectContaining({
+        severity: 'warning',
+        code: 'MATERIAL_STRENGTH_WARNING',
+        path: 'equipment.specialMaterials[0].material',
+      }),
+    ]);
+  });
+});
+
+describe('abilities.augments validation', () => {
+  it('accepts valid maneuver and spell augments with explicit or derived excessRank', () => {
+    const result = validateBuildSpec(
+      makeMinimalSpec({
+        abilities: {
+          maneuvers: ['Wild Swing'],
+          spells: ['Feather Fall'],
+          augments: [
+            { augment: 'Mighty Maneuver', targetAbility: 'Wild Swing', excessRank: 1 },
+            { augment: 'Distant Spell', targetAbility: 'Feather Fall' },
+          ],
+        },
+      }),
+    );
+
+    expect(result.spec).not.toBeNull();
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it('rejects UNKNOWN_AUGMENT, missing targetAbility, and cross-kind targeting', () => {
+    const result = validateBuildSpec(
+      makeMinimalSpec({
+        abilities: {
+          maneuvers: ['Wild Swing'],
+          spells: ['Feather Fall'],
+          augments: [
+            { augment: 'Nonexistent Augment', targetAbility: 'Wild Swing' },
+            { augment: 'Mighty Maneuver', targetAbility: 'Not Listed' },
+            { augment: 'Mighty Maneuver', targetAbility: 'Feather Fall' },
+            { augment: 'Distant Spell', targetAbility: 'Wild Swing' },
+          ],
+        },
+      }),
+    );
+
+    expect(result.spec).toBeNull();
+    expect(result.diagnostics).toEqual([
+      expect.objectContaining({
+        severity: 'error',
+        code: 'UNKNOWN_AUGMENT',
+        path: 'abilities.augments[0].augment',
+      }),
+      expect.objectContaining({
+        severity: 'error',
+        code: 'UNKNOWN_ABILITY',
+        path: 'abilities.augments[1].targetAbility',
+      }),
+      expect.objectContaining({
+        severity: 'error',
+        code: 'UNKNOWN_AUGMENT',
+        path: 'abilities.augments[2].targetAbility',
+      }),
+      expect.objectContaining({
+        severity: 'error',
+        code: 'UNKNOWN_AUGMENT',
+        path: 'abilities.augments[3].targetAbility',
+      }),
+    ]);
+  });
+
+  it('rejects duplicate augments on the same targetAbility case-insensitively', () => {
+    const result = validateBuildSpec(
+      makeMinimalSpec({
+        abilities: {
+          maneuvers: ['Wild Swing'],
+          spells: [],
+          augments: [
+            { augment: 'Mighty Maneuver', targetAbility: 'Wild Swing' },
+            { augment: 'mighty maneuver', targetAbility: 'wild swing' },
+          ],
+        },
+      }),
+    );
+
+    expect(result.spec).toBeNull();
+    expect(result.diagnostics).toEqual([
+      expect.objectContaining({
+        severity: 'error',
+        code: 'UNKNOWN_AUGMENT',
+        path: 'abilities.augments[1]',
+      }),
+    ]);
+  });
+
+  it('rejects negative or non-integer excessRank and negative derived excessRank', () => {
+    const result = validateBuildSpec(
+      makeMinimalSpec({
+        identity: { baseClass: 'fighter', level: 3, size: 'medium' },
+        archetypes: [{ archetype: 'MartialMastery', rank: 1 }],
+        abilities: {
+          maneuvers: ['Wild Swing', 'Disarm'],
+          spells: [],
+          augments: [
+            { augment: 'Mighty Maneuver', targetAbility: 'Wild Swing', excessRank: -1 },
+            { augment: 'Precise Maneuver', targetAbility: 'Wild Swing', excessRank: 1.5 },
+          ],
+        },
+      }),
+    );
+
+    expect(result.spec).toBeNull();
+    expect(result.diagnostics.filter((d) => d.code === 'SCHEMA_ERROR')).toHaveLength(2);
+
+    // Derived negative excessRank: MartialMastery rank 1 < Whirlwind+ (rank 5)
+    const derivedNeg = validateBuildSpec(
+      makeMinimalSpec({
+        identity: { baseClass: 'fighter', level: 6, size: 'medium' },
+        archetypes: [{ archetype: 'MartialMastery', rank: 1 }],
+        abilities: {
+          maneuvers: ['Whirlwind+'],
+          spells: [],
+          augments: [{ augment: 'Mighty Maneuver', targetAbility: 'Whirlwind+' }],
+        },
+      }),
+    );
+
+    expect(derivedNeg.spec).toBeNull();
+    expect(
+      derivedNeg.diagnostics.some(
+        (d) =>
+          d.severity === 'error' &&
+          d.code === 'UNKNOWN_AUGMENT' &&
+          d.path === 'abilities.augments[0].excessRank',
+      ),
+    ).toBe(true);
   });
 });

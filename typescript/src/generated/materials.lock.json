@@ -1,0 +1,8 @@
+{
+  "sha256": "687336a6bd418b6dc9e94dc5832266867a079f54d9427f379ed2ed6dbe079963",
+  "equipmentSha256": "60f3f64e852f7c69da639a7800c35151ec992602b8aebcb8c2289d98e8d31f25",
+  "featsSha256": "f68c42d9a8307e842fb5dc791112c4cc884d0d675b8ee058c9e6158d21cfa723",
+  "extractorVersion": 1,
+  "materialCount": 15,
+  "dragonTypeCount": 12
+}

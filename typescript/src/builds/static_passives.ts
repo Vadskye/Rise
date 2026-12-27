@@ -128,6 +128,7 @@ function hasTag(tags: readonly WeaponTag[], targetLower: string): boolean {
 function matchesWeaponAction(
   action: CombatActionSpec,
   targetWeapon: WeaponSnapshot | undefined,
+  weaponIndex?: number,
 ): action is AttackActionSpec {
   if (action.kind !== 'attack') {
     return false;
@@ -137,6 +138,9 @@ function matchesWeaponAction(
   }
   if (action.sourceKind !== 'weapon' && !action.isStrike) {
     return false;
+  }
+  if (action.weaponIndex !== undefined && weaponIndex !== undefined) {
+    return action.weaponIndex === weaponIndex;
   }
   return action.name.toLowerCase().includes(targetWeapon.name.toLowerCase());
 }
@@ -173,7 +177,7 @@ export function applySnapshotPassives(
         };
         for (let i = 0; i < actions.length; i++) {
           const action = actions[i];
-          if (matchesWeaponAction(action, target)) {
+          if (matchesWeaponAction(action, target, mod.weaponIndex)) {
             actions[i] = {
               ...action,
               critAccuracyBonus: action.critAccuracyBonus + mod.bonus,
@@ -212,7 +216,7 @@ export function applySnapshotPassives(
         };
         for (let i = 0; i < actions.length; i++) {
           const action = actions[i];
-          if (matchesWeaponAction(action, target)) {
+          if (matchesWeaponAction(action, target, mod.weaponIndex)) {
             actions[i] = {
               ...action,
               damageDice: addDiceIncrementToPool(action.damageDice, mod.bonus),
@@ -251,7 +255,7 @@ export function applySnapshotPassives(
         };
         for (let i = 0; i < actions.length; i++) {
           const action = actions[i];
-          if (matchesWeaponAction(action, target)) {
+          if (matchesWeaponAction(action, target, mod.weaponIndex)) {
             actions[i] = {
               ...action,
               weaponAccuracy: action.weaponAccuracy + mod.bonus,
@@ -334,7 +338,7 @@ export function applySnapshotPassives(
       const targetForMatch = mod.weaponIndex !== undefined ? weapons[idx] : undefined;
       for (let i = 0; i < actions.length; i++) {
         const action = actions[i];
-        if (!matchesWeaponAction(action, targetForMatch)) {
+        if (!matchesWeaponAction(action, targetForMatch, mod.weaponIndex)) {
           continue;
         }
         let nextImpactThreshold = action.impactMissThreshold;

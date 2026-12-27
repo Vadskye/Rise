@@ -85,10 +85,17 @@ export interface BuildEquipment {
   attunements?: BuildAttunementChoice[];
 }
 
+export interface BuildAugmentEntry {
+  augment: string; // e.g. 'Mighty Maneuver', 'Distant Spell'
+  targetAbility: string; // Canonical name in abilities.maneuvers / abilities.spells
+  archetype?: ClassArchetype; // Optional disambiguator when multiple archetypes grant the augment
+  excessRank?: number; // Non-negative int; derived as (archetypeRank - abilityRank) when omitted
+}
+
 export interface BuildAbilities {
   maneuvers: string[];
   spells: string[]; // Includes cantrips
-  augments?: string[]; // Informational until Phase 5 adds an augment registry
+  augments?: BuildAugmentEntry[];
   unmappedRaw?: string[]; // Draft free-text ability rows exported from Roll20
 }
 
@@ -182,7 +189,11 @@ export interface BuildDiagnostic {
     | 'UNKNOWN_ARMOR'
     | 'UNKNOWN_SHIELD'
     | 'UNKNOWN_WEAPON'
+    | 'UNKNOWN_MATERIAL'
+    | 'INVALID_DRAGON_TYPE'
+    | 'MATERIAL_STRENGTH_WARNING'
     | 'UNKNOWN_ABILITY'
+    | 'UNKNOWN_AUGMENT'
     | 'ABILITY_CASING_MISMATCH'
     | 'ATTUNEMENT_OVERFLOW'
     | 'UNMAPPED_ROLL20_ENTRY'

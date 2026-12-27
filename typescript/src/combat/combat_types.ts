@@ -375,7 +375,14 @@ export interface BaseActionSpec {
   rank: ActiveAbilityRank;
   durationType?: ActiveAbilityDurationType;
   hooks: CombatHookEntry[];
-  sourceKind: 'weapon' | 'maneuver' | 'spell' | 'cantrip' | 'default' | 'elite_default';
+  sourceKind:
+    | 'weapon'
+    | 'maneuver'
+    | 'spell'
+    | 'cantrip'
+    | 'default'
+    | 'elite_default'
+    | 'material';
 }
 
 /** Secondary defense check triggered by an attack (e.g., Fake Out vs. Reflex). */
@@ -390,6 +397,8 @@ export interface ConditionalSecondaryDefense {
 
 export interface AttackActionSpec extends BaseActionSpec {
   readonly kind: 'attack';
+  /** 0-based index into `CombatantSnapshot.weapons` for dual-wield isolation. */
+  weaponIndex?: number;
   isBrawling: boolean;
   isStrike: boolean;
   isRanged: boolean;
@@ -397,6 +406,10 @@ export interface AttackActionSpec extends BaseActionSpec {
   useHigherPower?: boolean;
   defenses: RiseDefense[];
   areaRank: number | null;
+  rangeStepDelta?: number;
+  areaStepDelta?: number;
+  forceConeArea?: boolean;
+  powerAttrOverride?: 'intelligence';
   weaponAccuracy: number;
   scalingAccuracyBonus: number;
   accuracyModifier: number;

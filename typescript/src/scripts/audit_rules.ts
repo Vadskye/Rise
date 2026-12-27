@@ -44,6 +44,13 @@ import {
 import type { CorpusKind, IntermediateUnit } from '@src/compiler/types';
 import { PENDING_COMBAT_EFFECTS } from '@src/core_mechanics/effect_ids';
 import { FEATS_DATA } from '@src/generated/feats.generated';
+import {
+  DRAGON_TYPES_DATA,
+  MATERIALS_DATA,
+  type DragonTypeRecord,
+} from '@src/generated/materials.generated';
+
+export type { DragonTypeRecord };
 
 const NON_COMBAT_ROLES: ReadonlySet<string> = new Set(['narrative', 'mobility']);
 const STRUCTURAL_LATEX_COMMANDS: ReadonlySet<string> = new Set(['begin', 'end']);
@@ -68,14 +75,6 @@ export interface ParheadRecord {
   readonly strippedTitle: string;
   readonly rawText: string;
   readonly unitKey: string;
-}
-
-export interface DragonTypeRecord {
-  readonly dragon: string;
-  readonly tag: string;
-  readonly source: string;
-  readonly breathWeapon: string;
-  readonly defense: string;
 }
 
 export interface ClassifiedUnit {
@@ -799,68 +798,6 @@ export function parseArchetypeSources(repoRoot: string): {
   };
 }
 
-export function parseMaterialSources(repoRoot: string): {
-  readonly materials: readonly MaterialRowInput[];
-  readonly dragonTypes: readonly DragonTypeRecord[];
-} {
-  const equipmentPath = path.join(repoRoot, 'comprehensive_codex/Equipment.tex');
-  const equipmentText = stripLatexComments(fs.readFileSync(equipmentPath, 'utf-8'));
-  const startMarker = '\\lcaption{Weapon Special Materials}';
-  const endMarker = '\\sectiongraphic*{Armor}';
-  const startIdx = equipmentText.indexOf(startMarker);
-  const endIdx = equipmentText.indexOf(endMarker, startIdx);
-  if (startIdx < 0 || endIdx < 0) {
-    throw new Error('Could not locate Weapon Special Materials section in Equipment.tex.');
-  }
-  const section = equipmentText.slice(startIdx, endIdx);
-  const matches = [...section.matchAll(/\\parhead\{([^}]+)\}/g)];
-  const materials: MaterialRowInput[] = matches.map((match, i) => {
-    const name = match[1].trim();
-    const bodyStart = (match.index ?? 0) + match[0].length;
-    const bodyEnd =
-      i + 1 < matches.length ? (matches[i + 1].index ?? section.length) : section.length;
-    return {
-      name,
-      source: 'equipment',
-      rawText: section.slice(bodyStart, bodyEnd).trim(),
-      sourcePath: 'comprehensive_codex/Equipment.tex',
-    };
-  });
-
-  const featsPath = path.join(repoRoot, 'comprehensive_codex/Feats.tex');
-  const featsText = stripLatexComments(fs.readFileSync(featsPath, 'utf-8'));
-  const dragonMarker = '\\columncaption{Dragon Types}';
-  const dragonStart = featsText.indexOf(dragonMarker);
-  const dragonTableEnd = featsText.indexOf('\\end{dtabularx}', dragonStart);
-  if (dragonStart < 0 || dragonTableEnd < 0) {
-    throw new Error('Could not locate Dragon Types table in Feats.tex.');
-  }
-  const dragonTable = featsText.slice(dragonStart, dragonTableEnd);
-  const headerIdx = dragonTable.indexOf('\\tableheaderrule');
-  const rowsText = headerIdx >= 0 ? dragonTable.slice(headerIdx + '\\tableheaderrule'.length) : '';
-  const dragonTypes: DragonTypeRecord[] = [];
-  for (const rawLine of rowsText.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || !line.includes('&')) {
-      continue;
-    }
-    const cleaned = line.replace(/\\\\\s*$/, '');
-    const cols = cleaned.split('&').map((c) => c.trim());
-    if (cols.length < 5) {
-      continue;
-    }
-    dragonTypes.push({
-      dragon: cols[0],
-      tag: cols[1],
-      source: cols[2],
-      breathWeapon: cols[3],
-      defense: cols[4],
-    });
-  }
-
-  return { materials, dragonTypes };
-}
-
 function extractLatexMacros(rawText: string): readonly string[] {
   const cleaned = stripLatexComments(rawText);
   const macros: string[] = [];
@@ -1144,7 +1081,12 @@ export function runRulesAudit(options: AuditOptions = {}): RulesAuditReport {
   }
 
   const archData = parseArchetypeSources(repoRoot);
-  const materialData = parseMaterialSources(repoRoot);
+  const materialRows: MaterialRowInput[] = MATERIALS_DATA.map((m) => ({
+    name: m.name,
+    source: 'equipment',
+    rawText: m.descriptionRaw,
+    sourcePath: 'comprehensive_codex/Equipment.tex',
+  }));
 
   const allManeuvers = allCombatStyles.flatMap((style) => style.maneuvers);
   const allCantrips = allMysticSpheres.flatMap((sphere) => sphere.cantrips ?? []);
@@ -1154,7 +1096,7 @@ export function runRulesAudit(options: AuditOptions = {}): RulesAuditReport {
   const cantripBatch = extractAbilitiesBatch('cantrip', allCantrips, index);
   const spellBatch = extractAbilitiesBatch('spell', allSpells, index);
   const featUnits = extractFeatUnits(FEATS_DATA);
-  const materialUnits = extractMaterialUnits(materialData.materials);
+  const materialUnits = extractMaterialUnits(materialRows);
 
   const missingFunctionsLikeBases: string[] = [];
   const excludedFunctionsLikeGaps: string[] = [];
@@ -1325,7 +1267,7 @@ export function runRulesAudit(options: AuditOptions = {}): RulesAuditReport {
     spells: allSpells.length,
     rituals: rituals.length,
     materials: materialUnits.length,
-    dragonTypes: materialData.dragonTypes.length,
+    dragonTypes: DRAGON_TYPES_DATA.length,
   };
 
   const ruleOfTwoWarnings = detectRuleOfTwoWarnings(escapeHatches);
@@ -1346,7 +1288,7 @@ export function runRulesAudit(options: AuditOptions = {}): RulesAuditReport {
     missingMechanics: scanMissingMechanics(scopedUnits),
     ruleOfTwoWarnings,
     parheadRecords: archData.parheadHeaders,
-    dragonTypes: materialData.dragonTypes,
+    dragonTypes: DRAGON_TYPES_DATA,
     ...(filters ? { filters } : {}),
     hasFailures,
   };

@@ -32,6 +32,11 @@ import {
   translateActionIr,
   translatePassiveMod,
 } from './compiler_adapter';
+import {
+  applyCompiledAugmentsToSnapshot,
+  applyCompiledMaterialsToSnapshot,
+  bindWeaponIndicesOnSnapshot,
+} from './material_augment_adapter';
 import { applySnapshotPassives, applyStaticPassivesToCreature } from './static_passives';
 
 export interface LoadBuildOptions {
@@ -324,7 +329,9 @@ export function loadBuildSpec(raw: unknown, options: LoadBuildOptions = {}): Loa
       diagnostics.push(overflowDiagnostic);
     }
 
-    let snapshot = buildSnapshotForCreature(creature, teamName, spec.simHints);
+    let snapshot = bindWeaponIndicesOnSnapshot(
+      buildSnapshotForCreature(creature, teamName, spec.simHints),
+    );
     if (compiled) {
       const actionCtx = {
         magicalPower: snapshot.magicalPower,
@@ -343,6 +350,18 @@ export function loadBuildSpec(raw: unknown, options: LoadBuildOptions = {}): Loa
       );
       if (compiledSnapshotPassives.length > 0) {
         snapshot = applySnapshotPassives(snapshot, compiledSnapshotPassives);
+      }
+      if (compiled.materials && compiled.materials.length > 0) {
+        snapshot = applyCompiledMaterialsToSnapshot(
+          snapshot,
+          spec,
+          compiled.materials,
+          translateActionIr,
+          actionCtx,
+        ).snapshot;
+      }
+      if (compiled.augments && compiled.augments.length > 0) {
+        snapshot = applyCompiledAugmentsToSnapshot(snapshot, spec, compiled.augments).snapshot;
       }
     }
 

@@ -35,6 +35,8 @@
     "explain_monster": "tsx src/scripts/explain_monster.ts",
     "extract:feats": "tsx src/scripts/extract_feats.ts",
     "extract:feats:check": "tsx src/scripts/extract_feats.ts --check",
+    "extract:materials": "tsx src/scripts/extract_materials.ts",
+    "extract:materials:check": "tsx src/scripts/extract_materials.ts --check",
     "generate_latex": "tsx src/scripts/generate_latex.ts",
     "generate_uncommon_species_classes": "tsx src/scripts/generate_uncommon_species_classes.ts",
     "maneuver_ranks": "tsx src/scripts/maneuver_rank_breakdown.ts",

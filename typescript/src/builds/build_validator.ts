@@ -10,6 +10,7 @@ import {
   normalizeBuildSpec,
 } from './build_normalizer';
 import type { BuildDiagnostic, CharacterBuildSpec } from './build_spec_types';
+import { validateAugments, validateSpecialMaterials } from './material_augment_validator';
 
 const KNOWN_BASE_CLASS_MAP: Record<RiseBaseClass, true> = {
   // Character classes
@@ -508,6 +509,7 @@ export function validateBuildSpec(raw: unknown): {
             );
           }
         }
+        validateSpecialMaterials(normalized, diagnostics);
       }
     }
   }
@@ -613,6 +615,8 @@ export function validateBuildSpec(raw: unknown): {
         }
       }
     }
+
+    validateAugments(normalized, diagnostics);
   }
 
   // Unmapped archetype/other Roll20 entries

@@ -45,7 +45,7 @@ export type CompiledActionIR =
       readonly kind: 'attack';
       readonly unitKey: string;
       readonly name: string;
-      readonly sourceKind: 'maneuver' | 'spell' | 'cantrip' | 'feat_feature';
+      readonly sourceKind: 'maneuver' | 'spell' | 'cantrip' | 'feat_feature' | 'material';
       readonly rank: number;
       readonly isMagical: boolean;
       readonly defenses: readonly RiseDefense[];
@@ -54,6 +54,7 @@ export type CompiledActionIR =
       readonly useHigherPower?: boolean;
       readonly areaShape?: 'cone' | 'radius' | 'line' | 'burst';
       readonly areaSize?: AreaSizeCode;
+      readonly lineWidthFt?: number;
       readonly range?: RangeBandCode;
       readonly usageTime: IrUsageTime;
       readonly durationType?: IrDurationType;
@@ -61,6 +62,8 @@ export type CompiledActionIR =
       readonly hooks: readonly CompiledHookIR[];
       readonly preSelfEffects?: readonly EngineEffectId[];
       readonly postSelfEffects?: readonly EngineEffectId[];
+      readonly cannotDualStrike?: boolean;
+      readonly cooldown?: number;
       readonly escapeHatch?: boolean;
     }
   | {
@@ -92,6 +95,99 @@ export interface CompiledPassiveIR {
 export interface CompiledBuildIR {
   readonly passives: readonly CompiledPassiveIR[];
   readonly actions: readonly CompiledActionIR[];
+  readonly materials?: readonly CompiledMaterialIR[];
+  readonly augments?: readonly CompiledAugmentIR[];
   readonly escapeHatchUnitKeys: readonly string[];
   readonly excludedUnitKeys: readonly string[];
 }
+
+/** Extra damage payload attached to a compiled weapon special material. */
+export type CompiledMaterialExtraDamage =
+  | { readonly kind: 'flat'; readonly value: number }
+  | { readonly kind: 'dice'; readonly pool: DicePool };
+
+/** Conditional weapon tag/accuracy transformation applied by a special material. */
+export type CompiledMaterialTagFlip =
+  | { readonly when: 'non_heavy'; readonly addTag: 'Light' }
+  | { readonly when: 'heavy'; readonly removeTag: 'Heavy'; readonly addTag: 'Versatile Grip' }
+  | { readonly when: 'light'; readonly removeTag: 'Light' }
+  | { readonly when: 'non_heavy_non_projectile'; readonly addTag: 'Heavy' }
+  | { readonly when: 'heavy_or_projectile'; readonly accuracyDelta: -1 };
+
+/** Compiled pure IR representation of a weapon special material. */
+export interface CompiledMaterialIR {
+  readonly materialId: string;
+  readonly name: string;
+  readonly dragonType?: string;
+  readonly extraDamage?: CompiledMaterialExtraDamage;
+  readonly accuracyBonus?: number;
+  readonly critAccuracyBonus?: number;
+  readonly elementTag?: string;
+  readonly tagFlips: readonly CompiledMaterialTagFlip[];
+  readonly minStrNormal?: number;
+  readonly minStrHeavy?: number;
+  readonly doubleObjectDamage?: boolean;
+  readonly vulnerabilityMaterial?: 'cold iron' | 'silver';
+  readonly embeddedAction?: Extract<CompiledActionIR, { kind: 'attack' }>;
+}
+
+/** Condition predicate gating an augment bonus or doubling effect. */
+export type AugmentCondition =
+  | { readonly kind: 'injured_target' }
+  | { readonly kind: 'attacked_self_since_last_turn' }
+  | { readonly kind: 'not_attacked_since_start_of_last_turn' }
+  | { readonly kind: 'lower_strength_target' }
+  | { readonly kind: 'lower_dexterity_target' }
+  | { readonly kind: 'lower_rank_target' }
+  | { readonly kind: 'grounded_caster' };
+
+/** Closed effect union for compiled maneuver augments. */
+export type CompiledManeuverAugmentEffect =
+  | { readonly kind: 'extra_damage_per_excess'; readonly perRank: number }
+  | { readonly kind: 'accuracy_per_excess'; readonly perRank: number }
+  | { readonly kind: 'damage_multiplier'; readonly multiplier: 0.5 }
+  | {
+      readonly kind: 'extra_strike';
+      readonly strikeDamageMultiplier: 0.5;
+      readonly extraDamagePerExcess: number;
+    }
+  | { readonly kind: 'longshot_reduction_per_excess'; readonly perRank: number }
+  | { readonly kind: 'walk_feet_per_excess'; readonly feetPerRank: number }
+  | { readonly kind: 'brief_all_defenses_half_excess_min_1' }
+  | { readonly kind: 'brief_all_defenses_flat'; readonly value: number }
+  | { readonly kind: 'spellfused_reactive_spell' };
+
+/** Closed effect union for compiled spell augments. */
+export type CompiledSpellAugmentEffect =
+  | { readonly kind: 'range_step_delta'; readonly delta: 1 }
+  | { readonly kind: 'area_step_delta'; readonly delta: 1 }
+  | { readonly kind: 'force_cone_area' }
+  | { readonly kind: 'extra_damage_per_archetype_rank'; readonly perRank: number }
+  | { readonly kind: 'accuracy_flat'; readonly value: number }
+  | { readonly kind: 'add_tag_options'; readonly tags: readonly string[] }
+  | { readonly kind: 'power_attr_override'; readonly attribute: 'intelligence' }
+  | { readonly kind: 'ally_immune' }
+  | { readonly kind: 'calculated_roll' }
+  | { readonly kind: 'desperate_exertion_boost'; readonly staminaCost: 1 }
+  | { readonly kind: 'incendiary_zone_repeat'; readonly repeatDamageMultiplier: 0.5 };
+
+/** Closed discriminated union of compiled maneuver and spell augments. */
+export type CompiledAugmentIR =
+  | {
+      readonly targetKind: 'maneuver';
+      readonly unitKey: string;
+      readonly name: string;
+      readonly effects: readonly CompiledManeuverAugmentEffect[];
+      readonly condition?: AugmentCondition;
+      readonly conditionDoublesBonus?: boolean;
+      readonly eligibilityNote?: string;
+    }
+  | {
+      readonly targetKind: 'spell';
+      readonly unitKey: string;
+      readonly name: string;
+      readonly tradition?: 'arcane' | 'divine' | 'nature' | 'pact';
+      readonly effects: readonly CompiledSpellAugmentEffect[];
+      readonly condition?: AugmentCondition;
+      readonly eligibilityNote?: string;
+    };

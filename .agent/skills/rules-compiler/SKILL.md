@@ -11,7 +11,7 @@ Pure, deterministic, acyclic compiler infrastructure that parses Rise rules text
 
 ESLint (`typescript/eslint.config.mjs`) enforces that non-test `.ts` files in `src/compiler/` import **no** Node/compiler I/O (`fs`, `path`, `process`, `typescript`), **no** `Creature` / `weapons` / `damage_calculation` / `sheet_worker` / `extract_feats` / `builds/` / `classes/archetypes` / `stock_characters/` / `combat/`, and use **no** `JSON.stringify`, `Math.random()`, or `setCurrentCharacterSheet`.
 
-### Module Map (21 Pure Non-Test `.ts` Files)
+### Module Map (24 Pure Non-Test `.ts` Files)
 
 Every relative path below is enforced 1:1 against `typescript/src/compiler/` by `skill_map.test.ts`:
 
@@ -33,10 +33,13 @@ Every relative path below is enforced 1:1 against `typescript/src/compiler/` by 
 | `parser/clause_patterns.ts`          | 3     | Declarative load-time-validated clause pattern registries (`coreAttackDefenseRegistry`, `maneuverModifierRegistry`, `spellBuffRegistry`) for active abilities.                                                                                                    |
 | `parser/ability_parser.ts`           | 3     | Single-stream multi-sentence parser emitting `ClauseAst` plus lossless closed-union specs for active-ability lowering.                                                                                                                                            |
 | `parser/passive_parser.ts`           | 3     | Pure parser extracting embedded ability blocks, static attribute/stat modifiers, conditional clauses, choice containers, and non-combat access prose into `PassiveModPayload` and `action_passive_mod` AST nodes (shared by archetype and feat passives).         |
-| `lower/ir.ts`                        | 3     | Pure compiler IR contracts (`IrUsageTime`, `IrDurationType`, `CompiledActionIR`, `CompiledHookIR`, `CompiledPassiveIR`, `CompiledBuildIR`) with zero `combat/` or `builds/` imports.                                                                              |
+| `parser/augment_parser.ts`           | 3     | Pure fail-closed parser for archetype maneuver augments (14 unique titles, extensible for spell augments in Step 4).                                                                                                                                              |
+| `lower/ir.ts`                        | 3     | Pure compiler IR contracts (`IrUsageTime`, `IrDurationType`, `CompiledActionIR`, `CompiledHookIR`, `CompiledPassiveIR`, `CompiledMaterialIR`, `CompiledAugmentIR`, `CompiledBuildIR`) with zero `combat/` or `builds/` imports.                                 |
 | `lower/action_lower.ts`              | 3     | Pure active-ability lowerer translating `ParsedAbility` into `CompiledActionIR` (`attack` and `self_buff`) with fail-closed escape-hatch enforcement.                                                                                                             |
 | `lower/archetype_passive_lower.ts`   | 3     | Pure archetype passive lowerer translating all 52 active `RankAbility` rows across the 15 starter-build archetypes into fail-closed `CompiledPassiveIR`.                                                                                                          |
 | `lower/feat_passive_lower.ts`        | 3     | Pure feat passive lowerer translating all 23 level `<= 11` `feat_feature` rows across the 8 starter-build feats (`21` passive, `Ghostblade:6:0` delegated to `action_lower.ts`, `Toughness:6:1` `excluded_non_combat`).                                           |
+| `lower/material_lower.ts`            | 3     | Pure weapon special material lowerer translating all 15 locked `MATERIALS_DATA` entries (and optional `DragonTypeRecord` for Dragonfang / Ancient Dragonfang Breath) into `CompiledMaterialIR`.                                                                   |
+| `lower/augment_lower.ts`             | 3     | Pure augment IR lowerer translating `ParsedAugment` payloads into `CompiledAugmentIR` plus pure `resolveManeuverAugmentDelta` scaling (including `Defensive Maneuver` `Math.max(1, Math.floor(excessRank / 2))`).                                                 |
 | `compile_build.ts`                   | 4     | Pure root orchestrator over `parser/` and `lower/` exposing `compileBuildUnits(input)` to compile all active build units fail-closed into `CompiledBuildIR`.                                                                                                      |
 
 ### Outside Pure `src/compiler/` (`typescript/src/scripts/`)

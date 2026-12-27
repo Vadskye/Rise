@@ -42,7 +42,7 @@ function makeDualWieldSpec(overrides: Partial<CharacterBuildSpec> = {}): Charact
       weapons: ['smallsword', 'smallsword'],
       specialMaterials: [
         { weaponIndex: 0, material: 'diamondsteel' },
-        { weaponIndex: 1, material: 'Dragonfang', dragonType: 'fire' },
+        { weaponIndex: 1, material: 'Dragonfang', dragonType: 'Red' },
       ],
     },
     abilities: {
@@ -206,5 +206,66 @@ describe('static_passives', () => {
     expect(modified.snapshot.weapons[1].critAccuracyBonus).toBe(
       base.snapshot.weapons[1].critAccuracyBonus,
     );
+  });
+
+  it('isolates dual-wield identical-weapon mods by weaponIndex without bleeding', () => {
+    clearAllCharacterSheets();
+
+    const { snapshot: base } = loadBuildSpec(
+      makeDualWieldSpec({
+        equipment: {
+          bodyArmor: 'mail shirt',
+          weapons: ['smallswords'],
+        },
+      }),
+    );
+    expect(base.weapons).toHaveLength(2);
+    const baseStrike = base.actions.find(
+      (a): a is AttackActionSpec => a.kind === 'attack' && a.isStrike,
+    );
+    expect(baseStrike).toBeDefined();
+
+    const strike0: AttackActionSpec = {
+      ...baseStrike!,
+      name: 'Smallsword Strike',
+      sourceKind: 'weapon',
+      weaponIndex: 0,
+      critAccuracyBonus: 0,
+      weaponAccuracy: 0,
+      sweepingCount: 0,
+    };
+    const strike1: AttackActionSpec = {
+      ...baseStrike!,
+      name: 'Smallsword Strike',
+      sourceKind: 'weapon',
+      weaponIndex: 1,
+      critAccuracyBonus: 0,
+      weaponAccuracy: 0,
+      sweepingCount: 0,
+    };
+
+    const dualSnapshot = {
+      ...base,
+      actions: [strike0, strike1],
+    };
+
+    const updated = applySnapshotPassives(dualSnapshot, [
+      { kind: 'crit_accuracy', weaponIndex: 0, bonus: 3, sourceKey: 'mat:w0:diamondsteel' },
+      { kind: 'strike_accuracy', weaponIndex: 0, bonus: 2, sourceKey: 'mat:w0:acc' },
+      { kind: 'weapon_tag', weaponIndex: 0, addTag: 'Keen' },
+    ]);
+
+    const updated0 = updated.actions[0] as AttackActionSpec;
+    const updated1 = updated.actions[1] as AttackActionSpec;
+
+    expect(updated.weapons[0].critAccuracyBonus).toBe(base.weapons[0].critAccuracyBonus + 5);
+    expect(updated.weapons[1].critAccuracyBonus).toBe(base.weapons[1].critAccuracyBonus);
+    expect(updated.weapons[0].accuracy).toBe(base.weapons[0].accuracy + 2);
+    expect(updated.weapons[1].accuracy).toBe(base.weapons[1].accuracy);
+
+    expect(updated0.critAccuracyBonus).toBe(5);
+    expect(updated0.weaponAccuracy).toBe(2);
+    expect(updated1.critAccuracyBonus).toBe(0);
+    expect(updated1.weaponAccuracy).toBe(0);
   });
 });
