@@ -1,5 +1,6 @@
 from __future__ import annotations
 from cgi_simple import (
+    button,
     checkbox,
     div,
     flex_col,
@@ -33,6 +34,7 @@ def create_page(_destination: str) -> str:
             intelligence_based(),
             perception_based(),
             willpower_based(),
+            build_export_section(),
         ],
     )
 
@@ -161,4 +163,33 @@ def willpower_based() -> str:
             stat_row("Mental"),
             stat_row("Magical power"),
         ]
+    )
+
+
+def build_export_section() -> str:
+    return flex_col(
+        {"class": "build-export-section"},
+        [
+            div({"class": "section-header"}, "Build Export"),
+            flex_row(
+                {"class": "build-export-controls"},
+                [
+                    button(
+                        {
+                            "class": "export-build-button",
+                            "name": "act_export_build",
+                            "type": "action",
+                        },
+                        "Export build JSON",
+                    ),
+                ],
+            ),
+            textarea(
+                {
+                    "class": "build-export-json",
+                    "name": "build_spec_json",
+                    "readonly": True,
+                }
+            ),
+        ],
     )

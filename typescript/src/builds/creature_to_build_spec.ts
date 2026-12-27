@@ -1,0 +1,273 @@
+import type { Creature } from '@src/character_sheet/creature';
+import type { RiseAttribute } from '@src/character_sheet/rise_data';
+import type { StockCharacters } from '@src/character_sheet/stock_characters';
+import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
+import type { ClassArchetype } from '@src/classes/types';
+import { parseArchetypeActiveAbility } from '@src/combat/parse_archetype_active_ability';
+import * as format from '@src/latex/format';
+import type { BodyArmor, Shield } from '@src/monsters/equipment';
+import { ARCHETYPE_REGISTRY } from './archetype_registry';
+import { lookupManeuverCanonicalName, lookupSpellCanonicalName } from './build_normalizer';
+import type {
+  BuildAbilities,
+  BuildArchetypeChoice,
+  BuildEquipment,
+  CharacterBuildSpec,
+  SheetSnapshot,
+} from './build_spec_types';
+
+export const STOCK_CLASS_ARCHETYPES: Record<
+  string,
+  readonly [
+    Exclude<ClassArchetype, 'Blank'>,
+    Exclude<ClassArchetype, 'Blank'>,
+    Exclude<ClassArchetype, 'Blank'>,
+  ]
+> = {
+  barbarian: ['PrimalWarrior', 'BattleforgedResilience', 'OutlandSavage'],
+  cleric: ['ClericDivineMagic', 'DivineSpellMastery', 'DomainInfluence'],
+  druid: ['NatureMagic', 'NatureSpellMastery', 'Elementalist'],
+  fighter: ['MartialMastery', 'EquipmentTraining', 'CombatDiscipline'],
+  monk: ['EsotericWarrior', 'Ki', 'Airdancer'],
+  paladin: ['PaladinDivineMagic', 'StalwartGuardian', 'DevotedParagon'],
+  ranger: ['WildernessWarrior', 'Huntmaster', 'BoundaryWarden'],
+  rogue: ['CombatTrickster', 'Assassin', 'JackOfAllTrades'],
+  sorcerer: ['SorcererArcaneMagic', 'ArcaneSpellIntuition', 'InnateArcanist'],
+  votive: ['PactMagic', 'PactSpellMastery', 'CovenantKeeper'],
+  wizard: ['WizardArcaneMagic', 'ArcaneScholar', 'SchoolSpecialist'],
+};
+
+const ATTRIBUTE_KEYS: readonly RiseAttribute[] = [
+  'strength',
+  'dexterity',
+  'constitution',
+  'intelligence',
+  'perception',
+  'willpower',
+];
+
+export interface CreatureToBuildSpecOptions {
+  name?: string;
+  source?: 'stock' | 'roll20' | 'authored';
+  archetypes?: BuildArchetypeChoice[];
+  includeSheetSnapshot?: boolean;
+}
+
+function pushUnique(target: string[], value: string): void {
+  if (!target.includes(value)) {
+    target.push(value);
+  }
+}
+
+function resolveDefaultArchetypes(baseClass: string, level: number): BuildArchetypeChoice[] {
+  const archetypeKeys = STOCK_CLASS_ARCHETYPES[baseClass];
+  if (!archetypeKeys) {
+    return [];
+  }
+  const ranks = getArchetypeRanks(level);
+  return archetypeKeys.map((archetype, index) => ({
+    archetype,
+    rank: ranks[index],
+  }));
+}
+
+function collectArchetypeActiveAbilityNames(
+  archetypes: readonly BuildArchetypeChoice[],
+): Set<string> {
+  const names = new Set<string>();
+  for (const choice of archetypes) {
+    if (choice.archetype === 'Blank' || choice.rank < 1) {
+      continue;
+    }
+    const entry = ARCHETYPE_REGISTRY[choice.archetype];
+    if (!entry) {
+      continue;
+    }
+    for (const rankAbility of entry.getRankAbilities()) {
+      if (rankAbility.rank <= choice.rank) {
+        const parsed = parseArchetypeActiveAbility(rankAbility, choice.rank);
+        if (parsed) {
+          names.add(parsed.name);
+        }
+      }
+    }
+  }
+  return names;
+}
+
+function readSheetSnapshot(creature: Creature): SheetSnapshot {
+  return {
+    derivedStats: {
+      hit_points_max: creature.hit_points,
+      injury_point: creature.injury_point,
+      maximum_stamina: creature.maximum_stamina,
+      attunement_points: creature.attunement_points,
+      armor_defense: creature.armor_defense,
+      brawn: creature.brawn,
+      fortitude: creature.fortitude,
+      reflex: creature.reflex,
+      mental: creature.mental,
+      accuracy: creature.accuracy,
+      brawling_accuracy: creature.brawling_accuracy,
+      accuracy_with_strikes: creature.accuracy_with_strikes,
+      mundane_power: creature.mundane_power,
+      magical_power: creature.magical_power,
+      speed: creature.speed,
+      vital_rolls: creature.vital_rolls,
+      weapon_dice_increment: creature.weapon_dice_increment,
+      durability: creature.durability,
+    },
+    modifiers: [],
+  };
+}
+
+/**
+ * Converts a populated `Creature` (typically a stock character) into a `CharacterBuildSpec`.
+ */
+export function creatureToBuildSpec(
+  creature: Creature,
+  options: CreatureToBuildSpecOptions = {},
+): CharacterBuildSpec {
+  const baseClass = creature.base_class;
+  const level = creature.level;
+  const archetypes = options.archetypes ?? resolveDefaultArchetypes(baseClass, level);
+  const archetypeAbilityNames = collectArchetypeActiveAbilityNames(archetypes);
+
+  const attributeScaling: Partial<Record<RiseAttribute, number>> = {};
+  for (const attr of ATTRIBUTE_KEYS) {
+    const value = creature[`${attr}_level_scaling`];
+    if (typeof value === 'number' && Number.isFinite(value) && value !== 0) {
+      attributeScaling[attr] = value;
+    }
+  }
+
+  const weapons: string[] = [];
+  for (const rawWeapon of [
+    creature.weapon_0_name,
+    creature.weapon_1_name,
+    creature.weapon_2_name,
+    creature.weapon_3_name,
+  ]) {
+    if (typeof rawWeapon === 'string' && rawWeapon.trim().length > 0) {
+      weapons.push(rawWeapon);
+    }
+  }
+
+  const weaponMults: string[] = [];
+  const maneuvers: string[] = [];
+  const spells: string[] = [];
+  const unmappedRaw: string[] = [];
+
+  for (const ability of creature.getActiveAbilities()) {
+    if (ability.weapon && ability.name === format.titleCase(ability.weapon)) {
+      pushUnique(weaponMults, ability.weapon);
+      continue;
+    }
+    if (ability.name === 'Elite Cleanse') {
+      continue;
+    }
+    if (archetypeAbilityNames.has(ability.name)) {
+      continue;
+    }
+
+    if (ability.kind === 'spell') {
+      const canonicalSpell = lookupSpellCanonicalName(ability.name);
+      if (canonicalSpell) {
+        pushUnique(spells, canonicalSpell);
+      } else {
+        pushUnique(unmappedRaw, ability.name);
+      }
+      continue;
+    }
+
+    const canonicalManeuver = lookupManeuverCanonicalName(ability.name);
+    if (canonicalManeuver) {
+      pushUnique(maneuvers, canonicalManeuver);
+      continue;
+    }
+
+    const canonicalSpell = lookupSpellCanonicalName(ability.name);
+    if (canonicalSpell) {
+      pushUnique(spells, canonicalSpell);
+    } else {
+      pushUnique(unmappedRaw, ability.name);
+    }
+  }
+
+  const equipment: BuildEquipment = {
+    weapons,
+  };
+  if (creature.body_armor_name) {
+    equipment.bodyArmor = creature.body_armor_name as BodyArmor;
+  }
+  if (creature.shield_name) {
+    equipment.shield = creature.shield_name as Shield;
+  }
+  if (weaponMults.length > 0) {
+    equipment.weaponMults = weaponMults;
+  }
+
+  const abilities: BuildAbilities = {
+    maneuvers,
+    spells,
+  };
+  if (unmappedRaw.length > 0) {
+    abilities.unmappedRaw = unmappedRaw;
+  }
+
+  const creatureTypes = creature.creature_types;
+  const spec: CharacterBuildSpec = {
+    schemaVersion: 1,
+    name: options.name ?? (creature.name || baseClass),
+    identity: {
+      baseClass,
+      level,
+      size: creature.size,
+      alignment: creature.alignment,
+      origin: creature.creature_origin,
+      creatureTypes: Array.isArray(creatureTypes) ? [...creatureTypes] : undefined,
+      elite: Boolean(creature.elite),
+    },
+    baseAttributes: {
+      strength: creature.strength_at_creation ?? 0,
+      dexterity: creature.dexterity_at_creation ?? 0,
+      constitution: creature.constitution_at_creation ?? 0,
+      intelligence: creature.intelligence_at_creation ?? 0,
+      perception: creature.perception_at_creation ?? 0,
+      willpower: creature.willpower_at_creation ?? 0,
+    },
+    attributeScaling,
+    archetypes,
+    feats: [],
+    equipment,
+    abilities,
+  };
+
+  if (options.source) {
+    spec.source = options.source;
+  }
+  if (options.includeSheetSnapshot) {
+    spec.sheetSnapshot = readSheetSnapshot(creature);
+  }
+
+  return spec;
+}
+
+/**
+ * Looks up a named character in `StockCharacters` and converts it to a `CharacterBuildSpec`.
+ */
+export function stockCharacterToBuildSpec(
+  stock: StockCharacters,
+  name: string,
+  options: CreatureToBuildSpecOptions = {},
+): CharacterBuildSpec {
+  const creature = stock.getCharacter(name);
+  if (!creature) {
+    throw new Error(`Stock character '${name}' not found.`);
+  }
+  return creatureToBuildSpec(creature, {
+    source: 'stock',
+    name,
+    ...options,
+  });
+}

@@ -32,11 +32,11 @@
 | 1     | Agentic Foundations (Hooks, Scripts, Rules & Skills) | 1–2 sessions  | Yes (lightweight)  | —                                | Done (`89d881497`) | Deterministic `PreToolUse` hooks, ESLint/verify gates (Vitest as of `f742ca8cf`), LaTeX helper scripts, slim `.agent/` rules (incl. Stamina fix) & core skills |
 | 2     | Combat Engine Foundations (Non-Grid Tactical Engine) | 1–2 sessions  | Yes                | Phase 1                          | Done (`e81bd57a4`) | Accurate, immutable non-grid engine (Vital Wounds, Stamina, Reactive Attacks, Dual Strikes)                                         |
 | 3     | `Feats.tex` Extractor & Checksum Lock                | 1 session     | Optional (compact) | Phase 1                          | Done (`75e2433ae`) | `feats.generated.ts` (89 feats, 428 features) + normalized SHA-256 freshness check                                                  |
-| 4     | Declarative JSON Build Spec & Roll20 Exporter        | 1–2 sessions  | Yes                | Phases 2, 3 (Done)               | Pending (**Next**) | `CharacterBuildSpec` + `sheetSnapshot` schema, loader, Roll20 exporter, outlier builds                                              |
-| 5     | Rules-Text Compiler (Outlier-First → Broad Combat)   | 3–5 sessions  | Yes (split!)       | Phases 2, 3 (Done)               | Pending            | `boardgame`-inspired compiler (`5a` core, `5b` outlier-first slice, `5c` broad combat coverage)                                     |
-| 6     | Balance Diagnostics & Damage Investigation           | 1–2 sessions  | Yes                | Phases 4, 5b (early) / 5c (full) | Pending            | DPR attribution, TTK matrix, combat-relevant coverage audit, outlier flagging & report                                              |
+| 4     | Declarative JSON Build Spec & Roll20 Exporter        | 1–2 sessions  | Yes                | Phases 2, 3 (Done)               | Done (uncommitted) | `CharacterBuildSpec` + `sheetSnapshot` schema, loader, Roll20 exporter, outlier builds                                              |
+| 5     | Rules-Text Compiler (Outlier-First → Broad Combat)   | 3–5 sessions  | Yes (split!)       | Phases 2, 3 (Done)               | Pending (**Next**) | `boardgame`-inspired compiler (`5a` core, `5b` outlier-first slice, `5c` broad combat coverage)                                     |
+| 6     | Balance Diagnostics & Damage Investigation           | 1–2 sessions  | Yes                | Phases 4 (Done), 5b / 5c         | Pending            | DPR attribution, TTK matrix, combat-relevant coverage audit, outlier flagging & report                                              |
 
-**Wave-ordering note:** Phases **1**, **2**, and **3** are complete. **Phase 4** (schema/Roll20 exporter & outlier builds) and **Phase 5a** (corpus audit & compiler foundations) are now unblocked and can run sequentially or in parallel across separate sessions. An **early Phase 6a diagnostic pass** can run immediately after Phases **4** and **5b** (outlier-first compiler slice) land, before expanding to broad combat coverage in **5c** and finalizing the **6b** audit.
+**Wave-ordering note:** Phases **1**, **2**, **3**, and **4** are complete. **Phase 5a** (corpus audit & compiler foundations) is now next. An **early Phase 6a diagnostic pass** can run immediately after **Phase 5b** (outlier-first compiler slice) lands, before expanding to broad combat coverage in **5c** and finalizing the **6b** audit.
 
 ### Cross-Session Handoff Rules
 
@@ -248,7 +248,7 @@ Every benchmark CLI emits structured JSON + concise human-readable summary cover
   - Dry-run audit confirming **89/89** uncommented feats and **428/428** uncommented features extracted cleanly with zero silent drops.
 - **Exit gate:** Extractor test suite + `--check` freshness gate pass; re-running extraction is byte-identical.
 
-### Phase 4: Declarative JSON Build Spec & Roll20 Exporter (Next)
+### Phase 4: Declarative JSON Build Spec & Roll20 Exporter (Done)
 
 - **Goal:** Enable exporting complex, specialized character builds from Roll20 into versioned JSON and running them directly in the simulator without double-counting custom modifiers.
 - **Sub-plan needed:** Yes (1–2 sessions).
@@ -283,8 +283,6 @@ Every benchmark CLI emits structured JSON + concise human-readable summary cover
 
 ---
 
-## §4 Next-Session Kickoff Prompt (Phase 4)
+## §4 Next-Session Kickoff Prompt (Phase 5a)
 
-> "Start Phase 4 of [combat_simulator_roadmap.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/combat_simulator_roadmap.md). Phases 1–3 are complete on `HEAD`. Draft a grounded Phase 4 sub-plan (`Rise/.agent/planning/declarative_build_spec.md`) covering: (1) `CharacterBuildSpec` (`schemaVersion: 1`) + optional `sheetSnapshot` TypeScript types and Node-side validator using `typescript/src/generated/feats.generated.ts`; (2) build loader producing a Phase 2 `CombatantSnapshot` (with `sheetSnapshot` parity-diffing that never double-counts `repeating_modifiers`); (3) self-contained Roll20 sheet exporter in `character_sheet/sheet_worker.ts` (respecting `sheet_worker.py`'s `prune_irrelevant_lines` rule — zero imports beyond `roll20_shim`, no Roll20 HTML overhaul) outputting copy-pasteable draft JSON; (4) `Creature -> CharacterBuildSpec` adapter for `StockCharacters`; and (5) a starter benchmark library of stock baselines + high-damage specialization builds with a CLI smoke test running through Phase 2's engine."
-
-_(Optional parallel session: **Phase 5a** — combat-relevant corpus audit & compiler foundations — is also unblocked and can be planned separately.)_
+> "Start Phase 5a of [combat_simulator_roadmap.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/combat_simulator_roadmap.md). Phases 1–4 are complete. Draft a grounded Phase 5a sub-plan (`Rise/.agent/planning/rules_compiler_core.md`) covering: (1) frequency audit of rules-text clauses across archetypes, `feats.generated.ts`, maneuvers, and spells (separating combat-relevant abilities from rituals/narrative/mobility/non-combat feats); (2) LaTeX normalizer, lexer, combinators, core AST, and lowerer targeting Phase 2's engine hooks; (3) `complete`/`partial`/`unsupported` reporting and invariance tests; and (4) `rules-compiler/SKILL.md` finalization."

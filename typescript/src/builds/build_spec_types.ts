@@ -1,0 +1,166 @@
+import type {
+  RiseAlignment,
+  RiseAttribute,
+  RiseBaseClass,
+  RiseCreatureOrigin,
+  RiseCreatureType,
+  RiseSize,
+} from '@src/character_sheet/rise_data';
+import type { ClassArchetype } from '@src/classes/types';
+import type { CombatantSnapshot, SimHints } from '@src/combat/combat_types';
+import type { BodyArmor, Shield } from '@src/monsters/equipment';
+
+export interface BuildAttributes {
+  strength: number;
+  dexterity: number;
+  constitution: number;
+  intelligence: number;
+  perception: number;
+  willpower: number;
+}
+
+export interface BuildArchetypeChoice {
+  archetype: ClassArchetype; // Known canonical enum value
+  rank: number; // Integer 0..7
+}
+
+export interface BuildFeatChoice {
+  name: string; // Matches FeatRecord.name in FEATS_DATA
+  subChoice?: string; // Optional sphere / domain / weapon group note
+}
+
+export interface BuildAttunementChoice {
+  name: string;
+  deep: boolean; // true = 2 points, false = 1 point
+  active: boolean;
+}
+
+export interface BuildEquipment {
+  bodyArmor?: BodyArmor;
+  shield?: Shield;
+  weapons: string[]; // Canonical singular or legacy plural names in MONSTER_WEAPONS
+  weaponMults?: string[]; // Weapons granted default Weapon Mult N attack (e.g. ['fists'])
+  magicItems?: string[]; // Informational / Phase 5+ text items
+  specialMaterials?: Record<string, string>; // e.g. { greatsword: 'diamondsteel' }
+  attunements?: BuildAttunementChoice[];
+}
+
+export interface BuildAbilities {
+  maneuvers: string[];
+  spells: string[]; // Includes cantrips
+  augments?: string[]; // Informational until Phase 5 adds an augment registry
+  unmappedRaw?: string[]; // Draft free-text ability rows exported from Roll20
+}
+
+export interface RawArchetypeEntry {
+  field: string; // e.g. 'archetype_name_0'
+  rawValue: string;
+  rank: number;
+}
+
+export interface RawModifierRow {
+  section: 'permanent' | 'attuned' | 'temporary' | 'legacy';
+  rowId: string;
+  isActive: boolean;
+  isDeep?: boolean;
+  name: string;
+  effect?: string;
+  stats: Array<{ statistic: string; value: number }>; // Non-'none' statistic0..2 pairs
+  immune?: string;
+  resistant?: string;
+  vulnerable?: string;
+  attackHeader?: string;
+}
+
+export interface SheetSnapshot {
+  derivedStats: Partial<{
+    hit_points_max: number;
+    injury_point: number;
+    maximum_stamina: number;
+    attunement_points: number;
+    armor_defense: number;
+    brawn: number;
+    fortitude: number;
+    reflex: number;
+    mental: number;
+    accuracy: number;
+    brawling_accuracy: number;
+    accuracy_with_strikes: number;
+    mundane_power: number;
+    magical_power: number;
+    speed: number;
+    vital_rolls: number;
+    weapon_dice_increment: number;
+    durability: number;
+  }>;
+  attackDie?: string;
+  checkDie?: string;
+  modifiers: RawModifierRow[]; // Strictly for parity diffing; NEVER summed onto compiled stats
+}
+
+export interface CharacterBuildSpec {
+  schemaVersion: 1;
+  name: string;
+  source?: 'roll20' | 'stock' | 'authored';
+  identity: {
+    baseClass: RiseBaseClass;
+    species?: string;
+    level: number; // Integer 1..21
+    size: RiseSize;
+    alignment?: RiseAlignment;
+    origin?: RiseCreatureOrigin;
+    creatureTypes?: RiseCreatureType[];
+    elite?: boolean;
+  };
+  baseAttributes: BuildAttributes;
+  attributeScaling: Partial<Record<RiseAttribute, number>>; // Explicit level-scaling picks
+  archetypes: BuildArchetypeChoice[];
+  feats: BuildFeatChoice[];
+  equipment: BuildEquipment;
+  abilities: BuildAbilities;
+  simHints?: SimHints;
+  /** Roll20 draft archetype slots resolved by `normalizeBuildSpec()` before validation. */
+  rawArchetypes?: RawArchetypeEntry[];
+  /** Unmapped Roll20 draft strings that could not be resolved to canonical IDs. */
+  unmappedEntries?: Array<{ field: string; rawValue: string }>;
+  /** Optional Roll20 computed snapshot for parity diffing only. */
+  sheetSnapshot?: SheetSnapshot;
+}
+
+export type BuildDiagnosticSeverity = 'error' | 'warning';
+
+export interface BuildDiagnostic {
+  severity: BuildDiagnosticSeverity;
+  code:
+    | 'SCHEMA_ERROR'
+    | 'UNKNOWN_CLASS'
+    | 'UNKNOWN_ARCHETYPE'
+    | 'ILLEGAL_ARCHETYPE_RANK'
+    | 'UNKNOWN_FEAT'
+    | 'UNCOMPILED_FEAT'
+    | 'FEAT_PREREQUISITE_UNPARSED'
+    | 'UNKNOWN_ARMOR'
+    | 'UNKNOWN_SHIELD'
+    | 'UNKNOWN_WEAPON'
+    | 'UNKNOWN_ABILITY'
+    | 'ABILITY_CASING_MISMATCH'
+    | 'ATTUNEMENT_OVERFLOW'
+    | 'UNMAPPED_ROLL20_ENTRY'
+    | 'PARITY_MISMATCH';
+  path: string;
+  message: string;
+}
+
+export interface ParityDiffEntry {
+  stat: keyof SheetSnapshot['derivedStats'];
+  compiled: number;
+  snapshot: number;
+  delta: number; // compiled - snapshot
+}
+
+export interface LoadedBuild {
+  spec: CharacterBuildSpec;
+  snapshot: CombatantSnapshot;
+  diagnostics: BuildDiagnostic[];
+  parityDiffs: ParityDiffEntry[];
+}

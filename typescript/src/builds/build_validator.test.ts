@@ -1,0 +1,285 @@
+import { describe, expect, it } from 'vitest';
+import { ARCHETYPE_REGISTRY, resolveArchetypeKey } from './archetype_registry';
+import { normalizeBuildSpec } from './build_normalizer';
+import type { CharacterBuildSpec } from './build_spec_types';
+import { assertValidBuildSpec, validateBuildSpec } from './build_validator';
+
+function makeMinimalSpec(overrides: Partial<CharacterBuildSpec> = {}): CharacterBuildSpec {
+  return {
+    schemaVersion: 1,
+    name: 'Test Fighter',
+    identity: {
+      baseClass: 'fighter',
+      level: 3,
+      size: 'medium',
+    },
+    baseAttributes: {
+      strength: 2,
+      dexterity: 1,
+      constitution: 2,
+      intelligence: 0,
+      perception: 1,
+      willpower: 0,
+    },
+    attributeScaling: {
+      strength: 1,
+    },
+    archetypes: [
+      { archetype: 'CombatDiscipline', rank: 1 },
+      { archetype: 'EquipmentTraining', rank: 1 },
+      { archetype: 'MartialMastery', rank: 1 },
+    ],
+    feats: [],
+    equipment: {
+      bodyArmor: 'mail shirt',
+      shield: 'buckler',
+      weapons: ['greatsword'],
+    },
+    abilities: {
+      maneuvers: ['Wild Swing'],
+      spells: ['Feather Fall'],
+    },
+    ...overrides,
+  };
+}
+
+describe('archetype_registry', () => {
+  it('registers all 65 non-Blank archetypes', () => {
+    expect(Object.keys(ARCHETYPE_REGISTRY)).toHaveLength(65);
+  });
+
+  it('disambiguates Divine Magic and Arcane Magic using baseClass', () => {
+    expect(resolveArchetypeKey('Divine Magic', 'cleric')).toBe('ClericDivineMagic');
+    expect(resolveArchetypeKey('Divine Magic', 'paladin')).toBe('PaladinDivineMagic');
+    expect(resolveArchetypeKey('Divine Magic', 'fighter')).toBeNull();
+    expect(resolveArchetypeKey('Divine Magic')).toBeNull();
+
+    expect(resolveArchetypeKey('Arcane Magic', 'sorcerer')).toBe('SorcererArcaneMagic');
+    expect(resolveArchetypeKey('Arcane Magic', 'wizard')).toBe('WizardArcaneMagic');
+    expect(resolveArchetypeKey('Arcane Magic', 'rogue')).toBeNull();
+    expect(resolveArchetypeKey('Arcane Magic')).toBeNull();
+  });
+
+  it('resolves display names, canonical keys, Blank, and rejects empty strings', () => {
+    expect(resolveArchetypeKey('Battleforged Resilience')).toBe('BattleforgedResilience');
+    expect(resolveArchetypeKey('ClericDivineMagic')).toBe('ClericDivineMagic');
+    expect(resolveArchetypeKey('jack of all trades')).toBe('JackOfAllTrades');
+    expect(resolveArchetypeKey('Dragon Archetype')).toBe('Dragon');
+    expect(resolveArchetypeKey('blank')).toBe('Blank');
+    expect(resolveArchetypeKey('   ')).toBeNull();
+    expect(resolveArchetypeKey('Not An Archetype')).toBeNull();
+  });
+});
+
+describe('normalizeBuildSpec', () => {
+  it('returns non-object input unchanged', () => {
+    expect(normalizeBuildSpec(null)).toBeNull();
+    expect(normalizeBuildSpec('oops')).toBe('oops');
+    expect(normalizeBuildSpec([1, 2])).toEqual([1, 2]);
+  });
+
+  it('resolves rawArchetypes and known unmappedRaw abilities without mutating input', () => {
+    const raw = {
+      ...makeMinimalSpec({
+        identity: { baseClass: 'cleric', level: 3, size: 'medium' },
+        archetypes: [],
+        abilities: {
+          maneuvers: ['Wild Swing'],
+          spells: [],
+          unmappedRaw: ['wild swing', 'feather fall', 'Unknown Homebrew Thing'],
+        },
+      }),
+      rawArchetypes: [
+        { field: 'archetype_name_0', rawValue: 'Divine Magic', rank: 1 },
+        { field: 'archetype_name_1', rawValue: 'Mystery Archetype', rank: 1 },
+      ],
+    };
+
+    const normalized = normalizeBuildSpec(raw) as CharacterBuildSpec;
+
+    // Input is untouched
+    expect(raw.archetypes).toEqual([]);
+    expect(raw.rawArchetypes).toHaveLength(2);
+    expect(raw.abilities.unmappedRaw).toHaveLength(3);
+
+    // Output is normalized
+    expect(normalized.rawArchetypes).toBeUndefined();
+    expect(normalized.archetypes).toEqual([{ archetype: 'ClericDivineMagic', rank: 1 }]);
+    expect(normalized.unmappedEntries).toEqual([
+      { field: 'archetype_name_1', rawValue: 'Mystery Archetype' },
+    ]);
+    expect(normalized.abilities.maneuvers).toEqual(['Wild Swing']);
+    expect(normalized.abilities.spells).toEqual(['Feather Fall']);
+    expect(normalized.abilities.unmappedRaw).toEqual(['Unknown Homebrew Thing']);
+  });
+});
+
+describe('validateBuildSpec', () => {
+  it('accepts a valid minimal spec with zero diagnostics', () => {
+    const result = validateBuildSpec(makeMinimalSpec());
+    expect(result.spec).not.toBeNull();
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it('reports SCHEMA_ERROR for non-object root, bad version, missing fields, bad level, and non-finite numbers', () => {
+    expect(validateBuildSpec(null).diagnostics.map((d) => d.code)).toEqual(['SCHEMA_ERROR']);
+
+    const bad = validateBuildSpec({
+      schemaVersion: 2,
+      name: '',
+      identity: { baseClass: 'fighter', level: 22, size: '' },
+      baseAttributes: {
+        strength: Number.NaN,
+        dexterity: 0,
+        constitution: 0,
+        intelligence: 0,
+        perception: 0,
+        willpower: Number.POSITIVE_INFINITY,
+      },
+      attributeScaling: { strength: Number.NaN },
+      archetypes: 'not-an-array',
+      feats: [],
+      equipment: { weapons: [] },
+      abilities: { maneuvers: [], spells: [] },
+    });
+
+    expect(bad.spec).toBeNull();
+    expect(bad.diagnostics.every((d) => d.code === 'SCHEMA_ERROR')).toBe(true);
+    expect(bad.diagnostics.length).toBeGreaterThanOrEqual(7);
+  });
+
+  it('reports UNKNOWN_CLASS, UNKNOWN_ARCHETYPE, UNKNOWN_ARMOR, UNKNOWN_SHIELD, UNKNOWN_WEAPON, and UNKNOWN_ABILITY', () => {
+    const result = validateBuildSpec({
+      ...makeMinimalSpec(),
+      identity: {
+        baseClass: 'time_lord',
+        level: 3,
+        size: 'medium',
+      },
+      archetypes: [{ archetype: 'FakeArchetype', rank: 1 }],
+      equipment: {
+        bodyArmor: 'cardboard',
+        shield: 'trash lid',
+        weapons: ['lightsaber'],
+        weaponMults: ['phaser'],
+      },
+      abilities: {
+        maneuvers: ['No Such Maneuver'],
+        spells: ['No Such Spell'],
+      },
+    });
+
+    expect(result.spec).toBeNull();
+    const codes = result.diagnostics.map((d) => d.code);
+    expect(codes).toContain('UNKNOWN_CLASS');
+    expect(codes).toContain('UNKNOWN_ARCHETYPE');
+    expect(codes).toContain('UNKNOWN_ARMOR');
+    expect(codes).toContain('UNKNOWN_SHIELD');
+    expect(codes.filter((c) => c === 'UNKNOWN_WEAPON')).toHaveLength(2);
+    expect(codes.filter((c) => c === 'UNKNOWN_ABILITY')).toHaveLength(2);
+  });
+
+  it('suggests canonical casing on UNKNOWN_FEAT', () => {
+    const result = validateBuildSpec(
+      makeMinimalSpec({
+        feats: [{ name: 'arbalist' }],
+      }),
+    );
+
+    expect(result.spec).toBeNull();
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0].code).toBe('UNKNOWN_FEAT');
+    expect(result.diagnostics[0].message).toContain('Arbalist');
+  });
+
+  it('enforces archetype rank rules and skips Blank cleanly', () => {
+    const result = validateBuildSpec(
+      makeMinimalSpec({
+        identity: { baseClass: 'fighter', level: 3, size: 'medium' },
+        archetypes: [
+          { archetype: 'Blank', rank: 0 },
+          { archetype: 'CombatDiscipline', rank: 2 }, // > ceil(3/3) = 1
+          { archetype: 'CombatDiscipline', rank: 2 }, // duplicate + total > 3
+        ],
+      }),
+    );
+
+    expect(result.spec).toBeNull();
+    const rankErrors = result.diagnostics.filter((d) => d.code === 'ILLEGAL_ARCHETYPE_RANK');
+    expect(rankErrors.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('emits UNCOMPILED_FEAT and FEAT_PREREQUISITE_UNPARSED warnings for valid feats', () => {
+    const result = validateBuildSpec(
+      makeMinimalSpec({
+        feats: [{ name: 'Arbalist' }],
+      }),
+    );
+
+    expect(result.spec).not.toBeNull();
+    expect(result.diagnostics.map((d) => d.code)).toEqual([
+      'UNCOMPILED_FEAT',
+      'FEAT_PREREQUISITE_UNPARSED',
+    ]);
+    expect(result.diagnostics.every((d) => d.severity === 'warning')).toBe(true);
+  });
+
+  it('emits ABILITY_CASING_MISMATCH warnings for case-insensitive maneuver/spell matches', () => {
+    const result = validateBuildSpec(
+      makeMinimalSpec({
+        abilities: {
+          maneuvers: ['wild swing'],
+          spells: ['feather fall'],
+        },
+      }),
+    );
+
+    expect(result.spec).not.toBeNull();
+    expect(result.diagnostics.map((d) => d.code)).toEqual([
+      'ABILITY_CASING_MISMATCH',
+      'ABILITY_CASING_MISMATCH',
+    ]);
+  });
+
+  it('emits UNMAPPED_ROLL20_ENTRY warnings for remaining unmapped items', () => {
+    const result = validateBuildSpec({
+      ...makeMinimalSpec({
+        abilities: {
+          maneuvers: ['Wild Swing'],
+          spells: [],
+          unmappedRaw: ['Mystery Ability'],
+        },
+      }),
+      rawArchetypes: [{ field: 'archetype_name_0', rawValue: 'Divine Magic', rank: 1 }],
+    });
+
+    expect(result.spec).not.toBeNull();
+    expect(result.diagnostics.map((d) => d.code)).toEqual([
+      'UNMAPPED_ROLL20_ENTRY',
+      'UNMAPPED_ROLL20_ENTRY',
+    ]);
+  });
+});
+
+describe('assertValidBuildSpec', () => {
+  it('allows warnings when strict is false and throws on warnings when strict is true', () => {
+    const { diagnostics } = validateBuildSpec(
+      makeMinimalSpec({
+        feats: [{ name: 'Arbalist' }],
+      }),
+    );
+
+    expect(() => assertValidBuildSpec(diagnostics, false)).not.toThrow();
+    expect(() => assertValidBuildSpec(diagnostics, true)).toThrow(/UNCOMPILED_FEAT/);
+  });
+
+  it('always throws on errors even when strict is false', () => {
+    const { diagnostics } = validateBuildSpec(
+      makeMinimalSpec({
+        feats: [{ name: 'Totally Fake Feat' }],
+      }),
+    );
+
+    expect(() => assertValidBuildSpec(diagnostics, false)).toThrow(/UNKNOWN_FEAT/);
+  });
+});

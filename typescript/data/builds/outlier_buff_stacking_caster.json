@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "name": "Outlier Buff Stacking Caster",
+  "source": "authored",
+  "identity": {
+    "baseClass": "wizard",
+    "level": 11,
+    "size": "medium",
+    "alignment": "neutral",
+    "origin": "natural",
+    "creatureTypes": [
+      "humanoid"
+    ],
+    "elite": false
+  },
+  "baseAttributes": {
+    "strength": 0,
+    "dexterity": 1,
+    "constitution": 1,
+    "intelligence": 3,
+    "perception": 2,
+    "willpower": 1
+  },
+  "attributeScaling": {
+    "intelligence": 2,
+    "perception": 2
+  },
+  "archetypes": [
+    {
+      "archetype": "WizardArcaneMagic",
+      "rank": 4
+    },
+    {
+      "archetype": "ArcaneScholar",
+      "rank": 4
+    },
+    {
+      "archetype": "SchoolSpecialist",
+      "rank": 3
+    }
+  ],
+  "feats": [
+    {
+      "name": "Prepared Spellcasting"
+    },
+    {
+      "name": "Sphere Focus: Pyromancy"
+    },
+    {
+      "name": "Mystic Synthesist"
+    }
+  ],
+  "equipment": {
+    "bodyArmor": "mage armor",
+    "weapons": []
+  },
+  "abilities": {
+    "maneuvers": [],
+    "spells": [
+      "Fireball",
+      "Delayed Fireball",
+      "Mighty Fan of Flames",
+      "Fire Shield",
+      "Arcane Surge",
+      "Haste"
+    ]
+  },
+  "simHints": {
+    "staminaPolicy": "spendToHalf",
+    "prebuffAbilityNames": [
+      "Fire Shield",
+      "Arcane Surge",
+      "Haste"
+    ]
+  }
+}

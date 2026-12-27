@@ -37,6 +37,7 @@ const OTHER_SECTION_NAMES = [
   'professionsubskills',
   'trainedskills',
   'vitalwounds',
+  'feats',
 ] as const;
 
 export type RepeatingSectionName = ModifierSectionName | AbilitySectionName | OtherSectionName;

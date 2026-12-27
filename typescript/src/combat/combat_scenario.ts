@@ -23,6 +23,7 @@ import type {
   DprAttribution,
   FightState,
   SeededRng,
+  SimHints,
   TeamFightStats,
 } from '@src/combat/combat_types';
 import { createSeededRng } from '@src/combat/dice';
@@ -38,6 +39,33 @@ export type {
 export interface CombatTeam {
   name: string;
   members: Creature[];
+}
+
+export interface SnapshotCombatTeam {
+  name: string;
+  members: CombatantSnapshot[];
+}
+
+interface NormalizedCombatTeam {
+  name: string;
+  memberIds: string[];
+}
+
+export function buildSnapshotForCreature(
+  creature: Creature,
+  teamName: string,
+  simHints?: SimHints,
+): CombatantSnapshot {
+  const weapons = buildWeaponSnapshots(creature);
+  const actions: AttackActionSpec[] = creature
+    .getActiveAbilities()
+    .map((ability) => adaptActiveAbilityToActionSpec(ability, creature, weapons))
+    .filter((a): a is AttackActionSpec => a !== null);
+
+  actions.push(adaptDefaultAttackToActionSpec(getDefaultAttack(creature), creature));
+  actions.push(adaptDefaultAttackToActionSpec(getDefaultEliteAttack(creature), creature));
+
+  return snapshotCreature(creature, teamName, actions, simHints);
 }
 
 export interface Debuff {
@@ -117,11 +145,44 @@ function scaleDprAttribution(source: DprAttribution, divisor: number): DprAttrib
  * Manages a combat encounter between multiple creatures.
  */
 export class CombatScenario {
-  constructor(public teams: CombatTeam[]) {
-    const allNames = new Set(teams.map((t) => t.name));
-    if (allNames.size !== teams.length) {
+  private readonly normalizedTeams?: NormalizedCombatTeam[];
+  private readonly suppliedSnapshots?: Readonly<Record<string, CombatantSnapshot>>;
+
+  constructor(
+    public teams: CombatTeam[],
+    normalizedTeams?: NormalizedCombatTeam[],
+    suppliedSnapshots?: Readonly<Record<string, CombatantSnapshot>>,
+  ) {
+    const names = normalizedTeams ? normalizedTeams.map((t) => t.name) : teams.map((t) => t.name);
+    const allNames = new Set(names);
+    if (allNames.size !== names.length) {
       throw new Error('All teams must have unique names');
     }
+    this.normalizedTeams = normalizedTeams;
+    this.suppliedSnapshots = suppliedSnapshots;
+  }
+
+  public static fromSnapshots(teams: SnapshotCombatTeam[]): CombatScenario {
+    const snapshots: Record<string, CombatantSnapshot> = {};
+    const normalizedTeams: NormalizedCombatTeam[] = teams.map((team) => {
+      const memberIds: string[] = [];
+      for (const member of team.members) {
+        snapshots[member.id] = member;
+        memberIds.push(member.id);
+      }
+      return { name: team.name, memberIds };
+    });
+    return new CombatScenario([], normalizedTeams, snapshots);
+  }
+
+  private getNormalizedTeams(): NormalizedCombatTeam[] {
+    if (this.normalizedTeams) {
+      return this.normalizedTeams;
+    }
+    return this.teams.map((t) => ({
+      name: t.name,
+      memberIds: t.members.map((m) => m.id),
+    }));
   }
 
   /**
@@ -133,7 +194,8 @@ export class CombatScenario {
     verbose: boolean = false,
     options?: CombatSimulationOptions,
   ): CombatSimulationResult {
-    if (this.teams.length < 2) {
+    const teams = this.getNormalizedTeams();
+    if (teams.length < 2) {
       throw new Error('Combat requires at least two teams.');
     }
 
@@ -148,19 +210,13 @@ export class CombatScenario {
   }
 
   private buildSnapshots(): Readonly<Record<string, CombatantSnapshot>> {
+    if (this.suppliedSnapshots) {
+      return this.suppliedSnapshots;
+    }
     const snapshots: Record<string, CombatantSnapshot> = {};
     for (const team of this.teams) {
       for (const member of team.members) {
-        const weapons = buildWeaponSnapshots(member);
-        const actions: AttackActionSpec[] = member
-          .getActiveAbilities()
-          .map((ability) => adaptActiveAbilityToActionSpec(ability, member, weapons))
-          .filter((a): a is AttackActionSpec => a !== null);
-
-        actions.push(adaptDefaultAttackToActionSpec(getDefaultAttack(member), member));
-        actions.push(adaptDefaultAttackToActionSpec(getDefaultEliteAttack(member), member));
-
-        snapshots[member.id] = snapshotCreature(member, team.name, actions);
+        snapshots[member.id] = buildSnapshotForCreature(member, team.name);
       }
     }
     return snapshots;
@@ -172,6 +228,7 @@ export class CombatScenario {
     seed: number,
   ): CombatSimulationResult {
     const snapshots = this.buildSnapshots();
+    const teams = this.getNormalizedTeams();
     const rng = createSeededRng(seed);
 
     let totalTurns = 0;
@@ -184,7 +241,7 @@ export class CombatScenario {
     const totalDprByTeam: Record<string, DprAttribution> = {};
     const totalVitalWoundsByTeam: Record<string, number> = {};
 
-    for (const t of this.teams) {
+    for (const t of teams) {
       wins[t.name] = 0;
       totalHpPercents[t.name] = 0;
       totalHits[t.name] = 0;
@@ -247,8 +304,9 @@ export class CombatScenario {
   }
 
   private logSimulationResults(stats: CombatSimulationResult): void {
+    const teams = this.getNormalizedTeams();
     console.log('--- Combat Simulation Results ---');
-    console.log(`Teams: ${this.teams.map((t) => `${t.members.length} ${t.name}`).join(' vs ')}`);
+    console.log(`Teams: ${teams.map((t) => `${t.memberIds.length} ${t.name}`).join(' vs ')}`);
     console.log(`Average Turns: ${stats.averageTurns.toFixed(2)}`);
     for (const name in stats.winRates) {
       console.log(
@@ -319,14 +377,14 @@ export class CombatScenario {
     const teamStats: Record<string, TeamFightStats> = {};
     const teamOrder: string[] = [];
 
-    for (const team of this.teams) {
+    for (const team of this.getNormalizedTeams()) {
       teamOrder.push(team.name);
       const aliveIds: string[] = [];
       let teamInitialHp = 0;
 
-      for (const member of team.members) {
-        const snapshot = snapshots[member.id];
-        combatants[member.id] = {
+      for (const memberId of team.memberIds) {
+        const snapshot = snapshots[memberId];
+        combatants[memberId] = {
           hp: snapshot.maxHp,
           vitalWounds: {
             wounds: [],
@@ -348,7 +406,7 @@ export class CombatScenario {
           turnActions: { standard: true, move: true, minor: true, elite: snapshot.elite },
           defeated: false,
         };
-        aliveIds.push(member.id);
+        aliveIds.push(memberId);
         teamInitialHp += snapshot.maxHp;
       }
 
@@ -381,10 +439,10 @@ export class CombatScenario {
 
   private getTeamHpPercents(state: FightState): Record<string, number> {
     const percents: Record<string, number> = {};
-    for (const team of this.teams) {
+    for (const team of this.getNormalizedTeams()) {
       let currentTeamHp = 0;
-      for (const member of team.members) {
-        currentTeamHp += Math.max(0, state.combatants[member.id].hp);
+      for (const memberId of team.memberIds) {
+        currentTeamHp += Math.max(0, state.combatants[memberId].hp);
       }
       const initialHp = state.teamStats[team.name].initialTotalHp;
       percents[team.name] = initialHp > 0 ? (currentTeamHp / initialHp) * 100 : 0;
@@ -393,7 +451,7 @@ export class CombatScenario {
   }
 
   private determineTeamInitiative(rng: SeededRng): string[] {
-    const teamInitiatives = this.teams.map((team) => ({
+    const teamInitiatives = this.getNormalizedTeams().map((team) => ({
       teamName: team.name,
       initiative: rng.rollDie(10),
     }));

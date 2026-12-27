@@ -781,6 +781,7 @@ export function handleEverything() {
   handleSkills();
   handleSpecialDefenses();
   handleVitalWounds();
+  handleBuildExport();
 }
 
 function handleCoreStatistics() {
@@ -3456,4 +3457,339 @@ function formatCombinedExplanation(miscExplanation: string, localNamedModifiers?
 
 function calculateStandardRank(level: number) {
   return Math.floor((level + 2) / 3);
+}
+
+function collectRepeatingSectionIds(
+  sectionNames: readonly string[],
+  callback: (idsBySection: Record<string, string[]>) => void,
+) {
+  const idsBySection: Record<string, string[]> = {};
+  let remaining = sectionNames.length;
+  if (remaining === 0) {
+    callback(idsBySection);
+    return;
+  }
+  for (const sectionName of sectionNames) {
+    getSectionIDs(`repeating_${sectionName}`, (ids) => {
+      idsBySection[sectionName] = ids;
+      remaining -= 1;
+      if (remaining === 0) {
+        callback(idsBySection);
+      }
+    });
+  }
+}
+
+function asTrimmedString(val: SimpleValue): string {
+  if (val === undefined || val === null) {
+    return '';
+  }
+  return String(val).trim();
+}
+
+function handleBuildExport() {
+  const exportAttributes = [
+    'strength',
+    'dexterity',
+    'constitution',
+    'intelligence',
+    'perception',
+    'willpower',
+  ] as const;
+
+  const derivedStatKeys = [
+    'hit_points_max',
+    'injury_point',
+    'maximum_stamina',
+    'attunement_points',
+    'armor_defense',
+    'brawn',
+    'fortitude',
+    'reflex',
+    'mental',
+    'accuracy',
+    'brawling_accuracy',
+    'accuracy_with_strikes',
+    'mundane_power',
+    'magical_power',
+    'speed',
+    'vital_rolls',
+    'weapon_dice_increment',
+    'durability',
+  ] as const;
+
+  const abilitySections: ReadonlyArray<{ section: string; field: string }> = [
+    { section: 'strikeattacks', field: 'attack_name' },
+    { section: 'otherdamagingattacks', field: 'attack_name' },
+    { section: 'nondamagingattacks', field: 'attack_name' },
+    { section: 'abilities', field: 'active_ability0_name' },
+    { section: 'passiveabilities', field: 'active_ability0_name' },
+  ];
+
+  const allSectionNames = [
+    'feats',
+    'strikeattacks',
+    'otherdamagingattacks',
+    'nondamagingattacks',
+    'abilities',
+    'passiveabilities',
+    'permanentmodifiers',
+    'legacymodifiers',
+    'temporarymodifiers',
+    'attunedmodifiers',
+  ] as const;
+
+  const archetypeSlotCount = 4;
+  const weaponSlotCount = 4;
+  const nestedModifierStatCount = 3;
+
+  on('clicked:export_build', () => {
+    collectRepeatingSectionIds(allSectionNames, (idsBySection) => {
+      const attrNames: string[] = [
+        'character_name',
+        'base_class',
+        'species',
+        'alignment',
+        'creature_origin',
+        'level',
+        'size',
+        'monster_type',
+        'legacy_item_name',
+        'body_armor_name',
+        'shield_name',
+        'attack_die',
+        'check_die',
+        ...derivedStatKeys,
+      ];
+
+      for (const attr of exportAttributes) {
+        attrNames.push(`${attr}_at_creation`, `${attr}_level_scaling`);
+      }
+      for (let i = 0; i < archetypeSlotCount; i++) {
+        attrNames.push(`archetype_name_${i}`, `archetype_rank_${i}`);
+      }
+      for (let i = 0; i < weaponSlotCount; i++) {
+        attrNames.push(`weapon_${i}_name`);
+      }
+
+      for (const id of idsBySection.feats || []) {
+        attrNames.push(`repeating_feats_${id}_feat_name`);
+      }
+      for (const { section, field } of abilitySections) {
+        for (const id of idsBySection[section] || []) {
+          attrNames.push(`repeating_${section}_${id}_${field}`);
+        }
+      }
+      for (const modifierType of CUSTOM_MODIFIER_TYPES) {
+        const sectionName = `${modifierType}modifiers`;
+        for (const id of idsBySection[sectionName] || []) {
+          const prefix = `repeating_${sectionName}_${id}_`;
+          attrNames.push(
+            `${prefix}name`,
+            `${prefix}immune`,
+            `${prefix}resistant`,
+            `${prefix}vulnerable`,
+            `${prefix}attack_header`,
+          );
+          if (modifierType === 'temporary' || modifierType === 'attuned') {
+            attrNames.push(`${prefix}is_active`);
+          }
+          if (modifierType === 'attuned') {
+            attrNames.push(`${prefix}is_deep`, `${prefix}effect`);
+          }
+          for (let i = 0; i < nestedModifierStatCount; i++) {
+            attrNames.push(`${prefix}statistic${i}`, `${prefix}value${i}`);
+          }
+        }
+      }
+
+      getAttrs(attrNames, (values) => {
+        const species = asTrimmedString(values.species);
+        const alignment = asTrimmedString(values.alignment);
+        const origin = asTrimmedString(values.creature_origin);
+        const isElite = asTrimmedString(values.monster_type) === 'elite';
+
+        const identity: Record<string, unknown> = {
+          baseClass: asTrimmedString(values.base_class),
+          level: Number(values.level) || 1,
+          size: asTrimmedString(values.size) || 'medium',
+        };
+        if (species) {
+          identity.species = species;
+        }
+        if (alignment) {
+          identity.alignment = alignment;
+        }
+        if (origin) {
+          identity.origin = origin;
+        }
+        if (isElite) {
+          identity.elite = true;
+        }
+
+        const baseAttributes: Record<string, number> = {};
+        const attributeScaling: Record<string, number> = {};
+        for (const attr of exportAttributes) {
+          baseAttributes[attr] = Number(values[`${attr}_at_creation`]) || 0;
+          const scaling = Number(values[`${attr}_level_scaling`]) || 0;
+          if (scaling !== 0) {
+            attributeScaling[attr] = scaling;
+          }
+        }
+
+        const rawArchetypes: Array<{ field: string; rawValue: string; rank: number }> = [];
+        for (let i = 0; i < archetypeSlotCount; i++) {
+          const field = `archetype_name_${i}`;
+          const rawValue = asTrimmedString(values[field]);
+          if (rawValue) {
+            rawArchetypes.push({
+              field,
+              rawValue,
+              rank: Number(values[`archetype_rank_${i}`]) || 0,
+            });
+          }
+        }
+
+        const feats: Array<{ name: string }> = [];
+        for (const id of idsBySection.feats || []) {
+          const featName = asTrimmedString(values[`repeating_feats_${id}_feat_name`]);
+          if (featName) {
+            feats.push({ name: featName });
+          }
+        }
+
+        const bodyArmor = asTrimmedString(values.body_armor_name);
+        const shield = asTrimmedString(values.shield_name);
+        const weapons: string[] = [];
+        for (let i = 0; i < weaponSlotCount; i++) {
+          const weaponName = asTrimmedString(values[`weapon_${i}_name`]);
+          if (weaponName) {
+            weapons.push(weaponName);
+          }
+        }
+        const equipment: Record<string, unknown> = { weapons };
+        if (bodyArmor) {
+          equipment.bodyArmor = bodyArmor;
+        }
+        if (shield) {
+          equipment.shield = shield;
+        }
+
+        const unmappedRaw: string[] = [];
+        for (const { section, field } of abilitySections) {
+          for (const id of idsBySection[section] || []) {
+            const abilityName = asTrimmedString(values[`repeating_${section}_${id}_${field}`]);
+            if (abilityName) {
+              unmappedRaw.push(abilityName);
+            }
+          }
+        }
+
+        const derivedStats: Record<string, number> = {};
+        for (const key of derivedStatKeys) {
+          const raw = asTrimmedString(values[key]);
+          if (raw !== '') {
+            const numeric = Number(raw);
+            if (Number.isFinite(numeric)) {
+              derivedStats[key] = numeric;
+            }
+          }
+        }
+
+        const legacyItemName = asTrimmedString(values.legacy_item_name);
+        const modifiers: Array<Record<string, unknown>> = [];
+        for (const modifierType of CUSTOM_MODIFIER_TYPES) {
+          const sectionName = `${modifierType}modifiers`;
+          for (const id of idsBySection[sectionName] || []) {
+            const prefix = `repeating_${sectionName}_${id}_`;
+            const isActive =
+              modifierType === 'permanent' || modifierType === 'legacy'
+                ? true
+                : boolifySheetValue(values[`${prefix}is_active`]);
+            const name =
+              modifierType === 'legacy' ? legacyItemName : asTrimmedString(values[`${prefix}name`]);
+
+            const stats: Array<{ statistic: string; value: number }> = [];
+            for (let i = 0; i < nestedModifierStatCount; i++) {
+              const statistic = asTrimmedString(values[`${prefix}statistic${i}`]);
+              if (statistic && statistic.toLowerCase() !== 'none') {
+                stats.push({
+                  statistic,
+                  value: Number(values[`${prefix}value${i}`]) || 0,
+                });
+              }
+            }
+
+            const row: Record<string, unknown> = {
+              section: modifierType,
+              rowId: id,
+              isActive,
+              name,
+              stats,
+            };
+            if (modifierType === 'attuned') {
+              row.isDeep = boolifySheetValue(values[`${prefix}is_deep`]);
+              const effect = asTrimmedString(values[`${prefix}effect`]);
+              if (effect) {
+                row.effect = effect;
+              }
+            }
+
+            const immune = asTrimmedString(values[`${prefix}immune`]);
+            const resistant = asTrimmedString(values[`${prefix}resistant`]);
+            const vulnerable = asTrimmedString(values[`${prefix}vulnerable`]);
+            const attackHeader = asTrimmedString(values[`${prefix}attack_header`]);
+            if (immune) {
+              row.immune = immune;
+            }
+            if (resistant) {
+              row.resistant = resistant;
+            }
+            if (vulnerable) {
+              row.vulnerable = vulnerable;
+            }
+            if (attackHeader) {
+              row.attackHeader = attackHeader;
+            }
+
+            modifiers.push(row);
+          }
+        }
+
+        const sheetSnapshot: Record<string, unknown> = {
+          derivedStats,
+          modifiers,
+        };
+        const attackDie = asTrimmedString(values.attack_die);
+        const checkDie = asTrimmedString(values.check_die);
+        if (attackDie) {
+          sheetSnapshot.attackDie = attackDie;
+        }
+        if (checkDie) {
+          sheetSnapshot.checkDie = checkDie;
+        }
+
+        const spec = {
+          schemaVersion: 1,
+          name: asTrimmedString(values.character_name),
+          source: 'roll20',
+          identity,
+          baseAttributes,
+          attributeScaling,
+          archetypes: [],
+          rawArchetypes,
+          feats,
+          equipment,
+          abilities: {
+            maneuvers: [],
+            spells: [],
+            unmappedRaw,
+          },
+          sheetSnapshot,
+        };
+
+        setAttrs({ build_spec_json: JSON.stringify(spec, null, 2) });
+      });
+    });
+  });
 }

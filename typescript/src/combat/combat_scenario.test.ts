@@ -9,6 +9,8 @@ import {
   createScenario,
   cloneMonster,
   createCreature,
+  buildSnapshotForCreature,
+  CombatScenario,
   CombatSimulationResult,
 } from '@src/combat/combat_scenario';
 
@@ -297,4 +299,36 @@ it('High level characters use correct multipliers for maneuvers', () => {
   // Damage on a normal hit is 6d8 + 26 = 53. Damage per attack is 106.
   // So expected turns is 1000 / 106 = 9.43.
   assertExpectedTurnsCount(result, 9.43);
+});
+
+it('CombatScenario.fromSnapshots runs deterministic seeded fights and preserves simHints', () => {
+  const ankheg = cloneMonster('Ankheg');
+  const wasp = cloneMonster('Giant Wasp');
+
+  const ankhegSnapshot = buildSnapshotForCreature(ankheg, 'Ankheg Team', {
+    staminaPolicy: 'spendToZero',
+    preferDualStrike: true,
+  });
+  const waspSnapshot = buildSnapshotForCreature(wasp, 'Wasp Team', {
+    staminaPolicy: 'spendNone',
+  });
+
+  const scenario = CombatScenario.fromSnapshots([
+    { name: 'Ankheg Team', members: [ankhegSnapshot] },
+    { name: 'Wasp Team', members: [waspSnapshot] },
+  ]);
+
+  const firstState = scenario.initializeFightState(false, 42);
+  expect(firstState.snapshots[ankhegSnapshot.id].simHints).toEqual({
+    staminaPolicy: 'spendToZero',
+    preferDualStrike: true,
+  });
+  expect(firstState.snapshots[waspSnapshot.id].simHints).toEqual({
+    staminaPolicy: 'spendNone',
+  });
+
+  const run1 = scenario.simulate(25, false, { seed: 42 });
+  const run2 = scenario.simulate(25, false, { seed: 42 });
+  expect(run1).toEqual(run2);
+  expect(run1.winRates['Ankheg Team']).toBe(100);
 });

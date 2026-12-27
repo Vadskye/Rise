@@ -493,6 +493,7 @@ export function suaveScoundrel(): RankAbility[] {
 }
 
 export function assassinModifiers(creature: Creature, rank: number) {
+  applyArchetypeActiveAbilities(creature, assassin(), rank);
   creature.addSneakAttack('smallswords');
   if (rank >= 4) {
     creature.addSimpleModifier({

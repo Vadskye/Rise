@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "name": "Outlier Dual Strike Stacker",
+  "source": "authored",
+  "identity": {
+    "baseClass": "fighter",
+    "level": 11,
+    "size": "medium",
+    "alignment": "neutral",
+    "origin": "natural",
+    "creatureTypes": [
+      "humanoid"
+    ],
+    "elite": false
+  },
+  "baseAttributes": {
+    "strength": 3,
+    "dexterity": 3,
+    "constitution": 2,
+    "intelligence": 0,
+    "perception": 0,
+    "willpower": 0
+  },
+  "attributeScaling": {
+    "strength": 2,
+    "dexterity": 2
+  },
+  "archetypes": [
+    {
+      "archetype": "MartialMastery",
+      "rank": 4
+    },
+    {
+      "archetype": "EquipmentTraining",
+      "rank": 4
+    },
+    {
+      "archetype": "CombatDiscipline",
+      "rank": 3
+    }
+  ],
+  "feats": [
+    {
+      "name": "Twin-Weapon Fighting"
+    },
+    {
+      "name": "Weapon Focus",
+      "subChoice": "smallsword"
+    }
+  ],
+  "equipment": {
+    "bodyArmor": "leather lamellar",
+    "weapons": [
+      "smallsword",
+      "morningstar"
+    ],
+    "weaponMults": [
+      "smallsword"
+    ]
+  },
+  "abilities": {
+    "maneuvers": [
+      "Two-Weapon Rend",
+      "Twinblade Carver",
+      "Twinblade Exposure",
+      "Desperate Double Flurry"
+    ],
+    "spells": []
+  },
+  "simHints": {
+    "preferDualStrike": true,
+    "staminaPolicy": "spendToZero"
+  }
+}
