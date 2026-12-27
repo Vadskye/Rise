@@ -6,6 +6,7 @@ import type {
   WeaponSnapshot,
 } from '@src/combat/combat_types';
 import type { WeaponTag } from '@src/equipment/types';
+import { addDiceIncrementToPool } from '@src/equipment/weapons';
 import type { CreaturePassiveMod, SnapshotPassiveMod } from './build_spec_types';
 
 type DerivedStatKey = Extract<CreaturePassiveMod, { kind: 'derived_stat' }>['stat'];
@@ -141,8 +142,9 @@ function matchesWeaponAction(
 }
 
 /**
- * Purely applies post-snapshot passive modifications (`crit_accuracy`, `weapon_tag`)
- * and returns a new `CombatantSnapshot` without mutating the input snapshot.
+ * Purely applies post-snapshot passive modifications (`crit_accuracy`,
+ * `weapon_dice_increment`, `strike_accuracy`, `weapon_tag`) and returns a new
+ * `CombatantSnapshot` without mutating the input snapshot.
  */
 export function applySnapshotPassives(
   snapshot: CombatantSnapshot,
@@ -191,6 +193,84 @@ export function applySnapshotPassives(
             actions[i] = {
               ...action,
               critAccuracyBonus: action.critAccuracyBonus + mod.bonus,
+            };
+          }
+        }
+      }
+      continue;
+    }
+
+    if (mod.kind === 'weapon_dice_increment') {
+      if (mod.weaponIndex !== undefined) {
+        const target = weapons[mod.weaponIndex];
+        if (!target) {
+          continue;
+        }
+        weapons[mod.weaponIndex] = {
+          ...target,
+          damageDice: addDiceIncrementToPool(target.damageDice, mod.bonus),
+        };
+        for (let i = 0; i < actions.length; i++) {
+          const action = actions[i];
+          if (matchesWeaponAction(action, target)) {
+            actions[i] = {
+              ...action,
+              damageDice: addDiceIncrementToPool(action.damageDice, mod.bonus),
+            };
+          }
+        }
+      } else {
+        for (let i = 0; i < weapons.length; i++) {
+          weapons[i] = {
+            ...weapons[i],
+            damageDice: addDiceIncrementToPool(weapons[i].damageDice, mod.bonus),
+          };
+        }
+        for (let i = 0; i < actions.length; i++) {
+          const action = actions[i];
+          if (action.kind === 'attack' && (action.isStrike || action.sourceKind === 'weapon')) {
+            actions[i] = {
+              ...action,
+              damageDice: addDiceIncrementToPool(action.damageDice, mod.bonus),
+            };
+          }
+        }
+      }
+      continue;
+    }
+
+    if (mod.kind === 'strike_accuracy') {
+      if (mod.weaponIndex !== undefined) {
+        const target = weapons[mod.weaponIndex];
+        if (!target) {
+          continue;
+        }
+        weapons[mod.weaponIndex] = {
+          ...target,
+          accuracy: target.accuracy + mod.bonus,
+        };
+        for (let i = 0; i < actions.length; i++) {
+          const action = actions[i];
+          if (matchesWeaponAction(action, target)) {
+            actions[i] = {
+              ...action,
+              weaponAccuracy: action.weaponAccuracy + mod.bonus,
+            };
+          }
+        }
+      } else {
+        for (let i = 0; i < weapons.length; i++) {
+          weapons[i] = {
+            ...weapons[i],
+            accuracy: weapons[i].accuracy + mod.bonus,
+          };
+        }
+        for (let i = 0; i < actions.length; i++) {
+          const action = actions[i];
+          if (action.kind === 'attack' && (action.isStrike || action.sourceKind === 'weapon')) {
+            actions[i] = {
+              ...action,
+              weaponAccuracy: action.weaponAccuracy + mod.bonus,
             };
           }
         }

@@ -61,6 +61,21 @@ const ATTRIBUTE_KEYS: readonly RiseAttribute[] = [
 
 const ATTRIBUTE_KEY_SET = new Set<string>(ATTRIBUTE_KEYS);
 
+/**
+ * Feats lowered into mechanical modifiers by the Stage 5c compiler slice.
+ * `UNCOMPILED_FEAT` warnings are suppressed only for names in this set.
+ */
+export const COMPILED_FEATS: ReadonlySet<string> = new Set([
+  'Ghostblade',
+  'Greatweapon Warrior',
+  'Mystic Synthesist',
+  'Prepared Spellcasting',
+  'Sphere Focus: Pyromancy',
+  'Toughness',
+  'Twin-Weapon Fighting',
+  'Weapon Focus',
+]);
+
 let featByExactName: Map<string, FeatRecord> | null = null;
 let featByLowerName: Map<string, FeatRecord> | null = null;
 
@@ -332,12 +347,14 @@ export function validateBuildSpec(raw: unknown): {
         continue;
       }
 
-      addWarning(
-        diagnostics,
-        'UNCOMPILED_FEAT',
-        `${entryPath}.name`,
-        `Feat '${featRecord.name}' is not compiled into mechanical modifiers.`,
-      );
+      if (!COMPILED_FEATS.has(featRecord.name)) {
+        addWarning(
+          diagnostics,
+          'UNCOMPILED_FEAT',
+          `${entryPath}.name`,
+          `Feat '${featRecord.name}' is not compiled into mechanical modifiers.`,
+        );
+      }
 
       if (featRecord.prerequisitesRaw && featRecord.prerequisitesRaw.trim().length > 0) {
         addWarning(

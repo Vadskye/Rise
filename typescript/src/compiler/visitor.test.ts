@@ -9,7 +9,14 @@ import {
   type DurationAst,
   type TargetAst,
 } from '@src/compiler/ast';
-import { foldAst, foldContinue, foldStop, mapAst, walkAst } from '@src/compiler/visitor';
+import {
+  foldAst,
+  foldContinue,
+  foldStop,
+  getAstChildren,
+  mapAst,
+  walkAst,
+} from '@src/compiler/visitor';
 import type { RiseDefense } from '@src/core_mechanics/attributes';
 import { DicePool } from '@src/core_mechanics/dice_pool';
 import type { EngineEffectId } from '@src/core_mechanics/effect_ids';
@@ -424,5 +431,44 @@ describe('AST visitor', () => {
     const root = buildCompositeClause(SAMPLE_PARAM_SETS[1]);
     const count = foldAst(root, 0, (acc) => foldContinue(acc + 1));
     expect(count).toBe(collectKinds(root).length);
+  });
+
+  it('visits and rewrites action_passive_mod leaf nodes in walker and mapper', () => {
+    const passiveNode: ActionAst = {
+      kind: 'action_passive_mod',
+      mod: { kind: 'derived_stat', stat: 'speed', value: 10 },
+      sourceKey: 'spell:haste',
+    };
+    const root: ClauseAst = {
+      kind: 'clause_action',
+      action: passiveNode,
+    };
+
+    expect(getAstChildren(passiveNode)).toEqual([]);
+
+    const walkedActions: ActionAst['kind'][] = [];
+    walkAst(root, {
+      action: (node) => {
+        walkedActions.push(node.kind);
+      },
+    });
+    expect(walkedActions).toEqual(['action_passive_mod']);
+
+    expect(mapAst(root, {})).toBe(root);
+
+    const mapped = mapAst(root, {
+      action: (node) =>
+        node.kind === 'action_passive_mod' && node.mod.kind === 'derived_stat'
+          ? { ...node, mod: { ...node.mod, value: node.mod.value + 5 } }
+          : node,
+    });
+    expect(mapped).not.toBe(root);
+    expect(mapped.kind).toBe('clause_action');
+    if (mapped.kind === 'clause_action') {
+      expect(mapped.action.kind).toBe('action_passive_mod');
+      if (mapped.action.kind === 'action_passive_mod') {
+        expect(mapped.action.mod).toEqual({ kind: 'derived_stat', stat: 'speed', value: 15 });
+      }
+    }
   });
 });

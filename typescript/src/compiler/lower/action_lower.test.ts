@@ -1,0 +1,375 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { ESCAPE_HATCH_REGISTRY, findRuleOfTwoCandidates } from '@src/compiler/escape_hatches';
+import { assertStrictCompileResult, StrictCompileError } from '@src/compiler/lower';
+import { compileActiveAbility, lowerActiveAbility } from '@src/compiler/lower/action_lower';
+import type { CompiledActionIR } from '@src/compiler/lower/ir';
+import { normalizeUnitText } from '@src/compiler/normalize';
+import { parseActiveAbility } from '@src/compiler/parser/ability_parser';
+import type { IntermediateUnit } from '@src/compiler/types';
+import { FEATS_DATA } from '@src/generated/feats.generated';
+import { runRulesAudit } from '@src/scripts/audit_rules';
+
+const STARTER_MANEUVER_KEYS = [
+  'maneuver:steady slam',
+  'maneuver:heartpiercer',
+  'maneuver:desperate pierce',
+  'maneuver:pure precision',
+  'maneuver:crush the fallen',
+  'maneuver:eye poke',
+  'maneuver:fake out',
+  'maneuver:bloodletter',
+  'maneuver:sneak attack 4',
+  'maneuver:two-weapon rend',
+  'maneuver:twinblade carver',
+  'maneuver:twinblade exposure',
+  'maneuver:desperate double flurry',
+  'maneuver:muscle burst',
+  'maneuver:double damage',
+  'maneuver:building frenzy',
+  'maneuver:blood trance',
+] as const;
+
+const STARTER_SPELL_KEYS = [
+  'spell:armor bolt rank 4',
+  'spell:fortitude bolt rank 4',
+  'spell:reflex cone rank 4',
+  'spell:fireball',
+  'spell:delayed fireball',
+  'spell:mighty fan of flames',
+  'spell:fire shield',
+  'spell:arcane surge',
+  'spell:haste',
+] as const;
+
+let unitsByKey: ReadonlyMap<string, IntermediateUnit>;
+let spectralSliceUnit: IntermediateUnit;
+
+function getUnit(key: string): IntermediateUnit {
+  if (key === spectralSliceUnit.unitKey) {
+    return spectralSliceUnit;
+  }
+  const unit = unitsByKey.get(key);
+  if (!unit) {
+    throw new Error(`Missing audit unit for "${key}".`);
+  }
+  return unit;
+}
+
+function mustLower(key: string, level?: number): CompiledActionIR {
+  const unit = getUnit(key);
+  const parsed = parseActiveAbility(unit.normalizedText, unit.unitKey);
+  expect(parsed.ok, parsed.ok ? '' : parsed.message).toBe(true);
+  if (!parsed.ok) {
+    throw new Error(parsed.message);
+  }
+  const lowered = lowerActiveAbility(
+    parsed.ability,
+    {
+      corpus: unit.corpus,
+      unitKey: unit.unitKey,
+      name: unit.name,
+      ...(unit.rank !== undefined ? { rank: unit.rank } : {}),
+      ...(level !== undefined ? { level } : {}),
+    },
+    ESCAPE_HATCH_REGISTRY,
+  );
+  const verified = assertStrictCompileResult(lowered);
+  expect(verified.status).toBe('complete');
+  expect(verified.output).toBeDefined();
+  return verified.output!;
+}
+
+beforeAll(() => {
+  const report = runRulesAudit({});
+  unitsByKey = new Map(report.units.map((u) => [u.unitKey, u]));
+
+  const ghostblade = FEATS_DATA.find((f) => f.name === 'Ghostblade');
+  const spectral = ghostblade?.features.find((ft) => ft.name === 'Spectral Slice');
+  const raw = spectral?.embeddedAbilities[0]?.rawText;
+  if (!raw) {
+    throw new Error('Missing Ghostblade Spectral Slice embedded ability in FEATS_DATA.');
+  }
+  spectralSliceUnit = {
+    corpus: 'feat_feature',
+    unitKey: 'feat_feature:Ghostblade:6:0',
+    name: 'Spectral Slice',
+    rawText: raw,
+    normalizedText: normalizeUnitText(raw),
+  };
+});
+
+describe('ESCAPE_HATCH_REGISTRY production invariants', () => {
+  it('registers exactly the 2 Rule-of-Two-clean escape hatches', () => {
+    expect(Object.keys(ESCAPE_HATCH_REGISTRY).sort()).toEqual([
+      'maneuver:two-weapon rend',
+      'spell:delayed fireball',
+    ]);
+    expect(Object.isFrozen(ESCAPE_HATCH_REGISTRY)).toBe(true);
+    expect(ESCAPE_HATCH_REGISTRY['spell:delayed fireball']).toMatchObject({
+      corpus: 'spell',
+      category: 'delayed_damage',
+      reasonCode: 'MISSING_HOOK_DELAYED_DMG',
+    });
+    expect(ESCAPE_HATCH_REGISTRY['maneuver:two-weapon rend']).toMatchObject({
+      corpus: 'maneuver',
+      category: 'bespoke_syntax',
+      reasonCode: 'BESPOKE_ESCAPE_HATCH',
+    });
+    expect(findRuleOfTwoCandidates(ESCAPE_HATCH_REGISTRY)).toEqual([]);
+  });
+});
+
+describe('lowerActiveAbility: all 27 active abilities', () => {
+  it('strictly lowers all 17 maneuvers, 9 spells, and Ghostblade Spectral Slice', () => {
+    const allKeys = [...STARTER_MANEUVER_KEYS, ...STARTER_SPELL_KEYS, spectralSliceUnit.unitKey];
+    expect(allKeys).toHaveLength(27);
+
+    const results = allKeys.map((key) => compileActiveAbility(getUnit(key)));
+    expect(results).toHaveLength(27);
+  });
+
+  it('lowers arcane surge, haste, and blood trance to self_buff IR', () => {
+    const surge = mustLower('spell:arcane surge');
+    expect(surge).toMatchObject({
+      kind: 'self_buff',
+      sourceKind: 'spell',
+      usageTime: 'standard',
+      durationType: 'sustain_standard',
+      effects: [{ effectId: 'maximized', duration: 'sustained' }],
+    });
+
+    const haste = mustLower('spell:haste');
+    expect(haste).toMatchObject({
+      kind: 'self_buff',
+      sourceKind: 'spell',
+      usageTime: 'standard',
+      durationType: 'attune',
+      effects: [],
+      speedBonus: 10,
+    });
+
+    const bloodTrance = mustLower('maneuver:blood trance');
+    expect(bloodTrance).toMatchObject({
+      kind: 'self_buff',
+      sourceKind: 'maneuver',
+      usageTime: 'standard',
+      durationType: 'sustain_standard',
+      selfDamageFractionMaxHp: 0.25,
+      requireInjured: true,
+      effects: [
+        { effectId: 'primed', duration: 'sustained' },
+        { effectId: 'empowered', duration: 'sustained' },
+      ],
+    });
+  });
+
+  it('lowers fire shield to self_buff with onAttacked retaliation hook', () => {
+    const shield = mustLower('spell:fire shield');
+    expect(shield.kind).toBe('self_buff');
+    if (shield.kind === 'self_buff') {
+      expect(shield.effects).toEqual([{ effectId: 'empowered', duration: 'fixed' }]);
+      expect(shield.durationRemaining).toBe(1);
+      expect(shield.hooks).toHaveLength(1);
+      expect(shield.hooks?.[0].trigger).toBe('onAttacked');
+      expect(shield.hooks?.[0].kind).toBe('retaliate');
+      expect(shield.hooks?.[0].isMagical).toBe(true);
+      expect(shield.hooks?.[0].defenses).toEqual(['armor_defense', 'reflex']);
+      expect(shield.hooks?.[0].dice?.toString()).toBe('1d8');
+      expect(shield.hooks?.[0].powerMultiplier).toBe(1);
+    }
+  });
+
+  it('lowers escape-hatch abilities with escapeHatch: true and core action preserved', () => {
+    const delayed = mustLower('spell:delayed fireball');
+    expect(delayed.kind).toBe('attack');
+    if (delayed.kind === 'attack') {
+      expect(delayed.escapeHatch).toBe(true);
+      expect(delayed.isMagical).toBe(true);
+      expect(delayed.defenses).toEqual(['armor_defense', 'reflex']);
+      expect(delayed.areaShape).toBe('radius');
+      expect(delayed.areaSize).toBe('med');
+      expect(delayed.options.halfOnMiss).toBe(true);
+      expect(delayed.hooks).toHaveLength(1);
+      expect(delayed.hooks[0]).toMatchObject({
+        kind: 'delayed_damage',
+        delayTurns: 1,
+        areaShape: 'radius',
+        areaSize: 'med',
+      });
+    }
+
+    const rend = mustLower('maneuver:two-weapon rend');
+    expect(rend.kind).toBe('attack');
+    if (rend.kind === 'attack') {
+      expect(rend.escapeHatch).toBe(true);
+      expect(rend.options).toEqual({
+        isStrike: true,
+        isDualStrike: true,
+        reroll: { mode: 'lower' },
+      });
+      // Bespoke bleed-equal-to-strike-damage rider is excluded from hooks.
+      expect(rend.hooks).toEqual([]);
+    }
+  });
+
+  it('lowers Ghostblade Spectral Slice with useHigherPower and optional level-scaled upgrades', () => {
+    const spectral = mustLower('feat_feature:Ghostblade:6:0');
+    expect(spectral.kind).toBe('attack');
+    if (spectral.kind === 'attack') {
+      expect(spectral.sourceKind).toBe('feat_feature');
+      expect(spectral.useHigherPower).toBe(true);
+      expect(spectral.defenses).toEqual(['reflex']);
+      expect(spectral.powerMultiplier).toBe(1);
+      expect(spectral.hooks).toEqual([
+        { trigger: 'onHit', kind: 'apply_effect', effectId: 'slowed' },
+        { trigger: 'onInjury', kind: 'apply_effect', effectId: 'slowed' },
+      ]);
+    }
+
+    const spectral11 = mustLower('feat_feature:Ghostblade:6:0', 11);
+    if (spectral11.kind === 'attack') {
+      expect(spectral11.options.weaponMultiplier).toBe(2);
+    }
+  });
+
+  it('preserves pre/post self-buffs on Muscle Burst and Building Frenzy', () => {
+    const muscle = mustLower('maneuver:muscle burst');
+    expect(muscle.kind).toBe('attack');
+    if (muscle.kind === 'attack') {
+      expect(muscle.preSelfEffects).toEqual(['empowered']);
+    }
+
+    const frenzy = mustLower('maneuver:building frenzy');
+    expect(frenzy.kind).toBe('attack');
+    if (frenzy.kind === 'attack') {
+      expect(frenzy.postSelfEffects).toEqual(['focused']);
+      expect(frenzy.options.accuracyModifier).toBe(-1);
+    }
+  });
+
+  it('preserves multihit_crit and burn/bleed dot hooks', () => {
+    const bloodletter = mustLower('maneuver:bloodletter');
+    if (bloodletter.kind === 'attack') {
+      expect(bloodletter.hooks).toEqual([
+        { trigger: 'onCrit', kind: 'multihit_crit' },
+        { trigger: 'onInjury', kind: 'dot', effectId: 'bleed', powerMultiplier: 0.5 },
+      ]);
+    }
+
+    const fan = mustLower('spell:mighty fan of flames');
+    if (fan.kind === 'attack') {
+      expect(fan.hooks).toHaveLength(2);
+      expect(fan.hooks[0]).toEqual({ trigger: 'onCrit', kind: 'multihit_crit' });
+      expect(fan.hooks[1].trigger).toBe('onHit');
+      expect(fan.hooks[1].kind).toBe('dot');
+      expect(fan.hooks[1].effectId).toBe('burn');
+      expect(fan.hooks[1].dice?.toString()).toBe('2d6');
+      expect(fan.hooks[1].powerMultiplier).toBe(1);
+    }
+  });
+});
+
+describe('lowerActiveAbility: fail-closed and parameter invariance', () => {
+  it('fails closed when an escape-hatch ability is lowered with an empty registry', () => {
+    const delayed = getUnit('spell:delayed fireball');
+    const parsedDelayed = parseActiveAbility(delayed.normalizedText, delayed.unitKey);
+    expect(parsedDelayed.ok).toBe(true);
+    if (parsedDelayed.ok) {
+      const result = lowerActiveAbility(
+        parsedDelayed.ability,
+        { corpus: 'spell', unitKey: delayed.unitKey, name: delayed.name },
+        Object.freeze({}),
+      );
+      expect(result.status).toBe('unsupported_engine_gap');
+      expect(() => assertStrictCompileResult(result)).toThrow(StrictCompileError);
+    }
+
+    const rend = getUnit('maneuver:two-weapon rend');
+    const parsedRend = parseActiveAbility(rend.normalizedText, rend.unitKey);
+    expect(parsedRend.ok).toBe(true);
+    if (parsedRend.ok) {
+      const result = lowerActiveAbility(
+        parsedRend.ability,
+        { corpus: 'maneuver', unitKey: rend.unitKey, name: rend.name },
+        Object.freeze({}),
+      );
+      expect(result.status).toBe('unsupported_engine_gap');
+      expect(() => assertStrictCompileResult(result)).toThrow(StrictCompileError);
+    }
+  });
+
+  it('rejects unsupported corpus for self_buff and malformed input text', () => {
+    const badUnit: IntermediateUnit = {
+      corpus: 'spell',
+      unitKey: 'spell:bad',
+      name: 'Bad Spell',
+      rawText: 'Summon invisible noodles.',
+      normalizedText: 'Summon invisible noodles.',
+    };
+    expect(() => compileActiveAbility(badUnit)).toThrow(StrictCompileError);
+
+    const parsedBuff = parseActiveAbility(
+      'You gain a +10 foot enhancement bonus to your speed.',
+      'feat_feature:bad_buff',
+    );
+    expect(parsedBuff.ok).toBe(true);
+    if (parsedBuff.ok) {
+      const res = lowerActiveAbility(parsedBuff.ability, {
+        corpus: 'feat_feature',
+        unitKey: 'feat_feature:bad_buff',
+        name: 'Bad Buff',
+      });
+      expect(res.status).toBe('unsupported');
+      expect(() => assertStrictCompileResult(res)).toThrow(StrictCompileError);
+    }
+  });
+
+  it('scales dice, accuracy, and speed parameters proportionally', () => {
+    for (const dieCount of [1, 2, 4]) {
+      const unit: IntermediateUnit = {
+        corpus: 'spell',
+        unitKey: `spell:scale_${dieCount}`,
+        name: `Scale ${dieCount}`,
+        rawText: `Make an attack vs. Reflex against a creature within Short range. Hit: ${dieCount}d6 damage + power.`,
+        normalizedText: `Make an attack vs. Reflex against a creature within Short range. Hit: ${dieCount}d6 damage + power.`,
+      };
+      const lowered = compileActiveAbility(unit);
+      expect(lowered.kind).toBe('attack');
+      if (lowered.kind === 'attack') {
+        expect(lowered.damageDice?.toString()).toBe(`${dieCount}d6`);
+        expect(lowered.powerMultiplier).toBe(1);
+      }
+    }
+
+    for (const acc of [1, 3, 5]) {
+      const unit: IntermediateUnit = {
+        corpus: 'maneuver',
+        unitKey: `maneuver:acc_${acc}`,
+        name: `Acc ${acc}`,
+        rawText: `Make a strike with a +${acc} accuracy bonus.`,
+        normalizedText: `Make a strike with a +${acc} accuracy bonus.`,
+      };
+      const lowered = compileActiveAbility(unit);
+      expect(lowered.kind).toBe('attack');
+      if (lowered.kind === 'attack') {
+        expect(lowered.options.accuracyModifier).toBe(acc);
+      }
+    }
+
+    for (const speed of [5, 10, 20]) {
+      const unit: IntermediateUnit = {
+        corpus: 'spell',
+        unitKey: `spell:speed_${speed}`,
+        name: `Speed ${speed}`,
+        rawText: `Type: Attune You gain a +${speed} foot enhancement bonus to your speed.`,
+        normalizedText: `Type: Attune You gain a +${speed} foot enhancement bonus to your speed.`,
+      };
+      const lowered = compileActiveAbility(unit);
+      expect(lowered.kind).toBe('self_buff');
+      if (lowered.kind === 'self_buff') {
+        expect(lowered.speedBonus).toBe(speed);
+      }
+    }
+  });
+});

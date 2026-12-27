@@ -5,7 +5,7 @@
  */
 
 import type { SourceSpan } from '@src/compiler/types';
-import type { RiseDefense } from '@src/core_mechanics/attributes';
+import type { RiseAttribute, RiseDefense } from '@src/core_mechanics/attributes';
 import type { DicePool } from '@src/core_mechanics/dice_pool';
 import type { EngineEffectId } from '@src/core_mechanics/effect_ids';
 
@@ -91,6 +91,130 @@ export type DurationAst =
       readonly span?: SourceSpan;
     };
 
+/** Closed union of derived character stat keys targeted by passive compiler modifiers. */
+export type CompilerDerivedStatKey =
+  | 'hit_points_max'
+  | 'injury_point'
+  | 'maximum_stamina'
+  | 'attunement_points'
+  | 'armor_defense'
+  | 'brawn'
+  | 'fortitude'
+  | 'reflex'
+  | 'mental'
+  | 'accuracy'
+  | 'brawling_accuracy'
+  | 'accuracy_with_strikes'
+  | 'mundane_power'
+  | 'magical_power'
+  | 'speed'
+  | 'vital_rolls'
+  | 'weapon_dice_increment'
+  | 'durability';
+
+/** Closed union of Rise area size codes. */
+export type AreaSizeCode = 'tiny' | 'small' | 'med' | 'large' | 'huge' | 'gargantuan';
+
+/** Closed union of Rise range band codes. */
+export type RangeBandCode = 'adjacent' | 'short' | 'medium' | 'long' | 'distant' | 'extreme';
+
+/** Structured attack reroll options for a `clause_attack` node. */
+export interface AttackRerollOptions {
+  readonly mode: 'lower' | 'replace_with_bonus';
+  readonly staminaCost?: number;
+  readonly accuracyBonus?: number;
+}
+
+/** Conditional extra damage options attached to a `clause_attack` node. */
+export interface AttackExtraDamageOptions {
+  readonly requires: 'unaware_or_ally' | 'prone';
+  readonly dice?: DicePool;
+  readonly powerFactor?: 0.5 | 1;
+  readonly doubleIfFullyUnaware?: boolean;
+  readonly noIfCritImmune?: boolean;
+}
+
+/** Secondary defense check triggered by an attack clause. */
+export interface ConditionalSecondaryDefenseIR {
+  readonly defense: RiseDefense;
+  readonly extraDamagePowerFactor?: 0.5 | 1;
+  readonly missAccuracyPenalty?: number;
+  readonly missPenaltyDuration?: 'fixed' | 'circumstance';
+  readonly hitConditionEffect?: EngineEffectId;
+  readonly triggerOn?: 'hit' | 'injury';
+}
+
+/** Cohesive modifier options carried by a `clause_attack` AST node. */
+export interface AttackClauseOptions {
+  readonly isStrike?: boolean;
+  readonly isMelee?: boolean;
+  readonly isDualStrike?: boolean;
+  readonly strikeCount?: number;
+  readonly accuracyModifier?: number;
+  readonly critAccuracyBonus?: number;
+  readonly weaponMultiplier?: number;
+  readonly globalMultiplier?: number;
+  readonly halfOnMiss?: boolean;
+  readonly cannotCrit?: boolean;
+  readonly cannotDesperateExertion?: boolean;
+  readonly staminaCost?: number;
+  readonly reroll?: AttackRerollOptions;
+  readonly extraDamage?: AttackExtraDamageOptions;
+  readonly conditionalExtra?: ConditionalSecondaryDefenseIR;
+}
+
+/** Closed discriminated union of passive modifier payloads lowered from feats, archetypes, and buffs. */
+export type PassiveModPayload =
+  | { readonly kind: 'attribute'; readonly attribute: RiseAttribute; readonly value: number }
+  | {
+      readonly kind: 'derived_stat';
+      readonly stat: CompilerDerivedStatKey;
+      readonly value: number;
+      readonly minConstitution?: number;
+    }
+  | {
+      readonly kind: 'tag_defense';
+      readonly mode: 'immune' | 'resistant' | 'vulnerable';
+      readonly tag: string;
+    }
+  | { readonly kind: 'crit_accuracy'; readonly bonus: number; readonly requiresSubChoice?: boolean }
+  | {
+      readonly kind: 'weapon_dice_increment';
+      readonly bonus: number;
+      readonly requiresSubChoice?: boolean;
+    }
+  | {
+      readonly kind: 'strike_accuracy';
+      readonly bonus: number;
+      readonly requiresSubChoice?: boolean;
+    }
+  | { readonly kind: 'hp_attr_override'; readonly rule: 'lower_dex_wil'; readonly optional: true }
+  | {
+      readonly kind: 'armor_class_conditional';
+      readonly lightSpeed: number;
+      readonly mediumMaxDex: number;
+      readonly heavyDefenseBonus: number;
+    }
+  | {
+      readonly kind: 'optional_shield_armor';
+      readonly armorBonus: number;
+      readonly durabilityBonus: number;
+      readonly optionalShieldBonus: number;
+    }
+  | {
+      readonly kind: 'conditional_weapon_tag';
+      readonly grip: 'two_handed';
+      readonly addTag: string;
+      readonly upgradeIncrement: number;
+    }
+  | {
+      readonly kind: 'conditional_area_expand';
+      readonly tag: string;
+      readonly removesHalfOnMiss: true;
+    }
+  | { readonly kind: 'pending_choice'; readonly owner: '5d' | '5g'; readonly choiceKind: string }
+  | { readonly kind: 'non_combat_access'; readonly note: string };
+
 export type ActionAst =
   | {
       readonly kind: 'action_deal_damage';
@@ -142,6 +266,12 @@ export type ActionAst =
       readonly thenAction: ActionAst;
       readonly elseAction?: ActionAst;
       readonly span?: SourceSpan;
+    }
+  | {
+      readonly kind: 'action_passive_mod';
+      readonly mod: PassiveModPayload;
+      readonly sourceKey: string;
+      readonly span?: SourceSpan;
     };
 
 export type ClauseAst =
@@ -152,6 +282,7 @@ export type ClauseAst =
       readonly onHit: ClauseAst;
       readonly onCrit?: ClauseAst;
       readonly onMiss?: ClauseAst;
+      readonly options?: AttackClauseOptions;
       readonly span?: SourceSpan;
     }
   | {

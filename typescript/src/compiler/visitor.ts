@@ -82,6 +82,7 @@ export function getAstChildren(node: AnyAstNode): readonly AnyAstNode[] {
     case 'duration_end_of_turn':
     case 'duration_start_of_turn':
     case 'duration_permanent':
+    case 'action_passive_mod':
       return [];
     case 'target_all':
     case 'target_either':
@@ -168,6 +169,7 @@ function dispatchWalk(node: AnyAstNode, walker: AstWalker): void {
     case 'action_sequence':
     case 'action_choice':
     case 'action_conditional':
+    case 'action_passive_mod':
       walker.action?.(node);
       return;
     case 'clause_attack':
@@ -220,6 +222,8 @@ export function mapAst(node: AnyAstNode, mapper: AstMapper): AnyAstNode {
     case 'duration_start_of_turn':
     case 'duration_permanent':
       return applyDuration(node, mapper);
+    case 'action_passive_mod':
+      return applyAction(node, mapper);
     case 'duration_until_event': {
       const duration = mapAst(node.duration, mapper);
       return applyDuration(duration === node.duration ? node : { ...node, duration }, mapper);

@@ -25,6 +25,7 @@ import {
   buildAugmentUnitKey,
   buildFeatFeatureUnitKey,
   extractAbilitiesBatch,
+  extractAbilityUnit,
   extractFeatUnits,
   extractMaterialUnits,
   type MaterialRowInput,
@@ -35,7 +36,11 @@ import {
   normalizeUnitText,
   stripLatexComments,
 } from '@src/compiler/normalize';
-import { buildAbilityIndex, resolveFunctionsLike } from '@src/compiler/resolve_functions_like';
+import {
+  buildAbilityIndex,
+  resolveFunctionsLike,
+  type AbilityIndex,
+} from '@src/compiler/resolve_functions_like';
 import type { CorpusKind, IntermediateUnit } from '@src/compiler/types';
 import { PENDING_COMBAT_EFFECTS } from '@src/core_mechanics/effect_ids';
 import { FEATS_DATA } from '@src/generated/feats.generated';
@@ -136,6 +141,25 @@ export interface AuditCounts {
   readonly dragonTypes: number;
 }
 
+export interface AuditFilters {
+  readonly corpus?: CorpusKind;
+  readonly buildName?: string;
+  readonly unitKey?: string;
+}
+
+export interface AuditCliArgs {
+  readonly clusterUnparsed: boolean;
+  readonly minCount: number;
+  readonly json: boolean;
+  readonly corpus?: CorpusKind;
+  readonly build?: string;
+  readonly unit?: string;
+}
+
+export interface UnitFilterOptions extends AuditFilters {
+  readonly repoRoot?: string;
+}
+
 export interface RulesAuditReport {
   readonly counts: AuditCounts;
   readonly units: readonly ClassifiedUnit[];
@@ -149,10 +173,11 @@ export interface RulesAuditReport {
   readonly ruleOfTwoWarnings: readonly RuleOfTwoWarning[];
   readonly parheadRecords: readonly ParheadRecord[];
   readonly dragonTypes: readonly DragonTypeRecord[];
+  readonly filters?: AuditFilters;
   readonly hasFailures: boolean;
 }
 
-export interface AuditOptions {
+export interface AuditOptions extends AuditFilters {
   readonly repoRoot?: string;
   readonly escapeHatches?: EscapeHatchRegistry;
 }
@@ -160,6 +185,277 @@ export interface AuditOptions {
 export interface FormatAuditOptions {
   readonly clusterUnparsed?: boolean;
   readonly minCount?: number;
+  readonly showUnits?: boolean;
+}
+
+const VALID_CORPORA: readonly CorpusKind[] = [
+  'archetype',
+  'augment',
+  'feat_feature',
+  'maneuver',
+  'cantrip',
+  'spell',
+  'ritual',
+  'material',
+];
+const VALID_CORPUS_SET: ReadonlySet<string> = new Set(VALID_CORPORA);
+
+/**
+ * Parses CLI flags for `audit:rules`, throwing clear errors on missing or unknown values.
+ */
+export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
+  let clusterUnparsed = false;
+  let minCount = 2;
+  let json = false;
+  let corpus: CorpusKind | undefined;
+  let build: string | undefined;
+  let unit: string | undefined;
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--cluster-unparsed') {
+      clusterUnparsed = true;
+    } else if (arg === '--json') {
+      json = true;
+    } else if (arg === '--min-count') {
+      const next = argv[i + 1];
+      const parsed = next && /^\d+$/.test(next) ? Number.parseInt(next, 10) : Number.NaN;
+      if (!Number.isFinite(parsed) || parsed < 1) {
+        throw new Error(`Invalid --min-count value: "${next ?? ''}"`);
+      }
+      minCount = parsed;
+      i++;
+    } else if (arg === '--corpus') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('--')) {
+        throw new Error(`Missing value for --corpus. Expected one of: ${VALID_CORPORA.join(', ')}`);
+      }
+      if (!VALID_CORPUS_SET.has(next)) {
+        throw new Error(
+          `Invalid --corpus value: "${next}". Expected one of: ${VALID_CORPORA.join(', ')}`,
+        );
+      }
+      corpus = next as CorpusKind;
+      i++;
+    } else if (arg === '--build') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('--')) {
+        throw new Error('Missing value for --build.');
+      }
+      build = next;
+      i++;
+    } else if (arg === '--unit') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('--')) {
+        throw new Error('Missing value for --unit.');
+      }
+      unit = next;
+      i++;
+    } else {
+      throw new Error(`Unknown CLI argument: "${arg}"`);
+    }
+  }
+
+  return {
+    clusterUnparsed,
+    minCount,
+    json,
+    ...(corpus !== undefined ? { corpus } : {}),
+    ...(build !== undefined ? { build } : {}),
+    ...(unit !== undefined ? { unit } : {}),
+  };
+}
+
+interface MinimalBuildSpec {
+  readonly identity?: { readonly level?: number };
+  readonly archetypes?: readonly { readonly archetype: string; readonly rank: number }[];
+  readonly feats?: readonly { readonly name: string }[];
+  readonly abilities?: {
+    readonly maneuvers?: readonly string[];
+    readonly spells?: readonly string[];
+    readonly cantrips?: readonly string[];
+  };
+}
+
+function resolveBuildFilePath(buildArg: string, repoRoot: string): string {
+  const withExt = buildArg.endsWith('.json') ? buildArg : `${buildArg}.json`;
+  const candidates = path.isAbsolute(withExt)
+    ? [withExt]
+    : [
+        path.join(repoRoot, 'typescript/data/builds', withExt),
+        path.resolve(repoRoot, 'typescript', withExt),
+        path.resolve(withExt),
+      ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  throw new Error(`Build file not found for "${buildArg}". Tried: ${candidates.join(', ')}`);
+}
+
+function loadMinimalBuildSpec(buildArg: string, repoRoot: string): MinimalBuildSpec {
+  const filePath = resolveBuildFilePath(buildArg, repoRoot);
+  const parsed: unknown = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`Invalid build JSON in ${filePath}: expected an object.`);
+  }
+  return parsed as MinimalBuildSpec;
+}
+
+function matchesBuildSpec(
+  unit: ClassifiedUnit,
+  spec: MinimalBuildSpec,
+  archetypeRanks: ReadonlyMap<string, number>,
+  featNames: ReadonlySet<string>,
+  maneuverNames: ReadonlySet<string>,
+  spellNames: ReadonlySet<string>,
+  cantripNames: ReadonlySet<string>,
+  existingSpellKeys: ReadonlySet<string>,
+): boolean {
+  const buildLevel = spec.identity?.level ?? Number.POSITIVE_INFINITY;
+  if (unit.corpus === 'archetype') {
+    const match = unit.unitKey.match(/^archetype:([^:]+):(\d+):/);
+    if (!match) {
+      return false;
+    }
+    const maxRank = archetypeRanks.get(match[1]);
+    return maxRank !== undefined && Number.parseInt(match[2], 10) <= maxRank;
+  }
+  if (unit.corpus === 'feat_feature') {
+    // Parse level/occurrence from the right so feat names containing ':' (e.g. "Sphere Focus: Pyromancy") stay intact.
+    const match = unit.unitKey.match(/^feat_feature:(.+):(\d+|none):(\d+)$/);
+    if (!match || !featNames.has(match[1])) {
+      return false;
+    }
+    if (match[2] === 'none') {
+      return true;
+    }
+    return Number.parseInt(match[2], 10) <= buildLevel;
+  }
+  const lowerName = unit.name.trim().toLowerCase();
+  if (unit.corpus === 'maneuver') {
+    return maneuverNames.has(lowerName);
+  }
+  if (unit.corpus === 'spell') {
+    return spellNames.has(lowerName);
+  }
+  if (unit.corpus === 'cantrip') {
+    return (
+      cantripNames.has(lowerName) ||
+      (spellNames.has(lowerName) && !existingSpellKeys.has(buildAbilityUnitKey('spell', unit.name)))
+    );
+  }
+  return false;
+}
+
+/**
+ * Filters classified units by corpus, build JSON active rank/level, and/or exact unit key.
+ */
+export function filterUnits(
+  units: readonly ClassifiedUnit[],
+  options: UnitFilterOptions = {},
+): readonly ClassifiedUnit[] {
+  let result = units;
+
+  if (options.corpus) {
+    result = result.filter((u) => u.corpus === options.corpus);
+  }
+
+  if (options.unitKey) {
+    result = result.filter((u) => u.unitKey === options.unitKey);
+  }
+
+  if (options.buildName) {
+    const repoRoot = options.repoRoot ?? getRepoRoot();
+    const spec = loadMinimalBuildSpec(options.buildName, repoRoot);
+    const archetypeRanks = new Map<string, number>();
+    for (const arch of spec.archetypes ?? []) {
+      archetypeRanks.set(arch.archetype, arch.rank);
+    }
+    const featNames = new Set((spec.feats ?? []).map((f) => f.name));
+    const maneuverNames = new Set(
+      (spec.abilities?.maneuvers ?? []).map((n) => n.trim().toLowerCase()),
+    );
+    const spellNames = new Set((spec.abilities?.spells ?? []).map((n) => n.trim().toLowerCase()));
+    const cantripNames = new Set(
+      (spec.abilities?.cantrips ?? []).map((n) => n.trim().toLowerCase()),
+    );
+    const existingSpellKeys = new Set(
+      units.filter((u) => u.corpus === 'spell').map((u) => u.unitKey),
+    );
+    result = result.filter((u) =>
+      matchesBuildSpec(
+        u,
+        spec,
+        archetypeRanks,
+        featNames,
+        maneuverNames,
+        spellNames,
+        cantripNames,
+        existingSpellKeys,
+      ),
+    );
+  }
+
+  return result;
+}
+
+function classifyAbilityUnit(u: IntermediateUnit, owner: '5e' | '5f'): ClassifiedUnit {
+  const cls = classifyWithOverride(u.unitKey, () => {
+    if (isSolelyNonCombatRoles(u.roles)) {
+      return {
+        owner: 'excluded_non_combat',
+        reason: `Roles solely in [narrative, mobility]: [${u.roles?.join(', ')}].`,
+      };
+    }
+    return { owner, reason: `Default ${u.corpus} owner ${owner}.` };
+  });
+  return {
+    corpus: u.corpus,
+    unitKey: u.unitKey,
+    name: u.name,
+    owner: cls.owner,
+    classificationSource: cls.source,
+    reason: cls.reason,
+    rawText: u.rawText,
+    normalizedText: u.normalizedText,
+  };
+}
+
+function tryInspectSingleAbilityUnit(
+  unitKey: string,
+  index: AbilityIndex,
+): { readonly unit?: ClassifiedUnit; readonly missingBase?: string } | undefined {
+  const colonIdx = unitKey.indexOf(':');
+  if (colonIdx < 0) {
+    return undefined;
+  }
+  const kind = unitKey.slice(0, colonIdx);
+  if (kind !== 'maneuver' && kind !== 'spell' && kind !== 'cantrip') {
+    return undefined;
+  }
+  const nameLower = unitKey
+    .slice(colonIdx + 1)
+    .trim()
+    .toLowerCase();
+  const pool =
+    kind === 'maneuver'
+      ? allCombatStyles.flatMap((s) => s.maneuvers)
+      : kind === 'cantrip'
+        ? allMysticSpheres.flatMap((s) => s.cantrips ?? [])
+        : allMysticSpheres.flatMap((s) => s.spells);
+  const ability = pool.find((a) => a.name.trim().toLowerCase() === nameLower);
+  if (!ability) {
+    return {};
+  }
+  const extracted = extractAbilityUnit(kind, ability, index);
+  const owner = kind === 'maneuver' ? '5e' : '5f';
+  const missingDiag = extracted.diagnostics.find((d) => d.reasonCode === 'MISSING_BASE_ABILITY');
+  return {
+    unit: classifyAbilityUnit(extracted.unit, owner),
+    ...(missingDiag ? { missingBase: `${kind}:${ability.name} -> ${missingDiag.clauseText}` } : {}),
+  };
 }
 
 const MISSING_HOOK_PATTERNS: readonly {
@@ -786,13 +1082,69 @@ function scanUnmappedMacros(units: readonly ClassifiedUnit[]): readonly MacroCou
 export function runRulesAudit(options: AuditOptions = {}): RulesAuditReport {
   const repoRoot = options.repoRoot ?? getRepoRoot();
   const escapeHatches = options.escapeHatches ?? ESCAPE_HATCH_REGISTRY;
+  const hasFilters = Boolean(options.corpus || options.buildName || options.unitKey);
+  const filters: AuditFilters | undefined = hasFilters
+    ? {
+        ...(options.corpus !== undefined ? { corpus: options.corpus } : {}),
+        ...(options.buildName !== undefined ? { buildName: options.buildName } : {}),
+        ...(options.unitKey !== undefined ? { unitKey: options.unitKey } : {}),
+      }
+    : undefined;
 
-  const archData = parseArchetypeSources(repoRoot);
-  const materialData = parseMaterialSources(repoRoot);
   const index = buildAbilityIndex({
     combatStyles: allCombatStyles,
     mysticSpheres: allMysticSpheres,
   });
+
+  if (options.unitKey && !options.buildName) {
+    const single = tryInspectSingleAbilityUnit(options.unitKey, index);
+    if (single) {
+      const candidateUnits = single.unit ? [single.unit] : [];
+      const scopedUnits = options.corpus
+        ? candidateUnits.filter((u) => u.corpus === options.corpus)
+        : candidateUnits;
+      const unclassifiedUnitKeys = scopedUnits
+        .filter((u) => u.classificationSource === 'unclassified')
+        .map((u) => u.unitKey);
+      const missingFunctionsLikeBases =
+        single.missingBase && scopedUnits.length > 0 ? [single.missingBase] : [];
+      const counts: AuditCounts = {
+        archetypes: 0,
+        archetypeRankAbilities: 0,
+        parheadHeaders: 0,
+        subparheadHeaders: 0,
+        feats: 0,
+        featFeatures: 0,
+        featEmbeddedAbilities: 0,
+        maneuvers: scopedUnits.filter((u) => u.corpus === 'maneuver').length,
+        cantrips: scopedUnits.filter((u) => u.corpus === 'cantrip').length,
+        spells: scopedUnits.filter((u) => u.corpus === 'spell').length,
+        rituals: 0,
+        materials: 0,
+        dragonTypes: 0,
+      };
+      const ruleOfTwoWarnings = detectRuleOfTwoWarnings(escapeHatches);
+      return {
+        counts,
+        units: scopedUnits,
+        corpusSummaries: buildCorpusSummaries(scopedUnits),
+        duplicateUnitKeys: [],
+        missingFunctionsLikeBases,
+        excludedFunctionsLikeGaps: [],
+        unclassifiedUnitKeys,
+        unmappedMacros: scanUnmappedMacros(scopedUnits),
+        missingMechanics: scanMissingMechanics(scopedUnits),
+        ruleOfTwoWarnings,
+        parheadRecords: [],
+        dragonTypes: [],
+        ...(filters ? { filters } : {}),
+        hasFailures: missingFunctionsLikeBases.length > 0 || unclassifiedUnitKeys.length > 0,
+      };
+    }
+  }
+
+  const archData = parseArchetypeSources(repoRoot);
+  const materialData = parseMaterialSources(repoRoot);
 
   const allManeuvers = allCombatStyles.flatMap((style) => style.maneuvers);
   const allCantrips = allMysticSpheres.flatMap((sphere) => sphere.cantrips ?? []);
@@ -899,25 +1251,7 @@ export function runRulesAudit(options: AuditOptions = {}): RulesAuditReport {
 
   const pushAbilityUnits = (units: readonly IntermediateUnit[], owner: '5e' | '5f'): void => {
     for (const u of units) {
-      const cls = classifyWithOverride(u.unitKey, () => {
-        if (isSolelyNonCombatRoles(u.roles)) {
-          return {
-            owner: 'excluded_non_combat',
-            reason: `Roles solely in [narrative, mobility]: [${u.roles?.join(', ')}].`,
-          };
-        }
-        return { owner, reason: `Default ${u.corpus} owner ${owner}.` };
-      });
-      classified.push({
-        corpus: u.corpus,
-        unitKey: u.unitKey,
-        name: u.name,
-        owner: cls.owner,
-        classificationSource: cls.source,
-        reason: cls.reason,
-        rawText: u.rawText,
-        normalizedText: u.normalizedText,
-      });
+      classified.push(classifyAbilityUnit(u, owner));
     }
   };
 
@@ -962,9 +1296,11 @@ export function runRulesAudit(options: AuditOptions = {}): RulesAuditReport {
     });
   }
 
+  const scopedUnits = filters ? filterUnits(classified, { ...filters, repoRoot }) : classified;
+
   const seenKeys = new Set<string>();
   const duplicateUnitKeys: string[] = [];
-  for (const u of classified) {
+  for (const u of scopedUnits) {
     if (seenKeys.has(u.unitKey)) {
       duplicateUnitKeys.push(u.unitKey);
     } else {
@@ -972,7 +1308,7 @@ export function runRulesAudit(options: AuditOptions = {}): RulesAuditReport {
     }
   }
 
-  const unclassifiedUnitKeys = classified
+  const unclassifiedUnitKeys = scopedUnits
     .filter((u) => u.classificationSource === 'unclassified')
     .map((u) => u.unitKey);
 
@@ -1000,17 +1336,18 @@ export function runRulesAudit(options: AuditOptions = {}): RulesAuditReport {
 
   return {
     counts,
-    units: classified,
-    corpusSummaries: buildCorpusSummaries(classified),
+    units: scopedUnits,
+    corpusSummaries: buildCorpusSummaries(scopedUnits),
     duplicateUnitKeys,
     missingFunctionsLikeBases,
     excludedFunctionsLikeGaps,
     unclassifiedUnitKeys,
-    unmappedMacros: scanUnmappedMacros(classified),
-    missingMechanics: scanMissingMechanics(classified),
+    unmappedMacros: scanUnmappedMacros(scopedUnits),
+    missingMechanics: scanMissingMechanics(scopedUnits),
     ruleOfTwoWarnings,
     parheadRecords: archData.parheadHeaders,
     dragonTypes: materialData.dragonTypes,
+    ...(filters ? { filters } : {}),
     hasFailures,
   };
 }
@@ -1022,6 +1359,21 @@ export function formatAuditReport(
   const lines: string[] = [];
   const { counts } = report;
   lines.push('=== Rise Rules Corpus Audit ===');
+  if (report.filters) {
+    const active: string[] = [];
+    if (report.filters.corpus) {
+      active.push(`corpus=${report.filters.corpus}`);
+    }
+    if (report.filters.buildName) {
+      active.push(`build=${report.filters.buildName}`);
+    }
+    if (report.filters.unitKey) {
+      active.push(`unit=${report.filters.unitKey}`);
+    }
+    if (active.length > 0) {
+      lines.push(`Filters: ${active.join(', ')} (${report.units.length} matching units)`);
+    }
+  }
   lines.push(
     `Counts: ${counts.archetypes} archetypes / ${counts.archetypeRankAbilities} rank abilities, ` +
       `${counts.parheadHeaders} \\parhead (${counts.subparheadHeaders} \\subparhead folded), ` +
@@ -1106,6 +1458,19 @@ export function formatAuditReport(
     lines.push(`Top Clustered Clauses (minCount=${minCount}, total=${clusters.length}):`);
     for (const c of clusters.slice(0, 25)) {
       lines.push(`  ${c.count}x ${c.pattern} (e.g. ${c.exampleUnitKeys.join(', ')})`);
+    }
+  }
+
+  const shouldShowUnits =
+    options.showUnits || Boolean(report.filters?.buildName || report.filters?.unitKey);
+  if (shouldShowUnits) {
+    lines.push('');
+    lines.push(`Matching Units (${report.units.length}):`);
+    for (const u of report.units) {
+      lines.push(`  [${u.unitKey}] owner=${u.owner} (${u.classificationSource}: ${u.reason})`);
+      if (u.normalizedText) {
+        lines.push(`    ${u.normalizedText.replace(/\n/g, '\n    ')}`);
+      }
     }
   }
 

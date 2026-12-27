@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
 import { createCreature, createScenario, createTeam } from '@src/combat/combat_scenario';
 import {
@@ -16,6 +16,7 @@ import type {
   CombatantSnapshot,
   FightState,
   HealActionSpec,
+  SeededRng,
   SelfBuffActionSpec,
 } from '@src/combat/combat_types';
 import { queueDelayedDamage } from '@src/combat/delayed_effects';
@@ -530,4 +531,463 @@ it('barrier zone absorbs attack damage before target HP decreases and triggerSho
   expect(state.combatants[defender.id].hp, 'Short rest heal should restore 5 HP').toBe(
     Math.min(snapshots[defender.id].maxHp, hpBeforeRest + 5),
   );
+});
+
+function makeFixedRollRng(rolls: readonly number[]): SeededRng {
+  let index = 0;
+  return {
+    next: () => 0.5,
+    rollDie: (sides: number) => {
+      const value = rolls[index] ?? rolls[rolls.length - 1] ?? 1;
+      index++;
+      return Math.min(sides, Math.max(1, value));
+    },
+    getState: () => index,
+  };
+}
+
+describe('starter-build mini-slice extensions', () => {
+  it('rerollMode lower keeps the lower of two post-roll draws', () => {
+    const attacker = createCreature('Attacker', (c) => {
+      c.setProperties({ accuracy: 5 });
+    });
+    const defender = createCreature('Defender', (c) => {
+      c.setProperties({ armor_defense: 10, hit_points: 40 });
+    });
+    const state = makeSimpleState([attacker], [defender]);
+    state.rng = makeFixedRollRng([8, 2]);
+    const action = makeAction({
+      rerollMode: 'lower',
+      damageDice: DicePool.flat(6),
+    });
+
+    resolveAttack(attacker.id, [defender.id], action, state, 'Team A');
+
+    // First roll 8+5=13 (hit), reroll 2+5=7 (miss); lower is kept.
+    expect(state.teamStats['Team A'].hits, 'Lower reroll should miss').toBe(0);
+    expect(state.combatants[defender.id].hp).toBe(40);
+  });
+
+  it('replace_with_bonus spends stamina and keeps reroll as written', () => {
+    const attacker = createCreature('Attacker', (c) => {
+      c.setProperties({ accuracy: 4 });
+    });
+    const defender = createCreature('Defender', (c) => {
+      c.setProperties({ armor_defense: 10, hit_points: 40 });
+    });
+    const state = makeSimpleState([attacker], [defender]);
+    state.combatants[attacker.id].stamina.current = 3;
+    // First roll 9 (would hit), reroll 1 (+4 bonus -> 1+4+4=9, misses as written).
+    state.rng = makeFixedRollRng([9, 1]);
+    const action = makeAction({
+      rerollMode: 'replace_with_bonus',
+      rerollStaminaCost: 1,
+      rerollAccuracyBonus: 4,
+      damageDice: DicePool.flat(6),
+    });
+
+    resolveAttack(attacker.id, [defender.id], action, state, 'Team A');
+
+    expect(state.combatants[attacker.id].stamina.current).toBe(2);
+    expect(state.teamStats['Team A'].hits, 'Reroll should replace first roll as written').toBe(0);
+  });
+
+  it('replace_with_bonus skips reroll when stamina is insufficient without burnNegative', () => {
+    const attacker = createCreature('Attacker', (c) => {
+      c.setProperties({ accuracy: 4 });
+    });
+    const defender = createCreature('Defender', (c) => {
+      c.setProperties({ armor_defense: 10, hit_points: 40 });
+    });
+    const state = makeSimpleState([attacker], [defender]);
+    state.combatants[attacker.id].stamina.current = 0;
+    state.rng = makeFixedRollRng([5, 9]);
+    const action = makeAction({
+      rerollMode: 'replace_with_bonus',
+      rerollStaminaCost: 1,
+      rerollAccuracyBonus: 4,
+      damageDice: DicePool.flat(6),
+    });
+
+    resolveAttack(attacker.id, [defender.id], action, state, 'Team A');
+
+    expect(state.combatants[attacker.id].stamina.current).toBe(0);
+    expect(state.teamStats['Team A'].hits, 'First roll 5+4=9 misses without reroll').toBe(0);
+  });
+
+  it('replace_with_bonus spends negative stamina under burnNegative policy', () => {
+    const attacker = createCreature('Attacker', (c) => {
+      c.setProperties({ accuracy: 4 });
+    });
+    const defender = createCreature('Defender', (c) => {
+      c.setProperties({ armor_defense: 10, hit_points: 40 });
+    });
+    const state = makeSimpleState([attacker], [defender]);
+    state.combatants[attacker.id].stamina.current = 0;
+    const snapshots = state.snapshots as Record<string, CombatantSnapshot>;
+    snapshots[attacker.id] = {
+      ...snapshots[attacker.id],
+      simHints: { ...snapshots[attacker.id].simHints, staminaPolicy: 'burnNegative' },
+    };
+    state.rng = makeFixedRollRng([2, 3]);
+    const action = makeAction({
+      rerollMode: 'replace_with_bonus',
+      rerollStaminaCost: 1,
+      rerollAccuracyBonus: 4,
+      damageDice: DicePool.flat(6),
+    });
+
+    resolveAttack(attacker.id, [defender.id], action, state, 'Team A');
+
+    // Reroll 3 + accuracy 4 + bonus 4 - negative stamina penalty 1 = 10 (hits).
+    expect(state.combatants[attacker.id].stamina.current).toBe(-1);
+    expect(state.teamStats['Team A'].hits).toBe(1);
+  });
+
+  it('cannotDesperateExertion skips bonus accuracy and post-resolution stamina loss', () => {
+    const attacker = createCreature('Attacker', (c) => {
+      c.setProperties({ accuracy: 4 });
+    });
+    const defender = createCreature('Defender', (c) => {
+      c.setProperties({ armor_defense: 10, hit_points: 40 });
+    });
+    const state = makeSimpleState([attacker], [defender]);
+    state.combatants[attacker.id].stamina.current = 5;
+    state.rng = makeFixedRollRng([5]);
+    const action = makeAction({
+      cannotDesperateExertion: true,
+      damageDice: DicePool.flat(6),
+    });
+
+    resolveAttack(attacker.id, [defender.id], action, state, 'Team A', true);
+
+    expect(state.combatants[attacker.id].stamina.current).toBe(5);
+    expect(state.teamStats['Team A'].hits, 'Roll 5+4=9 misses without DE +2 bonus').toBe(0);
+  });
+
+  it('cannotCrit caps a rolled 10 explosion to Hit and zeroes critCount', () => {
+    const attacker = createCreature('Attacker', (c) => {
+      c.setProperties({ accuracy: 10 });
+    });
+    const defender = createCreature('Defender', (c) => {
+      c.setProperties({ armor_defense: 10, hit_points: 40 });
+    });
+    const state = makeSimpleState([attacker], [defender]);
+    const action = makeAction({
+      cannotCrit: true,
+      damageDice: DicePool.flat(6),
+    });
+
+    const hitDegree = calculateHitDegree(attacker.id, defender.id, action, state, {
+      rolls: [10, 5],
+      total: 15,
+      explosions: 1,
+      explosionBonus: 5,
+    });
+    expect(hitDegree.degree).toBe('Hit');
+    expect(hitDegree.critCount).toBe(0);
+
+    state.rng = makeFixedRollRng([10, 5]);
+    resolveAttack(attacker.id, [defender.id], action, state, 'Team A');
+    expect(state.teamStats['Team A'].dpr.critBonus).toBe(0);
+    expect(state.teamStats['Team A'].dpr.totalDamage).toBe(6);
+  });
+
+  it('strikeCount 2 resolves two separate attack rolls', () => {
+    const attacker = createCreature('Attacker', (c) => {
+      c.setProperties({ accuracy: 10 });
+    });
+    const defender = createCreature('Defender', (c) => {
+      c.setProperties({ armor_defense: 10, hit_points: 40 });
+    });
+    const state = makeSimpleState([attacker], [defender]);
+    state.rng = makeFixedRollRng([5, 6]);
+    const action = makeAction({
+      strikeCount: 2,
+      damageDice: DicePool.flat(4),
+    });
+
+    resolveAttack(attacker.id, [defender.id], action, state, 'Team A');
+
+    expect(state.teamStats['Team A'].attacks).toBe(2);
+    expect(state.teamStats['Team A'].hits).toBe(2);
+    expect(state.teamStats['Team A'].dpr.totalDamage).toBe(8);
+  });
+
+  it('Blood Trance self_buff pays quarter maxHp when above injuryPoint and applies gated effects', () => {
+    const warrior = createCreature('Warrior', (c) => {
+      c.setProperties({ hit_points: 40, injury_point: 20 });
+    });
+    const enemy = createCreature('Enemy', (c) => {
+      c.setProperties({ hit_points: 40 });
+    });
+    const state = makeSimpleState([warrior], [enemy]);
+    const snapshots = state.snapshots as Record<string, CombatantSnapshot>;
+    const injuryPoint = snapshots[warrior.id].injuryPoint;
+    const bloodTrance: SelfBuffActionSpec = {
+      kind: 'self_buff',
+      name: 'Blood Trance',
+      usageTime: 'standard',
+      cooldown: 0,
+      staminaCost: 0,
+      isMagical: false,
+      tags: ['Blood'],
+      rank: 3,
+      hooks: [],
+      sourceKind: 'maneuver',
+      selfDamageFractionMaxHp: 0.25,
+      requireInjured: true,
+      effectsToApply: [
+        { effectId: 'primed', duration: 'fixed', durationRemaining: 2 },
+        { effectId: 'empowered', duration: 'fixed', durationRemaining: 2 },
+      ],
+    };
+    snapshots[warrior.id] = {
+      ...snapshots[warrior.id],
+      actions: [bloodTrance],
+    };
+    // Just above injuryPoint so paying 25% maxHp drops HP <= injuryPoint.
+    state.combatants[warrior.id].hp = injuryPoint + 2;
+
+    executeAttackerAction(warrior.id, 'Team A', state);
+
+    expect(state.combatants[warrior.id].hp).toBe(
+      injuryPoint + 2 - Math.floor(snapshots[warrior.id].maxHp * 0.25),
+    );
+    expect(state.combatants[warrior.id].effects.map((e) => e.effectId)).toEqual([
+      'primed',
+      'empowered',
+    ]);
+  });
+
+  it('Blood Trance self_buff skips self-HP cost when already at or below injuryPoint', () => {
+    const warrior = createCreature('Warrior', (c) => {
+      c.setProperties({ hit_points: 40, injury_point: 20 });
+    });
+    const enemy = createCreature('Enemy', (c) => {
+      c.setProperties({ hit_points: 40 });
+    });
+    const state = makeSimpleState([warrior], [enemy]);
+    const snapshots = state.snapshots as Record<string, CombatantSnapshot>;
+    const injuryPoint = snapshots[warrior.id].injuryPoint;
+    const bloodTrance: SelfBuffActionSpec = {
+      kind: 'self_buff',
+      name: 'Blood Trance',
+      usageTime: 'standard',
+      cooldown: 0,
+      staminaCost: 0,
+      isMagical: false,
+      tags: ['Blood'],
+      rank: 3,
+      hooks: [],
+      sourceKind: 'maneuver',
+      selfDamageFractionMaxHp: 0.25,
+      requireInjured: true,
+      effectsToApply: [{ effectId: 'empowered', duration: 'fixed', durationRemaining: 2 }],
+    };
+    snapshots[warrior.id] = {
+      ...snapshots[warrior.id],
+      actions: [bloodTrance],
+    };
+    // Inclusive injured boundary: hp === injuryPoint.
+    state.combatants[warrior.id].hp = injuryPoint;
+
+    executeAttackerAction(warrior.id, 'Team A', state);
+
+    expect(state.combatants[warrior.id].hp).toBe(injuryPoint);
+    expect(state.combatants[warrior.id].effects.some((e) => e.effectId === 'empowered')).toBe(true);
+  });
+
+  it('Fire Shield self_buff attaches onAttacked retaliation hook onto ActiveEffect', () => {
+    const mage = createCreature('Mage', (c) => {
+      c.setProperties({
+        hit_points: 40,
+        accuracy: 5,
+        armor_defense: 10,
+        magical_power: 0,
+        mundane_power: 0,
+      });
+    });
+    const attacker = createCreature('Attacker', (c) => {
+      c.setProperties({ hit_points: 40, accuracy: 5, armor_defense: 5, reflex: 5 });
+    });
+    const state = makeSimpleState([mage], [attacker]);
+    const snapshots = state.snapshots as Record<string, CombatantSnapshot>;
+    const fireShield: SelfBuffActionSpec = {
+      kind: 'self_buff',
+      name: 'Fire Shield',
+      usageTime: 'standard',
+      cooldown: 0,
+      staminaCost: 0,
+      isMagical: true,
+      tags: ['Fire'],
+      rank: 1,
+      hooks: [
+        {
+          trigger: 'onAttacked',
+          effect: {
+            kind: 'retaliate',
+            damageDice: DicePool.flat(5),
+            isMagical: true,
+            defenses: ['armor_defense', 'reflex'],
+          },
+        },
+      ],
+      sourceKind: 'spell',
+      effectsToApply: [{ effectId: 'empowered', duration: 'fixed', durationRemaining: 2 }],
+    };
+    snapshots[mage.id] = {
+      ...snapshots[mage.id],
+      actions: [fireShield],
+    };
+
+    executeAttackerAction(mage.id, 'Team A', state);
+    expect(state.combatants[mage.id].effects[0].hooks?.length).toBe(1);
+
+    state.rng = makeFixedRollRng([6, 8]);
+    resolveAttack(
+      attacker.id,
+      [mage.id],
+      makeAction({ damageDice: DicePool.flat(3) }),
+      state,
+      'Team B',
+    );
+
+    expect(
+      state.combatants[attacker.id].hp,
+      'Fire Shield onAttacked hook should retaliate against attacker',
+    ).toBeLessThan(snapshots[attacker.id].maxHp);
+  });
+
+  it('conditionalExtra deals half-power extra damage when secondary defense hits', () => {
+    const attacker = createCreature('Attacker', (c) => {
+      c.setProperties({ accuracy: 5, mundane_power: 6 });
+    });
+    const defender = createCreature('Defender', (c) => {
+      c.setProperties({ armor_defense: 10, reflex: 10, hit_points: 40 });
+    });
+    const state = makeSimpleState([attacker], [defender]);
+    const snapshots = state.snapshots as Record<string, CombatantSnapshot>;
+    snapshots[attacker.id] = { ...snapshots[attacker.id], mundanePower: 6 };
+    state.rng = makeFixedRollRng([6]);
+    const action = makeAction({
+      damageDice: DicePool.flat(4),
+      conditionalExtra: {
+        defense: 'reflex',
+        extraDamagePowerFactor: 0.5,
+        missAccuracyPenalty: 2,
+      },
+    });
+
+    resolveAttack(attacker.id, [defender.id], action, state, 'Team A');
+
+    // Roll 6+5=11 hits both Armor (10) and Reflex (10): 4 base + floor(6*0.5)=3 extra = 7.
+    expect(state.teamStats['Team A'].dpr.totalDamage).toBe(7);
+    expect(state.combatants[attacker.id].effects.length).toBe(0);
+  });
+
+  it('conditionalExtra applies target-scoped anchoredToId miss penalty when secondary defense misses', () => {
+    const attacker = createCreature('Attacker', (c) => {
+      c.setProperties({ accuracy: 5, mundane_power: 6 });
+    });
+    const nimbleTarget = createCreature('Nimble', (c) => {
+      c.setProperties({ armor_defense: 10, reflex: 15, hit_points: 40 });
+    });
+    const otherTarget = createCreature('Other', (c) => {
+      c.setProperties({ armor_defense: 10, reflex: 10, hit_points: 40 });
+    });
+    const state = makeSimpleState([attacker], [nimbleTarget, otherTarget]);
+    const snapshots = state.snapshots as Record<string, CombatantSnapshot>;
+    snapshots[attacker.id] = { ...snapshots[attacker.id], mundanePower: 6 };
+    state.rng = makeFixedRollRng([6]);
+    const action = makeAction({
+      damageDice: DicePool.flat(4),
+      conditionalExtra: {
+        defense: 'reflex',
+        extraDamagePowerFactor: 0.5,
+        missAccuracyPenalty: 2,
+      },
+    });
+
+    resolveAttack(attacker.id, [nimbleTarget.id], action, state, 'Team A');
+
+    const penaltyEffect = state.combatants[attacker.id].effects.find(
+      (e) => e.anchoredToId === nimbleTarget.id,
+    );
+    expect(penaltyEffect?.magnitude).toBe(-2);
+
+    const fixedRoll = { rolls: [5], total: 5, explosions: 0, explosionBonus: 0 };
+    const vsNimble = calculateHitDegree(
+      attacker.id,
+      nimbleTarget.id,
+      makeAction(),
+      state,
+      fixedRoll,
+    );
+    const vsOther = calculateHitDegree(attacker.id, otherTarget.id, makeAction(), state, fixedRoll);
+    expect(vsNimble.total, 'Penalty should apply against anchored target').toBe(8);
+    expect(vsOther.total, 'Penalty should not apply against other targets').toBe(10);
+  });
+
+  it('extraDamageRequires prone suppresses extra damage unless target is prone', () => {
+    const attacker = createCreature('Attacker', (c) => {
+      c.setProperties({ accuracy: 10 });
+    });
+    const defender = createCreature('Defender', (c) => {
+      c.setProperties({ armor_defense: 10, hit_points: 40 });
+    });
+    const state = makeSimpleState([attacker], [defender]);
+    const action = makeAction({
+      extraDamageRequires: 'prone',
+      damageDice: DicePool.flat(4),
+      extraDamageFlat: 5,
+    });
+
+    state.rng = makeFixedRollRng([5]);
+    resolveAttack(attacker.id, [defender.id], action, state, 'Team A');
+    expect(state.teamStats['Team A'].dpr.totalDamage, 'Standing target takes no extra damage').toBe(
+      4,
+    );
+
+    applyEffect(state, defender.id, {
+      instanceId: 'prone:1',
+      effectId: 'prone',
+      sourceKey: 'prone',
+      sourceId: attacker.id,
+      duration: 'condition',
+    });
+    state.rng = makeFixedRollRng([5]);
+    resolveAttack(attacker.id, [defender.id], action, state, 'Team A');
+    expect(state.teamStats['Team A'].dpr.totalDamage, 'Prone target takes +5 extra damage').toBe(
+      13,
+    );
+  });
+
+  it('noExtraIfCritImmune suppresses extra damage on steeled target', () => {
+    const attacker = createCreature('Attacker', (c) => {
+      c.setProperties({ accuracy: 10 });
+    });
+    const defender = createCreature('Defender', (c) => {
+      c.setProperties({ armor_defense: 10, hit_points: 40 });
+    });
+    const state = makeSimpleState([attacker], [defender]);
+    applyEffect(state, defender.id, {
+      instanceId: 'steeled:1',
+      effectId: 'steeled',
+      sourceKey: 'steeled',
+      sourceId: defender.id,
+      duration: 'fixed',
+      durationRemaining: 2,
+    });
+    state.rng = makeFixedRollRng([5]);
+    const action = makeAction({
+      noExtraIfCritImmune: true,
+      damageDice: DicePool.flat(4),
+      extraDamageFlat: 6,
+    });
+
+    resolveAttack(attacker.id, [defender.id], action, state, 'Team A');
+
+    expect(state.teamStats['Team A'].dpr.totalDamage).toBe(4);
+  });
 });

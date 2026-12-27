@@ -41,8 +41,12 @@ function makeUnit(overrides: Partial<IntermediateUnit> = {}): IntermediateUnit {
 }
 
 describe('escape hatches', () => {
-  it('defaults to an empty immutable registry', () => {
-    expect(ESCAPE_HATCH_REGISTRY).toEqual({});
+  it('holds the immutable Rule-of-Two-clean Stage 5c escape-hatch entries', () => {
+    expect(Object.keys(ESCAPE_HATCH_REGISTRY).sort()).toEqual([
+      'maneuver:two-weapon rend',
+      'spell:delayed fireball',
+    ]);
+    expect(findRuleOfTwoCandidates(ESCAPE_HATCH_REGISTRY)).toEqual([]);
     expect(Object.isFrozen(ESCAPE_HATCH_REGISTRY)).toBe(true);
   });
 
@@ -145,7 +149,10 @@ describe('escape hatches', () => {
     expect(scopedKeys).toEqual(['maneuver:temp', 'spell:existing']);
     expect(cleaned).toBe(true);
     expect(Object.keys(base)).toEqual(['spell:existing']);
-    expect(ESCAPE_HATCH_REGISTRY).toEqual({});
+    expect(Object.keys(ESCAPE_HATCH_REGISTRY).sort()).toEqual([
+      'maneuver:two-weapon rend',
+      'spell:delayed fireball',
+    ]);
   });
 
   it('cleans up scoped overrides when callback throws', () => {
@@ -166,7 +173,10 @@ describe('escape hatches', () => {
     ).toThrow('boom');
 
     expect(cleaned).toBe(true);
-    expect(ESCAPE_HATCH_REGISTRY).toEqual({});
+    expect(Object.keys(ESCAPE_HATCH_REGISTRY).sort()).toEqual([
+      'maneuver:two-weapon rend',
+      'spell:delayed fireball',
+    ]);
   });
 });
 

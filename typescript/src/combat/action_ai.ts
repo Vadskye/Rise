@@ -319,6 +319,38 @@ interface TargetEvEvaluation {
   isImmune: boolean;
 }
 
+const CONDITIONAL_MISS_PENALTY_PREFIX = 'conditional_miss_penalty:';
+
+function buildMinOfTwoPmf(base: readonly number[]): number[] {
+  const out = new Array<number>(base.length).fill(0);
+  let tail = 1;
+  for (let k = 1; k < base.length; k++) {
+    const p = base[k];
+    if (p > 0) {
+      const nextTail = Math.max(0, tail - p);
+      out[k] = tail * tail - nextTail * nextTail;
+      tail = nextTail;
+    }
+  }
+  return out;
+}
+
+function canAffordRerollStamina(
+  currentStamina: number,
+  rerollCost: number,
+  policy: StaminaPolicy,
+): boolean {
+  if (rerollCost <= 0) {
+    return true;
+  }
+  if (policy === 'spendNone') {
+    return false;
+  }
+  return (
+    currentStamina >= rerollCost || (policy === 'burnNegative' && currentStamina - rerollCost >= -4)
+  );
+}
+
 function evaluateTargetEv(
   attackerSnapshot: CombatantSnapshot,
   attackerState: CombatantRuntimeState,
@@ -327,6 +359,7 @@ function evaluateTargetEv(
   action: AttackActionSpec,
   ctx: DerivedAttackContext,
   accuracyBonus: number = 0,
+  policy: StaminaPolicy = 'spendToHalf',
 ): TargetEvEvaluation {
   if (ctx.cannotTarget) {
     return { expectedValue: -Infinity, cannotTarget: true, isImmune: false };
@@ -335,22 +368,53 @@ function evaluateTargetEv(
     return { expectedValue: 0, cannotTarget: false, isImmune: true };
   }
 
-  const extraMods =
-    accuracyBonus !== 0
-      ? [
-          {
-            sourceKey: 'ai_eval_bonus',
-            sourceKind: 'misc' as const,
-            value: accuracyBonus,
-          },
-        ]
-      : undefined;
-  const totalAccuracy = computeContextAccuracy(attackerSnapshot, action, ctx, extraMods);
+  const rerollCost = action.rerollStaminaCost ?? 0;
+  const usesReplaceReroll =
+    action.rerollMode === 'replace_with_bonus' &&
+    canAffordRerollStamina(attackerState.stamina.current, rerollCost, policy);
+  const rerollAccBonus = usesReplaceReroll ? (action.rerollAccuracyBonus ?? 0) : 0;
+
+  const extraMods = [];
+  if (accuracyBonus !== 0) {
+    extraMods.push({
+      sourceKey: 'ai_eval_bonus',
+      sourceKind: 'misc' as const,
+      value: accuracyBonus,
+    });
+  }
+  if (rerollAccBonus !== 0) {
+    extraMods.push({
+      sourceKey: 'reroll_bonus',
+      sourceKind: 'misc' as const,
+      value: rerollAccBonus,
+    });
+  }
+  for (const effect of attackerState.effects) {
+    if (
+      effect.sourceKey.startsWith(CONDITIONAL_MISS_PENALTY_PREFIX) &&
+      effect.anchoredToId === targetSnapshot.id &&
+      effect.magnitude !== undefined &&
+      effect.magnitude !== 0
+    ) {
+      extraMods.push({
+        sourceKey: effect.sourceKey,
+        sourceKind: 'condition' as const,
+        value: effect.magnitude,
+      });
+    }
+  }
+  const totalAccuracy = computeContextAccuracy(
+    attackerSnapshot,
+    action,
+    ctx,
+    extraMods.length > 0 ? extraMods : undefined,
+  );
   const defResult = resolveContextDefense(ctx, targetSnapshot, action.defenses);
   const effectiveDefense = defResult.effectiveDefense;
   const critOnlyBonus = action.critAccuracyBonus + ctx.critOnlyBonus;
 
-  const pmf = buildD10Pmf(ctx.explosionPredicate, ctx.rollMode);
+  const basePmf = buildD10Pmf(ctx.explosionPredicate, ctx.rollMode);
+  const pmf = action.rerollMode === 'lower' ? buildMinOfTwoPmf(basePmf) : basePmf;
 
   const weaponMultiplier = action.weaponMultiplier ?? 1;
   const globalMultiplier = action.globalMultiplier ?? 1;
@@ -394,7 +458,11 @@ function evaluateTargetEv(
     }
 
     const total = rollTotal + totalAccuracy;
-    const outcome = evaluateOutcome(total, effectiveDefense, critOnlyBonus);
+    const rawOutcome = evaluateOutcome(total, effectiveDefense, critOnlyBonus);
+    const outcome =
+      action.cannotCrit && rawOutcome.degree === 'Crit'
+        ? { degree: 'Hit' as const, critCount: 0 }
+        : rawOutcome;
 
     if (outcome.degree === 'Miss') {
       const missMargin = effectiveDefense - total;
@@ -425,6 +493,7 @@ function evaluateTargetEv(
     expectedDamage += effectiveProb * outcomeDamage;
   }
 
+  const strikeCount = Math.max(1, action.strikeCount ?? 1);
   const effectBonus = computeDebuffAndHookBonus(
     attackerSnapshot,
     attackerState,
@@ -435,9 +504,11 @@ function evaluateTargetEv(
     critProb,
     nonCritDamage,
   );
+  const rerollPenalty =
+    usesReplaceReroll && rerollCost > 0 ? staminaPenaltyForPolicy(rerollCost, policy) : 0;
 
   return {
-    expectedValue: expectedDamage + effectBonus,
+    expectedValue: expectedDamage * strikeCount + effectBonus - rerollPenalty,
     cannotTarget: false,
     isImmune: false,
   };
@@ -540,6 +611,7 @@ function scoreVariant(
       action,
       ctx,
       accuracyBonus,
+      policy,
     );
 
     if (result.cannotTarget) {
@@ -656,12 +728,9 @@ export function scoreActionForTargets(
   const dualAction = canTryDual ? buildDualStrikeAction(attackerSnapshot, action) : null;
   const preferDual = Boolean(attackerSnapshot.simHints.preferDualStrike);
 
-  const canTryDe = canUseDesperateExertion(
-    attackerState.stamina,
-    policy,
-    allowDesperateExertion,
-    reserve,
-  );
+  const canTryDe =
+    !action.cannotDesperateExertion &&
+    canUseDesperateExertion(attackerState.stamina, policy, allowDesperateExertion, reserve);
 
   let best = scoreVariant(state, attackerId, action, validCandidates, 0, policy, false, false);
 
@@ -764,6 +833,18 @@ function scoreSelfBuffAction(
     return null;
   }
 
+  const wouldPaySelfDamage =
+    Boolean(action.selfDamageFractionMaxHp && action.selfDamageFractionMaxHp > 0) &&
+    attackerState.hp > attackerSnapshot.injuryPoint;
+  const selfDamage = wouldPaySelfDamage
+    ? Math.floor(attackerSnapshot.maxHp * (action.selfDamageFractionMaxHp ?? 0))
+    : 0;
+  const postCostInjured =
+    Math.max(0, attackerState.hp - selfDamage) <= attackerSnapshot.injuryPoint;
+  if (action.requireInjured && !postCostInjured) {
+    return null;
+  }
+
   let ev = 0;
   for (const entry of inactiveEffects) {
     ev += SELF_PREBUFF_EFFECT_IDS.has(entry.effectId) ? 6 : 4;
@@ -777,6 +858,9 @@ function scoreSelfBuffAction(
 
   if (attackerSnapshot.simHints.prebuffAbilityNames?.includes(action.name)) {
     ev += 20;
+  }
+  if (selfDamage > 0) {
+    ev -= (selfDamage / Math.max(1, attackerSnapshot.maxHp)) * 8;
   }
 
   ev -= staminaPenaltyForPolicy(action.staminaCost, policy);

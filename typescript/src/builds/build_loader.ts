@@ -5,6 +5,8 @@ import {
 } from '@src/character_sheet/current_character_sheet';
 import { applyArchetypeActiveAbilities } from '@src/classes/archetypes/apply_archetypes';
 import { buildSnapshotForCreature } from '@src/combat/combat_scenario';
+import { compileBuildUnits } from '@src/compiler/compile_build';
+import type { CompiledBuildIR } from '@src/compiler/lower/ir';
 import type { MonsterWeapon } from '@src/monsters/weapons';
 import { ARCHETYPE_REGISTRY } from './archetype_registry';
 import {
@@ -21,14 +23,31 @@ import type {
   SnapshotPassiveMod,
 } from './build_spec_types';
 import { assertValidBuildSpec, validateBuildSpec } from './build_validator';
+import {
+  extractBuildCompileInput,
+  mergeCompiledActions,
+  resolveArmorExpertiseDelta,
+  resolveGhostbladeHpDelta,
+  resolveMageArmorDelta,
+  translateActionIr,
+  translatePassiveMod,
+} from './compiler_adapter';
 import { applySnapshotPassives, applyStaticPassivesToCreature } from './static_passives';
 
 export interface LoadBuildOptions {
   teamName?: string;
   throwOnError?: boolean;
   strict?: boolean;
+  useCompiler?: boolean;
   creaturePassives?: readonly CreaturePassiveMod[];
   snapshotPassives?: readonly SnapshotPassiveMod[];
+}
+
+export interface BuiltCreatureContext {
+  readonly spec: CharacterBuildSpec;
+  readonly creature: Creature;
+  readonly diagnostics: BuildDiagnostic[];
+  readonly compiled?: CompiledBuildIR;
 }
 
 let stagingCounter = 0;
@@ -38,13 +57,110 @@ function nextStagingSheetId(): string {
   return `__build_loader_${stagingCounter}`;
 }
 
+function resolveFeatSubChoice(spec: CharacterBuildSpec, unitKey: string): string | undefined {
+  if (!unitKey.startsWith('feat_feature:')) {
+    return undefined;
+  }
+  const rest = unitKey.slice('feat_feature:'.length);
+  for (const feat of spec.feats) {
+    if (rest.startsWith(`${feat.name}:`)) {
+      return feat.subChoice;
+    }
+  }
+  return undefined;
+}
+
+function collectPreRecalcCompiledPassives(
+  spec: CharacterBuildSpec,
+  compiled: CompiledBuildIR,
+): CreaturePassiveMod[] {
+  const mods: CreaturePassiveMod[] = [];
+  for (const passive of compiled.passives) {
+    for (const mod of passive.mods) {
+      if (mod.kind === 'armor_class_conditional' || mod.kind === 'optional_shield_armor') {
+        continue;
+      }
+      if (mod.kind === 'derived_stat' && mod.minConstitution !== undefined) {
+        continue;
+      }
+      mods.push(...translatePassiveMod(mod, { sourceKey: passive.unitKey, spec }).creaturePassives);
+    }
+  }
+  return mods;
+}
+
+function collectPostRecalcCompiledPassives(
+  spec: CharacterBuildSpec,
+  creature: Creature,
+  compiled: CompiledBuildIR,
+): CreaturePassiveMod[] {
+  const mods: CreaturePassiveMod[] = [];
+  for (const passive of compiled.passives) {
+    for (const mod of passive.mods) {
+      if (mod.kind === 'armor_class_conditional') {
+        mods.push(...resolveArmorExpertiseDelta(spec, creature.dexterity, mod, passive.unitKey));
+      } else if (mod.kind === 'optional_shield_armor') {
+        mods.push(...resolveMageArmorDelta(spec, mod, passive.unitKey));
+      } else if (mod.kind === 'derived_stat' && mod.minConstitution !== undefined) {
+        if (creature.constitution >= mod.minConstitution) {
+          mods.push({
+            kind: 'derived_stat',
+            stat: mod.stat,
+            value: mod.value,
+            sourceKey: passive.unitKey,
+          });
+        }
+      } else if (mod.kind === 'hp_attr_override' && mod.rule === 'lower_dex_wil') {
+        const hpDelta = resolveGhostbladeHpDelta(creature);
+        if (hpDelta !== 0) {
+          mods.push({
+            kind: 'derived_stat',
+            stat: 'hit_points_max',
+            value: hpDelta,
+            sourceKey: passive.unitKey,
+          });
+        }
+      }
+    }
+  }
+  return mods;
+}
+
+function collectCompiledSnapshotPassives(
+  spec: CharacterBuildSpec,
+  compiled: CompiledBuildIR,
+  weapons: ReturnType<typeof buildSnapshotForCreature>['weapons'],
+): SnapshotPassiveMod[] {
+  const mods: SnapshotPassiveMod[] = [];
+  for (const passive of compiled.passives) {
+    const subChoice = resolveFeatSubChoice(spec, passive.unitKey);
+    for (const mod of passive.mods) {
+      mods.push(
+        ...translatePassiveMod(mod, {
+          sourceKey: passive.unitKey,
+          spec,
+          weapons,
+          subChoice,
+        }).snapshotPassives,
+      );
+    }
+  }
+  return mods;
+}
+
 /**
- * Normalizes, validates, compiles on an isolated staging CharacterSheet, and snapshots a build spec.
+ * Normalizes, validates, and constructs a staging `Creature` on an isolated CharacterSheet,
+ * invoking `fn` and guaranteeing sheet cleanup in a `finally` block.
+ * Shared with parity checks so staging setup is never duplicated.
  */
-export function loadBuildSpec(raw: unknown, options: LoadBuildOptions = {}): LoadedBuild {
-  const teamName = options.teamName ?? 'Party';
+export function withBuiltCreature<T>(
+  raw: unknown,
+  options: LoadBuildOptions,
+  fn: (ctx: BuiltCreatureContext) => T,
+): T {
   const throwOnError = options.throwOnError ?? true;
   const strict = options.strict ?? false;
+  const useCompiler = options.useCompiler ?? false;
 
   const normalized = normalizeBuildSpec(raw);
   const { spec, diagnostics } = validateBuildSpec(normalized);
@@ -58,33 +174,34 @@ export function loadBuildSpec(raw: unknown, options: LoadBuildOptions = {}): Loa
     assertValidBuildSpec(diagnostics, strict);
   }
 
+  const typedSpec = spec as CharacterBuildSpec;
   const stagingId = nextStagingSheetId();
   try {
     const sheet = createCharacterSheet(stagingId);
     const creature = new Creature(sheet);
-    creature.setProperties({ name: spec.name });
+    creature.setProperties({ name: typedSpec.name });
 
     creature.setRequiredProperties({
-      alignment: spec.identity.alignment ?? 'neutral',
-      base_class: spec.identity.baseClass,
-      elite: Boolean(spec.identity.elite),
-      creature_origin: spec.identity.origin ?? 'natural',
-      creature_types: spec.identity.creatureTypes ?? ['humanoid'],
-      level: spec.identity.level,
-      size: spec.identity.size,
+      alignment: typedSpec.identity.alignment ?? 'neutral',
+      base_class: typedSpec.identity.baseClass,
+      elite: Boolean(typedSpec.identity.elite),
+      creature_origin: typedSpec.identity.origin ?? 'natural',
+      creature_types: typedSpec.identity.creatureTypes ?? ['humanoid'],
+      level: typedSpec.identity.level,
+      size: typedSpec.identity.size,
     });
 
     creature.setBaseAttributes([
-      spec.baseAttributes.strength,
-      spec.baseAttributes.dexterity,
-      spec.baseAttributes.constitution,
-      spec.baseAttributes.intelligence,
-      spec.baseAttributes.perception,
-      spec.baseAttributes.willpower,
+      typedSpec.baseAttributes.strength,
+      typedSpec.baseAttributes.dexterity,
+      typedSpec.baseAttributes.constitution,
+      typedSpec.baseAttributes.intelligence,
+      typedSpec.baseAttributes.perception,
+      typedSpec.baseAttributes.willpower,
     ]);
 
     const scalingProps: Record<string, number> = {};
-    for (const [attr, value] of Object.entries(spec.attributeScaling)) {
+    for (const [attr, value] of Object.entries(typedSpec.attributeScaling)) {
       if (value !== undefined) {
         scalingProps[`${attr}_level_scaling`] = value;
       }
@@ -93,23 +210,23 @@ export function loadBuildSpec(raw: unknown, options: LoadBuildOptions = {}): Loa
       creature.setProperties(scalingProps);
     }
 
-    if (spec.equipment.bodyArmor || spec.equipment.shield) {
+    if (typedSpec.equipment.bodyArmor || typedSpec.equipment.shield) {
       const armorOpts = {
-        bodyArmor: spec.equipment.bodyArmor,
-        shield: spec.equipment.shield,
+        bodyArmor: typedSpec.equipment.bodyArmor,
+        shield: typedSpec.equipment.shield,
       };
       creature.setEquippedArmorName(armorOpts);
       creature.setEquippedArmorEffects(armorOpts);
     }
 
     const addedWeapons = new Set<string>();
-    for (const weapon of spec.equipment.weapons) {
+    for (const weapon of typedSpec.equipment.weapons) {
       creature.addWeapon(weapon as MonsterWeapon);
       addedWeapons.add(weapon.toLowerCase());
     }
     // Keep weaponMult weapons visible to buildWeaponSnapshots() when equipment.weapons is non-empty.
-    if (spec.equipment.weapons.length > 0 && spec.equipment.weaponMults) {
-      for (const weapon of spec.equipment.weaponMults) {
+    if (typedSpec.equipment.weapons.length > 0 && typedSpec.equipment.weaponMults) {
+      for (const weapon of typedSpec.equipment.weaponMults) {
         if (!addedWeapons.has(weapon.toLowerCase())) {
           creature.addWeapon(weapon as MonsterWeapon);
           addedWeapons.add(weapon.toLowerCase());
@@ -117,9 +234,7 @@ export function loadBuildSpec(raw: unknown, options: LoadBuildOptions = {}): Loa
       }
     }
 
-    // Apply passive archetype modifiers first, clear hardcoded sample abilities,
-    // then re-apply canonical archetype active abilities.
-    const activeArchetypes = spec.archetypes.filter(
+    const activeArchetypes = typedSpec.archetypes.filter(
       (
         choice,
       ): choice is {
@@ -127,8 +242,19 @@ export function loadBuildSpec(raw: unknown, options: LoadBuildOptions = {}): Loa
         rank: number;
       } => choice.archetype !== 'Blank' && choice.rank >= 1,
     );
-    for (const choice of activeArchetypes) {
-      ARCHETYPE_REGISTRY[choice.archetype].applyModifiers(creature, choice.rank);
+
+    let compiled: CompiledBuildIR | undefined;
+    if (useCompiler) {
+      compiled = compileBuildUnits(extractBuildCompileInput(typedSpec));
+      const preMods = collectPreRecalcCompiledPassives(typedSpec, compiled);
+      if (preMods.length > 0) {
+        applyStaticPassivesToCreature(creature, preMods);
+      }
+    } else {
+      // Legacy path: apply passive archetype modifiers first, then clear sample abilities.
+      for (const choice of activeArchetypes) {
+        ARCHETYPE_REGISTRY[choice.archetype].applyModifiers(creature, choice.rank);
+      }
     }
 
     creature.resetActiveAbilities();
@@ -141,17 +267,17 @@ export function loadBuildSpec(raw: unknown, options: LoadBuildOptions = {}): Loa
       );
     }
 
-    if (spec.identity.elite === true) {
+    if (typedSpec.identity.elite === true) {
       creature.addManeuver('Elite Cleanse');
     }
 
-    for (const weapon of spec.equipment.weaponMults ?? []) {
+    for (const weapon of typedSpec.equipment.weaponMults ?? []) {
       creature.addWeaponMult(weapon as MonsterWeapon);
     }
-    for (const maneuver of spec.abilities.maneuvers) {
+    for (const maneuver of typedSpec.abilities.maneuvers) {
       creature.addManeuver(lookupManeuverCanonicalName(maneuver) ?? maneuver);
     }
-    for (const spell of spec.abilities.spells) {
+    for (const spell of typedSpec.abilities.spells) {
       creature.addSpell(lookupSpellCanonicalName(spell) ?? spell);
     }
 
@@ -161,6 +287,29 @@ export function loadBuildSpec(raw: unknown, options: LoadBuildOptions = {}): Loa
 
     sheet.triggerRecalculation();
 
+    if (compiled) {
+      const postMods = collectPostRecalcCompiledPassives(typedSpec, creature, compiled);
+      if (postMods.length > 0) {
+        applyStaticPassivesToCreature(creature, postMods);
+        sheet.triggerRecalculation();
+      }
+    }
+
+    return fn({ spec: typedSpec, creature, diagnostics, compiled });
+  } finally {
+    deleteCharacterSheet(stagingId);
+  }
+}
+
+/**
+ * Normalizes, validates, compiles on an isolated staging CharacterSheet, and snapshots a build spec.
+ */
+export function loadBuildSpec(raw: unknown, options: LoadBuildOptions = {}): LoadedBuild {
+  const teamName = options.teamName ?? 'Party';
+  const throwOnError = options.throwOnError ?? true;
+  const strict = options.strict ?? false;
+
+  return withBuiltCreature(raw, options, ({ spec, creature, diagnostics, compiled }) => {
     const activeAttunementCost = (spec.equipment.attunements ?? [])
       .filter((entry) => entry.active)
       .reduce((sum, entry) => sum + (entry.deep ? 2 : 1), 0);
@@ -176,6 +325,27 @@ export function loadBuildSpec(raw: unknown, options: LoadBuildOptions = {}): Loa
     }
 
     let snapshot = buildSnapshotForCreature(creature, teamName, spec.simHints);
+    if (compiled) {
+      const actionCtx = {
+        magicalPower: snapshot.magicalPower,
+        mundanePower: snapshot.mundanePower,
+        defaultRank: snapshot.rank,
+      };
+      const compiledActions = compiled.actions.map((ir) => translateActionIr(ir, actionCtx));
+      snapshot = {
+        ...snapshot,
+        actions: mergeCompiledActions(snapshot.actions, compiledActions),
+      };
+      const compiledSnapshotPassives = collectCompiledSnapshotPassives(
+        spec,
+        compiled,
+        snapshot.weapons,
+      );
+      if (compiledSnapshotPassives.length > 0) {
+        snapshot = applySnapshotPassives(snapshot, compiledSnapshotPassives);
+      }
+    }
+
     if (options.snapshotPassives && options.snapshotPassives.length > 0) {
       snapshot = applySnapshotPassives(snapshot, options.snapshotPassives);
     }
@@ -190,12 +360,10 @@ export function loadBuildSpec(raw: unknown, options: LoadBuildOptions = {}): Loa
     }
 
     return {
-      spec: spec as CharacterBuildSpec,
+      spec,
       snapshot,
       diagnostics,
       parityDiffs,
     };
-  } finally {
-    deleteCharacterSheet(stagingId);
-  }
+  });
 }

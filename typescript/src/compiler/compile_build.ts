@@ -1,0 +1,90 @@
+/**
+ * Pure top-level build compiler entrypoint (root orchestrator over `parser/` and `lower/`).
+ * Compiles all active archetype, feat-feature, and active-ability units for a build
+ * strictly fail-closed via `assertStrictCompileResult`, emitting pure `CompiledBuildIR`.
+ * Zero imports from `src/combat/`, `src/builds/`, `classes/archetypes`, or Node I/O.
+ */
+
+import type { EscapeHatchRegistry } from '@src/compiler/escape_hatches';
+import { assertStrictCompileResult } from '@src/compiler/lower';
+import { compileActiveAbility } from '@src/compiler/lower/action_lower';
+import { compileArchetypePassive } from '@src/compiler/lower/archetype_passive_lower';
+import { compileFeatFeature } from '@src/compiler/lower/feat_passive_lower';
+import type { CompiledActionIR, CompiledBuildIR, CompiledPassiveIR } from '@src/compiler/lower/ir';
+import type { IntermediateUnit } from '@src/compiler/types';
+
+/** Pure self-contained input contract for compiling all active units of a character build. */
+export interface BuildCompileInput {
+  /** Active archetype `RankAbility` units (`rank <= build rank`). */
+  readonly archetypeUnits: readonly IntermediateUnit[];
+  /** Active `feat_feature` units (`level <= build level`). */
+  readonly featUnits: readonly IntermediateUnit[];
+  /** Active maneuver, spell, and cantrip units referenced by the build. */
+  readonly actionUnits: readonly IntermediateUnit[];
+  /** Optional build level for level-scaled feat/action rank upgrades (e.g. Spectral Slice). */
+  readonly buildLevel?: number;
+  /** Optional escape-hatch registry override (defaults to `ESCAPE_HATCH_REGISTRY`). */
+  readonly escapeHatches?: EscapeHatchRegistry;
+}
+
+/**
+ * Compiles all active units of a character build strictly fail-closed into pure
+ * `CompiledBuildIR`. Throws `StrictCompileError` if any unit fails strict compilation.
+ */
+export function compileBuildUnits(input: BuildCompileInput): CompiledBuildIR {
+  const passives: CompiledPassiveIR[] = [];
+  const actions: CompiledActionIR[] = [];
+  const escapeHatchUnitKeys: string[] = [];
+  const excludedUnitKeys: string[] = [];
+
+  for (const unit of input.archetypeUnits) {
+    const result = assertStrictCompileResult(compileArchetypePassive(unit));
+    if (!result.ast) {
+      throw new Error(`Archetype unit "${unit.unitKey}" completed without CompiledPassiveIR.`);
+    }
+    passives.push(result.ast);
+  }
+
+  for (const unit of input.featUnits) {
+    const result = assertStrictCompileResult(
+      compileFeatFeature(unit, {
+        ...(input.buildLevel !== undefined ? { level: input.buildLevel } : {}),
+        ...(input.escapeHatches ? { escapeHatches: input.escapeHatches } : {}),
+      }),
+    );
+    if (result.status === 'excluded_non_combat') {
+      excludedUnitKeys.push(unit.unitKey);
+      continue;
+    }
+    const output = result.ast;
+    if (!output) {
+      throw new Error(`Feat unit "${unit.unitKey}" completed without output payload.`);
+    }
+    if (output.kind === 'passive') {
+      passives.push(output.ir);
+    } else if (output.kind === 'action') {
+      actions.push(output.ir);
+      if (output.ir.kind === 'attack' && output.ir.escapeHatch) {
+        escapeHatchUnitKeys.push(output.ir.unitKey);
+      }
+    }
+  }
+
+  for (const unit of input.actionUnits) {
+    const actionIr = compileActiveAbility(unit, {
+      ...(input.buildLevel !== undefined ? { level: input.buildLevel } : {}),
+      ...(input.escapeHatches ? { escapeHatches: input.escapeHatches } : {}),
+    });
+    actions.push(actionIr);
+    if (actionIr.kind === 'attack' && actionIr.escapeHatch) {
+      escapeHatchUnitKeys.push(actionIr.unitKey);
+    }
+  }
+
+  return {
+    passives,
+    actions,
+    escapeHatchUnitKeys,
+    excludedUnitKeys,
+  };
+}

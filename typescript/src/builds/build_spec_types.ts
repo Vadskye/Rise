@@ -71,6 +71,8 @@ export type CreaturePassiveMod =
 
 export type SnapshotPassiveMod =
   | { kind: 'crit_accuracy'; weaponIndex?: number; bonus: number; sourceKey: string }
+  | { kind: 'weapon_dice_increment'; weaponIndex?: number; bonus: number; sourceKey: string }
+  | { kind: 'strike_accuracy'; weaponIndex?: number; bonus: number; sourceKey: string }
   | { kind: 'weapon_tag'; weaponIndex?: number; addTag?: string; removeTag?: string };
 
 export interface BuildEquipment {

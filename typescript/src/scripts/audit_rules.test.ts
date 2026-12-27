@@ -3,7 +3,9 @@ import type { EscapeHatchRegistry } from '@src/compiler/escape_hatches';
 import {
   clusterUnparsedClauses,
   detectRuleOfTwoWarnings,
+  filterUnits,
   formatAuditReport,
+  parseAuditCliArgs,
   runRulesAudit,
 } from '@src/scripts/audit_rules';
 
@@ -135,5 +137,108 @@ describe('audit_rules', () => {
     const withWarnings = runRulesAudit({ escapeHatches: syntheticHatches });
     const formatted = formatAuditReport(withWarnings);
     expect(formatted).toContain('[RULE OF TWO CANDIDATE]');
+  });
+
+  it('parses CLI filter flags and rejects missing or unknown arguments', () => {
+    expect(parseAuditCliArgs([])).toEqual({
+      clusterUnparsed: false,
+      minCount: 2,
+      json: false,
+    });
+    expect(
+      parseAuditCliArgs([
+        '--cluster-unparsed',
+        '--min-count',
+        '3',
+        '--json',
+        '--corpus',
+        'maneuver',
+        '--build',
+        'stock_fighter_11',
+        '--unit',
+        'maneuver:heartpiercer',
+      ]),
+    ).toEqual({
+      clusterUnparsed: true,
+      minCount: 3,
+      json: true,
+      corpus: 'maneuver',
+      build: 'stock_fighter_11',
+      unit: 'maneuver:heartpiercer',
+    });
+
+    expect(() => parseAuditCliArgs(['--corpus'])).toThrow(/Missing value for --corpus/);
+    expect(() => parseAuditCliArgs(['--corpus', 'bogus'])).toThrow(/Invalid --corpus value/);
+    expect(() => parseAuditCliArgs(['--build'])).toThrow(/Missing value for --build/);
+    expect(() => parseAuditCliArgs(['--unit', '--json'])).toThrow(/Missing value for --unit/);
+    expect(() => parseAuditCliArgs(['--min-count', '0'])).toThrow(/Invalid --min-count value/);
+    expect(() => parseAuditCliArgs(['--min-count', '2x'])).toThrow(/Invalid --min-count value/);
+    expect(() => parseAuditCliArgs(['--unknown'])).toThrow(/Unknown CLI argument/);
+  });
+
+  it('filters units by --corpus, --build, and --unit', () => {
+    const cantrips = filterUnits(auditReport.units, { corpus: 'cantrip' });
+    expect(cantrips).toHaveLength(21);
+    expect(cantrips.every((u) => u.corpus === 'cantrip')).toBe(true);
+
+    const fighterByName = filterUnits(auditReport.units, { buildName: 'stock_fighter_11' });
+    const fighterByFile = filterUnits(auditReport.units, { buildName: 'stock_fighter_11.json' });
+    expect(fighterByName.map((u) => u.unitKey)).toEqual(fighterByFile.map((u) => u.unitKey));
+    expect(fighterByName.length).toBeGreaterThan(0);
+
+    const fighterKeys = new Set(fighterByName.map((u) => u.unitKey));
+    expect(fighterKeys.has('maneuver:steady slam')).toBe(true);
+    expect(fighterKeys.has('maneuver:heartpiercer')).toBe(true);
+    expect(fighterKeys.has('maneuver:desperate pierce')).toBe(true);
+    expect(fighterKeys.has('maneuver:pure precision')).toBe(true);
+    expect(fighterKeys.has('spell:fireball')).toBe(false);
+
+    // Every archetype unit in stock_fighter_11 must be an active build archetype within its rank.
+    const fighterArchUnits = fighterByName.filter((u) => u.corpus === 'archetype');
+    expect(fighterArchUnits.length).toBeGreaterThan(0);
+    for (const u of fighterArchUnits) {
+      const match = u.unitKey.match(/^archetype:([^:]+):(\d+):/);
+      expect(match).not.toBeNull();
+      const arch = match?.[1] ?? '';
+      const rank = Number.parseInt(match?.[2] ?? '99', 10);
+      const maxRank =
+        arch === 'CombatDiscipline'
+          ? 3
+          : arch === 'MartialMastery' || arch === 'EquipmentTraining'
+            ? 4
+            : -1;
+      expect(rank).toBeLessThanOrEqual(maxRank);
+    }
+
+    // Feat names containing colons (e.g. "Sphere Focus: Pyromancy") stay scoped to level <= 11.
+    const casterUnits = filterUnits(auditReport.units, {
+      buildName: 'outlier_buff_stacking_caster',
+    });
+    const pyroFeats = casterUnits.filter(
+      (u) => u.corpus === 'feat_feature' && u.unitKey.includes('Sphere Focus: Pyromancy'),
+    );
+    expect(pyroFeats.length).toBeGreaterThan(0);
+    for (const f of pyroFeats) {
+      const match = f.unitKey.match(/^feat_feature:(.+):(\d+|none):(\d+)$/);
+      expect(match?.[1]).toBe('Sphere Focus: Pyromancy');
+      if (match && match[2] !== 'none') {
+        expect(Number.parseInt(match[2], 10)).toBeLessThanOrEqual(11);
+      }
+    }
+
+    expect(() => filterUnits(auditReport.units, { buildName: 'does_not_exist' })).toThrow(
+      /Build file not found/,
+    );
+
+    const heartpiercerReport = runRulesAudit({ unitKey: 'maneuver:heartpiercer' });
+    expect(heartpiercerReport.units.map((u) => u.unitKey)).toEqual(['maneuver:heartpiercer']);
+    expect(heartpiercerReport.units[0].normalizedText.length).toBeGreaterThan(0);
+    expect(heartpiercerReport.hasFailures).toBe(false);
+
+    const formattedSingle = formatAuditReport(heartpiercerReport);
+    expect(formattedSingle).toContain('Filters: unit=maneuver:heartpiercer (1 matching units)');
+    expect(formattedSingle).toContain('[maneuver:heartpiercer]');
+
+    expect(filterUnits(auditReport.units, { unitKey: 'maneuver:not-real' })).toEqual([]);
   });
 });

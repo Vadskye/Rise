@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ARCHETYPE_REGISTRY, resolveArchetypeKey } from './archetype_registry';
 import { normalizeBuildSpec } from './build_normalizer';
 import type { CharacterBuildSpec } from './build_spec_types';
-import { assertValidBuildSpec, validateBuildSpec } from './build_validator';
+import { assertValidBuildSpec, COMPILED_FEATS, validateBuildSpec } from './build_validator';
 
 function makeMinimalSpec(overrides: Partial<CharacterBuildSpec> = {}): CharacterBuildSpec {
   return {
@@ -222,6 +222,21 @@ describe('validateBuildSpec', () => {
       'FEAT_PREREQUISITE_UNPARSED',
     ]);
     expect(result.diagnostics.every((d) => d.severity === 'warning')).toBe(true);
+  });
+
+  it('suppresses UNCOMPILED_FEAT for compiled Stage 5c feats while preserving FEAT_PREREQUISITE_UNPARSED', () => {
+    const result = validateBuildSpec(
+      makeMinimalSpec({
+        feats: [{ name: 'Toughness' }],
+      }),
+    );
+
+    expect(result.spec).not.toBeNull();
+    expect(result.diagnostics.map((d) => d.code)).toEqual(['FEAT_PREREQUISITE_UNPARSED']);
+    expect(result.diagnostics[0].severity).toBe('warning');
+    expect(COMPILED_FEATS.size).toBe(8);
+    expect(COMPILED_FEATS.has('Toughness')).toBe(true);
+    expect(COMPILED_FEATS.has('Arbalist')).toBe(false);
   });
 
   it('emits ABILITY_CASING_MISMATCH warnings for case-insensitive maneuver/spell matches', () => {

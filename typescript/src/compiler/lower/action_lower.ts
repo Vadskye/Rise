@@ -1,0 +1,457 @@
+/**
+ * Active-ability IR lowerer (Layer 3, pure).
+ * Lowers lossless `ParsedAbility` outputs from `parser/ability_parser.ts` into
+ * pure `CompiledActionIR` records (`attack` and `self_buff`), honoring explicit
+ * escape-hatch registries and failing closed on unsupported mechanics.
+ */
+
+import type { AttackClauseOptions } from '@src/compiler/ast';
+import { ESCAPE_HATCH_REGISTRY, type EscapeHatchRegistry } from '@src/compiler/escape_hatches';
+import { assertStrictCompileResult, type LowerResult } from '@src/compiler/lower';
+import type {
+  CompiledActionIR,
+  CompiledHookIR,
+  IrDurationType,
+  IrUsageTime,
+} from '@src/compiler/lower/ir';
+import {
+  parseActiveAbility,
+  type AbilityTypeSpec,
+  type ParsedAbility,
+} from '@src/compiler/parser/ability_parser';
+import type { CompileDiagnostic, CorpusKind, IntermediateUnit } from '@src/compiler/types';
+import type { RiseDefense } from '@src/core_mechanics/attributes';
+import type { EngineEffectId } from '@src/core_mechanics/effect_ids';
+
+/** Explicit metadata required to lower a `ParsedAbility` into `CompiledActionIR`. */
+export interface ActionLowerMeta {
+  readonly corpus: CorpusKind;
+  readonly unitKey: string;
+  readonly name: string;
+  readonly rank?: number;
+  readonly level?: number;
+}
+
+type AttackSourceKind = 'maneuver' | 'spell' | 'cantrip' | 'feat_feature';
+type BuffSourceKind = 'maneuver' | 'spell' | 'cantrip';
+
+function isAttackSourceKind(corpus: CorpusKind): corpus is AttackSourceKind {
+  return (
+    corpus === 'maneuver' || corpus === 'spell' || corpus === 'cantrip' || corpus === 'feat_feature'
+  );
+}
+
+function isBuffSourceKind(corpus: CorpusKind): corpus is BuffSourceKind {
+  return corpus === 'maneuver' || corpus === 'spell' || corpus === 'cantrip';
+}
+
+function failResult(
+  meta: ActionLowerMeta,
+  status: 'unsupported' | 'unsupported_engine_gap',
+  reasonCode: CompileDiagnostic['reasonCode'],
+  clauseText: string,
+): LowerResult<CompiledActionIR> {
+  return {
+    corpus: meta.corpus,
+    unitKey: meta.unitKey,
+    status,
+    diagnostics: [
+      {
+        corpus: meta.corpus,
+        unitKey: meta.unitKey,
+        status,
+        reasonCode,
+        clauseText,
+      },
+    ],
+  };
+}
+
+function resolveDurationType(abilityType: AbilityTypeSpec | undefined):
+  | {
+      readonly ok: true;
+      readonly durationType?: IrDurationType;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: string;
+    } {
+  if (!abilityType) {
+    return { ok: true };
+  }
+  if (abilityType.kind === 'attune') {
+    return { ok: true, durationType: 'attune' };
+  }
+  if (abilityType.action === 'minor') {
+    return { ok: true, durationType: 'sustain_minor' };
+  }
+  if (abilityType.action === 'standard') {
+    return { ok: true, durationType: 'sustain_standard' };
+  }
+  return { ok: false, reason: `Unsupported sustain action "${abilityType.action}".` };
+}
+
+function resolvePowerMultiplier(parsed: ParsedAbility): 0 | 0.5 | 1 {
+  const formula = parsed.damageFormula;
+  if (!formula) {
+    return parsed.powerBasis === 'higher_of_mundane_or_magical' ? 1 : 0;
+  }
+  if (formula.powerFactor === 0.5) {
+    return 0.5;
+  }
+  if (formula.powerFactor === 1) {
+    return 1;
+  }
+  // `1d6 plus 1d6 per 2 power` scales with full power even without an explicit flat factor.
+  return formula.powerPerDie ? 1 : 0;
+}
+
+function extractAttackHooks(
+  parsed: ParsedAbility,
+  defenses: readonly RiseDefense[],
+  isMagical: boolean,
+  powerMultiplier: 0 | 0.5 | 1,
+  excludeBespokeBleed: boolean,
+): readonly CompiledHookIR[] {
+  const hooks: CompiledHookIR[] = [];
+
+  if (parsed.boilerplateConstants.includes('MULTIHIT_CRIT')) {
+    hooks.push({ trigger: 'onCrit', kind: 'multihit_crit' });
+  }
+
+  for (const eff of parsed.hitEffects) {
+    hooks.push({ trigger: 'onHit', kind: 'apply_effect', effectId: eff.effect });
+  }
+  for (const eff of parsed.injuryEffects) {
+    hooks.push({ trigger: 'onInjury', kind: 'apply_effect', effectId: eff.effect });
+  }
+
+  for (const dot of parsed.dotSpecs) {
+    // Two-Weapon Rend's bleed-equal-to-strike-damage rider is deferred via escape hatch.
+    if (excludeBespokeBleed && dot.formula.kind === 'strike_damage') {
+      continue;
+    }
+    if (dot.formula.kind === 'power_fraction') {
+      hooks.push({
+        trigger: dot.trigger === 'injury' ? 'onInjury' : 'onHit',
+        kind: 'dot',
+        effectId: dot.effect,
+        powerMultiplier: dot.formula.powerFactor,
+      });
+    } else if (dot.formula.kind === 'dice_plus_power') {
+      hooks.push({
+        trigger: dot.trigger === 'injury' ? 'onInjury' : 'onHit',
+        kind: 'dot',
+        effectId: dot.effect,
+        dice: dot.formula.damage.dice,
+        powerMultiplier: dot.formula.damage.powerFactor ?? 1,
+      });
+    }
+  }
+
+  if (parsed.delayedHook) {
+    // Core detonation lowers to a delayed_damage hook; Cold-destroy bead and coordinate
+    // anchor are deferred as the registered `spell:delayed fireball` escape hatch.
+    hooks.push({
+      trigger: 'onHit',
+      kind: 'delayed_damage',
+      delayTurns: parsed.delayedHook.delayTurns,
+      isMagical,
+      defenses,
+      ...(parsed.damageFormula ? { dice: parsed.damageFormula.dice } : {}),
+      powerMultiplier,
+      ...(parsed.areaSpec ? { areaShape: parsed.areaSpec.shape } : {}),
+      ...(parsed.areaSpec ? { areaSize: parsed.areaSpec.size } : {}),
+    });
+  }
+
+  return hooks;
+}
+
+function applyRankUpgrades(
+  options: AttackClauseOptions,
+  parsed: ParsedAbility,
+  level: number | undefined,
+): AttackClauseOptions {
+  if (level === undefined || parsed.rankUpgrades.length === 0) {
+    return options;
+  }
+  let next = options;
+  for (const upgrade of parsed.rankUpgrades) {
+    if (upgrade.level > level) {
+      continue;
+    }
+    if (upgrade.kind === 'double_weapon_damage') {
+      next = { ...next, weaponMultiplier: 2 };
+    }
+  }
+  return next;
+}
+
+function lowerAttackAbility(
+  parsed: ParsedAbility,
+  meta: ActionLowerMeta,
+  escapeHatches: EscapeHatchRegistry,
+): LowerResult<CompiledActionIR> {
+  if (!isAttackSourceKind(meta.corpus)) {
+    return failResult(
+      meta,
+      'unsupported',
+      'UNPARSED_CLAUSE',
+      `Corpus "${meta.corpus}" cannot lower to an attack action.`,
+    );
+  }
+
+  const duration = resolveDurationType(parsed.abilityType);
+  if (!duration.ok) {
+    return failResult(meta, 'unsupported', 'UNPARSED_CLAUSE', duration.reason);
+  }
+
+  const hatch = escapeHatches[meta.unitKey];
+  if (parsed.delayedHook && !hatch) {
+    return failResult(
+      meta,
+      'unsupported_engine_gap',
+      'MISSING_HOOK_DELAYED_DMG',
+      `Delayed detonation in "${meta.unitKey}" requires a registered escape hatch.`,
+    );
+  }
+  if (parsed.bespokeRider && !hatch) {
+    return failResult(
+      meta,
+      'unsupported_engine_gap',
+      'BESPOKE_ESCAPE_HATCH',
+      `Bespoke rider "${parsed.bespokeRider.kind}" in "${meta.unitKey}" requires a registered escape hatch.`,
+    );
+  }
+
+  const baseOptions: AttackClauseOptions =
+    parsed.clause.kind === 'clause_attack'
+      ? (parsed.clause.options ?? {})
+      : parsed.clause.kind === 'clause_sequence'
+        ? (parsed.clause.clauses.find((c) => c.kind === 'clause_attack')?.options ?? {})
+        : {};
+  const options = applyRankUpgrades(baseOptions, parsed, meta.level);
+
+  const defenses: readonly RiseDefense[] = parsed.defenses ?? ['armor_defense'];
+  const isMagical = meta.corpus === 'spell' || meta.corpus === 'cantrip';
+  const powerMultiplier = resolvePowerMultiplier(parsed);
+  const useHigherPower = parsed.powerBasis === 'higher_of_mundane_or_magical';
+  const hasEscapeHatch = Boolean(hatch && (parsed.delayedHook || parsed.bespokeRider));
+  const hooks = extractAttackHooks(
+    parsed,
+    defenses,
+    isMagical,
+    powerMultiplier,
+    Boolean(parsed.bespokeRider),
+  );
+
+  const preSelfEffects: readonly EngineEffectId[] = parsed.preEffects.map((e) => e.effect);
+  const postSelfEffects: readonly EngineEffectId[] = parsed.postEffects.map((e) => e.effect);
+  const usageTime: IrUsageTime = 'standard';
+
+  const output: CompiledActionIR = {
+    kind: 'attack',
+    unitKey: meta.unitKey,
+    name: meta.name,
+    sourceKind: meta.corpus,
+    rank: meta.rank ?? 1,
+    isMagical,
+    defenses,
+    ...(parsed.damageFormula ? { damageDice: parsed.damageFormula.dice } : {}),
+    powerMultiplier,
+    ...(useHigherPower ? { useHigherPower: true } : {}),
+    ...(parsed.areaSpec ? { areaShape: parsed.areaSpec.shape } : {}),
+    ...(parsed.areaSpec ? { areaSize: parsed.areaSpec.size } : {}),
+    ...(parsed.targetRange ? { range: parsed.targetRange } : {}),
+    usageTime,
+    ...(duration.durationType ? { durationType: duration.durationType } : {}),
+    options,
+    hooks,
+    ...(preSelfEffects.length > 0 ? { preSelfEffects } : {}),
+    ...(postSelfEffects.length > 0 ? { postSelfEffects } : {}),
+    ...(hasEscapeHatch ? { escapeHatch: true } : {}),
+  };
+
+  const diagnostics: readonly CompileDiagnostic[] =
+    hasEscapeHatch && hatch
+      ? [
+          {
+            corpus: meta.corpus,
+            unitKey: meta.unitKey,
+            status: 'complete',
+            reasonCode: hatch.reasonCode,
+            clauseText: hatch.sourceClause,
+            escapeHatch: true,
+          },
+        ]
+      : [];
+
+  return {
+    corpus: meta.corpus,
+    unitKey: meta.unitKey,
+    status: 'complete',
+    output,
+    diagnostics,
+  };
+}
+
+function lowerSelfBuffAbility(
+  parsed: ParsedAbility,
+  meta: ActionLowerMeta,
+): LowerResult<CompiledActionIR> {
+  if (!isBuffSourceKind(meta.corpus)) {
+    return failResult(
+      meta,
+      'unsupported',
+      'UNPARSED_CLAUSE',
+      `Corpus "${meta.corpus}" cannot lower to a self_buff action.`,
+    );
+  }
+
+  const duration = resolveDurationType(parsed.abilityType);
+  if (!duration.ok) {
+    return failResult(meta, 'unsupported', 'UNPARSED_CLAUSE', duration.reason);
+  }
+
+  const durationType: IrDurationType = duration.durationType ?? 'instant';
+  const effectDuration: 'fixed' | 'attuned' | 'sustained' =
+    durationType === 'attune' || durationType === 'attune_deep'
+      ? 'attuned'
+      : durationType === 'sustain_minor' || durationType === 'sustain_standard'
+        ? 'sustained'
+        : 'fixed';
+
+  const effects = parsed.preEffects.map((eff) => ({
+    effectId: eff.effect,
+    duration: effectDuration,
+  }));
+
+  const hooks: CompiledHookIR[] = [];
+  if (parsed.reactiveAttack) {
+    // Fire Shield triggers on `onAttacked`, not `onBeingHit`, because the spell fires
+    // whenever a creature makes a melee attack against you regardless of hit or miss (pyromancy.ts:937-951).
+    hooks.push({
+      trigger: 'onAttacked',
+      kind: 'retaliate',
+      isMagical: true,
+      defenses: parsed.reactiveAttack.defenses,
+      dice: parsed.reactiveAttack.damageFormula.dice,
+      powerMultiplier: parsed.reactiveAttack.damageFormula.powerFactor ?? 1,
+    });
+  }
+
+  const usageTime: IrUsageTime = 'standard';
+  const output: CompiledActionIR = {
+    kind: 'self_buff',
+    unitKey: meta.unitKey,
+    name: meta.name,
+    sourceKind: meta.corpus,
+    usageTime,
+    durationType,
+    ...(durationType === 'instant' ? { durationRemaining: 1 } : {}),
+    // Blood Trance gates its buffs on inclusive `hp <= injuryPoint` (rip_and_tear.ts:316-322).
+    ...(parsed.selfHpLossFraction !== undefined
+      ? { selfDamageFractionMaxHp: parsed.selfHpLossFraction }
+      : {}),
+    ...(parsed.requireInjured ? { requireInjured: true } : {}),
+    effects,
+    ...(parsed.speedBonus ? { speedBonus: parsed.speedBonus.amount } : {}),
+    ...(hooks.length > 0 ? { hooks } : {}),
+  };
+
+  return {
+    corpus: meta.corpus,
+    unitKey: meta.unitKey,
+    status: 'complete',
+    output,
+    diagnostics: [],
+  };
+}
+
+function hasAttackClause(parsed: ParsedAbility): boolean {
+  if (parsed.clause.kind === 'clause_attack') {
+    return true;
+  }
+  if (parsed.clause.kind === 'clause_sequence') {
+    return parsed.clause.clauses.some((c) => c.kind === 'clause_attack');
+  }
+  return false;
+}
+
+/**
+ * Lowers an already-parsed active ability into a pure `CompiledActionIR` record.
+ * Never re-parses prose and fails closed when an escape hatch is missing or
+ * a corpus/ability shape is unsupported.
+ */
+export function lowerActiveAbility(
+  parsed: ParsedAbility,
+  meta: ActionLowerMeta,
+  escapeHatches: EscapeHatchRegistry = ESCAPE_HATCH_REGISTRY,
+): LowerResult<CompiledActionIR> {
+  if (hasAttackClause(parsed)) {
+    return lowerAttackAbility(parsed, meta, escapeHatches);
+  }
+  if (
+    parsed.preEffects.length > 0 ||
+    parsed.speedBonus !== undefined ||
+    parsed.reactiveAttack !== undefined ||
+    parsed.selfHpLossFraction !== undefined
+  ) {
+    return lowerSelfBuffAbility(parsed, meta);
+  }
+  return failResult(
+    meta,
+    'unsupported',
+    'UNPARSED_CLAUSE',
+    `Parsed ability "${meta.unitKey}" has neither an attack clause nor a self-buff payload.`,
+  );
+}
+
+/**
+ * Parses and strictly lowers an `IntermediateUnit` into a `CompiledActionIR`.
+ * Throws `StrictCompileError` on any non-complete result (fail-closed).
+ */
+export function compileActiveAbility(
+  unit: IntermediateUnit,
+  options?: {
+    readonly escapeHatches?: EscapeHatchRegistry;
+    readonly rank?: number;
+    readonly level?: number;
+  },
+): CompiledActionIR {
+  const parsed = parseActiveAbility(unit.normalizedText, unit.unitKey);
+  if (!parsed.ok) {
+    assertStrictCompileResult(
+      failResult(
+        { corpus: unit.corpus, unitKey: unit.unitKey, name: unit.name },
+        'unsupported',
+        parsed.reasonCode,
+        parsed.message,
+      ),
+    );
+    throw new Error(parsed.message);
+  }
+
+  const lowered = lowerActiveAbility(
+    parsed.ability,
+    {
+      corpus: unit.corpus,
+      unitKey: unit.unitKey,
+      name: unit.name,
+      ...(options?.rank !== undefined || unit.rank !== undefined
+        ? { rank: options?.rank ?? unit.rank }
+        : {}),
+      ...(options?.level !== undefined || unit.level !== undefined
+        ? { level: options?.level ?? unit.level }
+        : {}),
+    },
+    options?.escapeHatches,
+  );
+
+  const verified = assertStrictCompileResult(lowered);
+  if (!verified.output) {
+    throw new Error(`Lowerer for "${unit.unitKey}" completed without returning CompiledActionIR.`);
+  }
+  return verified.output;
+}

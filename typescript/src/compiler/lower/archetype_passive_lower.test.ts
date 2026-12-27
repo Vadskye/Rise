@@ -1,0 +1,258 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { ARCHETYPE_REGISTRY } from '@src/builds/archetype_registry';
+import { buildArchetypeUnitKey } from '@src/compiler/frontends';
+import { StrictCompileError } from '@src/compiler/lower';
+import {
+  ARCHETYPE_EMBEDDED_ABILITIES,
+  STAGE_5C_ARCHETYPES,
+  compileArchetypePassive,
+  parseArchetypePassiveUnit,
+} from '@src/compiler/lower/archetype_passive_lower';
+import type { CompiledPassiveIR } from '@src/compiler/lower/ir';
+import { normalizeUnitText } from '@src/compiler/normalize';
+import {
+  parsePassiveAbility,
+  resolveEmbeddedAbilitySlug,
+} from '@src/compiler/parser/passive_parser';
+import type { IntermediateUnit } from '@src/compiler/types';
+
+interface StarterBuildArchetypeEntry {
+  readonly archetype: string;
+  readonly rank: number;
+}
+
+interface StarterBuildJson {
+  readonly archetypes: readonly StarterBuildArchetypeEntry[];
+}
+
+const BUILDS_DIR = path.resolve(__dirname, '../../../data/builds');
+const PASSIVE_PARSER_PATH = path.resolve(__dirname, '../parser/passive_parser.ts');
+const ARCHETYPE_LOWER_PATH = path.resolve(__dirname, './archetype_passive_lower.ts');
+
+function loadActiveArchetypeUnits(): readonly IntermediateUnit[] {
+  const maxRanks = new Map<string, number>();
+  for (const filename of fs
+    .readdirSync(BUILDS_DIR)
+    .filter((f) => f.endsWith('.json'))
+    .sort()) {
+    const raw = JSON.parse(
+      fs.readFileSync(path.join(BUILDS_DIR, filename), 'utf8'),
+    ) as StarterBuildJson;
+    for (const entry of raw.archetypes) {
+      const prev = maxRanks.get(entry.archetype) ?? 0;
+      if (entry.rank > prev) {
+        maxRanks.set(entry.archetype, entry.rank);
+      }
+    }
+  }
+
+  const units: IntermediateUnit[] = [];
+  for (const [archetypeId, maxRank] of [...maxRanks.entries()].sort(([a], [b]) =>
+    a.localeCompare(b),
+  )) {
+    const entry = ARCHETYPE_REGISTRY[archetypeId as keyof typeof ARCHETYPE_REGISTRY];
+    const abilities = entry.getRankAbilities().filter((a) => a.rank <= maxRank);
+    for (const ability of abilities) {
+      units.push({
+        corpus: 'archetype',
+        unitKey: buildArchetypeUnitKey(archetypeId, ability.rank, ability.name, 0),
+        name: ability.name,
+        rank: ability.rank,
+        rawText: ability.description,
+        normalizedText: normalizeUnitText(ability.description),
+      });
+    }
+  }
+  return units;
+}
+
+function makeUnit(
+  name: string,
+  rawText: string,
+  archetypeId = 'TestArch',
+  rank = 1,
+): IntermediateUnit {
+  return {
+    corpus: 'archetype',
+    unitKey: buildArchetypeUnitKey(archetypeId, rank, name, 0),
+    name,
+    rank,
+    rawText,
+    normalizedText: normalizeUnitText(rawText),
+  };
+}
+
+describe('archetype_passive_lower (Stage 5c, 15 archetypes / 52 active RankAbility rows)', () => {
+  const activeUnits = loadActiveArchetypeUnits();
+  const compiledByKey = new Map<string, CompiledPassiveIR>();
+
+  for (const unit of activeUnits) {
+    const result = compileArchetypePassive(unit);
+    compiledByKey.set(unit.unitKey, result.ast!);
+  }
+
+  it('covers exactly 15 archetypes and 52 active RankAbility rows with status complete', () => {
+    const seenArchetypes = new Set(activeUnits.map((u) => u.unitKey.split(':')[1]));
+    expect([...seenArchetypes].sort()).toEqual([...STAGE_5C_ARCHETYPES].sort());
+    expect(activeUnits).toHaveLength(52);
+    expect(compiledByKey.size).toBe(52);
+
+    for (const unit of activeUnits) {
+      const result = compileArchetypePassive(unit);
+      expect(result.status, `expected complete for ${unit.unitKey}`).toBe('complete');
+      expect(
+        result.ast?.mods.length,
+        `expected non-empty mods for ${unit.unitKey}`,
+      ).toBeGreaterThan(0);
+    }
+  });
+
+  it('routes all 9 embedded active abilities and emits action_passive_mod AST nodes', () => {
+    const foundSlugs = new Set<string>();
+    for (const unit of activeUnits) {
+      const parsed = parseArchetypePassiveUnit(unit);
+      expect(parsed.status).toBe('complete');
+      for (const action of parsed.ast!.actions) {
+        expect(action.kind).toBe('action_passive_mod');
+      }
+      for (const embedded of parsed.ast!.embeddedAbilities) {
+        foundSlugs.add(resolveEmbeddedAbilitySlug(embedded.name));
+      }
+    }
+    expect([...foundSlugs].sort()).toEqual([...ARCHETYPE_EMBEDDED_ABILITIES].sort());
+  });
+
+  it('lowers static modifiers and all 5 legacy-drift rules faithfully to .tex', () => {
+    expect(compiledByKey.get("archetype:Assassin:4:Assassin's Grace:0")?.mods).toEqual([
+      { kind: 'attribute', attribute: 'dexterity', value: 1 },
+    ]);
+    expect(
+      compiledByKey.get('archetype:BattleforgedResilience:4:Primal Resilience:0')?.mods,
+    ).toEqual([{ kind: 'attribute', attribute: 'constitution', value: 1 }]);
+    expect(compiledByKey.get('archetype:DivineSpellMastery:4:Spell-Trained Mind:0')?.mods).toEqual([
+      { kind: 'attribute', attribute: 'willpower', value: 1 },
+    ]);
+    expect(compiledByKey.get('archetype:CombatDiscipline:2:Enduring Discipline:0')?.mods).toEqual([
+      { kind: 'derived_stat', stat: 'mental', value: 2 },
+      { kind: 'derived_stat', stat: 'maximum_stamina', value: 2 },
+    ]);
+    expect(compiledByKey.get('archetype:EquipmentTraining:4:Armored Core:0')?.mods).toEqual([
+      { kind: 'derived_stat', stat: 'armor_defense', value: 1 },
+    ]);
+    expect(compiledByKey.get('archetype:DivineSpellMastery:1:Divine Vessel:0')?.mods).toEqual([
+      { kind: 'non_combat_access', note: 'skill_bonus:knowledge (souls)' },
+      { kind: 'derived_stat', stat: 'magical_power', value: 1 },
+    ]);
+
+    // Battle-Scarred: includes Con >= 4 +2 durability omitted by legacy barbarian.ts:527-541.
+    expect(compiledByKey.get('archetype:BattleforgedResilience:2:Battle-Scarred:0')?.mods).toEqual([
+      { kind: 'derived_stat', stat: 'durability', value: 4 },
+      { kind: 'derived_stat', stat: 'injury_point', value: 4 },
+      { kind: 'derived_stat', stat: 'durability', value: 2, minConstitution: 4 },
+    ]);
+
+    // Savage Precision: includes +1 Brawn omitted by legacy barbarian.ts:631-639.
+    expect(compiledByKey.get('archetype:OutlandSavage:1:Savage Precision:0')?.mods).toEqual([
+      { kind: 'derived_stat', stat: 'brawn', value: 1 },
+      { kind: 'derived_stat', stat: 'brawling_accuracy', value: 1 },
+    ]);
+
+    // Armor Expertise: preserves all 3 branches instead of legacy fighter.ts:573-582 Light hardcode.
+    expect(compiledByKey.get('archetype:EquipmentTraining:1:Armor Expertise:0')?.mods).toEqual([
+      {
+        kind: 'armor_class_conditional',
+        lightSpeed: 10,
+        mediumMaxDex: 4,
+        heavyDefenseBonus: 1,
+      },
+    ]);
+
+    // Mage Armor: free-hand buckler adds +1 Armor and 0 durability (fixes legacy wizard.ts:612-621 +2 dur bug).
+    expect(compiledByKey.get('archetype:WizardArcaneMagic:1:Mage Armor:0')?.mods).toEqual([
+      {
+        kind: 'optional_shield_armor',
+        armorBonus: 1,
+        durabilityBonus: 1,
+        optionalShieldBonus: 1,
+      },
+    ]);
+
+    // School Specialization: unchosen school emits pending_choice instead of legacy Illusion hardcode.
+    expect(compiledByKey.get('archetype:SchoolSpecialist:1:School Specialization:0')?.mods).toEqual(
+      [{ kind: 'pending_choice', owner: '5d', choiceKind: 'school_specialization' }],
+    );
+  });
+
+  it('scales numeric and conditional parameters invariantly without hardcoding', () => {
+    const con3 = compileArchetypePassive(
+      makeUnit(
+        'Battle-Scarred Variant',
+        'You gain a +5 bonus to your durability. However, you also increase your injury point by 6. If your Constitution is 3 or higher, you gain an additional +1 durability bonus.',
+      ),
+    );
+    const con4 = compileArchetypePassive(
+      makeUnit(
+        'Battle-Scarred Variant',
+        'You gain a +7 bonus to your durability. However, you also increase your injury point by 8. If your Constitution is 4 or higher, you gain an additional +3 durability bonus.',
+      ),
+    );
+
+    expect(con3.ast?.mods).toEqual([
+      { kind: 'derived_stat', stat: 'durability', value: 5 },
+      { kind: 'derived_stat', stat: 'injury_point', value: 6 },
+      { kind: 'derived_stat', stat: 'durability', value: 1, minConstitution: 3 },
+    ]);
+    expect(con4.ast?.mods).toEqual([
+      { kind: 'derived_stat', stat: 'durability', value: 7 },
+      { kind: 'derived_stat', stat: 'injury_point', value: 8 },
+      { kind: 'derived_stat', stat: 'durability', value: 3, minConstitution: 4 },
+    ]);
+
+    const armorScaled = compileArchetypePassive(
+      makeUnit(
+        'Armor Expertise Variant',
+        'Light or unarmored: You gain a +15 foot bonus to your speed. Medium: The maximum Armor defense bonus you can gain from Dexterity is +5. Heavy: You gain a +2 bonus to your Armor, Brawn, and Fortitude defenses.',
+      ),
+    );
+    expect(armorScaled.ast?.mods).toEqual([
+      {
+        kind: 'armor_class_conditional',
+        lightSpeed: 15,
+        mediumMaxDex: 5,
+        heavyDefenseBonus: 2,
+      },
+    ]);
+
+    const dex3 = compileArchetypePassive(
+      makeUnit('Grace Variant', 'You gain a +3 bonus to your Dexterity.'),
+    );
+    expect(dex3.ast?.mods).toEqual([{ kind: 'attribute', attribute: 'dexterity', value: 3 }]);
+  });
+
+  it('rejects empty, malformed, and unrecognized passive text fail-closed', () => {
+    const empty = parsePassiveAbility('', 'Empty', 'archetype:Test:1:Empty:0');
+    expect(empty.ok).toBe(false);
+    if (!empty.ok) {
+      expect(empty.reasonCode).toBe('UNPARSED_CLAUSE');
+    }
+
+    const malformed = makeUnit('Bad Passive', 'Whenever a dragon sneezes, roll pi d7 tacos.');
+    expect(() => compileArchetypePassive(malformed)).toThrow(StrictCompileError);
+
+    const badMageArmor = makeUnit(
+      'Mage Armor',
+      '\\beginmagicalactiveabilityMage ArmorStandard action You conjure shiny fuzz.\\endmagicalactiveability',
+    );
+    expect(() => compileArchetypePassive(badMageArmor)).toThrow(StrictCompileError);
+  });
+
+  it('keeps passive_parser.ts and archetype_passive_lower.ts free of combat/ and builds/ imports', () => {
+    const forbidden = /@src\/(combat|builds|classes\/archetypes)\//;
+    for (const filePath of [PASSIVE_PARSER_PATH, ARCHETYPE_LOWER_PATH]) {
+      const source = fs.readFileSync(filePath, 'utf8');
+      expect(source, `forbidden import in ${filePath}`).not.toMatch(forbidden);
+    }
+  });
+});

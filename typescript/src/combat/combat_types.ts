@@ -378,6 +378,16 @@ export interface BaseActionSpec {
   sourceKind: 'weapon' | 'maneuver' | 'spell' | 'cantrip' | 'default' | 'elite_default';
 }
 
+/** Secondary defense check triggered by an attack (e.g., Fake Out vs. Reflex). */
+export interface ConditionalSecondaryDefense {
+  readonly defense: RiseDefense;
+  readonly extraDamagePowerFactor?: 0.5 | 1;
+  readonly missAccuracyPenalty?: number;
+  readonly missPenaltyDuration?: ActiveEffectDuration;
+  readonly hitConditionEffect?: EffectId;
+  readonly triggerOn?: 'hit' | 'injury';
+}
+
 export interface AttackActionSpec extends BaseActionSpec {
   readonly kind: 'attack';
   isBrawling: boolean;
@@ -407,6 +417,24 @@ export interface AttackActionSpec extends BaseActionSpec {
   cannotDualStrike?: boolean;
   hasVerbalComponent?: boolean;
   debuffsToApply: ParsedDebuff[];
+  /**
+   * Optional post-roll reroll behavior composing with `rollMode`:
+   * - `'lower'`: reroll and keep the lower total.
+   * - `'replace_with_bonus'`: spend `rerollStaminaCost` (when affordable) and keep the reroll
+   *   result as written with `+rerollAccuracyBonus` (Desperate Pierce).
+   */
+  rerollMode?: 'lower' | 'replace_with_bonus';
+  rerollStaminaCost?: number;
+  rerollAccuracyBonus?: number;
+  cannotDesperateExertion?: boolean;
+  /** Caps hit degree at `'Hit'` and zeroes `critCount`. */
+  cannotCrit?: boolean;
+  strikeCount?: number;
+  isDualStrike?: boolean;
+  extraDamageRequires?: 'unaware_or_ally' | 'prone';
+  doubleExtraIfFullyUnaware?: boolean;
+  noExtraIfCritImmune?: boolean;
+  conditionalExtra?: ConditionalSecondaryDefense;
 }
 
 export interface SelfBuffActionSpec extends BaseActionSpec {
@@ -420,6 +448,10 @@ export interface SelfBuffActionSpec extends BaseActionSpec {
   }[];
   speedBonus?: number;
   grantedActions?: readonly ('standard' | 'move' | 'minor' | 'bonus_attack')[];
+  /** Applied on use/sustain only when `hp > injuryPoint` (inclusive injured = `hp <= injuryPoint`). */
+  selfDamageFractionMaxHp?: number;
+  /** When true, effects only apply if post-cost `hp <= injuryPoint`. */
+  requireInjured?: boolean;
 }
 
 export interface ZoneActionSpec extends BaseActionSpec {
@@ -484,6 +516,8 @@ export interface ActiveEffect {
   dotDice?: DicePool;
   clearsOnNextAttack?: boolean;
   anchoredToId?: string;
+  /** Runtime combat hooks attached while this effect is active (e.g., Fire Shield retaliation). */
+  hooks?: readonly CombatHookEntry[];
 }
 
 export interface ReactiveAttackContext {
