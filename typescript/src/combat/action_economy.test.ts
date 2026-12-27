@@ -72,6 +72,7 @@ function makeSnapshot(overrides: Partial<CombatantSnapshot> = {}): CombatantSnap
     },
     weapons: [],
     actions: [],
+    hooks: [],
     targetPreference: 'Random',
     simHints: {},
     ...overrides,
@@ -95,6 +96,8 @@ function makeRuntime(overrides: Partial<CombatantRuntimeState> = {}): CombatantR
     rangeBand: 'short',
     engagedWithIds: [],
     turnActions: { standard: true, move: true, minor: true, elite: false },
+    bonusAttacksRemaining: 0,
+    speedDelta: 0,
     defeated: false,
     ...overrides,
   };
@@ -102,6 +105,7 @@ function makeRuntime(overrides: Partial<CombatantRuntimeState> = {}): CombatantR
 
 function makeAttackAction(overrides: Partial<AttackActionSpec> = {}): AttackActionSpec {
   return {
+    kind: 'attack',
     name: 'Test Strike',
     usageTime: 'standard',
     isMagical: false,
@@ -182,6 +186,9 @@ function makeFightState(
     teamOrder,
     aliveIdsByTeam,
     teamStats: {},
+    zones: [],
+    delayedEffects: [],
+    nextZoneId: 1,
     nextEffectOrder: 1,
     round: 1,
     verbose: false,

@@ -1,6 +1,8 @@
+import { deriveAttackContext, resolveContextDefense } from '@src/combat/combat_context';
 import { computeDamageBreakdown, resolveDefense, resolveModifiers } from '@src/combat/combat_math';
 import type {
   ActiveEffect,
+  AttackActionSpec,
   CombatHookEffect,
   CombatHookKind,
   CombatantRuntimeState,
@@ -15,11 +17,11 @@ import {
   clearExposedOnAttack,
   clearSourceBoundEffects,
   deriveEffectModifiers,
-  dispatchHooks,
   removeConditions,
   tickEndOfTurnEffects,
   tickStartOfTurnEffects,
 } from '@src/combat/effects';
+import { dispatchHooks } from '@src/combat/hook_dispatch';
 import { DicePool } from '@src/core_mechanics/dice_pool';
 import { describe, expect, it } from 'vitest';
 
@@ -40,6 +42,8 @@ function makeEmptyTeamStats(initialTotalHp: number): TeamFightStats {
       explosionBonus: 0,
       featBonus: 0,
       archetypeBonus: 0,
+      materialBonus: 0,
+      augmentBonus: 0,
       buffDebuffDelta: 0,
       halfOnMiss: 0,
       totalDamage: 0,
@@ -108,6 +112,7 @@ function makeSnapshot(id: string, overrides: Partial<CombatantSnapshot> = {}): C
     },
     weapons: [makeWeapon()],
     actions: [],
+    hooks: [],
     targetPreference: 'Random',
     simHints: {},
     ...overrides,
@@ -135,6 +140,8 @@ function makeRuntime(snapshot: CombatantSnapshot): CombatantRuntimeState {
     rangeBand: 'short',
     engagedWithIds: [],
     turnActions: { standard: true, move: true, minor: true, elite: false },
+    bonusAttacksRemaining: 0,
+    speedDelta: 0,
     defeated: false,
   };
 }
@@ -162,6 +169,9 @@ function makeState(snapshotsList: CombatantSnapshot[], seed: number = 42): Fight
     teamOrder: Object.keys(aliveIdsByTeam),
     aliveIdsByTeam,
     teamStats,
+    zones: [],
+    delayedEffects: [],
+    nextZoneId: 1,
     nextEffectOrder: 1,
     round: 1,
     verbose: false,
@@ -694,9 +704,9 @@ describe('effects', () => {
     const result = tickEndOfTurnEffects(state, 'hero');
     expect(result.dotDamage).toBe(10);
     expect(result.dotEvents).toEqual([
-      { effectId: 'bleed', damage: 5 },
-      { effectId: 'burn', damage: 3 },
-      { effectId: 'corrode', damage: 2 },
+      { effectId: 'bleed', damage: 5, sourceId: 'foe' },
+      { effectId: 'burn', damage: 3, sourceId: 'foe' },
+      { effectId: 'corrode', damage: 2, sourceId: 'foe' },
     ]);
     expect(state.combatants.hero.hp).toBe(20);
 
@@ -895,5 +905,316 @@ describe('effects', () => {
     state.combatants.foe.hp = 10;
     const injuredResult = dispatchHooks(state, 'hero', 'foe', 'onHit', [hooks[0]]);
     expect(injuredResult.appliedEffects).toEqual([{ targetId: 'foe', effectId: 'exposed' }]);
+  });
+
+  it('computes blinded, invisible, deafened (incl. Auditory immunity & non-verbal), and failure chance max-wins', () => {
+    const heroSnap = makeSnapshot('hero');
+    const foeSnap = makeSnapshot('foe', { teamName: 'team2', isMonster: true });
+    const state = makeState([heroSnap, foeSnap]);
+
+    const baseSpell: AttackActionSpec = {
+      kind: 'attack',
+      name: 'Sonic Bolt',
+      usageTime: 'standard',
+      isMagical: true,
+      isBrawling: false,
+      isStrike: false,
+      isRanged: true,
+      isProjectile: false,
+      defenses: ['reflex'],
+      areaRank: null,
+      tags: ['Auditory' as AttackActionSpec['tags'][number]],
+      rank: 1,
+      weaponAccuracy: 0,
+      scalingAccuracyBonus: 0,
+      accuracyModifier: 0,
+      critAccuracyBonus: 0,
+      damageDice: DicePool.xdy(1, 6),
+      weaponMultiplier: 1,
+      globalMultiplier: 1,
+      powerMultiplier: 1,
+      extraDamageDice: DicePool.empty(),
+      extraDamageFlat: 0,
+      isIndirectDamage: false,
+      isSubdual: false,
+      halfOnMiss: false,
+      impactMissThreshold: 0,
+      sweepingCount: 0,
+      cooldown: 0,
+      staminaCost: 0,
+      debuffsToApply: [],
+      hooks: [],
+      sourceKind: 'spell',
+    };
+
+    applyEffect(state, 'hero', {
+      instanceId: 'bl1',
+      effectId: 'blinded',
+      sourceKey: 'cond:blinded',
+      sourceId: 'foe',
+      duration: 'condition',
+    });
+    applyEffect(state, 'hero', {
+      instanceId: 'dz1',
+      effectId: 'dazzled',
+      sourceKey: 'cond:dazzled',
+      sourceId: 'foe',
+      duration: 'condition',
+    });
+    applyEffect(state, 'foe', {
+      instanceId: 'inv1',
+      effectId: 'invisible',
+      sourceKey: 'buff:invisible',
+      sourceId: 'foe',
+      duration: 'fixed',
+      durationRemaining: 2,
+    });
+    applyEffect(state, 'hero', {
+      instanceId: 'df1',
+      effectId: 'deafened',
+      sourceKey: 'cond:deafened',
+      sourceId: 'foe',
+      duration: 'condition',
+    });
+    applyEffect(state, 'foe', {
+      instanceId: 'df2',
+      effectId: 'deafened',
+      sourceKey: 'cond:deafened',
+      sourceId: 'hero',
+      duration: 'condition',
+    });
+
+    const targetedCtx = deriveAttackContext(state, 'hero', 'foe', baseSpell);
+    expect(targetedCtx.dazzledMissChance).toBe(0.2);
+    expect(targetedCtx.missChance).toBe(0.5);
+    expect(targetedCtx.failureChance).toBe(0.2);
+    expect(targetedCtx.isImmune).toBe(true); // deafened target is immune to Auditory
+
+    // Area attacks bypass blinded/invisible/dazzled miss chance.
+    const areaCtx = deriveAttackContext(state, 'hero', 'foe', { ...baseSpell, areaRank: 1 });
+    expect(areaCtx.missChance).toBe(0);
+    expect(areaCtx.dazzledMissChance).toBe(0);
+
+    // Non-verbal spell avoids deafened failure chance.
+    const nonVerbalCtx = deriveAttackContext(state, 'hero', 'foe', {
+      ...baseSpell,
+      hasVerbalComponent: false,
+    });
+    expect(nonVerbalCtx.failureChance).toBe(0);
+
+    // Higher explicit failure chance wins (max-wins).
+    applyEffect(state, 'hero', {
+      instanceId: 'fc1',
+      effectId: 'failure chance',
+      sourceKey: 'cond:fc',
+      sourceId: 'foe',
+      duration: 'condition',
+      magnitude: 0.4,
+    });
+    const maxFailCtx = deriveAttackContext(state, 'hero', 'foe', baseSpell);
+    expect(maxFailCtx.failureChance).toBe(0.4);
+  });
+
+  it('enforces vulnerable > resistant and immune > both for tag-scoped and global effects', () => {
+    const heroSnap = makeSnapshot('hero');
+    const foeSnap = makeSnapshot('foe', { teamName: 'team2', isMonster: true });
+    const state = makeState([heroSnap, foeSnap]);
+
+    const fireSpell: AttackActionSpec = {
+      kind: 'attack',
+      name: 'Fire Bolt',
+      usageTime: 'standard',
+      isMagical: true,
+      isBrawling: false,
+      isStrike: false,
+      isRanged: true,
+      isProjectile: false,
+      defenses: ['reflex'],
+      areaRank: null,
+      tags: ['Fire' as AttackActionSpec['tags'][number]],
+      rank: 1,
+      weaponAccuracy: 0,
+      scalingAccuracyBonus: 0,
+      accuracyModifier: 0,
+      critAccuracyBonus: 0,
+      damageDice: DicePool.xdy(1, 6),
+      weaponMultiplier: 1,
+      globalMultiplier: 1,
+      powerMultiplier: 1,
+      extraDamageDice: DicePool.empty(),
+      extraDamageFlat: 0,
+      isIndirectDamage: false,
+      isSubdual: false,
+      halfOnMiss: false,
+      impactMissThreshold: 0,
+      sweepingCount: 0,
+      cooldown: 0,
+      staminaCost: 0,
+      debuffsToApply: [],
+      hooks: [],
+      sourceKind: 'spell',
+    };
+
+    applyEffect(state, 'foe', {
+      instanceId: 'r1',
+      effectId: 'resistant',
+      sourceKey: 'buff:res_fire',
+      sourceId: 'foe',
+      duration: 'fixed',
+      durationRemaining: 2,
+      targetTag: 'Fire',
+    });
+    const resCtx = deriveAttackContext(state, 'hero', 'foe', fireSpell);
+    const resDef = resolveContextDefense(resCtx, foeSnap, ['reflex']);
+    expect(resDef.effectiveResistant).toBe(true);
+    expect(resDef.effectiveVulnerable).toBe(false);
+    expect(resDef.effectiveDefense).toBe(13 + 4);
+
+    // Vulnerable overrides resistant.
+    applyEffect(state, 'foe', {
+      instanceId: 'v1',
+      effectId: 'vulnerable',
+      sourceKey: 'debuff:vuln_fire',
+      sourceId: 'hero',
+      duration: 'condition',
+      targetTag: 'fire',
+    });
+    const vulnCtx = deriveAttackContext(state, 'hero', 'foe', fireSpell);
+    const vulnDef = resolveContextDefense(vulnCtx, foeSnap, ['reflex']);
+    expect(vulnDef.effectiveResistant).toBe(false);
+    expect(vulnDef.effectiveVulnerable).toBe(true);
+    expect(vulnDef.effectiveDefense).toBe(13 - 4);
+
+    // Stasis immunity overrides both vulnerable and resistant.
+    applyEffect(state, 'foe', {
+      instanceId: 'st1',
+      effectId: 'stasis',
+      sourceKey: 'cond:stasis',
+      sourceId: 'hero',
+      duration: 'fixed',
+      durationRemaining: 2,
+    });
+    const immCtx = deriveAttackContext(state, 'hero', 'foe', fireSpell);
+    const immDef = resolveContextDefense(immCtx, foeSnap, ['reflex']);
+    expect(immCtx.isTargetImmuneByEffect).toBe(true);
+    expect(immDef.isImmune).toBe(true);
+    expect(immDef.effectiveResistant).toBe(false);
+    expect(immDef.effectiveVulnerable).toBe(false);
+  });
+
+  it('stasis/frozen pause other effects, block incoming effects, and still decrement themselves', () => {
+    const heroSnap = makeSnapshot('hero', { maxHp: 30, injuryPoint: 15 });
+    const state = makeState([heroSnap]);
+
+    applyEffect(state, 'hero', {
+      instanceId: 'b1',
+      effectId: 'braced',
+      sourceKey: 'buff:braced',
+      sourceId: 'hero',
+      duration: 'fixed',
+      durationRemaining: 2,
+    });
+    applyEffect(state, 'hero', {
+      instanceId: 'bl1',
+      effectId: 'bleed',
+      sourceKey: 'dot:bleed',
+      sourceId: 'foe',
+      duration: 'fixed',
+      durationRemaining: 2,
+      dotDice: DicePool.flat(5),
+    });
+    applyEffect(state, 'hero', {
+      instanceId: 'fr1',
+      effectId: 'frozen',
+      sourceKey: 'cond:frozen',
+      sourceId: 'foe',
+      duration: 'fixed',
+      durationRemaining: 1,
+    });
+
+    const mods = deriveEffectModifiers(state.combatants.hero, heroSnap, 'foe', false, false);
+    expect(mods.blocksActions).toBe(true);
+    expect(mods.isImmuneByEffect).toBe(true);
+
+    // Incoming effect is blocked while frozen.
+    expect(
+      applyEffect(state, 'hero', {
+        instanceId: 'd1',
+        effectId: 'dazed',
+        sourceKey: 'cond:dazed',
+        sourceId: 'foe',
+        duration: 'condition',
+      }),
+    ).toBe(false);
+
+    // End of turn expires frozen (1 -> 0), pauses braced & bleed (stay at 2), and skips DoT damage.
+    const dotResult = tickEndOfTurnEffects(state, 'hero');
+    expect(dotResult.dotDamage).toBe(0);
+    expect(state.combatants.hero.hp).toBe(30);
+    expect(state.combatants.hero.effects.map((e) => [e.effectId, e.durationRemaining])).toEqual([
+      ['braced', 2],
+      ['bleed', 2],
+    ]);
+  });
+
+  it('clears effects with clearsOnNextAttack on tickStartOfTurnEffects', () => {
+    const heroSnap = makeSnapshot('hero');
+    const state = makeState([heroSnap]);
+
+    applyEffect(state, 'hero', {
+      instanceId: 'tmp1',
+      effectId: 'dazed',
+      sourceKey: 'cond:tmp',
+      sourceId: 'foe',
+      duration: 'fixed',
+      durationRemaining: 2,
+      clearsOnNextAttack: true,
+    });
+    applyEffect(state, 'hero', {
+      instanceId: 'keep1',
+      effectId: 'braced',
+      sourceKey: 'buff:braced',
+      sourceId: 'hero',
+      duration: 'fixed',
+      durationRemaining: 2,
+    });
+
+    tickStartOfTurnEffects(state, 'hero');
+    expect(state.combatants.hero.effects.map((e) => e.effectId)).toEqual(['braced']);
+  });
+
+  it('ticks poisoned flat and dice DoTs with sourceId and expires poison duration', () => {
+    const heroSnap = makeSnapshot('hero', { maxHp: 40, injuryPoint: 20 });
+    const state = makeState([heroSnap], 11);
+
+    applyEffect(state, 'hero', {
+      instanceId: 'p1',
+      effectId: 'poisoned',
+      sourceKey: 'dot:poison_flat',
+      sourceId: 'viperA',
+      duration: 'poison',
+      durationRemaining: 1,
+      magnitude: 4,
+    });
+    applyEffect(state, 'hero', {
+      instanceId: 'p2',
+      effectId: 'poisoned',
+      sourceKey: 'dot:poison_dice',
+      sourceId: 'viperB',
+      duration: 'poison',
+      durationRemaining: 2,
+      dotDice: DicePool.flat(6),
+    });
+
+    const result = tickEndOfTurnEffects(state, 'hero');
+    expect(result.dotDamage).toBe(10);
+    expect(result.dotEvents).toEqual([
+      { effectId: 'poisoned', damage: 4, sourceId: 'viperA' },
+      { effectId: 'poisoned', damage: 6, sourceId: 'viperB' },
+    ]);
+    expect(state.combatants.hero.hp).toBe(30);
+    expect(state.combatants.hero.effects.map((e) => [e.sourceId, e.durationRemaining])).toEqual([
+      ['viperB', 1],
+    ]);
   });
 });

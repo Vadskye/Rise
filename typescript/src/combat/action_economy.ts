@@ -34,6 +34,7 @@ export interface ReactiveAttackExecutionResult {
   blockedByChaining: boolean;
   sharedRoll?: D10RollResult;
   resolutions: Record<string, AttackResolution>;
+  defeatedIds: string[];
 }
 
 const DESPERATE_EXERTION_LOSS = 2;
@@ -762,13 +763,13 @@ export function executeReactiveAttack(
   ctx: ReactiveAttackContext,
 ): ReactiveAttackExecutionResult {
   if ((ctx.depth as number) !== 1 || activeReactiveDepth > 0) {
-    return { blockedByChaining: true, resolutions: {} };
+    return { blockedByChaining: true, resolutions: {}, defeatedIds: [] };
   }
 
   const attacker = state.combatants[attackerId];
   const attackerSnapshot = state.snapshots[attackerId];
   if (!attacker || !attackerSnapshot || attacker.defeated) {
-    return { blockedByChaining: false, resolutions: {} };
+    return { blockedByChaining: false, resolutions: {}, defeatedIds: [] };
   }
 
   const sanitized = sanitizeReactiveAction(action);
@@ -783,7 +784,7 @@ export function executeReactiveAttack(
   });
 
   if (validTargetIds.length === 0) {
-    return { blockedByChaining: false, resolutions: {} };
+    return { blockedByChaining: false, resolutions: {}, defeatedIds: [] };
   }
 
   activeReactiveDepth += 1;
@@ -830,6 +831,7 @@ export function executeReactiveAttack(
 
     const normalizedTags = sanitized.tags.map((tag) => tag.toLowerCase());
     const resolutions: Record<string, AttackResolution> = {};
+    const defeatedIds: string[] = [];
 
     for (const targetId of validTargetIds) {
       const target = state.combatants[targetId];
@@ -951,6 +953,7 @@ export function executeReactiveAttack(
 
       if (target.defeated) {
         clearEngagementOnDefeat(state, targetId);
+        defeatedIds.push(targetId);
       }
 
       resolutions[targetId] = {
@@ -973,6 +976,7 @@ export function executeReactiveAttack(
       blockedByChaining: false,
       sharedRoll,
       resolutions,
+      defeatedIds,
     };
   } finally {
     activeReactiveDepth -= 1;

@@ -6,6 +6,7 @@ import type {
   CombatantSnapshot,
   ExplosionPredicate,
   FightState,
+  SelfBuffActionSpec,
   WeaponSnapshot,
 } from '@src/combat/combat_types';
 import { createSeededRng } from '@src/combat/dice';
@@ -36,6 +37,7 @@ function makeWeapon(overrides: Partial<WeaponSnapshot> = {}): WeaponSnapshot {
 
 function makeAction(overrides: Partial<AttackActionSpec> = {}): AttackActionSpec {
   return {
+    kind: 'attack',
     name: 'Strike',
     usageTime: 'standard',
     isMagical: false,
@@ -109,6 +111,7 @@ function makeSnapshot(overrides: Partial<CombatantSnapshot> = {}): CombatantSnap
     },
     weapons: [makeWeapon()],
     actions: [makeAction()],
+    hooks: [],
     targetPreference: 'Random',
     simHints: {},
     ...overrides,
@@ -132,6 +135,8 @@ function makeRuntime(overrides: Partial<CombatantRuntimeState> = {}): CombatantR
     rangeBand: 'short',
     engagedWithIds: [],
     turnActions: { standard: true, move: true, minor: true, elite: false },
+    bonusAttacksRemaining: 0,
+    speedDelta: 0,
     defeated: false,
     ...overrides,
   };
@@ -165,6 +170,8 @@ function makeFightState(
           explosionBonus: 0,
           featBonus: 0,
           archetypeBonus: 0,
+          materialBonus: 0,
+          augmentBonus: 0,
           buffDebuffDelta: 0,
           halfOnMiss: 0,
           totalDamage: 0,
@@ -184,6 +191,9 @@ function makeFightState(
     teamOrder,
     aliveIdsByTeam,
     teamStats,
+    zones: [],
+    delayedEffects: [],
+    nextZoneId: 1,
     nextEffectOrder: 1,
     round: 1,
     verbose: false,
@@ -573,5 +583,83 @@ describe('scoreActionForTargets', () => {
     });
     const grappledScored = scoreActionForTargets(lowState, 'monk', punch, ['t_low']);
     expect(grappledScored.useDualStrike, 'grappled blocks dual strike').toBe(false);
+  });
+
+  it('cannotDualStrike prevents Dual Strike even when dual wielding against low defense', () => {
+    const rogue = makeSnapshot({
+      id: 'rogue',
+      dexterity: 4,
+      hasShield: false,
+      baseAccuracy: 10,
+      mundanePower: 2,
+      weapons: [
+        makeWeapon({ name: 'dagger', accuracy: 0, damageDice: DicePool.xdy(1, 6), isLight: true }),
+        makeWeapon({ name: 'dagger', accuracy: 0, damageDice: DicePool.xdy(1, 6), isLight: true }),
+      ],
+    });
+    const lowDefTarget = makeSnapshot({
+      id: 't_low',
+      teamName: 'Monsters',
+      isMonster: true,
+      defenses: { armor_defense: 5, brawn: 5, fortitude: 5, reflex: 5, mental: 5 },
+    });
+    const lockedStrike = makeAction({
+      name: 'Locked Strike',
+      isStrike: true,
+      cannotDualStrike: true,
+      damageDice: DicePool.xdy(1, 6),
+      powerMultiplier: 1,
+    });
+    const state = makeFightState(
+      { rogue, t_low: lowDefTarget },
+      { rogue: makeRuntime(), t_low: makeRuntime() },
+    );
+
+    const scored = scoreActionForTargets(state, 'rogue', lockedStrike, ['t_low']);
+    expect(scored.useDualStrike, 'cannotDualStrike must disable Dual Strike').toBe(false);
+  });
+
+  it('selects self_buff prebuff when inactive and skips it when all effects are already active', () => {
+    const hero = makeSnapshot({
+      id: 'hero',
+      simHints: { prebuffAbilityNames: ['Inner Focus'] },
+    });
+    const target = makeSnapshot({
+      id: 't1',
+      teamName: 'Monsters',
+      isMonster: true,
+    });
+    const prebuff: SelfBuffActionSpec = {
+      kind: 'self_buff',
+      name: 'Inner Focus',
+      usageTime: 'standard',
+      cooldown: 0,
+      staminaCost: 0,
+      isMagical: false,
+      tags: [],
+      rank: 1,
+      hooks: [],
+      sourceKind: 'maneuver',
+      effectsToApply: [{ effectId: 'focused', duration: 'condition' }],
+    };
+    const strike = makeAction({ name: 'Strike', damageDice: DicePool.xdy(1, 6) });
+    const state = makeFightState({ hero, t1: target }, { hero: makeRuntime(), t1: makeRuntime() });
+
+    const firstChoice = selectBestAction(state, 'hero', [strike, prebuff], ['t1']);
+    expect(firstChoice?.action.name, 'prebuff should be chosen when inactive').toBe('Inner Focus');
+
+    applyEffect(state, 'hero', {
+      instanceId: 'focused-1',
+      effectId: 'focused',
+      sourceKey: 'Inner Focus:focused',
+      sourceId: 'hero',
+      duration: 'condition',
+    });
+
+    const secondChoice = selectBestAction(state, 'hero', [strike, prebuff], ['t1']);
+    expect(
+      secondChoice?.action.name,
+      'prebuff should be skipped once all its effects are active',
+    ).toBe('Strike');
   });
 });

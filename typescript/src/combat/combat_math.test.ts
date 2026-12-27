@@ -54,6 +54,8 @@ function assertAdditiveInvariant(breakdown: DamageBreakdown) {
     breakdown.critBonus +
     breakdown.featBonus +
     breakdown.archetypeBonus +
+    breakdown.materialBonus +
+    breakdown.augmentBonus +
     breakdown.buffDebuffDelta +
     breakdown.halfOnMiss;
   expect(sum).toBe(breakdown.finalDamage);
@@ -473,6 +475,85 @@ describe('computeDamageBreakdown', () => {
     expect(withExplosion.finalDamage).toBe(20);
     expect(withExplosion.explosionBonus).toBe(10);
     assertAdditiveInvariant(withExplosion);
+  });
+
+  it('tracks materialBonus and augmentBonus additively across hit, crit, 0.5x global, halfOnMiss, and min-1 floor', () => {
+    const rng = createSeededRng(7);
+
+    // 1. Normal hit
+    const hit = computeDamageBreakdown({
+      degree: 'Hit',
+      critCount: 0,
+      baseDice: DicePool.flat(6),
+      materialBonus: 3,
+      augmentBonus: 2,
+      rng,
+    }).breakdown;
+    expect(hit.materialBonus).toBe(3);
+    expect(hit.augmentBonus).toBe(2);
+    expect(hit.finalDamage).toBe(11);
+    assertAdditiveInvariant(hit);
+
+    // 2. Crit (doubled flat bonuses contribute to critBonus)
+    const crit = computeDamageBreakdown({
+      degree: 'Crit',
+      critCount: 1,
+      baseDice: DicePool.flat(6),
+      materialBonus: 3,
+      augmentBonus: 2,
+      rng,
+    }).breakdown;
+    expect(crit.materialBonus).toBe(3);
+    expect(crit.augmentBonus).toBe(2);
+    expect(crit.critBonus).toBe(11);
+    expect(crit.finalDamage).toBe(22);
+    assertAdditiveInvariant(crit);
+
+    // 3. 0.5x global multiplier (rounding residual absorbed into baseDamage)
+    const halved = computeDamageBreakdown({
+      degree: 'Hit',
+      critCount: 0,
+      baseDice: DicePool.flat(5),
+      globalMultiplier: 0.5,
+      materialBonus: 3,
+      augmentBonus: 1,
+      rng,
+    }).breakdown;
+    expect(halved.materialBonus).toBe(1);
+    expect(halved.augmentBonus).toBe(0);
+    expect(halved.finalDamage).toBe(4);
+    assertAdditiveInvariant(halved);
+
+    // 4. halfOnMiss (all additive buckets zeroed, halfDamage recorded in halfOnMiss)
+    const missHalf = computeDamageBreakdown({
+      degree: 'Miss',
+      critCount: 0,
+      baseDice: DicePool.flat(5),
+      materialBonus: 3,
+      augmentBonus: 2,
+      halfOnMiss: true,
+      rng,
+    }).breakdown;
+    expect(missHalf.materialBonus).toBe(0);
+    expect(missHalf.augmentBonus).toBe(0);
+    expect(missHalf.halfOnMiss).toBe(5);
+    expect(missHalf.finalDamage).toBe(5);
+    assertAdditiveInvariant(missHalf);
+
+    // 5. Min-1 floor lift
+    const floored = computeDamageBreakdown({
+      degree: 'Hit',
+      critCount: 0,
+      baseDice: DicePool.flat(2),
+      damagePenalties: -10,
+      materialBonus: 3,
+      augmentBonus: 2,
+      rng,
+    }).breakdown;
+    expect(floored.materialBonus).toBe(3);
+    expect(floored.augmentBonus).toBe(2);
+    expect(floored.finalDamage).toBe(1);
+    assertAdditiveInvariant(floored);
   });
 });
 

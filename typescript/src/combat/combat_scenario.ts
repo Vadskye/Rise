@@ -17,6 +17,7 @@ import {
 } from '@src/combat/combat_turn';
 import type {
   AttackActionSpec,
+  CombatActionSpec,
   CombatantRuntimeState,
   CombatantSnapshot,
   CombatSimulationResult,
@@ -57,7 +58,7 @@ export function buildSnapshotForCreature(
   simHints?: SimHints,
 ): CombatantSnapshot {
   const weapons = buildWeaponSnapshots(creature);
-  const actions: AttackActionSpec[] = creature
+  const actions: CombatActionSpec[] = creature
     .getActiveAbilities()
     .map((ability) => adaptActiveAbilityToActionSpec(ability, creature, weapons))
     .filter((a): a is AttackActionSpec => a !== null);
@@ -103,6 +104,8 @@ function emptyDprAttribution(): DprAttribution {
     explosionBonus: 0,
     featBonus: 0,
     archetypeBonus: 0,
+    materialBonus: 0,
+    augmentBonus: 0,
     buffDebuffDelta: 0,
     halfOnMiss: 0,
     totalDamage: 0,
@@ -119,6 +122,8 @@ function addDprAttribution(target: DprAttribution, source: DprAttribution): void
   target.explosionBonus += source.explosionBonus;
   target.featBonus += source.featBonus;
   target.archetypeBonus += source.archetypeBonus;
+  target.materialBonus += source.materialBonus;
+  target.augmentBonus += source.augmentBonus;
   target.buffDebuffDelta += source.buffDebuffDelta;
   target.halfOnMiss += source.halfOnMiss;
   target.totalDamage += source.totalDamage;
@@ -135,6 +140,8 @@ function scaleDprAttribution(source: DprAttribution, divisor: number): DprAttrib
     explosionBonus: source.explosionBonus / divisor,
     featBonus: source.featBonus / divisor,
     archetypeBonus: source.archetypeBonus / divisor,
+    materialBonus: source.materialBonus / divisor,
+    augmentBonus: source.augmentBonus / divisor,
     buffDebuffDelta: source.buffDebuffDelta / divisor,
     halfOnMiss: source.halfOnMiss / divisor,
     totalDamage: source.totalDamage / divisor,
@@ -404,6 +411,8 @@ export class CombatScenario {
           rangeBand: 'short',
           engagedWithIds: [],
           turnActions: { standard: true, move: true, minor: true, elite: snapshot.elite },
+          bonusAttacksRemaining: 0,
+          speedDelta: 0,
           defeated: false,
         };
         aliveIds.push(memberId);
@@ -428,6 +437,9 @@ export class CombatScenario {
       teamOrder,
       aliveIdsByTeam,
       teamStats,
+      zones: [],
+      delayedEffects: [],
+      nextZoneId: 1,
       nextEffectOrder: 1,
       round: 1,
       verbose,

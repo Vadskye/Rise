@@ -7,26 +7,35 @@ import {
   resolveContextDefense,
 } from '@src/combat/combat_context';
 import { combineDualStrike, evaluateOutcome, floorAwayFromZero } from '@src/combat/combat_math';
+import { isAttackAction } from '@src/combat/combat_types';
 import type {
   AttackActionSpec,
+  CombatActionSpec,
   CombatantRuntimeState,
   CombatantSnapshot,
   EffectId,
   ExplosionPredicate,
   FightState,
+  HealActionSpec,
+  SelfBuffActionSpec,
   StaminaPolicy,
+  ZoneActionSpec,
 } from '@src/combat/combat_types';
 import type { DicePool } from '@src/core_mechanics/dice_pool';
 
 /**
- * Result of scoring an attack action across candidate targets.
+ * Result of scoring a combat action across candidate targets.
  */
 export interface ScoredAction {
-  action: AttackActionSpec;
+  action: CombatActionSpec;
   targetIds: string[];
   expectedValue: number;
   useDesperateExertion: boolean;
   useDualStrike: boolean;
+}
+
+export interface ScoredAttackAction extends ScoredAction {
+  action: AttackActionSpec;
 }
 
 export interface ActionScoringOptions {
@@ -369,8 +378,9 @@ function evaluateTargetEv(
   const nonCritUnscaled = baseAvg + extraDiceAvg + extraFlatTotal + powerTotal + penaltiesTotal;
   const nonCritDamage = Math.max(1, nonCritUnscaled * globalScale);
 
-  // Dazzled causes a 20% targeted miss chance that bypasses halfOnMiss and Impact.
-  const successFactor = 1 - ctx.dazzledMissChance;
+  // Miss chance (dazzled, blinded, target invisible) bypasses halfOnMiss and Impact.
+  // Failure chance (deafened, etc.) suppresses ALL effects including halfOnMiss and debuffs.
+  const successFactor = (1 - ctx.failureChance) * (1 - ctx.missChance);
   const impactThreshold = action.impactMissThreshold ?? 0;
 
   let expectedDamage = 0;
@@ -438,6 +448,7 @@ function buildDualStrikeAction(
   action: AttackActionSpec,
 ): AttackActionSpec | null {
   if (
+    action.cannotDualStrike ||
     !action.isStrike ||
     action.isMagical ||
     action.areaRank !== null ||
@@ -506,7 +517,7 @@ function scoreVariant(
   policy: StaminaPolicy,
   isDualStrike: boolean,
   useDesperateExertion: boolean,
-): ScoredAction {
+): ScoredAttackAction {
   const attackerSnapshot = state.snapshots[attackerId];
   const attackerState = state.combatants[attackerId];
 
@@ -594,7 +605,7 @@ export function scoreActionForTargets(
   action: AttackActionSpec,
   candidates: readonly string[],
   options?: ActionScoringOptions,
-): ScoredAction {
+): ScoredAttackAction {
   const attackerSnapshot = state.snapshots[attackerId];
   const attackerState = state.combatants[attackerId];
   if (!attackerSnapshot || !attackerState) {
@@ -641,7 +652,7 @@ export function scoreActionForTargets(
   }
 
   const firstCtx = deriveAttackContext(state, attackerId, validCandidates[0], action, false);
-  const canTryDual = !firstCtx.blocksHeavyAndDualStrikes;
+  const canTryDual = !firstCtx.blocksHeavyAndDualStrikes && !action.cannotDualStrike;
   const dualAction = canTryDual ? buildDualStrikeAction(attackerSnapshot, action) : null;
   const preferDual = Boolean(attackerSnapshot.simHints.preferDualStrike);
 
@@ -711,24 +722,238 @@ export function scoreActionForTargets(
   return best;
 }
 
+function resolvePolicyAndReserve(
+  attackerSnapshot: CombatantSnapshot,
+  options?: ActionScoringOptions,
+): { policy: StaminaPolicy; reserve: number } {
+  const policy: StaminaPolicy =
+    options?.staminaPolicy ?? attackerSnapshot.simHints.staminaPolicy ?? 'spendToHalf';
+  const reserve = options?.staminaReserve ?? attackerSnapshot.simHints.staminaReserve ?? 0;
+  return { policy, reserve };
+}
+
+function scoreSelfBuffAction(
+  state: FightState,
+  attackerId: string,
+  action: SelfBuffActionSpec,
+  options?: ActionScoringOptions,
+): ScoredAction | null {
+  const attackerSnapshot = state.snapshots[attackerId];
+  const attackerState = state.combatants[attackerId];
+  const { policy, reserve } = resolvePolicyAndReserve(attackerSnapshot, options);
+
+  if (
+    (attackerState.cooldowns[action.name] ?? 0) > 0 ||
+    !canPayStaminaCost(attackerState.stamina, action.staminaCost, policy, reserve)
+  ) {
+    return null;
+  }
+
+  const inactiveEffects = action.effectsToApply.filter(
+    (entry) => !hasActiveEffect(attackerState, entry.effectId),
+  );
+  const hasBonusActions = (action.grantedActions?.length ?? 0) > 0;
+  const hasSpeedBonus = (action.speedBonus ?? 0) > 0;
+
+  if (
+    action.effectsToApply.length > 0 &&
+    inactiveEffects.length === 0 &&
+    !hasBonusActions &&
+    !hasSpeedBonus
+  ) {
+    return null;
+  }
+
+  let ev = 0;
+  for (const entry of inactiveEffects) {
+    ev += SELF_PREBUFF_EFFECT_IDS.has(entry.effectId) ? 6 : 4;
+  }
+  if (hasSpeedBonus) {
+    ev += Math.max(1, Math.floor((action.speedBonus ?? 0) / 5));
+  }
+  for (const slot of action.grantedActions ?? []) {
+    ev += slot === 'bonus_attack' ? 8 : 3;
+  }
+
+  if (attackerSnapshot.simHints.prebuffAbilityNames?.includes(action.name)) {
+    ev += 20;
+  }
+
+  ev -= staminaPenaltyForPolicy(action.staminaCost, policy);
+  if (ev <= 0) {
+    return null;
+  }
+
+  return {
+    action,
+    targetIds: [attackerId],
+    expectedValue: ev,
+    useDesperateExertion: false,
+    useDualStrike: false,
+  };
+}
+
+function scoreZoneAction(
+  state: FightState,
+  attackerId: string,
+  action: ZoneActionSpec,
+  candidates: readonly string[],
+  options?: ActionScoringOptions,
+): ScoredAction | null {
+  const attackerSnapshot = state.snapshots[attackerId];
+  const attackerState = state.combatants[attackerId];
+  const { policy, reserve } = resolvePolicyAndReserve(attackerSnapshot, options);
+
+  if (
+    (attackerState.cooldowns[action.name] ?? 0) > 0 ||
+    !canPayStaminaCost(attackerState.stamina, action.staminaCost, policy, reserve)
+  ) {
+    return null;
+  }
+
+  // Avoid re-spawning the exact same active zone already maintained by this combatant.
+  if (state.zones.some((z) => z.sourceId === attackerId && z.name === action.zone.name)) {
+    return null;
+  }
+
+  const zone = action.zone;
+  let ev = 0;
+  if (zone.kind === 'barrier' && (zone.hp ?? 0) > 0) {
+    ev = (zone.hp ?? 0) * 0.6;
+  } else {
+    const aliveEnemyCount = candidates.filter((id) => {
+      const target = state.combatants[id];
+      return Boolean(target && !target.defeated);
+    }).length;
+    const aliveAllyCount = Object.values(state.snapshots).filter((snap) => {
+      const runtime = state.combatants[snap.id];
+      return snap.teamName === attackerSnapshot.teamName && runtime && !runtime.defeated;
+    }).length;
+    const targetCount =
+      zone.targetScope === 'all_allies' ? aliveAllyCount : Math.max(1, aliveEnemyCount);
+
+    const avgDot =
+      (zone.dotDice ? expectedPoolDamage(zone.dotDice, 1, false) : 0) + (zone.dotFlat ?? 0);
+    if (avgDot > 0) {
+      ev += targetCount * avgDot * 1.5;
+    }
+    if (zone.effectsToApply && zone.effectsToApply.length > 0) {
+      ev += targetCount * zone.effectsToApply.length * 2.5;
+    }
+    if (ev === 0) {
+      ev = 4;
+    }
+  }
+
+  ev -= staminaPenaltyForPolicy(action.staminaCost, policy);
+  if (ev <= 0) {
+    return null;
+  }
+
+  return {
+    action,
+    targetIds: [attackerId],
+    expectedValue: ev,
+    useDesperateExertion: false,
+    useDualStrike: false,
+  };
+}
+
+function scoreHealAction(
+  state: FightState,
+  attackerId: string,
+  action: HealActionSpec,
+  options?: ActionScoringOptions,
+): ScoredAction | null {
+  const attackerSnapshot = state.snapshots[attackerId];
+  const attackerState = state.combatants[attackerId];
+  const { policy, reserve } = resolvePolicyAndReserve(attackerSnapshot, options);
+
+  if (
+    (attackerState.cooldowns[action.name] ?? 0) > 0 ||
+    !canPayStaminaCost(attackerState.stamina, action.staminaCost, policy, reserve)
+  ) {
+    return null;
+  }
+
+  const recipientIds =
+    action.targetScope === 'self'
+      ? [attackerId]
+      : Object.values(state.snapshots)
+          .filter((snap) => {
+            const runtime = state.combatants[snap.id];
+            return snap.teamName === attackerSnapshot.teamName && runtime && !runtime.defeated;
+          })
+          .map((snap) => snap.id);
+
+  const avgHeal =
+    (action.dice ? expectedPoolDamage(action.dice, 1, false) : 0) + (action.flat ?? 0);
+  const penalty = staminaPenaltyForPolicy(action.staminaCost, policy);
+
+  let best: ScoredAction | null = null;
+  for (const recipientId of recipientIds) {
+    const recipientSnapshot = state.snapshots[recipientId];
+    const recipientState = state.combatants[recipientId];
+    if (!recipientSnapshot || !recipientState || recipientState.defeated) {
+      continue;
+    }
+
+    const missingHp = Math.max(0, recipientSnapshot.maxHp - recipientState.hp);
+    const woundCount = recipientState.vitalWounds.wounds.length;
+    const effectiveHeal = Math.min(missingHp, avgHeal);
+    const removableWounds = Math.min(action.removeVitalWounds ?? 0, woundCount);
+
+    if (effectiveHeal <= 0 && removableWounds <= 0) {
+      continue;
+    }
+
+    const isInjured = recipientState.hp <= recipientSnapshot.injuryPoint;
+    const healWeight = isInjured ? 1.5 : 0.8;
+    const ev = effectiveHeal * healWeight + removableWounds * 8 - penalty;
+
+    if (ev > 0 && (!best || ev > best.expectedValue)) {
+      best = {
+        action,
+        targetIds: [recipientId],
+        expectedValue: ev,
+        useDesperateExertion: false,
+        useDualStrike: false,
+      };
+    }
+  }
+
+  return best;
+}
+
 /**
- * Scores all provided actions and returns the highest-EV ScoredAction, or null if none are usable.
+ * Scores all provided actions (attacks, self-buffs, zones, and heals) and returns the
+ * highest-EV ScoredAction, or null if none are usable.
  */
 export function selectBestAction(
   state: FightState,
   attackerId: string,
-  actions: readonly AttackActionSpec[],
+  actions: readonly CombatActionSpec[],
   candidates: readonly string[],
   options?: ActionScoringOptions,
 ): ScoredAction | null {
   let best: ScoredAction | null = null;
 
   for (const action of actions) {
-    const scored = scoreActionForTargets(state, attackerId, action, candidates, options);
-    if (scored.expectedValue === -Infinity || scored.targetIds.length === 0) {
-      continue;
+    let scored: ScoredAction | null = null;
+    if (isAttackAction(action)) {
+      const attackScored = scoreActionForTargets(state, attackerId, action, candidates, options);
+      if (attackScored.expectedValue !== -Infinity && attackScored.targetIds.length > 0) {
+        scored = attackScored;
+      }
+    } else if (action.kind === 'self_buff') {
+      scored = scoreSelfBuffAction(state, attackerId, action, options);
+    } else if (action.kind === 'zone') {
+      scored = scoreZoneAction(state, attackerId, action, candidates, options);
+    } else if (action.kind === 'heal') {
+      scored = scoreHealAction(state, attackerId, action, options);
     }
-    if (!best || scored.expectedValue > best.expectedValue) {
+
+    if (scored && (!best || scored.expectedValue > best.expectedValue)) {
       best = scored;
     }
   }

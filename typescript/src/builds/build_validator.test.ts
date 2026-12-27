@@ -283,3 +283,91 @@ describe('assertValidBuildSpec', () => {
     expect(() => assertValidBuildSpec(diagnostics, false)).toThrow(/UNKNOWN_FEAT/);
   });
 });
+
+describe('specialMaterials validation', () => {
+  it('accepts dual-wielded identical weapons with distinct materials and preserves dragonType', () => {
+    const result = validateBuildSpec(
+      makeMinimalSpec({
+        equipment: {
+          bodyArmor: 'mail shirt',
+          weapons: ['smallsword', 'smallsword'],
+          specialMaterials: [
+            { weaponIndex: 0, material: 'diamondsteel' },
+            { weaponIndex: 1, material: 'Dragonfang', dragonType: 'fire' },
+          ],
+        },
+      }),
+    );
+
+    expect(result.spec).not.toBeNull();
+    expect(result.diagnostics).toEqual([]);
+    expect(result.spec?.equipment.specialMaterials).toEqual([
+      { weaponIndex: 0, material: 'diamondsteel' },
+      { weaponIndex: 1, material: 'Dragonfang', dragonType: 'fire' },
+    ]);
+  });
+
+  it('rejects non-array specialMaterials', () => {
+    const result = validateBuildSpec(
+      makeMinimalSpec({
+        equipment: {
+          weapons: ['greatsword'],
+          specialMaterials: { greatsword: 'diamondsteel' } as unknown as NonNullable<
+            CharacterBuildSpec['equipment']['specialMaterials']
+          >,
+        },
+      }),
+    );
+
+    expect(result.spec).toBeNull();
+    expect(result.diagnostics).toEqual([
+      expect.objectContaining({
+        code: 'SCHEMA_ERROR',
+        path: 'equipment.specialMaterials',
+      }),
+    ]);
+  });
+
+  it('rejects duplicate, out-of-bounds, and non-integer weaponIndex entries', () => {
+    const result = validateBuildSpec(
+      makeMinimalSpec({
+        equipment: {
+          weapons: ['smallsword', 'smallsword'],
+          specialMaterials: [
+            { weaponIndex: 0, material: 'diamondsteel' },
+            { weaponIndex: 0, material: 'adamantine' },
+            { weaponIndex: 2, material: 'mithral' },
+            { weaponIndex: -1, material: 'cold iron' },
+            { weaponIndex: 0.5, material: 'silver' },
+          ],
+        },
+      }),
+    );
+
+    expect(result.spec).toBeNull();
+    const indexErrors = result.diagnostics.filter((d) => d.path.endsWith('.weaponIndex'));
+    expect(indexErrors).toHaveLength(4);
+    expect(indexErrors.every((d) => d.code === 'SCHEMA_ERROR')).toBe(true);
+  });
+
+  it('rejects empty material and empty dragonType strings', () => {
+    const result = validateBuildSpec(
+      makeMinimalSpec({
+        equipment: {
+          weapons: ['smallsword', 'smallsword'],
+          specialMaterials: [
+            { weaponIndex: 0, material: '   ' },
+            { weaponIndex: 1, material: 'Dragonfang', dragonType: '  ' },
+          ],
+        },
+      }),
+    );
+
+    expect(result.spec).toBeNull();
+    expect(result.diagnostics.map((d) => d.path)).toEqual([
+      'equipment.specialMaterials[0].material',
+      'equipment.specialMaterials[1].dragonType',
+    ]);
+    expect(result.diagnostics.every((d) => d.code === 'SCHEMA_ERROR')).toBe(true);
+  });
+});

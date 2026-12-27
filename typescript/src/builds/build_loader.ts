@@ -13,13 +13,22 @@ import {
   normalizeBuildSpec,
 } from './build_normalizer';
 import { diffSheetSnapshot } from './build_parity';
-import type { BuildDiagnostic, CharacterBuildSpec, LoadedBuild } from './build_spec_types';
+import type {
+  BuildDiagnostic,
+  CharacterBuildSpec,
+  CreaturePassiveMod,
+  LoadedBuild,
+  SnapshotPassiveMod,
+} from './build_spec_types';
 import { assertValidBuildSpec, validateBuildSpec } from './build_validator';
+import { applySnapshotPassives, applyStaticPassivesToCreature } from './static_passives';
 
 export interface LoadBuildOptions {
   teamName?: string;
   throwOnError?: boolean;
   strict?: boolean;
+  creaturePassives?: readonly CreaturePassiveMod[];
+  snapshotPassives?: readonly SnapshotPassiveMod[];
 }
 
 let stagingCounter = 0;
@@ -146,6 +155,10 @@ export function loadBuildSpec(raw: unknown, options: LoadBuildOptions = {}): Loa
       creature.addSpell(lookupSpellCanonicalName(spell) ?? spell);
     }
 
+    if (options.creaturePassives && options.creaturePassives.length > 0) {
+      applyStaticPassivesToCreature(creature, options.creaturePassives);
+    }
+
     sheet.triggerRecalculation();
 
     const activeAttunementCost = (spec.equipment.attunements ?? [])
@@ -162,7 +175,10 @@ export function loadBuildSpec(raw: unknown, options: LoadBuildOptions = {}): Loa
       diagnostics.push(overflowDiagnostic);
     }
 
-    const snapshot = buildSnapshotForCreature(creature, teamName, spec.simHints);
+    let snapshot = buildSnapshotForCreature(creature, teamName, spec.simHints);
+    if (options.snapshotPassives && options.snapshotPassives.length > 0) {
+      snapshot = applySnapshotPassives(snapshot, options.snapshotPassives);
+    }
     const { parityDiffs, diagnostics: parityDiagnostics } = diffSheetSnapshot(
       creature,
       spec.sheetSnapshot,

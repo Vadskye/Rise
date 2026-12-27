@@ -1,7 +1,5 @@
 import type {
   ActiveEffect,
-  CombatHookEffect,
-  CombatHookKind,
   CombatantRuntimeState,
   CombatantSnapshot,
   EffectId,
@@ -31,14 +29,26 @@ export interface DerivedEffectModifiers {
   isMaximized: boolean;
   isSteeled: boolean;
   dazzled: boolean;
+  blinded: boolean;
+  invisible: boolean;
+  deafened: boolean;
+  failureChance: number;
+  blocksActions: boolean;
+  isImmuneByEffect: boolean;
+  mustAttack: boolean;
+  resistantTags: Set<string>;
+  vulnerableTags: Set<string>;
+  resistantAll: boolean;
+  vulnerableAll: boolean;
   handsOccupied: boolean;
   blocksHeavyAndDualStrikes: boolean;
   cannotTargetIds: Set<string>;
 }
 
 export interface DotEvent {
-  effectId: 'bleed' | 'burn' | 'corrode';
+  effectId: 'bleed' | 'burn' | 'corrode' | 'poisoned';
   damage: number;
+  sourceId: string;
 }
 
 export interface EndOfTurnEffectsResult {
@@ -46,32 +56,11 @@ export interface EndOfTurnEffectsResult {
   dotEvents: DotEvent[];
 }
 
-export interface HookDispatchOptions {
-  isCrit?: boolean;
-  sourceKeyPrefix?: string;
-}
-
-export interface HookDispatchResult {
-  appliedEffects: { targetId: string; effectId: EffectId }[];
-  extraDamageDice: DicePool;
-  extraDamageFlat: number;
-  extraDamageBySource: {
-    feat: number;
-    archetype: number;
-    buff: number;
-    misc: number;
-  };
-  explosionExpansions: { minDie: number; scope: 'first' | 'bonus' | 'both' }[];
-  critAccuracyModifiers: ModifierEntry[];
-  repeatAttacks: { accuracyPenalty: number }[];
-  staminaChanges: { combatantId: string; delta: number; isCost: boolean }[];
-}
-
 const EMOTION_EFFECT_IDS = new Set<EffectId>(['frightened', 'panicked', 'goaded']);
 const SOURCE_BOUND_EFFECT_IDS = new Set<EffectId>(['frightened', 'panicked', 'goaded']);
-const DOT_EFFECT_IDS = new Set<EffectId>(['bleed', 'burn', 'corrode']);
+export const DOT_EFFECT_IDS = new Set<EffectId>(['bleed', 'burn', 'corrode', 'poisoned']);
 
-function getCombatantOrThrow(state: FightState, combatantId: string): CombatantRuntimeState {
+export function getCombatantOrThrow(state: FightState, combatantId: string): CombatantRuntimeState {
   const combatant = state.combatants[combatantId];
   if (!combatant) {
     throw new Error(`Unknown combatant ID in FightState: "${combatantId}"`);
@@ -79,7 +68,7 @@ function getCombatantOrThrow(state: FightState, combatantId: string): CombatantR
   return combatant;
 }
 
-function getSnapshotOrThrow(state: FightState, combatantId: string): CombatantSnapshot {
+export function getSnapshotOrThrow(state: FightState, combatantId: string): CombatantSnapshot {
   const snapshot = state.snapshots[combatantId];
   if (!snapshot) {
     throw new Error(`Unknown combatant snapshot ID in FightState: "${combatantId}"`);
@@ -159,6 +148,14 @@ export function applyEffect(
   const combatant = getCombatantOrThrow(state, targetId);
   const snapshot = getSnapshotOrThrow(state, targetId);
 
+  if (
+    combatant.effects.some(
+      (existing) => existing.effectId === 'stasis' || existing.effectId === 'frozen',
+    )
+  ) {
+    return false;
+  }
+
   if (isTargetImmuneToEffect(snapshot, effect)) {
     return false;
   }
@@ -229,6 +226,17 @@ export function deriveEffectModifiers(
   let isMaximized = false;
   let isSteeled = false;
   let dazzled = false;
+  let blinded = false;
+  let invisible = false;
+  let deafened = false;
+  let failureChance = 0;
+  let blocksActions = false;
+  let isImmuneByEffect = false;
+  let mustAttack = false;
+  const resistantTags = new Set<string>();
+  const vulnerableTags = new Set<string>();
+  let resistantAll = false;
+  let vulnerableAll = false;
   let handsOccupied = false;
   let blocksHeavyAndDualStrikes = false;
 
@@ -344,6 +352,50 @@ export function deriveEffectModifiers(
       case 'dazzled':
         dazzled = true;
         break;
+      case 'blinded':
+        blinded = true;
+        break;
+      case 'invisible':
+        invisible = true;
+        break;
+      case 'deafened':
+        deafened = true;
+        break;
+      case 'failure chance': {
+        const chance = effect.magnitude ?? 0.2;
+        if (chance > failureChance) {
+          failureChance = chance;
+        }
+        break;
+      }
+      case 'stasis':
+      case 'frozen':
+        blocksActions = true;
+        isImmuneByEffect = true;
+        break;
+      case 'cannot act':
+        blocksActions = true;
+        break;
+      case 'enraged':
+        mustAttack = true;
+        break;
+      case 'resistant':
+        if (effect.targetTag) {
+          resistantTags.add(effect.targetTag.trim().toLowerCase());
+        } else {
+          resistantAll = true;
+        }
+        break;
+      case 'vulnerable':
+        if (effect.targetTag) {
+          vulnerableTags.add(effect.targetTag.trim().toLowerCase());
+        } else {
+          vulnerableAll = true;
+        }
+        break;
+      case 'shaken':
+        // Documented no-op: enchantment.ts:251 "shaken awake" false positive — no invented penalty.
+        break;
       case 'distracted':
         if (effect.order > latestDistractedOrder) {
           latestDistractedOrder = effect.order;
@@ -361,6 +413,7 @@ export function deriveEffectModifiers(
       case 'bleed':
       case 'burn':
       case 'corrode':
+      case 'poisoned':
         // DoTs are processed at end of turn in tickEndOfTurnEffects.
         break;
     }
@@ -514,6 +567,17 @@ export function deriveEffectModifiers(
     isMaximized,
     isSteeled,
     dazzled,
+    blinded,
+    invisible,
+    deafened,
+    failureChance,
+    blocksActions,
+    isImmuneByEffect,
+    mustAttack,
+    resistantTags,
+    vulnerableTags,
+    resistantAll,
+    vulnerableAll,
     handsOccupied,
     blocksHeavyAndDualStrikes,
     cannotTargetIds,
@@ -543,20 +607,25 @@ export function clearSourceBoundEffects(state: FightState, defeatedId: string): 
 }
 
 /**
- * Processes start-of-turn effect transitions: clears `exposed` on the afflicted target's turn
- * (Reference.tex L221-222).
+ * Processes start-of-turn effect transitions: clears `exposed` and any `clearsOnNextAttack`
+ * effect on the afflicted target's turn (Reference.tex L221-222).
  */
 export function tickStartOfTurnEffects(state: FightState, combatantId: string): void {
   const combatant = getCombatantOrThrow(state, combatantId);
-  combatant.effects = combatant.effects.filter((effect) => effect.effectId !== 'exposed');
+  combatant.effects = combatant.effects.filter(
+    (effect) => effect.effectId !== 'exposed' && effect.clearsOnNextAttack !== true,
+  );
 }
 
 /**
  * Processes end-of-turn effects:
- * 1. Applies DoTs (`bleed`/`burn`/`corrode`) using `rollDicePool(effect.dotDice, state.rng)`
- *    with no extra damage (and before expiring any DoT whose fixed duration ends this turn,
- *    per Reference.tex L156, L163, L182).
- * 2. Decrements `durationRemaining` on `duration === 'fixed'` effects and removes those reaching 0.
+ * 1. Applies DoTs (`bleed`/`burn`/`corrode`/`poisoned`) using `rollDicePool(effect.dotDice, state.rng)`
+ *    (or flat `effect.magnitude ?? 0` for `poisoned` without `dotDice`) with no extra damage
+ *    and before expiring any DoT whose duration ends this turn (Reference.tex L156, L163, L182).
+ *    Skipped while afflicted by `stasis` or `frozen` (damage immunity).
+ * 2. Decrements `durationRemaining` on `duration === 'fixed'` and `duration === 'poison'`
+ *    effects and removes those reaching 0. While afflicted by `stasis` or `frozen`, other
+ *    effects pause expiry while `stasis`/`frozen` itself still decrements.
  */
 export function tickEndOfTurnEffects(
   state: FightState,
@@ -565,28 +634,44 @@ export function tickEndOfTurnEffects(
   const combatant = getCombatantOrThrow(state, combatantId);
   const snapshot = getSnapshotOrThrow(state, combatantId);
 
+  const isPaused = combatant.effects.some(
+    (effect) => effect.effectId === 'stasis' || effect.effectId === 'frozen',
+  );
+
   let dotDamage = 0;
   const dotEvents: DotEvent[] = [];
 
-  for (const effect of combatant.effects) {
-    if (!DOT_EFFECT_IDS.has(effect.effectId) || !effect.dotDice) {
-      continue;
+  if (!isPaused) {
+    for (const effect of combatant.effects) {
+      if (!DOT_EFFECT_IDS.has(effect.effectId)) {
+        continue;
+      }
+      let damage = 0;
+      if (effect.dotDice) {
+        const rolled = rollDicePool(effect.dotDice, state.rng);
+        damage = Math.max(0, rolled.total);
+      } else if (effect.effectId === 'poisoned') {
+        damage = Math.max(0, effect.magnitude ?? 0);
+      } else {
+        continue;
+      }
+      if (damage > 0) {
+        applyDamageToCombatant(combatant, snapshot, damage, false, state.rng);
+      }
+      dotDamage += damage;
+      dotEvents.push({
+        effectId: effect.effectId as 'bleed' | 'burn' | 'corrode' | 'poisoned',
+        damage,
+        sourceId: effect.sourceId,
+      });
     }
-    const rolled = rollDicePool(effect.dotDice, state.rng);
-    const damage = Math.max(0, rolled.total);
-    if (damage > 0) {
-      applyDamageToCombatant(combatant, snapshot, damage, false, state.rng);
-    }
-    dotDamage += damage;
-    dotEvents.push({
-      effectId: effect.effectId as 'bleed' | 'burn' | 'corrode',
-      damage,
-    });
   }
 
   const remainingEffects: ActiveEffect[] = [];
   for (const effect of combatant.effects) {
-    if (effect.duration === 'fixed' && effect.durationRemaining !== undefined) {
+    const isTimed = effect.duration === 'fixed' || effect.duration === 'poison';
+    const isStasisOrFrozen = effect.effectId === 'stasis' || effect.effectId === 'frozen';
+    if (isTimed && effect.durationRemaining !== undefined && (!isPaused || isStasisOrFrozen)) {
       const nextRemaining = effect.durationRemaining - 1;
       if (nextRemaining <= 0) {
         continue;
@@ -625,7 +710,10 @@ export function removeConditions(combatant: CombatantRuntimeState, count: number
   return removed;
 }
 
-function combineDicePools(base: DicePool, addition: DicePool): DicePool {
+export function combineDicePools(base: DicePool, addition: DicePool): DicePool {
+  if (addition.dice.length === 0 && addition.flatModifier === 0) {
+    return base;
+  }
   const expandedDice: { size: number }[] = [];
   for (let i = 0; i < addition.multiplier; i++) {
     for (const die of addition.dice) {
@@ -639,136 +727,4 @@ function combineDicePools(base: DicePool, addition: DicePool): DicePool {
   flat = Math.floor(flat);
 
   return base.addDice(expandedDice).addModifier(flat);
-}
-
-/**
- * Executes serializable `CombatHookEffect` payloads matching `trigger`.
- * Used by Phase 5 compiled abilities to plug directly into the combat engine without closures.
- */
-export function dispatchHooks(
-  state: FightState,
-  actorId: string,
-  targetId: string,
-  trigger: CombatHookKind,
-  hooks: readonly { trigger: CombatHookKind; effect: CombatHookEffect }[],
-  options?: HookDispatchOptions,
-): HookDispatchResult {
-  const sourceKeyPrefix = options?.sourceKeyPrefix ?? `hook:${trigger}`;
-  const appliedEffects: { targetId: string; effectId: EffectId }[] = [];
-  let extraDamageDice = DicePool.empty();
-  let extraDamageFlat = 0;
-  const extraDamageBySource = {
-    feat: 0,
-    archetype: 0,
-    buff: 0,
-    misc: 0,
-  };
-  const explosionExpansions: { minDie: number; scope: 'first' | 'bonus' | 'both' }[] = [];
-  const critAccuracyModifiers: ModifierEntry[] = [];
-  const repeatAttacks: { accuracyPenalty: number }[] = [];
-  const staminaChanges: { combatantId: string; delta: number; isCost: boolean }[] = [];
-
-  let hookIndex = 0;
-  for (const entry of hooks) {
-    if (entry.trigger !== trigger) {
-      continue;
-    }
-    hookIndex += 1;
-    const effect = entry.effect;
-
-    switch (effect.kind) {
-      case 'apply_effect': {
-        if (effect.injuredOnly) {
-          const target = getCombatantOrThrow(state, targetId);
-          const targetSnapshot = getSnapshotOrThrow(state, targetId);
-          if (target.hp > targetSnapshot.injuryPoint) {
-            break;
-          }
-        }
-        const recipientId = effect.self ? actorId : targetId;
-        const applied = applyEffect(state, recipientId, {
-          instanceId: `${sourceKeyPrefix}:${effect.effectId}:${state.nextEffectOrder}`,
-          effectId: effect.effectId,
-          sourceKey: `${sourceKeyPrefix}:${effect.effectId}:${hookIndex}`,
-          sourceId: actorId,
-          duration: effect.duration,
-          magnitude: effect.value,
-        });
-        if (applied) {
-          appliedEffects.push({ targetId: recipientId, effectId: effect.effectId });
-        }
-        break;
-      }
-      case 'extra_damage': {
-        if (effect.dice) {
-          extraDamageDice = combineDicePools(extraDamageDice, effect.dice);
-        }
-        if (effect.flat) {
-          extraDamageFlat += effect.flat;
-          extraDamageBySource[effect.source] += effect.flat;
-        }
-        break;
-      }
-      case 'expand_explosion':
-        explosionExpansions.push({ minDie: effect.minDie, scope: effect.scope });
-        break;
-      case 'crit_accuracy':
-        critAccuracyModifiers.push({
-          sourceKey: effect.sourceKey,
-          sourceKind: 'ability',
-          value: effect.bonus,
-        });
-        break;
-      case 'repeat_attack':
-        repeatAttacks.push({ accuracyPenalty: effect.accuracyPenalty ?? 0 });
-        break;
-      case 'dot': {
-        const dotDice =
-          options?.isCrit && effect.doubleOnCrit
-            ? effect.dice.multiply(effect.dice.multiplier * 2)
-            : effect.dice;
-        const applied = applyEffect(state, targetId, {
-          instanceId: `${sourceKeyPrefix}:${effect.effectId}:${state.nextEffectOrder}`,
-          effectId: effect.effectId,
-          sourceKey: `${sourceKeyPrefix}:${effect.effectId}:${hookIndex}`,
-          sourceId: actorId,
-          duration: 'condition',
-          dotDice,
-        });
-        if (applied) {
-          appliedEffects.push({ targetId, effectId: effect.effectId });
-        }
-        break;
-      }
-      case 'modify_stamina': {
-        const actor = getCombatantOrThrow(state, actorId);
-        actor.stamina.current = Math.min(
-          actor.stamina.effectiveMax,
-          actor.stamina.current + effect.delta,
-        );
-        actor.stamina.penalty =
-          actor.stamina.current >= 0 ? 0 : Math.max(-4, actor.stamina.current);
-        if (!effect.isCost && actor.stamina.current <= -5) {
-          actor.defeated = true;
-        }
-        staminaChanges.push({
-          combatantId: actorId,
-          delta: effect.delta,
-          isCost: effect.isCost,
-        });
-        break;
-      }
-    }
-  }
-
-  return {
-    appliedEffects,
-    extraDamageDice,
-    extraDamageFlat,
-    extraDamageBySource,
-    explosionExpansions,
-    critAccuracyModifiers,
-    repeatAttacks,
-    staminaChanges,
-  };
 }

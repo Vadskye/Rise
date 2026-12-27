@@ -36,7 +36,8 @@ export interface DamageMultiplier {
 /**
  * Additive partition invariant:
  *   baseDamage + power + extraDice + extraFlat + damagePenalties
- *   + critBonus + featBonus + archetypeBonus + buffDebuffDelta + halfOnMiss === finalDamage
+ *   + critBonus + featBonus + archetypeBonus + materialBonus + augmentBonus
+ *   + buffDebuffDelta + halfOnMiss === finalDamage
  * explosionBonus is an orthogonal counterfactual delta (actualDamage - damageWithoutExplosionBonus),
  * never summed with the additive fields above.
  */
@@ -51,6 +52,8 @@ export interface DamageBreakdown {
   explosionBonus: number;
   featBonus: number;
   archetypeBonus: number;
+  materialBonus: number;
+  augmentBonus: number;
   buffDebuffDelta: number;
   halfOnMiss: number;
   finalDamage: number;

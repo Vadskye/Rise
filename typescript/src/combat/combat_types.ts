@@ -13,6 +13,7 @@ import type {
 import type { D10RollResult, DamageBreakdown, SeededRng } from '@src/combat/dice';
 import type { RiseDefense } from '@src/core_mechanics/attributes';
 import type { DicePool } from '@src/core_mechanics/dice_pool';
+import type { EngineEffectId } from '@src/core_mechanics/effect_ids';
 import type { WeaponTag } from '@src/equipment/types';
 
 export type {
@@ -94,7 +95,8 @@ export interface CombatantSnapshot {
   readonly speed: number;
   readonly tagDefenses: TagDefenseMap;
   readonly weapons: readonly WeaponSnapshot[];
-  readonly actions: readonly AttackActionSpec[];
+  readonly actions: readonly CombatActionSpec[];
+  readonly hooks: readonly CombatHookEntry[];
   readonly targetPreference: TargetSelectionLogic;
   readonly simHints: Readonly<SimHints>;
 }
@@ -145,6 +147,8 @@ export interface CombatantRuntimeState {
   rangeBand: RangeBand;
   engagedWithIds: string[];
   turnActions: { standard: boolean; move: boolean; minor: boolean; elite: boolean };
+  bonusAttacksRemaining: number;
+  speedDelta: number;
   readiedReaction?: ReadiedReaction;
   defeated: boolean;
 }
@@ -159,6 +163,8 @@ export interface DprAttribution {
   explosionBonus: number;
   featBonus: number;
   archetypeBonus: number;
+  materialBonus: number;
+  augmentBonus: number;
   buffDebuffDelta: number;
   halfOnMiss: number;
   totalDamage: number;
@@ -194,6 +200,9 @@ export interface FightState {
   teamOrder: string[];
   aliveIdsByTeam: Record<string, string[]>;
   teamStats: Record<string, TeamFightStats>;
+  zones: ActiveZone[];
+  delayedEffects: DelayedDamageEntry[];
+  nextZoneId: number;
   nextEffectOrder: number;
   round: number;
   verbose: boolean;
@@ -232,6 +241,15 @@ export interface DualStrikeSpec {
   isSubdual: boolean;
 }
 
+export type DamageSourceBucket =
+  | 'extraFlat'
+  | 'feat'
+  | 'archetype'
+  | 'material'
+  | 'augment'
+  | 'buff'
+  | 'misc';
+
 export type CombatHookKind =
   | 'onAttackRoll'
   | 'onHit'
@@ -241,7 +259,60 @@ export type CombatHookKind =
   | 'onTurnStart'
   | 'onTurnEnd'
   | 'onDamageTaken'
-  | 'onTriggered';
+  | 'onTriggered'
+  | 'onAttacked'
+  | 'onBeingHit'
+  | 'onMissAgainstSelf'
+  | 'onHeal'
+  | 'onShortRest';
+
+export interface CombatHookEntry {
+  trigger: CombatHookKind;
+  effect: CombatHookEffect;
+}
+
+export type ZoneKind = 'hazard' | 'barrier' | 'aura';
+export type ZoneTargetScope = 'engaged_enemies' | 'all_enemies' | 'all_allies' | 'range_band';
+
+export interface ActiveZone {
+  zoneId: string;
+  name: string;
+  sourceId: string;
+  teamName: string;
+  kind: ZoneKind;
+  targetScope: ZoneTargetScope;
+  rangeBand?: RangeBand;
+  durationRemaining?: number;
+  sustainedOrAttuned: boolean;
+  hp?: number;
+  maxHp?: number;
+  dotDice?: DicePool;
+  dotFlat?: number;
+  effectsToApply?: readonly {
+    effectId: EffectId;
+    duration: ActiveEffectDuration;
+    magnitude?: number;
+  }[];
+  hooks: readonly CombatHookEntry[];
+}
+
+export interface DelayedDamageEntry {
+  entryId: string;
+  sourceId: string;
+  sourceTeamName: string;
+  targetId: string;
+  turnsRemaining: number;
+  tickOn: 'source_turn_end' | 'target_turn_end';
+  dice?: DicePool;
+  flat?: number;
+  isSubdual?: boolean;
+  sourceBucket: DamageSourceBucket;
+  effectsToApply?: readonly {
+    effectId: EffectId;
+    duration: ActiveEffectDuration;
+    magnitude?: number;
+  }[];
+}
 
 /** Serializable hook payloads targeted by Phase 5 compiler (zero closures). */
 export type CombatHookEffect =
@@ -250,6 +321,7 @@ export type CombatHookEffect =
       effectId: EffectId;
       duration: ActiveEffectDuration;
       value?: number;
+      targetTag?: string;
       injuredOnly?: boolean;
       self?: boolean;
     }
@@ -257,18 +329,57 @@ export type CombatHookEffect =
       kind: 'extra_damage';
       dice?: DicePool;
       flat?: number;
-      source: 'feat' | 'archetype' | 'buff' | 'misc';
+      source: Exclude<DamageSourceBucket, 'extraFlat'>;
     }
   | { kind: 'expand_explosion'; minDie: number; scope: 'first' | 'bonus' | 'both' }
   | { kind: 'crit_accuracy'; bonus: number; sourceKey: string }
   | { kind: 'repeat_attack'; accuracyPenalty?: number }
-  | { kind: 'dot'; effectId: 'bleed' | 'burn' | 'corrode'; dice: DicePool; doubleOnCrit: boolean }
-  | { kind: 'modify_stamina'; delta: number; isCost: boolean };
+  | {
+      kind: 'dot';
+      effectId: 'bleed' | 'burn' | 'corrode' | 'poisoned';
+      dice: DicePool;
+      flat?: number;
+      duration?: ActiveEffectDuration;
+      doubleOnCrit: boolean;
+    }
+  | { kind: 'modify_stamina'; delta: number; isCost: boolean }
+  | {
+      kind: 'delayed_damage';
+      turns: number;
+      tickOn: 'source_turn_end' | 'target_turn_end';
+      dice?: DicePool;
+      flat?: number;
+      isSubdual?: boolean;
+      sourceBucket: DamageSourceBucket;
+    }
+  | { kind: 'spawn_zone'; zone: Omit<ActiveZone, 'zoneId' | 'sourceId' | 'teamName'> }
+  | { kind: 'heal'; dice?: DicePool; flat?: number; self?: boolean }
+  | { kind: 'remove_vital_wound'; count: number; self?: boolean }
+  | { kind: 'grant_action'; slot: 'standard' | 'move' | 'minor' | 'bonus_attack'; count: number }
+  | { kind: 'modify_speed'; delta: number; duration: ActiveEffectDuration; turns?: number }
+  | {
+      kind: 'retaliate';
+      damageDice?: DicePool;
+      damageFlat?: number;
+      isMagical?: boolean;
+      defenses?: RiseDefense[];
+    };
 
-export interface AttackActionSpec {
+export interface BaseActionSpec {
   name: string;
   usageTime: ActiveAbilityUsageTime;
+  cooldown: number;
+  staminaCost: number;
   isMagical: boolean;
+  tags: RiseAbilityDefinitionTag[];
+  rank: ActiveAbilityRank;
+  durationType?: ActiveAbilityDurationType;
+  hooks: CombatHookEntry[];
+  sourceKind: 'weapon' | 'maneuver' | 'spell' | 'cantrip' | 'default' | 'elite_default';
+}
+
+export interface AttackActionSpec extends BaseActionSpec {
+  readonly kind: 'attack';
   isBrawling: boolean;
   isStrike: boolean;
   isRanged: boolean;
@@ -276,8 +387,6 @@ export interface AttackActionSpec {
   useHigherPower?: boolean;
   defenses: RiseDefense[];
   areaRank: number | null;
-  tags: RiseAbilityDefinitionTag[];
-  rank: ActiveAbilityRank;
   weaponAccuracy: number;
   scalingAccuracyBonus: number;
   accuracyModifier: number;
@@ -294,12 +403,46 @@ export interface AttackActionSpec {
   halfOnMiss: boolean;
   impactMissThreshold: 0 | 5 | 8;
   sweepingCount: number;
-  cooldown: number;
-  staminaCost: number;
-  durationType?: ActiveAbilityDurationType;
+  isReactive?: boolean;
+  cannotDualStrike?: boolean;
+  hasVerbalComponent?: boolean;
   debuffsToApply: ParsedDebuff[];
-  hooks: { trigger: CombatHookKind; effect: CombatHookEffect }[];
-  sourceKind: 'weapon' | 'maneuver' | 'spell' | 'cantrip' | 'default' | 'elite_default';
+}
+
+export interface SelfBuffActionSpec extends BaseActionSpec {
+  readonly kind: 'self_buff';
+  effectsToApply: readonly {
+    effectId: EffectId;
+    duration: ActiveEffectDuration;
+    durationRemaining?: number;
+    magnitude?: number;
+    targetTag?: string;
+  }[];
+  speedBonus?: number;
+  grantedActions?: readonly ('standard' | 'move' | 'minor' | 'bonus_attack')[];
+}
+
+export interface ZoneActionSpec extends BaseActionSpec {
+  readonly kind: 'zone';
+  zone: Omit<ActiveZone, 'zoneId' | 'sourceId' | 'teamName'>;
+}
+
+export interface HealActionSpec extends BaseActionSpec {
+  readonly kind: 'heal';
+  dice?: DicePool;
+  flat?: number;
+  removeVitalWounds?: number;
+  targetScope: 'self' | 'ally';
+}
+
+export type CombatActionSpec =
+  | AttackActionSpec
+  | SelfBuffActionSpec
+  | ZoneActionSpec
+  | HealActionSpec;
+
+export function isAttackAction(action: CombatActionSpec): action is AttackActionSpec {
+  return action.kind === 'attack';
 }
 
 export interface AttackResolution {
@@ -317,34 +460,7 @@ export interface AttackResolution {
   impactTriggered: boolean;
 }
 
-export type EffectId =
-  | 'braced'
-  | 'shielded'
-  | 'fortified'
-  | 'empowered'
-  | 'focused'
-  | 'honed'
-  | 'maximized'
-  | 'primed'
-  | 'steeled'
-  | 'bleed'
-  | 'burn'
-  | 'corrode'
-  | 'confused'
-  | 'dazed'
-  | 'dazzled'
-  | 'distracted'
-  | 'exposed'
-  | 'frightened'
-  | 'goaded'
-  | 'grappled'
-  | 'panicked'
-  | 'prone'
-  | 'sickened'
-  | 'slowed'
-  | 'unaware'
-  | 'unconscious'
-  | 'unsteady';
+export type EffectId = EngineEffectId;
 
 export type ActiveEffectDuration =
   | 'fixed'
@@ -364,6 +480,7 @@ export interface ActiveEffect {
   duration: ActiveEffectDuration;
   durationRemaining?: number;
   magnitude?: number;
+  targetTag?: string;
   dotDice?: DicePool;
   clearsOnNextAttack?: boolean;
   anchoredToId?: string;

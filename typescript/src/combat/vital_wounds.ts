@@ -59,7 +59,7 @@ export function resolveVitalRollEffect(roll: number): VitalWoundEffect {
  * Updates negative-stamina penalty (0 or -1..-4) and marks combatant defeated at <= -5
  * (unconscious per resources.tex).
  */
-function updateStaminaPenalty(combatant: CombatantRuntimeState): void {
+export function updateStaminaPenalty(combatant: CombatantRuntimeState): void {
   if (combatant.stamina.current >= 0) {
     combatant.stamina.penalty = 0;
   } else {

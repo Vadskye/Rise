@@ -9,53 +9,25 @@ import {
   type EngineEffectId,
 } from '@src/core_mechanics/effect_ids';
 
-const COMBAT_EFFECT_IDS: readonly EffectId[] = [
-  'braced',
-  'shielded',
-  'fortified',
-  'empowered',
-  'focused',
-  'honed',
-  'maximized',
-  'primed',
-  'steeled',
-  'bleed',
-  'burn',
-  'corrode',
-  'confused',
-  'dazed',
-  'dazzled',
-  'distracted',
-  'exposed',
-  'frightened',
-  'goaded',
-  'grappled',
-  'panicked',
-  'prone',
-  'sickened',
-  'slowed',
-  'unaware',
-  'unconscious',
-  'unsteady',
-];
+const COMBAT_EFFECT_IDS: readonly EffectId[] = ENGINE_EFFECT_IDS;
 
 // Compile-time check: every combat_types.ts EffectId is assignable to EngineEffectId
 type AssertEffectIdSubset = EffectId extends EngineEffectId ? true : never;
 const _assertSubset: AssertEffectIdSubset = true;
 
 describe('effect_ids partition', () => {
-  it('maintains the 28 / 18 / 3 pairwise-disjoint partition totaling 49 IDs', () => {
+  it('maintains the 39 / 7 / 3 pairwise-disjoint partition totaling 49 IDs', () => {
     const excludedIds = Object.keys(EXCLUDED_NON_COMBAT_EFFECTS);
-    expect(ENGINE_EFFECT_IDS).toHaveLength(28);
-    expect(PENDING_COMBAT_EFFECTS).toHaveLength(18);
+    expect(ENGINE_EFFECT_IDS).toHaveLength(39);
+    expect(PENDING_COMBAT_EFFECTS).toHaveLength(7);
     expect(excludedIds).toHaveLength(3);
 
     const engineSet = new Set<string>(ENGINE_EFFECT_IDS);
     const pendingSet = new Set<string>(PENDING_COMBAT_EFFECTS);
     const excludedSet = new Set<string>(excludedIds);
 
-    expect(engineSet.size).toBe(28);
-    expect(pendingSet.size).toBe(18);
+    expect(engineSet.size).toBe(39);
+    expect(pendingSet.size).toBe(7);
     expect(excludedSet.size).toBe(3);
 
     for (const id of engineSet) {
@@ -69,29 +41,27 @@ describe('effect_ids partition', () => {
     expect(engineSet.size + pendingSet.size + excludedSet.size).toBe(49);
   });
 
-  it('covers all 41 BASE_APPLIED_EFFECTS across 20 engine + 18 pending + 3 excluded', () => {
+  it('covers all 41 BASE_APPLIED_EFFECTS across 31 engine + 7 pending + 3 excluded', () => {
     expect(BASE_APPLIED_EFFECTS).toHaveLength(41);
     const counts = { engine: 0, pending: 0, excluded: 0, unknown: 0 };
     for (const id of BASE_APPLIED_EFFECTS) {
       counts[classifyEffectId(id).bucket] += 1;
     }
-    expect(counts).toEqual({ engine: 20, pending: 18, excluded: 3, unknown: 0 });
+    expect(counts).toEqual({ engine: 31, pending: 7, excluded: 3, unknown: 0 });
   });
 
-  it('covers all 27 combat_types.ts EffectId entries plus enraged', () => {
+  it('covers all 39 combat_types.ts EffectId entries matching ENGINE_EFFECT_IDS', () => {
     expect(_assertSubset).toBe(true);
-    expect(COMBAT_EFFECT_IDS).toHaveLength(27);
-    const combatSet = new Set<string>(COMBAT_EFFECT_IDS);
+    expect(COMBAT_EFFECT_IDS).toHaveLength(39);
     for (const id of COMBAT_EFFECT_IDS) {
       expect(classifyEffectId(id)).toEqual({ bucket: 'engine', id });
     }
-    const delta = ENGINE_EFFECT_IDS.filter((id) => !combatSet.has(id));
-    expect(delta).toEqual(['enraged']);
   });
 
   it('classifies trimmed case-insensitive IDs, excluded reasons, and unknown inputs', () => {
     expect(classifyEffectId('  Braced ')).toEqual({ bucket: 'engine', id: 'braced' });
-    expect(classifyEffectId('POISONED')).toEqual({ bucket: 'pending', id: 'poisoned' });
+    expect(classifyEffectId('POISONED')).toEqual({ bucket: 'engine', id: 'poisoned' });
+    expect(classifyEffectId('CHARMED')).toEqual({ bucket: 'pending', id: 'charmed' });
     const teleport = classifyEffectId('teleport');
     expect(teleport.bucket).toBe('excluded');
     if (teleport.bucket === 'excluded') {

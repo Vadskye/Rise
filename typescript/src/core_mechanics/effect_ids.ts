@@ -33,28 +33,28 @@ export const ENGINE_EFFECT_IDS = [
   'unconscious',
   'unsteady',
   'enraged',
+  'blinded',
+  'cannot act',
+  'deafened',
+  'failure chance',
+  'frozen',
+  'invisible',
+  'poisoned',
+  'resistant',
+  'shaken',
+  'stasis',
+  'vulnerable',
 ] as const;
 
 export type EngineEffectId = (typeof ENGINE_EFFECT_IDS)[number];
 
 export const PENDING_COMBAT_EFFECTS = [
-  'blinded',
-  'cannot act',
   'charmed',
-  'deafened',
   'difficult terrain',
   'dread',
-  'failure chance',
   'fling',
-  'frozen',
   'immobilized',
-  'invisible',
-  'poisoned',
   'push',
-  'resistant',
-  'shaken',
-  'stasis',
-  'vulnerable',
   'weakened',
 ] as const;
 

@@ -285,6 +285,8 @@ export interface DamageBreakdownInput {
   damagePenalties?: number;
   featBonus?: number;
   archetypeBonus?: number;
+  materialBonus?: number;
+  augmentBonus?: number;
   buffDebuffDelta?: number;
   isIndirectDamage?: boolean;
   halfOnMiss?: boolean;
@@ -324,6 +326,8 @@ function emptyBreakdown(
     explosionBonus,
     featBonus: 0,
     archetypeBonus: 0,
+    materialBonus: 0,
+    augmentBonus: 0,
     buffDebuffDelta: 0,
     halfOnMiss: 0,
     finalDamage: 0,
@@ -381,6 +385,8 @@ export function computeDamageBreakdown(input: DamageBreakdownInput): DamageBreak
   const damagePenaltiesInput = input.damagePenalties ?? 0;
   const featBonusInput = input.featBonus ?? 0;
   const archetypeBonusInput = input.archetypeBonus ?? 0;
+  const materialBonusInput = input.materialBonus ?? 0;
+  const augmentBonusInput = input.augmentBonus ?? 0;
   const buffDebuffDeltaInput = input.buffDebuffDelta ?? 0;
   const maximized = isIndirect ? false : Boolean(input.maximized);
 
@@ -446,6 +452,8 @@ export function computeDamageBreakdown(input: DamageBreakdownInput): DamageBreak
   let damagePenalties = damagePenaltiesInput * intGlobal;
   let featBonus = featBonusInput * intGlobal;
   let archetypeBonus = archetypeBonusInput * intGlobal;
+  let materialBonus = materialBonusInput * intGlobal;
+  let augmentBonus = augmentBonusInput * intGlobal;
   let buffDebuffDelta = buffDebuffDeltaInput * intGlobal;
 
   const nonCritUnscaledTotal =
@@ -456,6 +464,8 @@ export function computeDamageBreakdown(input: DamageBreakdownInput): DamageBreak
     damagePenalties +
     featBonus +
     archetypeBonus +
+    materialBonus +
+    augmentBonus +
     buffDebuffDelta;
 
   if (isMiss) {
@@ -478,6 +488,8 @@ export function computeDamageBreakdown(input: DamageBreakdownInput): DamageBreak
         explosionBonus,
         featBonus: 0,
         archetypeBonus: 0,
+        materialBonus: 0,
+        augmentBonus: 0,
         buffDebuffDelta: 0,
         halfOnMiss: halfDamage,
         finalDamage: halfDamage,
@@ -505,6 +517,8 @@ export function computeDamageBreakdown(input: DamageBreakdownInput): DamageBreak
         damagePenaltiesInput +
         featBonusInput +
         archetypeBonusInput +
+        materialBonusInput +
+        augmentBonusInput +
         buffDebuffDeltaInput);
     extraCritTotalUnscaled = critBaseDice + critExtraDice + critFlat;
   }
@@ -527,6 +541,8 @@ export function computeDamageBreakdown(input: DamageBreakdownInput): DamageBreak
     damagePenalties = floorAwayFromZero(damagePenalties * globalMultiplier);
     featBonus = floorAwayFromZero(featBonus * globalMultiplier);
     archetypeBonus = floorAwayFromZero(archetypeBonus * globalMultiplier);
+    materialBonus = floorAwayFromZero(materialBonus * globalMultiplier);
+    augmentBonus = floorAwayFromZero(augmentBonus * globalMultiplier);
     buffDebuffDelta = floorAwayFromZero(buffDebuffDelta * globalMultiplier);
 
     const flooredComponentSum =
@@ -537,6 +553,8 @@ export function computeDamageBreakdown(input: DamageBreakdownInput): DamageBreak
       damagePenalties +
       featBonus +
       archetypeBonus +
+      materialBonus +
+      augmentBonus +
       buffDebuffDelta;
     // Absorb rounding residual from per-component halving into baseDamage so sum === nonCritPreFloor.
     baseDamage += nonCritPreFloor - flooredComponentSum;
@@ -550,6 +568,8 @@ export function computeDamageBreakdown(input: DamageBreakdownInput): DamageBreak
     damagePenalties +
     featBonus +
     archetypeBonus +
+    materialBonus +
+    augmentBonus +
     buffDebuffDelta;
 
   let critBonus = 0;
@@ -572,6 +592,8 @@ export function computeDamageBreakdown(input: DamageBreakdownInput): DamageBreak
       explosionBonus,
       featBonus,
       archetypeBonus,
+      materialBonus,
+      augmentBonus,
       buffDebuffDelta,
       halfOnMiss: 0,
       finalDamage,

@@ -11,6 +11,7 @@ import {
 } from '@src/character_sheet/rise_data';
 import type {
   AttackActionSpec,
+  CombatActionSpec,
   CombatantSnapshot,
   SimHints,
   TagDefenseMap,
@@ -301,7 +302,7 @@ function findWeaponSnapshot(
 export function snapshotCreature(
   creature: Creature,
   teamName: string,
-  actions: AttackActionSpec[],
+  actions: readonly CombatActionSpec[],
   simHints?: SimHints,
 ): CombatantSnapshot {
   const tagDefenses: TagDefenseMap = {
@@ -343,6 +344,7 @@ export function snapshotCreature(
     tagDefenses,
     weapons: buildWeaponSnapshots(creature),
     actions,
+    hooks: [],
     targetPreference: creature.targetPreference,
     simHints: { ...simHints },
   };
@@ -411,6 +413,7 @@ export function adaptActiveAbilityToActionSpec(
     const isSubdual = resolvedWeapon.rawTags.includes('Subdual') || hasAbilitySubdual;
 
     return {
+      kind: 'attack',
       name: ability.name,
       usageTime: ability.usageTime || 'standard',
       isMagical: ability.isMagical,
@@ -448,6 +451,7 @@ export function adaptActiveAbilityToActionSpec(
   }
 
   return {
+    kind: 'attack',
     name: ability.name,
     usageTime: ability.usageTime || 'standard',
     isMagical: ability.isMagical,
@@ -493,6 +497,7 @@ export function adaptDefaultAttackToActionSpec(
   creature: Creature,
 ): AttackActionSpec {
   return {
+    kind: 'attack',
     name: attack.name,
     usageTime: attack.usageTime,
     isMagical: false,

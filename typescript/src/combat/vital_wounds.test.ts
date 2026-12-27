@@ -59,6 +59,7 @@ function makeSnapshot(overrides: Partial<CombatantSnapshot> = {}): CombatantSnap
     },
     weapons: [],
     actions: [],
+    hooks: [],
     targetPreference: 'Ordered',
     simHints: {},
     ...overrides,
@@ -86,6 +87,8 @@ function makeRuntime(snapshot: CombatantSnapshot): CombatantRuntimeState {
     rangeBand: 'short',
     engagedWithIds: [],
     turnActions: { standard: true, move: true, minor: true, elite: snapshot.elite },
+    bonusAttacksRemaining: 0,
+    speedDelta: 0,
     defeated: false,
   };
 }

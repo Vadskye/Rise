@@ -354,7 +354,7 @@ export function validateBuildSpec(raw: unknown): {
   if (!isPlainObject(normalized.equipment)) {
     addError(diagnostics, 'SCHEMA_ERROR', 'equipment', 'equipment must be an object.');
   } else {
-    const { bodyArmor, shield, weapons, weaponMults } = normalized.equipment;
+    const { bodyArmor, shield, weapons, weaponMults, specialMaterials } = normalized.equipment;
 
     if (bodyArmor !== undefined) {
       if (typeof bodyArmor !== 'string' || !BODY_ARMORS.has(bodyArmor as BodyArmor)) {
@@ -416,6 +416,78 @@ export function validateBuildSpec(raw: unknown): {
               'UNKNOWN_WEAPON',
               `equipment.weaponMults[${i}]`,
               `Unknown weapon '${String(weapon)}' in weaponMults.`,
+            );
+          }
+        }
+      }
+    }
+
+    if (specialMaterials !== undefined) {
+      if (!Array.isArray(specialMaterials)) {
+        addError(
+          diagnostics,
+          'SCHEMA_ERROR',
+          'equipment.specialMaterials',
+          'equipment.specialMaterials must be an array.',
+        );
+      } else {
+        const weaponCount = Array.isArray(weapons) ? weapons.length : 0;
+        const seenWeaponIndices = new Set<number>();
+        for (let i = 0; i < specialMaterials.length; i++) {
+          const entry = specialMaterials[i];
+          const entryPath = `equipment.specialMaterials[${i}]`;
+          if (!isPlainObject(entry)) {
+            addError(
+              diagnostics,
+              'SCHEMA_ERROR',
+              entryPath,
+              'specialMaterials entry must be an object.',
+            );
+            continue;
+          }
+
+          const { weaponIndex, material, dragonType } = entry;
+          if (
+            typeof weaponIndex !== 'number' ||
+            !Number.isInteger(weaponIndex) ||
+            weaponIndex < 0 ||
+            weaponIndex >= weaponCount
+          ) {
+            addError(
+              diagnostics,
+              'SCHEMA_ERROR',
+              `${entryPath}.weaponIndex`,
+              `weaponIndex must be an integer between 0 and ${Math.max(0, weaponCount - 1)}, received ${String(weaponIndex)}.`,
+            );
+          } else if (seenWeaponIndices.has(weaponIndex)) {
+            addError(
+              diagnostics,
+              'SCHEMA_ERROR',
+              `${entryPath}.weaponIndex`,
+              `Duplicate weaponIndex ${weaponIndex} in specialMaterials.`,
+            );
+          } else {
+            seenWeaponIndices.add(weaponIndex);
+          }
+
+          if (typeof material !== 'string' || material.trim().length === 0) {
+            addError(
+              diagnostics,
+              'SCHEMA_ERROR',
+              `${entryPath}.material`,
+              'material must be a non-empty string.',
+            );
+          }
+
+          if (
+            dragonType !== undefined &&
+            (typeof dragonType !== 'string' || dragonType.trim().length === 0)
+          ) {
+            addError(
+              diagnostics,
+              'SCHEMA_ERROR',
+              `${entryPath}.dragonType`,
+              'dragonType must be a non-empty string when provided.',
             );
           }
         }

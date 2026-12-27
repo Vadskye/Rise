@@ -35,13 +35,51 @@ export interface BuildAttunementChoice {
   active: boolean;
 }
 
+export interface WeaponMaterialEntry {
+  weaponIndex: number; // 0-based index into equipment.weapons
+  material: string;
+  dragonType?: string; // Optional sub-choice for Dragonfang / Ancient Dragonfang
+}
+
+export type CreaturePassiveMod =
+  | { kind: 'attribute'; attribute: RiseAttribute; value: number; sourceKey: string }
+  | {
+      kind: 'derived_stat';
+      stat:
+        | 'hit_points_max'
+        | 'injury_point'
+        | 'maximum_stamina'
+        | 'attunement_points'
+        | 'armor_defense'
+        | 'brawn'
+        | 'fortitude'
+        | 'reflex'
+        | 'mental'
+        | 'accuracy'
+        | 'brawling_accuracy'
+        | 'accuracy_with_strikes'
+        | 'mundane_power'
+        | 'magical_power'
+        | 'speed'
+        | 'vital_rolls'
+        | 'weapon_dice_increment'
+        | 'durability';
+      value: number;
+      sourceKey: string;
+    }
+  | { kind: 'tag_defense'; mode: 'immune' | 'resistant' | 'vulnerable'; tag: string };
+
+export type SnapshotPassiveMod =
+  | { kind: 'crit_accuracy'; weaponIndex?: number; bonus: number; sourceKey: string }
+  | { kind: 'weapon_tag'; weaponIndex?: number; addTag?: string; removeTag?: string };
+
 export interface BuildEquipment {
   bodyArmor?: BodyArmor;
   shield?: Shield;
   weapons: string[]; // Canonical singular or legacy plural names in MONSTER_WEAPONS
   weaponMults?: string[]; // Weapons granted default Weapon Mult N attack (e.g. ['fists'])
   magicItems?: string[]; // Informational / Phase 5+ text items
-  specialMaterials?: Record<string, string>; // e.g. { greatsword: 'diamondsteel' }
+  specialMaterials?: WeaponMaterialEntry[];
   attunements?: BuildAttunementChoice[];
 }
 

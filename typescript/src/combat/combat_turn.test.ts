@@ -4,10 +4,23 @@ import { createCreature, createScenario, createTeam } from '@src/combat/combat_s
 import {
   applyDamageAndEffects,
   calculateHitDegree,
+  executeAttackerAction,
+  handleCreatureDeath,
   handleEndOfTurn,
   removeDebuffs,
+  resolveAttack,
+  triggerShortRestHooks,
 } from '@src/combat/combat_turn';
-import type { AttackActionSpec, FightState } from '@src/combat/combat_types';
+import type {
+  AttackActionSpec,
+  CombatantSnapshot,
+  FightState,
+  HealActionSpec,
+  SelfBuffActionSpec,
+} from '@src/combat/combat_types';
+import { queueDelayedDamage } from '@src/combat/delayed_effects';
+import { applyEffect } from '@src/combat/effects';
+import { spawnZone } from '@src/combat/zones';
 import { DicePool } from '@src/core_mechanics/dice_pool';
 
 beforeEach(() => {
@@ -16,6 +29,7 @@ beforeEach(() => {
 
 function makeAction(overrides: Partial<AttackActionSpec> = {}): AttackActionSpec {
   return {
+    kind: 'attack',
     name: 'Test Attack',
     usageTime: 'standard',
     isMagical: false,
@@ -290,4 +304,230 @@ it('applyDamageAndEffects records debuffs in FightState without mutating charact
     'Dazed should reduce effective defense by 2 in FightState',
   ).toBe(8);
   expect(hitResult.degree, 'Total 8 vs effective defense 8 should hit').toBe('Hit');
+});
+
+it('handleEndOfTurn triggers delayed fireball on turn 2 and drops cleanly on target death', () => {
+  const caster = createCreature('Caster');
+  const target = createCreature('Target', (c) => {
+    c.setProperties({ hit_points: 30 });
+  });
+  const state = makeSimpleState([caster], [target]);
+  const initialHp = state.combatants[target.id].hp;
+
+  queueDelayedDamage(state, {
+    sourceId: caster.id,
+    sourceTeamName: 'Team A',
+    targetId: target.id,
+    turnsRemaining: 2,
+    tickOn: 'source_turn_end',
+    flat: 12,
+    sourceBucket: 'misc',
+  });
+
+  // Turn 1: should not trigger yet.
+  handleEndOfTurn(caster.id, state);
+  expect(state.combatants[target.id].hp, 'Delayed damage should not fire on turn 1').toBe(
+    initialHp,
+  );
+  expect(state.delayedEffects.length, 'Delayed entry should remain queued after turn 1').toBe(1);
+
+  // Turn 2: fires for 12 damage.
+  handleEndOfTurn(caster.id, state);
+  expect(state.combatants[target.id].hp, 'Delayed fireball should deal 12 damage on turn 2').toBe(
+    initialHp - 12,
+  );
+  expect(state.delayedEffects.length, 'Delayed entry should be cleared after firing').toBe(0);
+
+  // Now queue another delayed effect and kill the target before it fires.
+  queueDelayedDamage(state, {
+    sourceId: caster.id,
+    sourceTeamName: 'Team A',
+    targetId: target.id,
+    turnsRemaining: 1,
+    tickOn: 'source_turn_end',
+    flat: 10,
+    sourceBucket: 'misc',
+  });
+  handleCreatureDeath(target.id, state);
+  expect(state.delayedEffects.length, 'Target death should clear queued delayed effects').toBe(0);
+  expect(() => handleEndOfTurn(caster.id, state)).not.toThrow();
+});
+
+it('enraged forces standard attack while still allowing minor self_buff', () => {
+  const berserker = createCreature('Berserker', (c) => {
+    c.setProperties({ accuracy: 10, hit_points: 40 });
+  });
+  const enemy = createCreature('Enemy', (c) => {
+    c.setProperties({ hit_points: 40, armor_defense: 10 });
+  });
+  const state = makeSimpleState([berserker], [enemy]);
+
+  const minorBuff: SelfBuffActionSpec = {
+    kind: 'self_buff',
+    name: 'Battle Focus',
+    usageTime: 'minor',
+    cooldown: 0,
+    staminaCost: 0,
+    isMagical: false,
+    tags: [],
+    rank: 1,
+    hooks: [],
+    sourceKind: 'maneuver',
+    effectsToApply: [{ effectId: 'focused', duration: 'condition' }],
+  };
+  const standardHeal: HealActionSpec = {
+    kind: 'heal',
+    name: 'Second Wind',
+    usageTime: 'standard',
+    cooldown: 0,
+    staminaCost: 0,
+    isMagical: false,
+    tags: [],
+    rank: 1,
+    hooks: [],
+    sourceKind: 'maneuver',
+    flat: 20,
+    removeVitalWounds: 1,
+    targetScope: 'self',
+  };
+  const strike = makeAction({
+    name: 'Rage Strike',
+    isStrike: true,
+    damageDice: DicePool.flat(5),
+  });
+
+  state.combatants[berserker.id].hp = 10;
+  state.combatants[berserker.id].vitalWounds.wounds.push('accuracy_minus_1');
+  const snapshots = state.snapshots as Record<string, CombatantSnapshot>;
+  snapshots[berserker.id] = {
+    ...snapshots[berserker.id],
+    actions: [minorBuff, standardHeal, strike],
+  };
+
+  applyEffect(state, berserker.id, {
+    instanceId: 'enraged-1',
+    effectId: 'enraged',
+    sourceKey: 'enraged',
+    sourceId: enemy.id,
+    duration: 'condition',
+  });
+
+  executeAttackerAction(berserker.id, 'Team A', state);
+
+  expect(
+    state.combatants[berserker.id].effects.some((e) => e.effectId === 'focused'),
+    'Minor self_buff should still execute while enraged',
+  ).toBe(true);
+  expect(
+    state.combatants[berserker.id].hp,
+    'Standard heal should be suppressed by enraged when a standard attack exists',
+  ).toBe(10);
+  expect(
+    state.combatants[enemy.id].hp,
+    'Standard attack should have been executed against the enemy',
+  ).toBeLessThan(state.snapshots[enemy.id].maxHp);
+});
+
+it('heal action restores HP and fires onHeal hook payloads', () => {
+  const cleric = createCreature('Cleric', (c) => {
+    c.setProperties({ hit_points: 40 });
+  });
+  const enemy = createCreature('Enemy', (c) => {
+    c.setProperties({ hit_points: 40 });
+  });
+  const state = makeSimpleState([cleric], [enemy]);
+
+  const healAction: HealActionSpec = {
+    kind: 'heal',
+    name: 'Mend Wounds',
+    usageTime: 'standard',
+    cooldown: 0,
+    staminaCost: 0,
+    isMagical: true,
+    tags: [],
+    rank: 1,
+    hooks: [],
+    sourceKind: 'spell',
+    flat: 12,
+    targetScope: 'self',
+  };
+
+  state.combatants[cleric.id].hp = 15;
+  const snapshots = state.snapshots as Record<string, CombatantSnapshot>;
+  snapshots[cleric.id] = {
+    ...snapshots[cleric.id],
+    actions: [healAction],
+    hooks: [
+      {
+        trigger: 'onHeal',
+        effect: { kind: 'modify_speed', delta: 5, duration: 'condition' },
+      },
+    ],
+  };
+
+  executeAttackerAction(cleric.id, 'Team A', state);
+
+  expect(state.combatants[cleric.id].hp, 'Heal should restore 12 HP').toBe(27);
+  expect(
+    state.combatants[cleric.id].speedDelta,
+    'onHeal hook should apply speed delta when HP is restored',
+  ).toBe(5);
+});
+
+it('barrier zone absorbs attack damage before target HP decreases and triggerShortRestHooks runs', () => {
+  const attacker = createCreature('Attacker', (c) => {
+    c.setProperties({ accuracy: 20 });
+  });
+  const defender = createCreature('Defender', (c) => {
+    c.setProperties({ hit_points: 40, armor_defense: 10 });
+  });
+  const state = makeSimpleState([attacker], [defender]);
+
+  spawnZone(state, state.snapshots[defender.id], {
+    name: 'Aegis Wall',
+    kind: 'barrier',
+    targetScope: 'all_allies',
+    sustainedOrAttuned: true,
+    hp: 6,
+    maxHp: 6,
+    hooks: [],
+  });
+
+  const action = makeAction({
+    name: 'Heavy Blow',
+    damageDice: DicePool.flat(10),
+    powerMultiplier: 0,
+    halfOnMiss: true,
+  });
+
+  const initialHp = state.combatants[defender.id].hp;
+  resolveAttack(attacker.id, [defender.id], action, state, 'Team A');
+
+  // With accuracy 20 vs defense 10, attack hits or crits for >= 10 damage.
+  // Barrier absorbs 6, so HP loss is 6 less than total damage dealt.
+  const totalDpr = state.teamStats['Team A'].dpr.totalDamage;
+  expect(totalDpr, 'Attack should deal at least 10 damage').toBeGreaterThanOrEqual(10);
+  expect(state.zones.length, '6 HP barrier should be destroyed').toBe(0);
+  expect(
+    initialHp - state.combatants[defender.id].hp,
+    'Defender HP loss should be reduced by barrier absorption',
+  ).toBe(totalDpr - 6);
+
+  // Smoke check for triggerShortRestHooks.
+  const snapshots = state.snapshots as Record<string, CombatantSnapshot>;
+  snapshots[defender.id] = {
+    ...snapshots[defender.id],
+    hooks: [
+      {
+        trigger: 'onShortRest',
+        effect: { kind: 'heal', flat: 5, self: true },
+      },
+    ],
+  };
+  const hpBeforeRest = state.combatants[defender.id].hp;
+  const restResult = triggerShortRestHooks(state, defender.id);
+  expect(restResult.heals.length, 'triggerShortRestHooks should dispatch onShortRest').toBe(1);
+  expect(state.combatants[defender.id].hp, 'Short rest heal should restore 5 HP').toBe(
+    Math.min(snapshots[defender.id].maxHp, hpBeforeRest + 5),
+  );
 });

@@ -19,6 +19,9 @@ import type { RiseDefense } from '@src/core_mechanics/attributes';
 import { DicePool } from '@src/core_mechanics/dice_pool';
 
 const DAZZLED_MISS_CHANCE = 0.2;
+const BLINDED_MISS_CHANCE = 0.5;
+const INVISIBLE_MISS_CHANCE = 0.5;
+const DEAFENED_FAILURE_CHANCE = 0.2;
 
 /**
  * Single source of truth consumed identically by combat_turn.ts and action_ai.ts.
@@ -40,7 +43,10 @@ export interface DerivedAttackContext {
   isImmune: boolean;
   isResistant: boolean;
   isVulnerable: boolean;
+  isTargetImmuneByEffect: boolean; /* true when target has stasis or frozen */
   dazzledMissChance: number; /* 0.2 for targeted attacks while dazzled, else 0 */
+  missChance: number; /* 0..1 max-wins across dazzled, blinded, and target invisible */
+  failureChance: number; /* 0..1 max-wins across deafened and failure chance effect */
   cannotTarget: boolean; /* true when panicked vs fear source */
   /** Defense-specific modifiers keyed by RiseDefense (Vital Wounds, shielded, fortified, grappled, prone, slowed, fear, unsteady). */
   perDefenseModifiers: Partial<Record<RiseDefense, ModifierEntry[]>>;
@@ -226,9 +232,36 @@ export function deriveAttackContext(
     attackerEffects.suppressExplosions,
   );
 
-  // Dazzled applies a 20% miss chance ONLY on targeted (non-area) attacks (Reference.tex).
-  const dazzledMissChance =
-    attackerEffects.dazzled && action.areaRank === null ? DAZZLED_MISS_CHANCE : 0;
+  // Dazzled (0.2), Blinded (0.5), and target Invisible (0.5) apply ONLY on targeted (non-area) attacks.
+  const isTargeted = action.areaRank === null;
+  const dazzledMissChance = attackerEffects.dazzled && isTargeted ? DAZZLED_MISS_CHANCE : 0;
+  const missChance = isTargeted
+    ? Math.max(
+        dazzledMissChance,
+        attackerEffects.blinded ? BLINDED_MISS_CHANCE : 0,
+        targetEffects.invisible ? INVISIBLE_MISS_CHANCE : 0,
+      )
+    : 0;
+
+  // Deafened adds 0.2 failure chance on verbal spells/cantrips; max-wins with failure chance effect.
+  const deafenedFailureChance =
+    attackerEffects.deafened &&
+    (action.sourceKind === 'spell' || action.sourceKind === 'cantrip') &&
+    action.hasVerbalComponent !== false
+      ? DEAFENED_FAILURE_CHANCE
+      : 0;
+  const failureChance = Math.max(deafenedFailureChance, attackerEffects.failureChance);
+
+  // Deafened grants immunity to Auditory-tagged attacks; stasis/frozen grant full immunity.
+  const isAuditoryImmune = targetEffects.deafened && normalizedTags.includes('auditory');
+  const isTargetImmuneByEffect = targetEffects.isImmuneByEffect;
+
+  const effectResistant =
+    targetEffects.resistantAll ||
+    normalizedTags.some((tag) => targetEffects.resistantTags.has(tag));
+  const effectVulnerable =
+    targetEffects.vulnerableAll ||
+    normalizedTags.some((tag) => targetEffects.vulnerableTags.has(tag));
 
   return {
     accuracyModifiers,
@@ -241,10 +274,13 @@ export function deriveAttackContext(
     damagePenalties: attackerEffects.damagePenalties,
     isMaximized: attackerEffects.isMaximized,
     isSteeled: targetEffects.isSteeled,
-    isImmune: tagResult.isImmune,
-    isResistant: tagResult.isResistant,
-    isVulnerable: tagResult.isVulnerable,
+    isImmune: tagResult.isImmune || isAuditoryImmune || isTargetImmuneByEffect,
+    isResistant: tagResult.isResistant || effectResistant,
+    isVulnerable: tagResult.isVulnerable || effectVulnerable,
+    isTargetImmuneByEffect,
     dazzledMissChance,
+    missChance,
+    failureChance,
     cannotTarget: attackerEffects.cannotTargetIds.has(targetId),
     perDefenseModifiers,
     blocksHeavyAndDualStrikes: attackerEffects.blocksHeavyAndDualStrikes,

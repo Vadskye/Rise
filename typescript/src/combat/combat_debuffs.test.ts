@@ -11,6 +11,7 @@ beforeEach(() => {
 
 function makeAction(overrides: Partial<AttackActionSpec> = {}): AttackActionSpec {
   return {
+    kind: 'attack',
     name: 'Test Attack',
     usageTime: 'standard',
     isMagical: false,
