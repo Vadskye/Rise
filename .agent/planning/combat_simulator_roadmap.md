@@ -6,7 +6,7 @@
 
 ## §0 Baseline, Inventory & Session Protocol
 
-- **Verified `HEAD` (Rise):** `3d65a652e` (`improve verify script`).
+- **Verified `HEAD` (Rise):** `f009210eb` (`fix issues during plan implementation`).
 - **Pre-existing dirty state:** Clean working tree (`.agent/skills/conversation_review/SKILL.md` was removed in `6491cc91a`; completed sub-plans `combat_engine_foundations.md`, `damage_calculation_plan.md`, and `migrate_tap_to_vitest.md` were cleaned up in `1f3e8eef8`).
 - **Verification baseline:** Batched gate `npm.cmd run verify` (in `typescript/`) runs `eol,feats-lock,typecheck,lint,prettier-check,test,validate:stamina,validate:monsters` by default using **Vitest** (migrated from `tap` in `f742ca8cf`), with opt-in `lint:latex` and `--negative-grep`.
 - **Verified corpus inventory on `HEAD`:**
@@ -14,7 +14,8 @@
   - `typescript/src/generated/`: `feats.generated.ts` (4,742L) + `feats.lock.json` (`extractorVersion: 1`, `featCount: 89`, `featureCount: 428`).
   - `typescript/src/character_sheet/`: `creature.ts` (1,864L), `sheet_worker.ts` (3,459L), `stock_characters.ts` (111L) + 11 per-class stock files + `misc.ts` (hardcoded levels 1–21).
   - `typescript/src/classes/archetypes/`: 21 archetype source files (+ `apply_archetypes.ts` 29L and `apply_archetypes.test.ts`). `ClassArchetype` has 66 variants: 11 base classes (5 each = 55) + 10 uncommon species archetypes + `Blank`.
-  - `typescript/src/abilities/`: ~326 maneuvers in `combat_styles/`, ~1,314 spells/cantrips/rituals in `mystic_spheres/`.
+  - `typescript/src/abilities/`: `302` maneuvers in `combat_styles/`, `21` cantrips + `957` spells + `169` rituals in `mystic_spheres/`.
+  - `comprehensive_codex/Equipment.tex` L718–815 (+ `comprehensive_codex/Feats.tex:670` `Dragon Types` table): `15` weapon special materials (`70` `\parhead` headers across archetypes mix augments vs. non-augments, including combat-relevant non-augments).
   - `comprehensive_codex/Feats.tex`: 2,535 lines; **89 uncommented** `\begin{feat}`/`\begin{magicalfeat}` blocks (91 total lines minus 2 commented-out) and **428 uncommented** `\ff`/`\magicalff` feature declarations (434 total). Nested envs (total/uncommented where differing): `activeability` (10), `magicalactiveability` (11), `raggeditemize` (10), `sustainability` (5), `magicalsustainability` (2), `magicalattuneability` (3 total / 2 uncommented; 1 inside commented _Herbalist_), `triggeredability` (1), `magicaltriggeredability` (1).
   - `comprehensive_codex/Combat.tex`: 1,344 lines; defines attack outcome order (`Miss → Crit → Hit`, L13–16), multi-crits (`+10` per increment; double crit = `×3`, multiplicative with other doublings, L22–36), exploding `d10` attacks (L39–41), extra damage & damage penalties (L84–109), Vital Wounds & negative-HP reset (L113–176), Dual/Split Strikes (L622–674), Universal Abilities (L676–791), and Attuned/Sustained durations (L1269–1334).
   - `comprehensive_codex/characters/resources.tex` & `calculation_guidelines.tex`: defines non-regenerating **Stamina** with negative-stamina penalties (`-1` to `-4`, unconscious at `-5`), non-stacking rules (same-named abilities, `enhancement` bonuses), min/max modifier ordering, and rounding rules.
@@ -32,11 +33,11 @@
 | 1     | Agentic Foundations (Hooks, Scripts, Rules & Skills) | 1–2 sessions  | Yes (lightweight)  | —                                | Done (`89d881497`) | Deterministic `PreToolUse` hooks, ESLint/verify gates (Vitest as of `f742ca8cf`), LaTeX helper scripts, slim `.agent/` rules (incl. Stamina fix) & core skills |
 | 2     | Combat Engine Foundations (Non-Grid Tactical Engine) | 1–2 sessions  | Yes                | Phase 1                          | Done (`e81bd57a4`) | Accurate, immutable non-grid engine (Vital Wounds, Stamina, Reactive Attacks, Dual Strikes)                                         |
 | 3     | `Feats.tex` Extractor & Checksum Lock                | 1 session     | Optional (compact) | Phase 1                          | Done (`75e2433ae`) | `feats.generated.ts` (89 feats, 428 features) + normalized SHA-256 freshness check                                                  |
-| 4     | Declarative JSON Build Spec & Roll20 Exporter        | 1–2 sessions  | Yes                | Phases 2, 3 (Done)               | Done (uncommitted) | `CharacterBuildSpec` + `sheetSnapshot` schema, loader, Roll20 exporter, outlier builds                                              |
-| 5     | Rules-Text Compiler (Staged `5a`–`5h`, 6 Corpora)    | 8–12 sessions | Yes (`rules_compiler_plan.md` + per-stage sub-plans) | Phases 2, 3 (Done)               | Planning Done (`rules_compiler_plan.md`) | Staged compiler (`5a` audit/core, `5b` engine hooks, `5c` outlier slice, `5d` materials/augments, `5e` maneuvers, `5f` spells, `5g` archetypes/feats, `5h` retirement) |
-| 6     | Balance Diagnostics & Damage Investigation           | 1–2 sessions  | Yes                | Phases 4 (Done), 5b / 5c         | Pending            | DPR attribution, TTK matrix, combat-relevant coverage audit, outlier flagging & report                                              |
+| 4     | Declarative JSON Build Spec & Roll20 Exporter        | 1–2 sessions  | Yes                | Phases 2, 3 (Done)               | Done               | `CharacterBuildSpec` + `sheetSnapshot` schema, loader, Roll20 exporter, outlier builds                                              |
+| 5     | Rules-Text Compiler (Staged `5a`–`5h`, 6 Corpora)    | 8–12 sessions | Yes (`rules_compiler_plan.md` + per-stage sub-plans) | Phases 2, 3 (Done)               | Planning Done (`rules_compiler_plan.md`) | Staged compiler (`5a`–`5h`); see [rules_compiler_plan.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/rules_compiler_plan.md) for authoritative scope |
+| 6     | Balance Diagnostics & Damage Investigation           | 1–2 sessions  | Yes                | Phases 4 (Done), `5c`+`5d` (`6a`) / `5h` (`6b`) | Pending            | DPR attribution (incl. `materialBonus`/`augmentBonus`), TTK matrix, 6-corpus coverage audit, outlier flagging & report             |
 
-**Wave-ordering note:** Phases **1**, **2**, **3**, and **4** are complete (`0df31ffdd`). Phase 5 is now decomposed into 8 sub-plan-gated stages (`5a`–`5h`) in [rules_compiler_plan.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/rules_compiler_plan.md). **Stage `5a`** (corpus audit & compiler foundations) is next. An **early Phase 6a diagnostic pass** runs after **`5c` + `5d`** (outlier vertical slice + weapon special materials/augments), before finishing broad coverage in `5e`–`5g` and retiring legacy code in `5h`.
+**Wave-ordering note:** Phases **1**, **2**, **3**, and **4** are complete (`f009210eb`). Phase 5 is decomposed into 8 sub-plan-gated stages (`5a`–`5h`) in [rules_compiler_plan.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/rules_compiler_plan.md) (single source of truth for Phase 5). **Stage `5a`** (corpus audit & compiler foundations) is next. An **early Phase 6a diagnostic pass** runs after **`5c` + `5d`** (outlier vertical slice + weapon special materials/augments), before finishing broad coverage in `5e`–`5g` and retiring legacy code in `5h` (unlocking **Phase 6b**).
 
 ### Cross-Session Handoff Rules
 
@@ -67,13 +68,17 @@ flowchart LR
   P1 --> P3["Phase 3: Feats.tex Extractor"]
   P2 --> P4["Phase 4: JSON Builds & Roll20 Export"]
   P3 --> P4
-  P2 --> P5a["Phase 5a-5b: Compiler Core & Outlier Slice"]
+  P2 --> P5a["5a: Audit & Core"]
   P3 --> P5a
+  P5a --> P5b["5b: Engine Hooks"]
+  P5b --> P5c["5c: Outlier Slice"]
+  P5c --> P5d["5d: Materials & Augments"]
   P4 --> P6a["Phase 6a: Early Outlier Diagnostics"]
-  P5a --> P6a
-  P5a --> P5c["Phase 5c: Broad Combat Coverage"]
-  P6a --> P6b["Phase 6b: Full Balance Audit & Report"]
-  P5c --> P6b
+  P5d --> P6a
+  P5c --> P5eg["5e-5g: Broad Coverage"]
+  P5d --> P5h["5h: Retirement & Cutover"]
+  P5eg --> P5h
+  P5h --> P6b["Phase 6b: Full Balance Audit & Report"]
 ```
 
 ### Why This Order?
@@ -81,7 +86,7 @@ flowchart LR
 1. **Rules/skills & verification first (Phase 1):** Upgrading `.agent/` to `boardgame`-tier quality (and fixing stale rules like Fatigue → Stamina) pays compounding dividends across every downstream planning and implementation session.
 2. **Engine before compiler (Phase 2 → Phase 5):** A parser can only compile rules text into capabilities the engine actually represents (stamina with negative penalties, PC Vital Wounds, Reactive Attack rules, buffs/debuffs, exploding attack predicates, multi-crits, stacking rules, Dual Strikes).
 3. **Structured data before parsing (Phase 3 → Phase 5):** Separating mechanical LaTeX slicing (`Feats.tex` → `feats.generated.ts`) from semantic rules parsing keeps 99% of simulator runs fast and lets archetypes, feats, maneuvers, and spells share **one** compiler pipeline.
-4. **Outlier-first compilation before full corpus tail (Phase 4 + 5b → 6a → 5c → 6b):** Compiling the top combat-relevant abilities used by benchmark and outlier builds first yields actionable damage attribution early without waiting for 100% coverage of ~1,640 abilities.
+4. **Outlier-first compilation before full corpus tail (Phase 4 + `5c`+`5d` → `6a` → `5e`–`5h` → `6b`):** Compiling the starter/outlier builds plus weapon special materials & augments first yields actionable damage attribution early without waiting for 100% coverage of all 6 corpora.
 
 ---
 
@@ -119,7 +124,7 @@ These contracts keep separate sessions aligned without locking down internal imp
     2. **Optional `sheetSnapshot`:** exported Roll20 computed stats and raw `repeating_modifiers` / `repeating_attunedmodifiers`, used **strictly for Node-side parity diffing** against the compiled build—**never** summed on top of compiled archetype/feat modifiers (eliminating double-counting).
   - No Roll20 HTML restructuring is required: Roll20 exports a draft JSON and the Node loader flags any unmapped free-text feat/archetype/ability entries with clear, actionable warnings.
 - Validates against canonical Rise rules on load (rejecting unknown IDs, unmet prerequisites, illegal ranks, attunement-point overflow) with clear, actionable errors.
-- **Stock character integration (single committed path):** Keep `StockCharacters` returning `Creature` for existing callers (`explain_stock_character.ts`, `determine_*_scaling.ts`, tests). Phase 4 adds a `Creature -> CharacterBuildSpec` snapshot/baseline exporter so stock characters and Roll20-exported builds run through the exact same simulator pipeline. Any deletion of manual `*Modifiers()` in Phase 5b must first migrate `StockCharacters` callers to compiled modifiers (verified via parity tests).
+- **Stock character integration (single committed path):** Keep `StockCharacters` returning `Creature` for existing callers (`explain_stock_character.ts`, `determine_*_scaling.ts`, tests). Phase 4 adds a `Creature -> CharacterBuildSpec` snapshot/baseline exporter so stock characters and Roll20-exported builds run through the exact same simulator pipeline. Any deletion of manual `*Modifiers()` in Stage `5h` must first migrate `StockCharacters` callers to compiled modifiers (verified via parity tests).
 
 ### §2.3 Non-Grid Tactical Combat Engine
 
@@ -151,22 +156,17 @@ These contracts keep separate sessions aligned without locking down internal imp
 - **Deterministic RNG option:** Support seeded PRNG for reproducible tests, replay triage, and A/B balance sweeps.
 - **Per-target EV Action AI:** Upgrade `scoreAttack()` from target-agnostic `avgDamage * accuracy * area` to evaluate **per-target expected value** against actual target defenses, `injured` state (`execute`/`maim`), `resistant`/`vulnerable`/`steeled`, `halfOnMiss`/`Impact`, crits, active buffs/debuffs (`empowered`, `focused`, `honed`, `maximized`, `primed`, `exposed`), stamina cost-benefit, and simple generator → payoff / prebuff rotations (honoring optional `simHints`).
 
-### §2.4 Unified Rules-Text Compiler (Inspired by `boardgame`)
+### §2.4 Unified Rules-Text Compiler (See `rules_compiler_plan.md`)
 
-- One shared pipeline for **all four** text sources: archetype `RankAbility` descriptions, `feats.generated.ts` features, maneuvers (`combat_styles/`), and spells/cantrips (`mystic_spheres/`).
-- Pipeline: `normalize (LaTeX macros → canonical tokens)` → `tokenize` → `parse to typed AST` → `resolve same-feat/rank-scaling deltas` → `lower to Phase 2 engine hooks/actions/modifiers` → `coverage report`.
-- **4-file vertical slice rule** (ported from `boardgame`'s `card-compiler`): every new AST capability ships atomically with AST type + parser + lowerer + unit/invariance tests.
-- **Combat-relevant coverage metric:** Report both **combat-relevant %** (excluding rituals, `narrative`/`mobility` roles, and non-combat feats from the primary denominator) and total corpus % so progress toward simulator realism stays clear and measurable.
-- **Rule of Two / explicit escape hatch:** Unsupported clauses are **loudly reported** as `partial` or `unsupported` (with exact offending clause text) rather than silently dropped into no-ops; a tiny escape-hatch registry handles truly bespoke 1-of-1 abilities while keeping drift visible.
-- **Drift elimination:** Gradually retire hand-written `*Modifiers(creature, rank)` functions once compiled coverage matches or exceeds them (enforced by parity tests before deletion).
+> **Single source of truth:** All Phase 5 architecture contracts, 6-corpus inventory, compiler pipeline design, strict fail-closed runtime semantics, canonical `EffectId` reconciliation, `boardgame`-derived guardrails, dual-staging-`Creature` parity oracle rules, and stage breakdowns (`5a`–`5h`) live in [rules_compiler_plan.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/rules_compiler_plan.md). Do not duplicate them here.
 
 ### §2.5 Diagnostic & Reporting Contract
 
 Every benchmark CLI emits structured JSON + concise human-readable summary covering:
 
-1. **DPR & Damage-Source Attribution:** Total and per-turn damage attributed by additive source (`baseDamage`, `power`, `extraDice`, `extraFlat`, `damagePenalties`, `critBonus`, `featBonus`, `archetypeBonus`, `buffDebuffDelta`, `halfOnMiss`, summing strictly to `totalDamage`), plus orthogonal counterfactual `explosionBonus` (`actualDamage - damageWithoutExplosionBonus`).
+1. **DPR & Damage-Source Attribution:** Total and per-turn damage attributed by additive source (`baseDamage`, `power`, `extraDice`, `extraFlat`, `damagePenalties`, `critBonus`, `featBonus`, `archetypeBonus`, `materialBonus`, `augmentBonus`, `buffDebuffDelta`, `halfOnMiss`, summing strictly to `totalDamage`), plus orthogonal counterfactual `explosionBonus` (`actualDamage - damageWithoutExplosionBonus`).
 2. **TTK, Vital Wounds & Win-Rate Matrix:** Average/median/p90 rounds-to-kill, win rate, PC Vital Wounds taken, and HP remaining for specialized builds vs. stock baseline across target levels (`2, 5, 8, 11, 14, 17, 20`) and target archetypes (non-elite swarm, solo elite, evil twins).
-3. **Parse / Coverage Audit:** Exact counts and `%` of `complete` / `partial` / `unsupported` across archetypes, feats, maneuvers, and spells (split into **combat-relevant** vs. total), with top blocking clauses ranked by frequency.
+3. **Parse / Coverage Audit:** Exact counts and `%` of `complete` / `partial` / `unsupported` / `unsupported_engine_gap` / `excluded_non_combat` across all **6 corpora** (archetypes, archetype augments, feats, maneuvers, cantrips/spells, weapon special materials), split into **combat-relevant** vs. total, with top blocking clauses ranked by frequency.
 4. **Automated Outlier Flagging:** Flags builds or single abilities whose DPR/TTK exceeds configurable bands relative to stock baseline at the same level (inspired by `boardgame`'s balance tracking).
 
 ---
@@ -262,26 +262,16 @@ Every benchmark CLI emits structured JSON + concise human-readable summary cover
 
 ### Phase 5: Rules-Text Compiler (Staged `5a`–`5h`, 6 Corpora)
 
-> **Detailed master plan:** See [rules_compiler_plan.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/rules_compiler_plan.md). Every stage (`5a`–`5h`) requires its own grounded sub-plan session before implementation.
-
-- **Goal:** Build a `boardgame`-inspired rules-text compiler targeting Phase 2's engine hooks (plus an upfront engine-hook batch in `5b`), covering all 6 combat corpora — archetypes (`459`), archetype augments (`70` `\parhead` headers), feats (`428` + `32` embedded), maneuvers (`302`), cantrips/spells (`21+957`), and weapon special materials (`15`) — while keeping `*Modifiers()` as a parity oracle until retirement in `5h`.
-- **Stages:**
-  - _5a: Corpus Audit & Compiler Foundations_ (`rules_compiler_core.md`) — clause-frequency audit across all 6 corpora, per-unit combat-relevance manifest, missing-mechanic tally feeding `5b`, compiler core (`normalize → resolve → tokenize → parse → lower → diagnostics`), `spell_profile.resolveSpell()` reuse/generalization, invariance tests, and `rules-compiler/SKILL.md`.
-  - _5b: Engine Hook Extensions (Upfront Batch)_ (`rules_compiler_engine_hooks.md`) — extend `CombatHookEffect`/engine modules + pre-snapshot static passive layer for top missing mechanics surfaced by `5a`.
-  - _5c: Outlier-First & Benchmark Vertical Slice_ (`rules_compiler_outlier_slice.md`) — compile all dependencies of the 8 starter/outlier builds in `typescript/data/builds/`, verify parity vs. `*Modifiers()`, and clear `UNCOMPILED_FEAT` for compiled feats.
-  - _5d: Weapon Special Materials & Archetype Augments_ (`rules_compiler_materials_augments.md`) — extract/compile all `15` `Equipment.tex` L718–815 materials and combat-relevant archetype augments (unlocking full **Phase 6a** alongside `5c`).
-  - _5e–5g: Broad Combat Coverage_ — maneuvers (`302`), cantrips/spells (`978`), archetypes (`459`) & feats (`428`), each with its own sub-plan (splitting `5f`/`5g` if > 6 steps).
-  - _5h: Legacy Retirement & Parity Cutover_ (`rules_compiler_retirement.md`) — migrate callers (`build_loader.ts`, `archetype_registry.ts`, `stock_characters/*.ts`, `ability_adapter.ts`, `debug_stock_combat.ts`, `creature_to_build_spec.ts`), delete `applyArchetypeActiveAbilities()` (keeping `getArchetypeRanks`!), retired `*Modifiers()`, `parse_attack_effect.ts`, and `parse_archetype_active_ability.ts` with negative `rg` gates.
-- **Exit gate per stage:** Sub-plan checks + invariance tests + coverage report showing exact combat-relevant `%` and total `%` (monotonically increasing, zero silent drops) + parity checks before deleting any legacy `*Modifiers()` or regex parser code.
+> **Single source of truth:** See [rules_compiler_plan.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/rules_compiler_plan.md) for the full `5a`–`5h` stage plan, compiler architecture, exit gates, and next-session sub-plan requirements. Every stage (`5a`–`5h`) requires its own grounded sub-plan before implementation.
 
 ### Phase 6: Balance Diagnostics, Outlier Tracking & Damage Investigation
 
 - **Goal:** Turn the upgraded simulator into a decision-making instrument that isolates _why_ Rise characters deal too much damage and validates fixes.
-- **Sub-plan needed:** Yes (1–2 sessions; can run as **6a Early Outlier Pass** after Phase 5b, then **6b Full Audit** after Phase 5c).
+- **Sub-plan needed:** Yes (1–2 sessions; runs as **6a Early Outlier Pass** after `5c` + `5d`, then **6b Full Audit** after `5h`).
 - **Key deliverables:**
-  - Structured telemetry hooks in Phase 2 engine feeding DPR source attribution (§2.5 #1).
+  - Structured telemetry hooks in Phase 2/5b engine feeding DPR source attribution (§2.5 #1, incl. `materialBonus` and `augmentBonus`).
   - CLI sweep/matrix runner comparing specialized JSON builds vs. stock baseline across levels `2, 5, 8, 11, 14, 17, 20` and encounter types (§2.5 #2).
-  - Unified coverage audit CLI combining Phase 5 combat-relevant and total parse rates across all 4 corpora (§2.5 #3).
+  - Unified coverage audit CLI combining Phase 5 combat-relevant and total parse rates across all 6 corpora (§2.5 #3).
   - Automated outlier flagging report (§2.5 #4) comparing against configurable balance bands.
   - Investigation report (`Rise/.agent/reports/damage_balance_audit.md`) pinpointing top damage drivers, compounding multipliers/explosions/feats/stamina burns, and concrete tuning recommendations (plus before/after re-run instructions).
 - **Exit gate:** Reproducible seeded benchmark command emits full JSON + summary table; every top playtest outlier is reproduced and attributed to specific mechanics/rules text.
@@ -290,4 +280,4 @@ Every benchmark CLI emits structured JSON + concise human-readable summary cover
 
 ## §4 Next-Session Kickoff Prompt (Stage `5a`)
 
-> "Start Stage `5a` of [rules_compiler_plan.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/rules_compiler_plan.md). Re-verify `git status --short` and `npm.cmd run verify -- --gates eol,feats-lock,typecheck,lint`, then draft a grounded sub-plan (`Rise/.agent/planning/rules_compiler_core.md`) covering: (1) deterministic clause-frequency audit across all 6 corpora (archetypes `459`, archetype `\parhead` headers `70`, feats `428` + `32` embedded, maneuvers `302`, cantrips/spells `21+957`, and `Equipment.tex` weapon special materials `15`); (2) versioned per-unit combat-relevance manifest; (3) exact missing-mechanic shortlist feeding Stage `5b`; (4) `typescript/src/compiler/` core (normalizer, lexer, combinators, AST/IR, `spell_profile.resolveSpell()` reuse/generalization for maneuvers, `\rank{N}` / same-feat delta resolver, diagnostics & invariance tests); and (5) `Rise/.agent/skills/rules-compiler/SKILL.md`."
+> See [rules_compiler_plan.md §4](file:///c:/Users/vadsk/github/Rise/.agent/planning/rules_compiler_plan.md) for the authoritative Stage `5a` kickoff prompt.
