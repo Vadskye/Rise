@@ -1,6 +1,6 @@
 # Rules Compiler Module Map
 
-### Module Map (52 Pure Non-Test `.ts` Files)
+### Module Map (53 Pure Non-Test `.ts` Files)
 
 1:1 parity with `typescript/src/compiler/` is enforced by `skill_map.test.ts`.
 
@@ -54,6 +54,7 @@
 |`lower/action_support_lower.ts`|3|Shared spatial-rider and exertion-condition extractors|
 |`lower/embedded_action_lower.ts`|3|Routes embedded blocks to `action_lower.ts` or `embedded_action_ref`|
 |`lower/archetype_passive_lower.ts`|3|Archetype `RankAbility` → `CompiledPassiveIR`|
+|`lower/archetype_subchoice_lower.ts`|3|Stage `5g-2a` `\parhead` sub-choice rows → `CompiledArchetypeSubChoiceIR`|
 |`lower/feat_passive_lower.ts`|3|Feat feature rows → `CompiledPassiveIR` (or action/excluded)|
 |`lower/material_lower.ts`|3|Weapon special materials (+ dragon types) → `CompiledMaterialIR`|
 |`lower/augment_lower.ts`|3|`ParsedAugment` → `CompiledAugmentIR` and augment delta scaling|

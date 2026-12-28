@@ -121,6 +121,41 @@ function applyMacroIsMagical(ir: CompiledActionIR, macro: string): CompiledActio
 }
 
 /**
+ * Embedded ability slugs across the 30 Stage `5g-2a` caster/hybrid archetypes
+ * deferred until Stage `5f-b` completes (spell/sustain/attune embedded pass).
+ */
+export const STAGE_5G2A_DEFERRED_SLUGS: ReadonlySet<string> = new Set([
+  'exchange_soul_fragment',
+  'exchange_vitality',
+  'miracle',
+  'elemental_infusion',
+  'elemental_control',
+  'divine_aid',
+  'vital_restoration',
+  'revivify',
+  'denounce_the_heathens',
+  'form_of_the_bear',
+  'form_of_the_bull',
+  'form_of_the_constrictor',
+  'form_of_the_fish',
+  'form_of_the_hawk',
+  'form_of_the_hound',
+  'form_of_the_monkey',
+  'form_of_the_rat',
+  'form_of_the_viper',
+  'form_of_the_wolf',
+  'myriad_form',
+  'photosynthesis',
+  'plantspeaker',
+  'shift_body',
+  'shifting_claw',
+  'lay_on_hands',
+  'smite',
+  'detect_anathema',
+  'pass_judgment',
+]);
+
+/**
  * Routes a single embedded LaTeX ability block through classification, active-ability
  * parsing, and IR lowering without ever throwing on unmodeled blocks.
  */
@@ -158,6 +193,15 @@ export function routeEmbeddedAbility(
       slug,
       reasonCode: 'UNPARSED_CLAUSE',
       reason: engineGapReason,
+    };
+  }
+
+  if (STAGE_5G2A_DEFERRED_SLUGS.has(slug)) {
+    return {
+      status: 'unsupported_engine_gap',
+      slug,
+      reasonCode: 'UNPARSED_CLAUSE',
+      reason: 'Deferred until Stage 5f-b completes (spell/sustain/attune embedded pass).',
     };
   }
 

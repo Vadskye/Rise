@@ -12,6 +12,7 @@ import {
   STAGE_5G1_EMBEDDED_ABILITIES,
 } from '@src/compiler/lower/archetype_passive_lower';
 import {
+  STAGE_5G2A_DEFERRED_SLUGS,
   routeEmbeddedAbility,
   type EmbeddedActionOutcome,
 } from '@src/compiler/lower/embedded_action_lower';
@@ -292,5 +293,28 @@ describe('embedded_action_lower (Stage 5g-1, 52 archetype + 12 feat = 64 blocks)
     expect(actionLowerSrc).not.toMatch(/embedded_action_lower/);
     expect(actionSupportSrc).not.toMatch(/embedded_action_lower/);
     expect(embeddedLowerSrc).not.toMatch(/@src\/(combat|builds|classes\/archetypes)\//);
+  });
+
+  it('tracks exactly 28 deferred Stage 5g-2a slugs with zero overlap against 5c/5g-1 sets', () => {
+    expect(STAGE_5G2A_DEFERRED_SLUGS.size).toBe(28);
+    for (const slug of STAGE_5G2A_DEFERRED_SLUGS) {
+      expect(ARCHETYPE_EMBEDDED_ABILITIES.has(slug)).toBe(false);
+      expect(STAGE_5G1_EMBEDDED_ABILITIES.has(slug)).toBe(false);
+    }
+
+    const deferred = routeEmbeddedAbility(
+      {
+        macro: 'magicalactiveability',
+        name: 'Miracle',
+        rawBody: 'Miracle Standard action Unparseable placeholder text.',
+      },
+      { corpus: 'archetype', unitKey: 'archetype:ClericDivineMagic:9:Miracle:0', rank: 9 },
+    );
+    expect(deferred).toEqual({
+      status: 'unsupported_engine_gap',
+      slug: 'miracle',
+      reasonCode: 'UNPARSED_CLAUSE',
+      reason: 'Deferred until Stage 5f-b completes (spell/sustain/attune embedded pass).',
+    });
   });
 });

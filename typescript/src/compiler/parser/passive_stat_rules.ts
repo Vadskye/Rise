@@ -195,6 +195,115 @@ const ARCHETYPE_PASSIVE_TABLE: Readonly<Record<string, readonly PassiveModPayloa
     nc('immune_aging_penalties'),
   ],
   'wild maneuvers': [pc('wild_maneuvers')],
+  // --- cleric ---
+  'domain aspect+': [pc('domain_aspect_additional')],
+  miracle: [rr('action_economy', 'request_miracle_standard_action')],
+  'domain mastery': [pc('domain_mastery')],
+  'domain mastery+': [pc('domain_mastery_additional')],
+  'miracle+': [rr('action_economy', 'miracle_no_stamina_cost')],
+  "healer's grace": [
+    nc('non_armor_defenses:+1_until_attack_living'),
+    rr('action_economy', 'briefly_lose_bonus_on_attack_living'),
+  ],
+  'called to the needy': [rr('action_economy', 'turn_start_sense_and_teleport_injured_ally')],
+  'called to the needy+': [ru('called_to_the_needy', 'no_los_loe_extreme_range')],
+  'spread the word': [rr('action_economy', 'expand_area_category_gain_auditory')],
+  'steady oration': [nc('allies_hear_immune_dazed')],
+  'spread the word+': [ru('spread_the_word', 'allies_take_half_damage')],
+  'name the faithful': [rr('action_economy', 'double_range_no_los_loe_named_allies')],
+  // --- paladin ---
+  'aligned aura': [pc('aligned_aura')],
+  'aligned immunity': [pc('aligned_immunity')],
+  'aligned aura+': [ru('aligned_aura', 'large_emanation_improve')],
+  'aligned immunity+': [ru('aligned_immunity', 'shared_with_allies_in_aura')],
+  'aligned aura++': [ru('aligned_aura', 'huge_emanation_full_power')],
+  'divine conduit': [rr('action_economy', 'add_adjacent_secondary_target_to_spell')],
+  'divine spell versatility': [pc('divine_spell_versatility')],
+  'divine conduit+': [ru('divine_conduit', 'second_secondary_target_10ft', 2)],
+  'lay on hands+': [ru('lay_on_hands', 'remove_vital_wound_for_2_stamina_else_focused')],
+  'last to fall': [
+    nc('vital_wound_penalty:-1_per_wound'),
+    rr('ignore_vital_wounds', 'remove_1_stamina_on_vital_wound'),
+  ],
+  'zealous fixation': [rr('action_economy', 'reroll_attacks_vs_missed_strike_target')],
+  // --- votive ---
+  'sacrificial covenant': [pc('sacrificial_covenant')],
+  'covenant of power': [pc('covenant_of_power')],
+  'exchange soul fragment': [nc('exchange_soul_fragment_intro')],
+  'sacrificial covenant+': [ru('sacrificial_covenant', 'improve')],
+  'exchange vitality': [nc('exchange_vitality_intro')],
+  'sacrificial covenant++': [ru('sacrificial_covenant', 'full_potential')],
+  'pact spells': [pc('pact_spells')],
+  'desperate pact': [rr('action_economy', 'desperate_exertion_hp_penalty_no_stamina')],
+  soulblade: [rr('power_attr_override', 'all_strikes_magical')],
+  'body and soul as one': [pc('body_and_soul_as_one')],
+  'soulforged spell': [pc('soulforged_spell')],
+  'soulforged weaponry': [pc('soulforged_weaponry')],
+  'soulbound resilience': [
+    { kind: 'derived_stat', stat: 'durability', value: 3 },
+    nc('half_resurrection_penalties'),
+  ],
+  'body and soul as one+': [ru('body_and_soul_as_one', 'improve')],
+  'soulforged spell+': [ru('soulforged_spell', 'additional_spell_rank_5', 5)],
+  'soulforged armory': [pc('soulforged_armory')],
+  // --- druid ---
+  'elemental spell': [nc('elemental_spell_nature_access')],
+  'elemental infusion': [nc('elemental_infusion_non_nature_intro')],
+  'elemental tranquility': [
+    { kind: 'tag_defense', mode: 'resistant', tag: 'Air' },
+    { kind: 'tag_defense', mode: 'resistant', tag: 'Earth' },
+    { kind: 'tag_defense', mode: 'resistant', tag: 'Water' },
+  ],
+  'nature spells': [nc('nature_magic_spellcasting_access')],
+  'plant channeling': [rr('action_economy', 'plant_targeting_proxy_short_range')],
+  'draw upon the healing land': [
+    rr('action_economy', 'grounded_turn_end_healing_rank_doubled_stationary'),
+  ],
+  'ensnaring earth': [nc('grounded_tiny_emanation_difficult_terrain_small_undergrowth')],
+  'draw upon the healing land+': [
+    ru('draw_upon_the_healing_land', 'healing_twice_archetype_rank', 2),
+  ],
+  'ancient of the grove': [
+    nc('vital_wound_penalty:-1_per_wound'),
+    rr('ignore_vital_wounds', 'spend_3_stamina_remove_vital_wound_when_stationary_healing'),
+  ],
+  'wild aspects': [pc('wild_aspects')],
+  'animal shape': [nc('wild_aspect_full_animal_shapeshift')],
+  'shift body+': [ru('shift_body', 'loses_attune_lasts_until_reused')],
+  'hybrid aspect': [rr('action_economy', 'two_wild_aspects_for_2_stamina_10min')],
+  // --- sorcerer ---
+  'draconic bloodline': [pc('draconic_bloodline')],
+  'draconic sphere': [pc('draconic_sphere')],
+  'draconic flight': [nc('average_glide_and_brief_fly_15ft_on_draconic_spell')],
+  'draconic immunity': [pc('draconic_immunity')],
+  'innate magic': [nc('arcane_spells_no_somatic_or_verbal_components')],
+  'intuitive echo': [rr('action_economy', 'trace_magical_ability_medium_range')],
+  'implement freedom': [nc('implement_benefit_without_holding')],
+  'arcane infusion+': [pc('non_constitution_attribute:+1')],
+  'intuitive echo+': [ru('intuitive_echo', 'distant_range_persist_3', 3)],
+  'mystic supremacy': [
+    {
+      kind: 'scoped_modifier',
+      target: 'all_defenses',
+      value: 1,
+      note: 'against_magical_attacks',
+    },
+    nc('immune_magical_attacks_rank_6_or_lower'),
+  ],
+  wildspell: [rr('action_economy', 'wild_magic_roll_1d10_on_damaging_spell')],
+  'chaotic exertion': [rr('action_economy', 'desperate_exertion_reroll_twice_and_wild_magic')],
+  'chaotic exertion+': [rr('action_economy', 'desperate_exertion_free_once_per_short_rest')],
+  'wildspell+': [rr('action_economy', 'wild_magic_roll_bonus', 2)],
+  // --- wizard ---
+  'portable workshop': [nc('portable_alchemy_workshop')],
+  'alchemical precision': [nc('alchemical_items_accuracy:+1')],
+  'experienced quaffing': [
+    rr('action_economy', 'drink_2_alchemical_doses_same_standard_action', 2),
+  ],
+  'intricate spell': [rr('action_economy', 'intricate_spell_acc_1_def_minus_2')],
+  'expert metamage': [nc('insight_points_2_metamagic_per_point')],
+  'contingency+': [ru('contingency', 'stamina_cost_1', 1)],
+  'contingency++': [ru('contingency', 'extra_attunement_point_max_3_contingencies', 3)],
 };
 
 /**
@@ -275,6 +384,34 @@ export function parseStatBonuses(sentence: string): readonly PassiveModPayload[]
         summary: clean,
         stat: 'injury_point',
         newValue: Number.parseInt(battleScarredUpgradeMatch[2], 10),
+      },
+    ];
+  }
+
+  // `This durability bonus increases to +4, and the vital roll bonus increases to +2.`
+  const dualRankUpgradeMatch =
+    /^(?:This|The) ([a-z ]+?) bonus increases to \+(\d+),\s*and the ([a-z ]+?) bonus increases to \+(\d+)\.?$/i.exec(
+      clean,
+    );
+  if (dualRankUpgradeMatch) {
+    const firstRaw = dualRankUpgradeMatch[1].trim().toLowerCase();
+    const secondRaw = dualRankUpgradeMatch[3].trim().toLowerCase();
+    const firstStat = DERIVED_STAT_NAMES[firstRaw] ?? DERIVED_STAT_NAMES[`${firstRaw}s`];
+    const secondStat = DERIVED_STAT_NAMES[secondRaw] ?? DERIVED_STAT_NAMES[`${secondRaw}s`];
+    return [
+      {
+        kind: 'rank_upgrade',
+        baseName: firstRaw.replace(/\s+/g, '_'),
+        summary: clean,
+        ...(firstStat ? { stat: firstStat } : {}),
+        newValue: Number.parseInt(dualRankUpgradeMatch[2], 10),
+      },
+      {
+        kind: 'rank_upgrade',
+        baseName: secondRaw.replace(/\s+/g, '_'),
+        summary: clean,
+        ...(secondStat ? { stat: secondStat } : {}),
+        newValue: Number.parseInt(dualRankUpgradeMatch[4], 10),
       },
     ];
   }
@@ -400,6 +537,26 @@ export function parseStatBonuses(sentence: string): readonly PassiveModPayload[]
     ];
   }
 
+  // `You gain a +1 bonus to your accuracy and Mental defense.`
+  // `You gain a +1 bonus to your accuracy and maximum stamina.`
+  const accAndDefOrStatMatch =
+    /^You gain a \+(\d+) bonus to your (accuracy|brawling accuracy|accuracy with strikes) and (?:(Armor|Brawn|Fortitude|Reflex|Mental) defense|(maximum stamina|durability|injury point|attunement points))\.?$/i.exec(
+      clean,
+    );
+  if (accAndDefOrStatMatch) {
+    const value = Number.parseInt(accAndDefOrStatMatch[1], 10);
+    const accKey = DERIVED_STAT_NAMES[accAndDefOrStatMatch[2].toLowerCase()];
+    const secondKey = accAndDefOrStatMatch[3]
+      ? DEFENSE_STAT_NAMES[accAndDefOrStatMatch[3].toLowerCase()]
+      : DERIVED_STAT_NAMES[accAndDefOrStatMatch[4].toLowerCase()];
+    if (accKey && secondKey) {
+      return [
+        { kind: 'derived_stat', stat: accKey, value },
+        { kind: 'derived_stat', stat: secondKey, value },
+      ];
+    }
+  }
+
   // `You gain a +2 bonus to your Mental defense and maximum stamina.`
   const dualMentalStamMatch =
     /^You gain a \+(\d+) bonus to your (Armor|Brawn|Fortitude|Reflex|Mental) defense and (maximum stamina|durability|injury point|attunement points)\.?$/i.exec(
@@ -496,9 +653,46 @@ export function parseStatBonuses(sentence: string): readonly PassiveModPayload[]
     }
   }
 
-  // `You gain a +1 bonus to your Dexterity.` (or any RiseAttribute)
+  // `You gain a +2 bonus to your Fortitude defense and a +1 bonus to your vital rolls.`
+  const defAndStatBonusMatch =
+    /^You gain a \+(\d+) bonus to your (Armor|Brawn|Fortitude|Reflex|Mental) defense and a \+(\d+) bonus to your (vital rolls|maximum stamina|durability|injury point|attunement points)\.?$/i.exec(
+      clean,
+    );
+  if (defAndStatBonusMatch) {
+    const defKey = DEFENSE_STAT_NAMES[defAndStatBonusMatch[2].toLowerCase()];
+    const statKey = DERIVED_STAT_NAMES[defAndStatBonusMatch[4].toLowerCase()];
+    if (defKey && statKey) {
+      return [
+        { kind: 'derived_stat', stat: defKey, value: Number.parseInt(defAndStatBonusMatch[1], 10) },
+        {
+          kind: 'derived_stat',
+          stat: statKey,
+          value: Number.parseInt(defAndStatBonusMatch[3], 10),
+        },
+      ];
+    }
+  }
+
+  // `You gain a +1 bonus to your Intelligence and Willpower.`
+  const dualAttrMatch =
+    /^You gain a \+(\d+) bonus to your (Strength|Dexterity|Constitution|Intelligence|Perception|Willpower) and (Strength|Dexterity|Constitution|Intelligence|Perception|Willpower)\.?$/i.exec(
+      clean,
+    );
+  if (dualAttrMatch) {
+    const value = Number.parseInt(dualAttrMatch[1], 10);
+    const first = ATTRIBUTE_NAMES[dualAttrMatch[2].toLowerCase()];
+    const second = ATTRIBUTE_NAMES[dualAttrMatch[3].toLowerCase()];
+    if (first && second) {
+      return [
+        { kind: 'attribute', attribute: first, value },
+        { kind: 'attribute', attribute: second, value },
+      ];
+    }
+  }
+
+  // `You gain a +1 bonus to your Dexterity.` / `You gain a +1 enhancement bonus to your Constitution.`
   const attrMatch =
-    /^(?:While [^,]+,\s*)?[Yy]ou gain a \+(\d+) bonus to your (Strength|Dexterity|Constitution|Intelligence|Wisdom|Willpower|Charisma|Perception)\.?$/i.exec(
+    /^(?:While [^,]+,\s*)?[Yy]ou gain a \+(\d+) (?:enhancement )?bonus to your (Strength|Dexterity|Constitution|Intelligence|Wisdom|Willpower|Charisma|Perception)\.?$/i.exec(
       clean,
     );
   if (attrMatch) {
@@ -532,9 +726,62 @@ export function parseStatBonuses(sentence: string): readonly PassiveModPayload[]
     }
   }
 
-  // `You are resistant to attacks with the Fire tag.` / `You are resistant to Fire attacks.`
+  // `You gain 2 additional metamagic abilities.`
+  const metamagicMatch = /^You gain (\d+) additional metamagic abilities\.?$/i.exec(clean);
+  if (metamagicMatch) {
+    return [pc('metamagic')];
+  }
+
+  // `You gain an additional alchemical discovery ability.`
+  if (/^You gain an additional alchemical discovery ability\.?$/i.test(clean)) {
+    return [pc('alchemical_discovery')];
+  }
+
+  // `You learn an additional pact spell.` / `You learn an additional nature spell.`
+  if (/^You learn an additional pact spell\.?$/i.test(clean)) {
+    return [nc('pact_spell_knowledge')];
+  }
+  if (/^You learn an additional nature spell\.?$/i.test(clean)) {
+    return [nc('nature_spell_knowledge')];
+  }
+  if (/^You learn an additional spell with this ability\.?$/i.test(clean)) {
+    return [nc('additional_ability_spell')];
+  }
+
+  // `You are resistant to Poison attacks and immune to being sickened.`
+  const resistAndImmuneMatch =
+    /^You are (immune|resistant|vulnerable) to ([A-Za-z]+) attacks and immune to being ([a-z]+)\.?$/i.exec(
+      clean,
+    );
+  if (resistAndImmuneMatch) {
+    const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+    return [
+      {
+        kind: 'tag_defense',
+        mode: resistAndImmuneMatch[1].toLowerCase() as 'immune' | 'resistant' | 'vulnerable',
+        tag: resistAndImmuneMatch[2],
+      },
+      { kind: 'tag_defense', mode: 'immune', tag: cap(resistAndImmuneMatch[3]) },
+    ];
+  }
+
+  // `In addition, you are immune to being dazed.` / `You are immune to being frightened and panicked.`
+  const immuneConditionMatch =
+    /^(?:In addition,\s*)?[Yy]ou are immune to being ([a-z]+)(?: and ([a-z]+))?\.?$/i.exec(clean);
+  if (immuneConditionMatch) {
+    const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+    const out: PassiveModPayload[] = [
+      { kind: 'tag_defense', mode: 'immune', tag: cap(immuneConditionMatch[1]) },
+    ];
+    if (immuneConditionMatch[2]) {
+      out.push({ kind: 'tag_defense', mode: 'immune', tag: cap(immuneConditionMatch[2]) });
+    }
+    return out;
+  }
+
+  // `You are resistant to attacks with the Fire tag.` / `In addition, you are immune to Poison attacks.`
   const tagDefMatch =
-    /^You are (immune|resistant|vulnerable) to (?:attacks (?:with|from) the )?([A-Za-z]+)(?: tag| attacks)?\.?$/i.exec(
+    /^(?:In addition,\s*)?[Yy]ou are (immune|resistant|vulnerable) to (?:attacks (?:with|from) the )?([A-Za-z]+)(?: tag| attacks)?\.?$/i.exec(
       clean,
     );
   if (tagDefMatch) {
@@ -575,5 +822,14 @@ export function classifyArchetypePassive(
   if (itemhead) {
     return itemhead;
   }
-  return ARCHETYPE_PASSIVE_TABLE[name.trim().toLowerCase()];
+  const lowerName = name.trim().toLowerCase();
+  if (lowerName === 'school specialization+') {
+    return [
+      ru(
+        'school_specialization',
+        text.toLowerCase().includes('full potential') ? 'full_potential' : 'improve',
+      ),
+    ];
+  }
+  return ARCHETYPE_PASSIVE_TABLE[lowerName];
 }

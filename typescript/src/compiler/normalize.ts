@@ -171,7 +171,7 @@ export const UNWRAP_FORMATTING_MACROS: ReadonlySet<string> = new Set([
     'creaturesubtype sphereterm pcref tref emph textit textbf textrm textmd textsf ' +
     'texttt textsc textsuperscript mbox tb spelldesc spell cantrip maneuver stance ' +
     'ritual ability combatstyle sphere magicitem mitem featref magicalfeatref itemref ' +
-    'itemname fn nth reminder target targets rank level featlevel'
+    'itemname fn nth reminder target targets rank level featlevel trefnp columncaption'
   ).split(' '),
 ]);
 
@@ -190,7 +190,7 @@ const INLINE_NOOP_MACROS: ReadonlySet<string> = new Set(
 /** Zero-argument formatting/layout macros removed cleanly during normalization. */
 export const NOOP_FORMATTING_MACROS: ReadonlySet<string> = new Set([
   ...INLINE_NOOP_MACROS,
-  ...'rankline noindent indent par pari newline hrulefill phantomsection tableheaderrule targetrule item beginmdframedraggeditemize endmdframedraggeditemize beginraggeditemize endraggeditemize'.split(
+  ...'rankline noindent indent par pari newline hrulefill phantomsection tableheaderrule targetrule item textwidth columnwidth lcol beginmdframedraggeditemize endmdframedraggeditemize beginraggeditemize endraggeditemize'.split(
     ' ',
   ),
 ]);
@@ -467,7 +467,10 @@ function rewriteNumberWordsPreservingProperNouns(text: string): string {
  */
 export function normalizeUnitText(raw: string): string {
   const withoutComments = stripLatexComments(raw);
-  const quotesNormalized = withoutComments
+  const withoutTables = withoutComments
+    .replace(/\\begin\{columntable\}[\s\S]*?\\end\{columntable\}/g, ' ')
+    .replace(/\\begin\{dtabularx\}[\s\S]*?\\end\{dtabularx\}/g, ' ');
+  const quotesNormalized = withoutTables
     .replace(/``/g, '"')
     .replace(/''/g, '"')
     .replace(/\u2019/g, "'");

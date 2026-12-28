@@ -110,6 +110,58 @@ describe('normalizeUnitText', () => {
       'At the end of its turn, the creature rolls 1d10.',
     );
   });
+
+  it('strips columntable and dtabularx blocks and handles trefnp/columncaption/textwidth/columnwidth/lcol', () => {
+    const draconicBloodline = `
+      Choose a type of dragon from among the dragons on \\trefnp{Draconic Bloodline Types}.
+      You have the blood of that type of dragon in your veins.
+      \\begin{columntable}
+        % comment
+        \\columncaption{Draconic Bloodline Types}
+        \\begin{dtabularx}{\\columnwidth}{l >{\\lcol}X >{\\lcol}X}
+          \\tb{Dragon} & \\tb{Tag} & \\tb{Mystic Sphere} \\tableheaderrule
+          Black & \\atAcid & \\sphere{toxicology} \\\\
+        \\end{dtabularx}
+      \\end{columntable}
+    `;
+    const normalizedBloodline = normalizeUnitText(draconicBloodline);
+    expect(normalizedBloodline).not.toContain('\\begin');
+    expect(normalizedBloodline).not.toContain('&');
+    expect(normalizedBloodline).toContain('Draconic Bloodline Types');
+
+    const wildspell = `
+      When you do, roll 1d10 and apply the corresponding wild magic effect from the table below.
+      \\begin{columntable}
+        \\begin{dtabularx}{\\textwidth}{l X}
+          \\tb{Roll} & \\tb{Effect} \\tableheaderrule
+          1 & The spell repeats \\\\
+        \\end{dtabularx}
+      \\end{columntable}
+      Some wild magic effects cannot be meaningfully applied to all spells.
+    `;
+    const normalizedWildspell = normalizeUnitText(wildspell);
+    expect(normalizedWildspell).not.toContain('\\begin');
+    expect(normalizedWildspell).not.toContain('&');
+    expect(normalizedWildspell).toContain('Some wild magic effects cannot be meaningfully applied');
+
+    const standaloneTable = `
+      Intro \\columncaption{Sample Caption}
+      \\begin{dtabularx}{\\textwidth}{l >{\\lcol}X}
+        A & B \\\\
+      \\end{dtabularx}
+      Outro \\columnwidth \\textwidth \\lcol
+    `;
+    const normalizedStandalone = normalizeUnitText(standaloneTable);
+    expect(normalizedStandalone).not.toContain('\\begin');
+    expect(normalizedStandalone).not.toContain('&');
+    expect(normalizedStandalone).toBe('Intro Sample Caption Outro');
+
+    expect(KNOWN_LATEX_MACROS.has('trefnp')).toBe(true);
+    expect(KNOWN_LATEX_MACROS.has('columncaption')).toBe(true);
+    expect(KNOWN_LATEX_MACROS.has('textwidth')).toBe(true);
+    expect(KNOWN_LATEX_MACROS.has('columnwidth')).toBe(true);
+    expect(KNOWN_LATEX_MACROS.has('lcol')).toBe(true);
+  });
 });
 
 describe('normalizeForClustering', () => {

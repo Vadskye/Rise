@@ -13,7 +13,10 @@ import {
   parseOnly,
   type LowerResult,
 } from '@src/compiler/lower';
-import { routeEmbeddedAbility } from '@src/compiler/lower/embedded_action_lower';
+import {
+  STAGE_5G2A_DEFERRED_SLUGS,
+  routeEmbeddedAbility,
+} from '@src/compiler/lower/embedded_action_lower';
 import type {
   CompiledActionIR,
   CompiledFeatureBundle,
@@ -149,6 +152,46 @@ export const STAGE_5G1_ARCHETYPES: readonly string[] = [
   'WildernessWarrior',
 ];
 
+/** Canonical list of the 30 caster/hybrid archetypes covered by Stage `5g-2a`. */
+export const STAGE_5G2A_ARCHETYPES: readonly string[] = [
+  // Cleric (5)
+  'ClericDivineMagic',
+  'DivineSpellMastery',
+  'DomainInfluence',
+  'Healer',
+  'Preacher',
+  // Druid (5)
+  'Elementalist',
+  'NatureMagic',
+  'NatureSpellMastery',
+  'Oakheart',
+  'Shifter',
+  // Paladin (5)
+  'DevotedParagon',
+  'DivineSpellExpertise',
+  'PaladinDivineMagic',
+  'StalwartGuardian',
+  'ZealousWarrior',
+  // Sorcerer (5)
+  'ArcaneSpellIntuition',
+  'DraconicMagic',
+  'InnateArcanist',
+  'SorcererArcaneMagic',
+  'WildMagic',
+  // Votive (5)
+  'CovenantKeeper',
+  'PactMagic',
+  'PactSpellMastery',
+  'PactboundWarrior',
+  'Soulforged',
+  // Wizard (5)
+  'Alchemist',
+  'ArcaneScholar',
+  'ArcaneSpellMastery',
+  'SchoolSpecialist',
+  'WizardArcaneMagic',
+];
+
 /**
  * Parses an archetype `IntermediateUnit` into a `CompileResult<ParsedPassive>`.
  * Fails closed (`status: 'unsupported'`) on empty or unrecognized passive prose.
@@ -249,7 +292,11 @@ export function lowerArchetypePassive(
           ],
         };
       }
-    } else if (!ARCHETYPE_EMBEDDED_ABILITIES.has(slug) && !STAGE_5G1_EMBEDDED_ABILITIES.has(slug)) {
+    } else if (
+      !ARCHETYPE_EMBEDDED_ABILITIES.has(slug) &&
+      !STAGE_5G1_EMBEDDED_ABILITIES.has(slug) &&
+      !STAGE_5G2A_DEFERRED_SLUGS.has(slug)
+    ) {
       return {
         corpus: unit.corpus,
         unitKey: unit.unitKey,

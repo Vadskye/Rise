@@ -183,12 +183,12 @@ _(Locked to `pending_choice` with required `owner: '5g'` and no `note` field ins
 - **Worker Gate:** `npx.cmd vitest run src/compiler/normalize.test.ts src/compiler/lower/archetype_subchoice_lower.test.ts src/compiler/lower/archetype_passive_lower.test.ts src/compiler/lower/embedded_action_lower.test.ts src/compiler/skill_map.test.ts` + `npm.cmd run verify -- --gates typecheck,lint,eol`
 - **Model:** `inherit`
 
-- [ ] Update `src/compiler/normalize.ts`: strip `\begin{columntable}...\end{columntable}` + `\begin{dtabularx}...\end{dtabularx}` table blocks in `normalizeUnitText` right after `stripLatexComments` (before `expandMacros`), add `\trefnp` and `\columncaption` to `UNWRAP_FORMATTING_MACROS` (`L167`), and add `\textwidth`, `\columnwidth`, `\lcol` to `NOOP_FORMATTING_MACROS` (`L191`) for defensive coverage outside tables. Verify in `normalize.test.ts` that neither `\begin` nor raw `&` table cells leak in `Draconic Bloodline`, `Wildspell`, or `Draconic Ancestry:1:0`.
-- [ ] Export `STAGE_5G2A_DEFERRED_SLUGS` (`28` slugs) from `embedded_action_lower.ts` and handle it in `routeEmbeddedAbility` before `parseActiveAbility`/`lowerActiveAbility` (returning `unsupported_engine_gap` / `UNPARSED_CLAUSE` with explicit post-`5f-b` deferral message). Add assertions in `embedded_action_lower.test.ts` that `STAGE_5G2A_DEFERRED_SLUGS.size === 28` with zero overlap against `ARCHETYPE_EMBEDDED_ABILITIES` or `STAGE_5G1_EMBEDDED_ABILITIES`.
-- [ ] Add `STAGE_5G2A_ARCHETYPES` (`30`) to `archetype_passive_lower.ts` and import `STAGE_5G2A_DEFERRED_SLUGS` directly from `embedded_action_lower.ts` in `lowerArchetypePassive`'s guard (keeping `ARCHETYPE_EMBEDDED_ABILITIES` and `STAGE_5G1_EMBEDDED_ABILITIES` intact; zero slug duplication).
-- [ ] Create `src/compiler/lower/archetype_subchoice_lower.ts` implementing static-map `compileArchetypeSubChoice()` for all `8` `5g`-owned `\parhead` headers (`§2.2`, keeping `owner: '5g'` on `pending_choice` and explanatory prose in `CompiledArchetypeSubChoiceIR.note`). Add a brief inline comment on `Covenant of Bloodforging` noting rank 7 prose says `+3/+5` verbatim while rank 1 medium armor grants `+4/+5` (`votive.ts:137–139`).
-- [ ] Add `src/compiler/lower/archetype_subchoice_lower.test.ts` extracting all `8` real `\parhead` sections from `src/classes/archetypes/{wizard,votive}.ts` via `splitParheadSections()` + `buildAugmentUnitKey()` (not `extractArchetypeFeatureUnits()`; note `\nonsectionlabel` + `"Choose a a"` typo at `wizard.ts:240`), asserting strict `complete` plus negative tests for wrong corpus and unknown title.
-- [ ] Register `lower/archetype_subchoice_lower.ts` in `Rise/.agent/skills/rules-compiler/MODULE_MAP.md` and bump `src/compiler/skill_map.test.ts` expected file count from `52 → 53`.
+- [x] Update `src/compiler/normalize.ts`: strip `\begin{columntable}...\end{columntable}` + `\begin{dtabularx}...\end{dtabularx}` table blocks in `normalizeUnitText` right after `stripLatexComments` (before `expandMacros`), add `\trefnp` and `\columncaption` to `UNWRAP_FORMATTING_MACROS` (`L167`), and add `\textwidth`, `\columnwidth`, `\lcol` to `NOOP_FORMATTING_MACROS` (`L191`) for defensive coverage outside tables. Verify in `normalize.test.ts` that neither `\begin` nor raw `&` table cells leak in `Draconic Bloodline`, `Wildspell`, or `Draconic Ancestry:1:0`.
+- [x] Export `STAGE_5G2A_DEFERRED_SLUGS` (`28` slugs) from `embedded_action_lower.ts` and handle it in `routeEmbeddedAbility` before `parseActiveAbility`/`lowerActiveAbility` (returning `unsupported_engine_gap` / `UNPARSED_CLAUSE` with explicit post-`5f-b` deferral message). Add assertions in `embedded_action_lower.test.ts` that `STAGE_5G2A_DEFERRED_SLUGS.size === 28` with zero overlap against `ARCHETYPE_EMBEDDED_ABILITIES` or `STAGE_5G1_EMBEDDED_ABILITIES`.
+- [x] Add `STAGE_5G2A_ARCHETYPES` (`30`) to `archetype_passive_lower.ts` and import `STAGE_5G2A_DEFERRED_SLUGS` directly from `embedded_action_lower.ts` in `lowerArchetypePassive`'s guard (keeping `ARCHETYPE_EMBEDDED_ABILITIES` and `STAGE_5G1_EMBEDDED_ABILITIES` intact; zero slug duplication).
+- [x] Create `src/compiler/lower/archetype_subchoice_lower.ts` implementing static-map `compileArchetypeSubChoice()` for all `8` `5g`-owned `\parhead` headers (`§2.2`, keeping `owner: '5g'` on `pending_choice` and explanatory prose in `CompiledArchetypeSubChoiceIR.note`). Add a brief inline comment on `Covenant of Bloodforging` noting rank 7 prose says `+3/+5` verbatim while rank 1 medium armor grants `+4/+5` (`votive.ts:137–139`).
+- [x] Add `src/compiler/lower/archetype_subchoice_lower.test.ts` extracting all `8` real `\parhead` sections from `src/classes/archetypes/{wizard,votive}.ts` via `splitParheadSections()` + `buildAugmentUnitKey()` (not `extractArchetypeFeatureUnits()`; note `\nonsectionlabel` + `"Choose a a"` typo at `wizard.ts:240`), asserting strict `complete` plus negative tests for wrong corpus and unknown title.
+- [x] Register `lower/archetype_subchoice_lower.ts` in `Rise/.agent/skills/rules-compiler/MODULE_MAP.md` and bump `src/compiler/skill_map.test.ts` expected file count from `52 → 53`.
 
 ### Step 2: Caster/Hybrid Rules Batch A (`cleric`, `paladin`, `votive` — `92` Rows)
 
@@ -197,10 +197,10 @@ _(Locked to `pending_choice` with required `owner: '5g'` and no `note` field ins
 - **Worker Gate:** `npx.cmd vitest run src/compiler/lower/archetype_passive_lower.test.ts src/compiler/corpus.test.ts` + `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] List the `59` failing rows for `cleric.ts` (`19`), `paladin.ts` (`19`), and `votive.ts` (`21`) via a scratch `.ts` script run from `typescript/` (`npx.cmd tsx --tsconfig tsconfig.json <scratch-path>`) calling `runRulesAudit({ corpus: 'archetype' })` + `compileArchetypePassive(unit)` filtered to those `15` archetypes. _(Do **not** use `audit:rules -- --corpus archetype --unparsed`: `audit_rules_unparsed.ts` ignores non-active-ability corpora and returns `0/0`.)_
-- [ ] Extend `passive_stat_rules.ts` with no speculative optionals (every rule matches `>= 1` real row): prefer reusable `parseStatBonuses` regexes over one-off table entries, group any `ARCHETYPE_PASSIVE_TABLE` additions under `cleric` / `paladin` / `votive` section comments, and check for lowercase feature-name collisions or shadowing by `detectChoiceContainer` / `detectNonCombatAccess`.
-- [ ] Verify all **`92/92`** rows across the `15` archetypes in `cleric.ts`, `paladin.ts`, and `votive.ts` compile `complete` (`0` `UNPARSED_CLAUSE`), with embedded blocks emitting `embedded_action_ref` (deferred post-`5f-b`) and keeping surrounding passive prose intact.
-- [ ] Add focused unit tests in `archetype_passive_lower.test.ts` covering representative `cleric`, `paladin`, and `votive` clauses (incl. `Sacrificial Covenant` and deferred embedded ref). Include a concise list of newly added reusable `parseStatBonuses` regexes in the `<= 15`-line worker summary for Step 3.
+- [x] List the `59` failing rows for `cleric.ts` (`19`), `paladin.ts` (`19`), and `votive.ts` (`21`) via a scratch `.ts` script run from `typescript/` (`npx.cmd tsx --tsconfig tsconfig.json <scratch-path>`) calling `runRulesAudit({ corpus: 'archetype' })` + `compileArchetypePassive(unit)` filtered to those `15` archetypes. _(Do **not** use `audit:rules -- --corpus archetype --unparsed`: `audit_rules_unparsed.ts` ignores non-active-ability corpora and returns `0/0`.)_
+- [x] Extend `passive_stat_rules.ts` with no speculative optionals (every rule matches `>= 1` real row): prefer reusable `parseStatBonuses` regexes over one-off table entries, group any `ARCHETYPE_PASSIVE_TABLE` additions under `cleric` / `paladin` / `votive` section comments, and check for lowercase feature-name collisions or shadowing by `detectChoiceContainer` / `detectNonCombatAccess`.
+- [x] Verify all **`92/92`** rows across the `15` archetypes in `cleric.ts`, `paladin.ts`, and `votive.ts` compile `complete` (`0` `UNPARSED_CLAUSE`), with embedded blocks emitting `embedded_action_ref` (deferred post-`5f-b`) and keeping surrounding passive prose intact.
+- [x] Add focused unit tests in `archetype_passive_lower.test.ts` covering representative `cleric`, `paladin`, and `votive` clauses (incl. `Sacrificial Covenant` and deferred embedded ref). Include a concise list of newly added reusable `parseStatBonuses` regexes in the `<= 15`-line worker summary for Step 3.
 
 ### Step 3: Caster/Hybrid Rules Batch B (`druid`, `sorcerer`, `wizard` — `105` Rows)
 
@@ -209,10 +209,10 @@ _(Locked to `pending_choice` with required `owner: '5g'` and no `note` field ins
 - **Worker Gate:** `npx.cmd vitest run src/compiler/lower/archetype_passive_lower.test.ts src/compiler/corpus.test.ts` + `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] List the `59` failing rows for `druid.ts` (`26`), `sorcerer.ts` (`19`), and `wizard.ts` (`14`) via the same scratch `.ts` pattern (`runRulesAudit({ corpus: 'archetype' })` + `compileArchetypePassive(unit)` via `npx.cmd tsx --tsconfig tsconfig.json <scratch-path>` from `typescript/`; do **not** use `audit:rules -- --corpus archetype --unparsed`).
-- [ ] Extend `passive_stat_rules.ts` (reusing Step 2's regexes where matched; grouping new `ARCHETYPE_PASSIVE_TABLE` entries under `druid` / `sorcerer` / `wizard` comments and checking for lowercase name collisions / classifier shadowing) covering `Shifter`/`Elementalist`/`Oakheart`, `DraconicMagic`/`WildMagic`/`InnateArcanist`, `Alchemist`/`ArcaneScholar` (`Contingency+`/`++`), `SchoolSpecialist`, and `sorcerer.ts:35–52` `Mage Armor` (`optional_shield_armor`, `+1` durability per `.tex`).
-- [ ] Verify all **`197/197`** rows across all `30` `STAGE_5G2A_ARCHETYPES` compile `complete` (`0` `UNPARSED_CLAUSE`), and `0` regressions on `STAGE_5G1_ARCHETYPES` (`172/172`) or `STAGE_5C_ARCHETYPES`.
-- [ ] Add focused unit tests in `archetype_passive_lower.test.ts` for `Contingency+`/`++`, `Draconic Bloodline`, `Wildspell`, `sorcerer` `Mage Armor` (`+1` durability), and `druid` deferred `form_of_*` embedded refs.
+- [x] List the `59` failing rows for `druid.ts` (`26`), `sorcerer.ts` (`19`), and `wizard.ts` (`14`) via the same scratch `.ts` pattern (`runRulesAudit({ corpus: 'archetype' })` + `compileArchetypePassive(unit)` via `npx.cmd tsx --tsconfig tsconfig.json <scratch-path>` from `typescript/`; do **not** use `audit:rules -- --corpus archetype --unparsed`).
+- [x] Extend `passive_stat_rules.ts` (reusing Step 2's regexes where matched; grouping new `ARCHETYPE_PASSIVE_TABLE` entries under `druid` / `sorcerer` / `wizard` comments and checking for lowercase name collisions / classifier shadowing) covering `Shifter`/`Elementalist`/`Oakheart`, `DraconicMagic`/`WildMagic`/`InnateArcanist`, `Alchemist`/`ArcaneScholar` (`Contingency+`/`++`), `SchoolSpecialist`, and `sorcerer.ts:35–52` `Mage Armor` (`optional_shield_armor`, `+1` durability per `.tex`).
+- [x] Verify all **`197/197`** rows across all `30` `STAGE_5G2A_ARCHETYPES` compile `complete` (`0` `UNPARSED_CLAUSE`), and `0` regressions on `STAGE_5G1_ARCHETYPES` (`172/172`) or `STAGE_5C_ARCHETYPES`.
+- [x] Add focused unit tests in `archetype_passive_lower.test.ts` for `Contingency+`/`++`, `Draconic Bloodline`, `Wildspell`, `sorcerer` `Mage Armor` (`+1` durability), and `druid` deferred `form_of_*` embedded refs.
 
 ### Step 4: Rank `1–7` Dual-Staging-`Creature` Caster Parity Suite (`30 × 7 = 210`)
 
@@ -221,10 +221,10 @@ _(Locked to `pending_choice` with required `owner: '5g'` and no `note` field ins
 - **Worker Gate:** `npx.cmd vitest run src/builds/caster_parity.test.ts src/builds/martial_parity.test.ts src/builds/starter_builds.test.ts` + `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] Mirror `martial_parity.test.ts` to instantiate two isolated staging `Creature`s per `(archetype, rank)` across all `30` `STAGE_5G2A_ARCHETYPES` × ranks `1–7` (`210` checks) using class-appropriate baselines (`cleric`, `druid`, `paladin`, `sorcerer`, `votive`, `wizard`).
-- [ ] Run `diffCreatures()` plus explicit `compiled.initiative` vs. `legacy.initiative` comparison on all `210` pairs.
-- [ ] Classify every discrepancy in `src/builds/caster_parity_drift.ts` as `.tex`-wins legacy bug/approximation/hardcoded-choice (never weaken a compiler rule to match buggy legacy `*Modifiers()`).
-- [ ] Assert `0` unlisted diffs, `0` stale drift rows, and `0` regressions in `martial_parity.test.ts` and `starter_builds.test.ts`.
+- [x] Mirror `martial_parity.test.ts` to instantiate two isolated staging `Creature`s per `(archetype, rank)` across all `30` `STAGE_5G2A_ARCHETYPES` × ranks `1–7` (`210` checks) using class-appropriate baselines (`cleric`, `druid`, `paladin`, `sorcerer`, `votive`, `wizard`).
+- [x] Run `diffCreatures()` plus explicit `compiled.initiative` vs. `legacy.initiative` comparison on all `210` pairs.
+- [x] Classify every discrepancy in `src/builds/caster_parity_drift.ts` as `.tex`-wins legacy bug/approximation/hardcoded-choice (never weaken a compiler rule to match buggy legacy `*Modifiers()`).
+- [x] Assert `0` unlisted diffs, `0` stale drift rows, and `0` regressions in `martial_parity.test.ts` and `starter_builds.test.ts`.
 
 ### Step 5: Ratchet Update & `5g-2a` Exit Gate
 
@@ -233,7 +233,7 @@ _(Locked to `pending_choice` with required `owner: '5g'` and no `note` field ins
 - **Wave / Final Gate:** Full `npm.cmd run verify` (single run)
 - **Mode:** `coordinator` (avoid a 5th subagent cold start for ~4 edits + final gate)
 
-- [ ] Add `MIN_CASTER_ARCHETYPE_ROWS = 197` and `MIN_ARCHETYPE_SUBCHOICES = 8` checks to `src/compiler/corpus.test.ts` (asserting every `STAGE_5G2A_ARCHETYPES` row and all `8` `5g`-owned `\parhead` sub-choice headers compile strictly `complete`).
-- [ ] Raise `MIN_COMPILED` in `src/compiler/corpus.test.ts` to the exact live compiled unit count after adding `5g-2a` (do not guess overlap with `5c` starter builds).
-- [ ] Run full `npm.cmd run verify` once from `typescript/` (must pass all default gates including `eol`, `feats-lock`, `typecheck`, `lint`, `prettier-check`, `test`, `validate:stamina`, `validate:monsters`).
-- [ ] Update `rules_compiler_archetypes_feats_reference.md` status for `5g-2a` (`Completed (<commit>)`) and mark all checkboxes done via `npm.cmd run plan:check`.
+- [x] Add `MIN_CASTER_ARCHETYPE_ROWS = 197` and `MIN_ARCHETYPE_SUBCHOICES = 8` checks to `src/compiler/corpus.test.ts` (asserting every `STAGE_5G2A_ARCHETYPES` row and all `8` `5g`-owned `\parhead` sub-choice headers compile strictly `complete`).
+- [x] Raise `MIN_COMPILED` in `src/compiler/corpus.test.ts` to the exact live compiled unit count after adding `5g-2a` (do not guess overlap with `5c` starter builds).
+- [x] Run full `npm.cmd run verify` once from `typescript/` (must pass all default gates including `eol`, `feats-lock`, `typecheck`, `lint`, `prettier-check`, `test`, `validate:stamina`, `validate:monsters`).
+- [x] Update `rules_compiler_archetypes_feats_reference.md` status for `5g-2a` (`Completed (<commit>)`) and mark all checkboxes done via `npm.cmd run plan:check`.

@@ -21,7 +21,7 @@ describe('audit_rules', () => {
   it('matches exact corpus counts across all 6 Rise corpora', () => {
     expect(auditReport.counts).toEqual({
       archetypes: 65,
-      archetypeRankAbilities: 459,
+      archetypeRankAbilities: 456,
       parheadHeaders: 70,
       subparheadHeaders: 8,
       feats: 89,
@@ -80,8 +80,8 @@ describe('audit_rules', () => {
     expect(sphereSpec?.owner).toBe('5g');
   });
 
-  it('reports unmapped LaTeX macros across corpora', () => {
-    expect(auditReport.unmappedMacros.length).toBeGreaterThan(0);
+  it('reports zero unmapped LaTeX macros across corpora', () => {
+    expect(auditReport.unmappedMacros).toEqual([]);
     const damagerankUndefined = auditReport.unmappedMacros.find(
       (m) => m.macro === 'damagerankundefined',
     );

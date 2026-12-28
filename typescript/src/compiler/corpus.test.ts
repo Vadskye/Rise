@@ -13,16 +13,20 @@ import {
 } from '@src/compiler/escape_hatches';
 import {
   buildArchetypeUnitKey,
+  buildAugmentUnitKey,
   extractAbilityUnit,
   extractArchetypeFeatureUnits,
   extractFeatUnits,
+  splitParheadSections,
 } from '@src/compiler/frontends';
 import { parseOnly } from '@src/compiler/lower';
 import { lowerActiveAbility } from '@src/compiler/lower/action_lower';
 import {
   compileArchetypePassive,
   STAGE_5G1_ARCHETYPES,
+  STAGE_5G2A_ARCHETYPES,
 } from '@src/compiler/lower/archetype_passive_lower';
+import { compileArchetypeSubChoice } from '@src/compiler/lower/archetype_subchoice_lower';
 import { compileAugment } from '@src/compiler/lower/augment_lower';
 import {
   compileFeatFeature,
@@ -43,15 +47,56 @@ import ts from 'typescript';
  * Monotonic corpus ratchet for the Rise rules compiler.
  * Raise `MIN_COMPILED` and tighten `MAX_ESCAPE_HATCHES` as Stages 5f-5h land.
  */
-const MIN_COMPILED = 869;
+const MIN_COMPILED = 1052;
 const MIN_MANEUVERS_PARSED = 302;
 const MIN_MANEUVERS_COMPLETE = 301;
 const MAX_MANEUVERS_ENGINE_GAP = 1;
 const MIN_CANTRIPS_PARSED = 11;
 const MIN_SPELLS_PARSED = 223;
 const MIN_MARTIAL_ARCHETYPE_ROWS = 172;
+const MIN_CASTER_ARCHETYPE_ROWS = 194;
+const MIN_ARCHETYPE_SUBCHOICES = 8;
 const MIN_MARTIAL_FEAT_ROWS = 168;
 const MAX_ESCAPE_HATCHES = 2;
+
+const STAGE_5G2A_SUBCHOICE_SPECS: readonly {
+  readonly archetypeId: string;
+  readonly abilityName: string;
+  readonly title: string;
+}[] = [
+  { archetypeId: 'ArcaneScholar', abilityName: 'Scholastic Insight', title: 'Soulwoven Spell' },
+  { archetypeId: 'ArcaneScholar', abilityName: 'Scholastic Insight', title: 'Arcane Tattoo' },
+  {
+    archetypeId: 'ArcaneScholar',
+    abilityName: 'Scholastic Insight',
+    title: 'Expanded Sphere Access',
+  },
+  {
+    archetypeId: 'ArcaneScholar',
+    abilityName: 'Scholastic Insight',
+    title: 'Sphere Specialization',
+  },
+  {
+    archetypeId: 'CovenantKeeper',
+    abilityName: 'Sacrificial Covenant++',
+    title: 'Covenant of Bloodforging',
+  },
+  {
+    archetypeId: 'CovenantKeeper',
+    abilityName: 'Sacrificial Covenant++',
+    title: 'Covenant of Bloodsharing',
+  },
+  {
+    archetypeId: 'CovenantKeeper',
+    abilityName: 'Sacrificial Covenant++',
+    title: 'Covenant of Soulcursing',
+  },
+  {
+    archetypeId: 'Alchemist',
+    abilityName: 'Alchemical Discovery',
+    title: 'Explosive Construction',
+  },
+];
 
 const BUILDS_DIR = path.resolve(__dirname, '../../data/builds');
 const ARCHETYPES_DIR = path.resolve(__dirname, '../classes/archetypes');
@@ -269,6 +314,59 @@ describe('corpus ratchet', () => {
     }
     expect(martialArchetypeRows).toBeGreaterThanOrEqual(MIN_MARTIAL_ARCHETYPE_ROWS);
 
+    // Stage 5g-2a: 30 caster/hybrid archetypes (194 RankAbility rows) compile with 0 UNPARSED_CLAUSE
+    let casterArchetypeRows = 0;
+    for (const archetypeId of STAGE_5G2A_ARCHETYPES) {
+      const entry = ARCHETYPE_REGISTRY[archetypeId as keyof typeof ARCHETYPE_REGISTRY];
+      for (const ability of entry.getRankAbilities()) {
+        const unit: IntermediateUnit = {
+          corpus: 'archetype',
+          unitKey: buildArchetypeUnitKey(archetypeId, ability.rank, ability.name, 0),
+          name: ability.name,
+          rank: ability.rank,
+          rawText: ability.description,
+          normalizedText: normalizeUnitText(ability.description),
+        };
+        const result = compileArchetypePassive(unit);
+        expect(result.status, `${unit.unitKey}: ${result.diagnostics[0]?.clauseText ?? ''}`).toBe(
+          'complete',
+        );
+        expect(
+          result.diagnostics.some((d) => d.reasonCode === 'UNPARSED_CLAUSE'),
+          `${unit.unitKey} UNPARSED_CLAUSE`,
+        ).toBe(false);
+        casterArchetypeRows += 1;
+        compiledUnitKeys.add(unit.unitKey);
+      }
+    }
+    expect(casterArchetypeRows).toBeGreaterThanOrEqual(MIN_CASTER_ARCHETYPE_ROWS);
+
+    // Stage 5g-2a: 8 combat-relevant \parhead sub-choice headers compile strictly complete
+    let archetypeSubChoices = 0;
+    for (const spec of STAGE_5G2A_SUBCHOICE_SPECS) {
+      const entry = ARCHETYPE_REGISTRY[spec.archetypeId as keyof typeof ARCHETYPE_REGISTRY];
+      const ability = entry.getRankAbilities().find((a) => a.name === spec.abilityName);
+      expect(ability, `missing ability ${spec.archetypeId}:${spec.abilityName}`).toBeDefined();
+      const section = splitParheadSections(ability!.description).find(
+        (s) => s.title === spec.title,
+      );
+      expect(section, `missing \\parhead{${spec.title}}`).toBeDefined();
+      const unit: IntermediateUnit = {
+        corpus: 'augment',
+        unitKey: buildAugmentUnitKey(spec.archetypeId, section!.title),
+        name: section!.title,
+        rawText: section!.rawText,
+        normalizedText: normalizeUnitText(section!.rawText),
+      };
+      const result = compileArchetypeSubChoice(unit);
+      expect(result.status, `${unit.unitKey}: ${result.diagnostics[0]?.clauseText ?? ''}`).toBe(
+        'complete',
+      );
+      archetypeSubChoices += 1;
+      compiledUnitKeys.add(unit.unitKey);
+    }
+    expect(archetypeSubChoices).toBeGreaterThanOrEqual(MIN_ARCHETYPE_SUBCHOICES);
+
     // Stage 5g-1: 40 target feats (168 5g rows) compile with 0 UNPARSED_CLAUSE
     const stage5g1FeatSet = new Set(STAGE_5G1_FEATS);
     const martialFeatUnits = extractFeatUnits(
@@ -379,5 +477,5 @@ describe('corpus ratchet', () => {
     expect(graduationReady).toEqual([]);
     expect(report.unclassifiedUnitKeys).toEqual([]);
     expect(report.missingFunctionsLikeBases).toEqual([]);
-  });
+  }, 15_000);
 });

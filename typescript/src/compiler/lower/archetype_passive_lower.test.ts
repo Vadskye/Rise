@@ -344,3 +344,242 @@ describe('archetype_passive_lower (Stage 5g-1, 25 martial archetypes / 172 RankA
     ]);
   });
 });
+
+const STAGE_5G2A_BATCH_A_ARCHETYPES = [
+  'ClericDivineMagic',
+  'DivineSpellMastery',
+  'DomainInfluence',
+  'Healer',
+  'Preacher',
+  'DevotedParagon',
+  'DivineSpellExpertise',
+  'PaladinDivineMagic',
+  'StalwartGuardian',
+  'ZealousWarrior',
+  'CovenantKeeper',
+  'PactMagic',
+  'PactSpellMastery',
+  'PactboundWarrior',
+  'Soulforged',
+] as const;
+
+describe('archetype_passive_lower (Stage 5g-2a Batch A: cleric, paladin, votive / 92 rows)', () => {
+  const unitsBatchA: IntermediateUnit[] = [];
+  for (const archetypeId of STAGE_5G2A_BATCH_A_ARCHETYPES) {
+    const entry = ARCHETYPE_REGISTRY[archetypeId as keyof typeof ARCHETYPE_REGISTRY];
+    for (const ability of entry.getRankAbilities()) {
+      unitsBatchA.push({
+        corpus: 'archetype',
+        unitKey: buildArchetypeUnitKey(archetypeId, ability.rank, ability.name, 0),
+        name: ability.name,
+        rank: ability.rank,
+        rawText: ability.description,
+        normalizedText: normalizeUnitText(ability.description),
+      });
+    }
+  }
+
+  const byKey = (key: string): CompiledPassiveIR => {
+    const unit = unitsBatchA.find((u) => u.unitKey === key);
+    expect(unit, `missing unit ${key}`).toBeDefined();
+    return compileArchetypePassive(unit!).ast!.passive!;
+  };
+
+  it('parses and lowers all 92/92 RankAbility rows across cleric, paladin, and votive with 0 UNPARSED_CLAUSE', () => {
+    expect(STAGE_5G2A_BATCH_A_ARCHETYPES).toHaveLength(15);
+    expect(unitsBatchA).toHaveLength(92);
+    for (const unit of unitsBatchA) {
+      const parsed = parseArchetypePassiveUnit(unit);
+      expect(parsed.status, `parse failed for ${unit.unitKey}`).toBe('complete');
+      expect(parsed.diagnostics).toEqual([]);
+      const result = compileArchetypePassive(unit);
+      expect(result.status, `lower failed for ${unit.unitKey}`).toBe('complete');
+      expect(result.diagnostics).toEqual([]);
+      expect(result.ast?.passive?.mods.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('lowers representative cleric, paladin, and votive clauses without Experienced Spellcaster collisions', () => {
+    // Cleric: Persuasive Certainty (skill bonus + condition immunity)
+    expect(byKey('archetype:Preacher:2:Persuasive Certainty:0').mods).toEqual([
+      { kind: 'non_combat_access', note: 'skill_bonus:persuasion' },
+      { kind: 'tag_defense', mode: 'immune', tag: 'Dazed' },
+    ]);
+
+    // Cleric / Paladin / Votive: Experienced Spellcaster parses distinctly per archetype
+    expect(byKey('archetype:DivineSpellMastery:7:Experienced Spellcaster:0').mods).toEqual([
+      { kind: 'derived_stat', stat: 'accuracy', value: 1 },
+      { kind: 'derived_stat', stat: 'mental', value: 1 },
+    ]);
+    expect(byKey('archetype:DivineSpellExpertise:7:Experienced Spellcaster:0').mods).toEqual([
+      { kind: 'derived_stat', stat: 'accuracy', value: 1 },
+      { kind: 'derived_stat', stat: 'armor_defense', value: 1 },
+    ]);
+    expect(byKey('archetype:PactSpellMastery:7:Experienced Spellcaster:0').mods).toEqual([
+      { kind: 'derived_stat', stat: 'accuracy', value: 1 },
+      { kind: 'derived_stat', stat: 'maximum_stamina', value: 1 },
+    ]);
+
+    // Paladin: Fearless Zeal (dual condition immunity) and Stalwart Resilience+ (dual rank upgrade)
+    expect(byKey('archetype:ZealousWarrior:3:Fearless Zeal:0').mods).toEqual([
+      { kind: 'tag_defense', mode: 'immune', tag: 'Frightened' },
+      { kind: 'tag_defense', mode: 'immune', tag: 'Panicked' },
+    ]);
+    expect(byKey('archetype:StalwartGuardian:5:Stalwart Resilience+:0').mods).toEqual([
+      {
+        kind: 'rank_upgrade',
+        baseName: 'durability',
+        stat: 'durability',
+        newValue: 4,
+        summary: 'This durability bonus increases to +4, and the vital roll bonus increases to +2.',
+      },
+      {
+        kind: 'rank_upgrade',
+        baseName: 'vital_roll',
+        stat: 'vital_rolls',
+        newValue: 2,
+        summary: 'This durability bonus increases to +4, and the vital roll bonus increases to +2.',
+      },
+    ]);
+
+    // Votive: Sacrificial Covenant (choice container, raggeditemize has no item labels)
+    expect(byKey('archetype:CovenantKeeper:1:Sacrificial Covenant:0').mods).toEqual([
+      { kind: 'pending_choice', owner: '5g', choiceKind: 'sacrificial_covenant' },
+    ]);
+
+    // Deferred embedded action refs
+    const miracleMods = byKey('archetype:DomainInfluence:5:Miracle:0').mods;
+    expect(miracleMods).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'embedded_action_ref', slug: 'miracle' }),
+        { kind: 'roll_rule', rule: 'action_economy', note: 'request_miracle_standard_action' },
+      ]),
+    );
+    const exchangeSoulMods = byKey('archetype:CovenantKeeper:3:Exchange Soul Fragment:0').mods;
+    expect(exchangeSoulMods).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'embedded_action_ref', slug: 'exchange_soul_fragment' }),
+        { kind: 'non_combat_access', note: 'exchange_soul_fragment_intro' },
+      ]),
+    );
+  });
+});
+
+const STAGE_5G2A_BATCH_B_ARCHETYPES = [
+  'Elementalist',
+  'NatureMagic',
+  'NatureSpellMastery',
+  'Oakheart',
+  'Shifter',
+  'ArcaneSpellIntuition',
+  'DraconicMagic',
+  'InnateArcanist',
+  'SorcererArcaneMagic',
+  'WildMagic',
+  'Alchemist',
+  'ArcaneScholar',
+  'ArcaneSpellMastery',
+  'SchoolSpecialist',
+  'WizardArcaneMagic',
+] as const;
+
+describe('archetype_passive_lower (Stage 5g-2a Batch B: druid, sorcerer, wizard / 102 rows)', () => {
+  const unitsBatchB: IntermediateUnit[] = [];
+  for (const archetypeId of STAGE_5G2A_BATCH_B_ARCHETYPES) {
+    const entry = ARCHETYPE_REGISTRY[archetypeId as keyof typeof ARCHETYPE_REGISTRY];
+    for (const ability of entry.getRankAbilities()) {
+      unitsBatchB.push({
+        corpus: 'archetype',
+        unitKey: buildArchetypeUnitKey(archetypeId, ability.rank, ability.name, 0),
+        name: ability.name,
+        rank: ability.rank,
+        rawText: ability.description,
+        normalizedText: normalizeUnitText(ability.description),
+      });
+    }
+  }
+
+  const byKey = (key: string): CompiledPassiveIR => {
+    const unit = unitsBatchB.find((u) => u.unitKey === key);
+    expect(unit, `missing unit ${key}`).toBeDefined();
+    return compileArchetypePassive(unit!).ast!.passive!;
+  };
+
+  it('parses and lowers all 102/102 RankAbility rows across druid, sorcerer, and wizard', () => {
+    expect(STAGE_5G2A_BATCH_B_ARCHETYPES).toHaveLength(15);
+    expect(unitsBatchB).toHaveLength(102);
+
+    for (const unit of unitsBatchB) {
+      const parsed = parseArchetypePassiveUnit(unit);
+      expect(parsed.status, `parse failed for ${unit.unitKey}`).toBe('complete');
+      expect(parsed.diagnostics).toEqual([]);
+      const result = compileArchetypePassive(unit);
+      expect(result.status, `lower failed for ${unit.unitKey}`).toBe('complete');
+      expect(result.diagnostics).toEqual([]);
+      expect(result.ast?.passive?.mods.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('lowers Contingency+/++, Draconic Bloodline, Wildspell, sorcerer Mage Armor, and druid form_of_* refs', () => {
+    // Wizard: Contingency+ / Contingency++
+    expect(byKey('archetype:ArcaneScholar:5:Contingency+:0').mods).toEqual([
+      { kind: 'rank_upgrade', baseName: 'contingency', summary: 'stamina_cost_1', newValue: 1 },
+    ]);
+    expect(byKey('archetype:ArcaneScholar:7:Contingency++:0').mods).toEqual([
+      {
+        kind: 'rank_upgrade',
+        baseName: 'contingency',
+        summary: 'extra_attunement_point_max_3_contingencies',
+        newValue: 3,
+      },
+    ]);
+
+    // Wizard: School Specialization+ branches rank 4 vs rank 7 by text
+    expect(byKey('archetype:SchoolSpecialist:4:School Specialization+:0').mods).toEqual([
+      { kind: 'rank_upgrade', baseName: 'school_specialization', summary: 'improve' },
+    ]);
+    expect(byKey('archetype:SchoolSpecialist:7:School Specialization+:0').mods).toEqual([
+      { kind: 'rank_upgrade', baseName: 'school_specialization', summary: 'full_potential' },
+    ]);
+
+    // Sorcerer: Draconic Bloodline & Wildspell
+    expect(byKey('archetype:DraconicMagic:1:Draconic Bloodline:0').mods).toEqual([
+      { kind: 'pending_choice', owner: '5g', choiceKind: 'draconic_bloodline' },
+    ]);
+    expect(byKey('archetype:WildMagic:1:Wildspell:0').mods).toEqual([
+      {
+        kind: 'roll_rule',
+        rule: 'action_economy',
+        note: 'wild_magic_roll_1d10_on_damaging_spell',
+      },
+    ]);
+
+    // Sorcerer: Mage Armor emits +1 durability per .tex (NOT legacy +2)
+    expect(byKey('archetype:SorcererArcaneMagic:1:Mage Armor:0').mods).toEqual([
+      {
+        kind: 'optional_shield_armor',
+        armorBonus: 1,
+        durabilityBonus: 1,
+        optionalShieldBonus: 1,
+      },
+    ]);
+
+    // Druid: Shifter Wild Aspects carries deferred form_of_* embedded_action_ref entries
+    const wildAspectMods = byKey('archetype:Shifter:1:Wild Aspects:0').mods;
+    const formSlugs = wildAspectMods
+      .filter((m) => m.kind === 'embedded_action_ref' && m.slug.startsWith('form_of_'))
+      .map((m) => (m.kind === 'embedded_action_ref' ? m.slug : ''));
+    expect(formSlugs).toEqual([
+      'form_of_the_bear',
+      'form_of_the_bull',
+      'form_of_the_constrictor',
+      'form_of_the_fish',
+      'form_of_the_hawk',
+      'form_of_the_hound',
+      'form_of_the_monkey',
+      'form_of_the_rat',
+      'form_of_the_viper',
+      'form_of_the_wolf',
+    ]);
+  });
+});
