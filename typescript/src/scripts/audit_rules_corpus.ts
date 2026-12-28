@@ -1,8 +1,10 @@
 /**
  * Thin CLI entrypoint for the Rise rules corpus audit.
- * Usage: npm.cmd run audit:rules -- [--corpus <kind>] [--build <name>] [--unit <unitKey>] [--unparsed] [--filter <regex>] [--limit <n>] [--cluster-unparsed] [--min-count <n>] [--json]
+ * Usage: npm.cmd run audit:rules -- [--corpus <kind>] [--build <name>] [--unit <unitKey>] [--unparsed] [--filter <regex> | --terms <csv>] [--cluster] [--limit <n>] [--cluster-unparsed] [--min-count <n>] [--out <path>] [--json]
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
 import { formatAuditReport, parseAuditCliArgs, runRulesAudit } from '@src/scripts/audit_rules';
 import {
   collectUnparsedAbilityUnits,
@@ -17,26 +19,34 @@ function main(): void {
     ...(args.unit !== undefined ? { unitKey: args.unit } : {}),
   });
 
+  let output: string;
   if (args.unparsed) {
     const summary = collectUnparsedAbilityUnits(report.units, {
       ...(args.filter !== undefined ? { filter: args.filter } : {}),
+      ...(args.terms !== undefined ? { terms: args.terms } : {}),
+      ...(args.cluster ? { cluster: true } : {}),
+      minCount: args.minCount,
       limit: args.limit,
     });
-    if (args.json) {
-      console.log(JSON.stringify(summary, null, 2));
-    } else {
-      console.log(formatUnparsedAuditReport(summary));
-    }
+    output = args.json ? JSON.stringify(summary, null, 2) : formatUnparsedAuditReport(summary);
   } else if (args.json) {
     const { units: _units, parheadRecords: _parheads, ...summary } = report;
-    console.log(JSON.stringify(summary, null, 2));
+    output = JSON.stringify(summary, null, 2);
   } else {
-    console.log(
-      formatAuditReport(report, {
-        clusterUnparsed: args.clusterUnparsed,
-        minCount: args.minCount,
-      }),
-    );
+    output = formatAuditReport(report, {
+      clusterUnparsed: args.clusterUnparsed,
+      minCount: args.minCount,
+    });
+  }
+
+  if (args.out !== undefined) {
+    const outPath = path.resolve(args.out);
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    const content = `${output.replace(/\r\n/g, '\n').trimEnd()}\n`;
+    fs.writeFileSync(outPath, content, 'utf8');
+    console.log(`Wrote ${args.out} (${Buffer.byteLength(content, 'utf8')} bytes)`);
+  } else {
+    console.log(output);
   }
 
   if (report.hasFailures) {

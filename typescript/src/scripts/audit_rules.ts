@@ -153,7 +153,10 @@ export interface AuditCliArgs {
   readonly json: boolean;
   readonly unparsed: boolean;
   readonly filter?: string;
+  readonly terms?: readonly string[];
+  readonly cluster: boolean;
   readonly limit: number;
+  readonly out?: string;
   readonly corpus?: CorpusKind;
   readonly build?: string;
   readonly unit?: string;
@@ -212,8 +215,11 @@ export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
   let json = false;
   let unparsed = false;
   let filter: string | undefined;
+  let terms: readonly string[] | undefined;
+  let cluster = false;
   let limit = 40;
   let limitSet = false;
+  let out: string | undefined;
   let corpus: CorpusKind | undefined;
   let build: string | undefined;
   let unit: string | undefined;
@@ -226,6 +232,8 @@ export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
       json = true;
     } else if (arg === '--unparsed') {
       unparsed = true;
+    } else if (arg === '--cluster') {
+      cluster = true;
     } else if (arg === '--filter') {
       const next = argv[i + 1];
       if (!next || next.startsWith('--')) {
@@ -238,6 +246,27 @@ export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
         throw new Error(`Invalid --filter regex "${next}": ${msg}`);
       }
       filter = next;
+      i++;
+    } else if (arg === '--terms') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('--')) {
+        throw new Error('Missing value for --terms.');
+      }
+      const parsedTerms = next
+        .split(',')
+        .map((term) => term.trim().toLowerCase())
+        .filter((term) => term.length > 0);
+      if (parsedTerms.length === 0) {
+        throw new Error(`Invalid --terms value: "${next}". Expected at least one non-empty term.`);
+      }
+      terms = parsedTerms;
+      i++;
+    } else if (arg === '--out') {
+      const next = argv[i + 1];
+      if (!next || !next.trim() || next.startsWith('--')) {
+        throw new Error('Missing value for --out.');
+      }
+      out = next;
       i++;
     } else if (arg === '--limit') {
       const next = argv[i + 1];
@@ -287,8 +316,11 @@ export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
     }
   }
 
-  if (!unparsed && (filter !== undefined || limitSet)) {
-    throw new Error('--filter and --limit require --unparsed.');
+  if (!unparsed && (filter !== undefined || terms !== undefined || limitSet || cluster)) {
+    throw new Error('--filter, --terms, --limit, and --cluster require --unparsed.');
+  }
+  if (filter !== undefined && terms !== undefined) {
+    throw new Error('--filter and --terms are mutually exclusive.');
   }
 
   return {
@@ -296,8 +328,11 @@ export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
     minCount,
     json,
     unparsed,
+    cluster,
     limit,
     ...(filter !== undefined ? { filter } : {}),
+    ...(terms !== undefined ? { terms } : {}),
+    ...(out !== undefined ? { out } : {}),
     ...(corpus !== undefined ? { corpus } : {}),
     ...(build !== undefined ? { build } : {}),
     ...(unit !== undefined ? { unit } : {}),

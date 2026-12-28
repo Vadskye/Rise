@@ -1,9 +1,9 @@
 # Reference Ledger: Token Efficiency Follow-Up (`Rise` + `antigravity-tools`)
 
-- **Status:** Draft
+- **Status:** Completed (uncommitted on `Rise` `30666e2b7`, `antigravity-tools` `0e2c0d6`)
 - **Plan Date:** 2026-12-27
 - **Baseline `HEAD`:**
-  - `Rise`: `430fbda75` — dirty in-flight `5f-b` changes: 17 modified (`rules_compiler_spells_b.md`, `rules-compiler/SKILL.md`, `skill_map.test.ts`, `corpus.test.ts`, `combat_relevance_overrides.ts`, `action_lower.test.ts`, `action_lower.ts`, `ir.ts`, `normalize.ts`, `ability_clause_folder.ts`, `ability_parser.ts`, `ability_parser_types.ts`, `clause_patterns.ts`, `maneuver_brawling_followups.ts`, `maneuver_modifiers.ts`, `shared.ts`, `types.ts`) and 10 untracked (`spell_hazards_poisons.{ts,test.ts}`, `spell_movement_polymorph.{ts,test.ts}`, `spell_summons_niche.{ts,test.ts}`, `spell_support_sustain.{ts,test.ts}`, `spell_zones_barriers.{ts,test.ts}`). `npm.cmd run verify -- --gates eol,feats-lock,typecheck,lint`: PASS (`eol` 514 LF, `feats-lock` 89/428/32 sha256=`f68c42d9a830`, `typecheck` 0 errors, `lint` 0 errors/0 warnings).
+  - `Rise`: `30666e2b7` (clean working tree; includes committed `5f-b` work and both plan files). Prior `430fbda75` `npm.cmd run verify -- --gates eol,feats-lock,typecheck,lint`: PASS (`eol` 517 LF, `feats-lock` 89/428/32 sha256=`f68c42d9a830`, `typecheck` 0 errors, `lint` 0 errors/0 warnings).
   - `antigravity-tools`: `0e2c0d6` (clean). `npm.cmd test`: PASS (`175/175`, 40 suites, 1.86s).
 - **Summary:** Addresses token waste and preventable CLI failures observed in Antigravity sessions `006ce36b` (`rules_compiler_spells_a.md`, `10.89M` raw tokens / `3.81M` weighted cost) and `a7e7ced4` (`rules_compiler_spells_b.md`, `5.24M` raw tokens / `1.95M` weighted cost) via three targeted interventions: deterministic `--terms`, `--cluster`, and `--out` flags on `Rise`'s `audit:rules` CLI; extracting the 52-row module map out of `rules-compiler/SKILL.md` (`20.8 KB` → `<= 6.5 KB`); and adding concise handoff/Windows CLI guardrails to global + `Rise` rules/skills. Retain permanently even if the paired plan is later deleted.
 
@@ -33,10 +33,10 @@ Specific root-cause incidents verified via `analyze:session --steps`:
 | --- | ---: | --- |
 | `Rise/.agent/skills/rules-compiler/SKILL.md` | 110 / 20,808 B | Holds 52-row `### Module Map` table + `### Outside Pure src/compiler/` + conventions + CLI recipes. |
 | `Rise/typescript/src/compiler/skill_map.test.ts` | 44 lines | Reads `SKILL.md` (`L6`), regex-matches `### Module Map` (`L22`), asserts `actualFiles` length `52` (`L41`) and 1:1 parity. |
-| `Rise/typescript/src/scripts/audit_rules.ts` | 1,462 lines | Exports `AuditCliArgs` (`L150`), `parseAuditCliArgs` (`L209`, rejects `--filter`/`--limit` without `--unparsed` at `L290`), `clusterUnparsedClauses` (`L913`, returns `{ pattern, count, exampleUnitKeys }[]`). Does **not** import `audit_rules_unparsed.ts`. |
+| `Rise/typescript/src/scripts/audit_rules.ts` | 1,462 lines | Exports `AuditCliArgs` (`L150`), `parseAuditCliArgs` (`L209`, rejects `--filter`/`--limit` without `--unparsed` at `L291`), `clusterUnparsedClauses` (`L913`, returns `{ pattern, count, exampleUnitKeys }[]`). Does **not** import `audit_rules_unparsed.ts`. |
 | `Rise/typescript/src/scripts/audit_rules_unparsed.ts` | 135 lines | Imports `type { ClassifiedUnit }` from `audit_rules.ts`; exports `collectUnparsedAbilityUnits`, `formatUnparsedAuditReport`, `UnparsedAuditSummary`. |
 | `Rise/typescript/src/scripts/audit_rules_corpus.ts` | 47 lines | Thin CLI entrypoint calling `parseAuditCliArgs`, `runRulesAudit`, `collectUnparsedAbilityUnits`, `formatUnparsedAuditReport`, `formatAuditReport`. |
-| `Rise/typescript/src/scripts/audit_rules.test.ts` | 414 lines | `L217–223` asserts `/--filter and --limit require --unparsed/`; `L343–396` asserts exact `toEqual` shape of `UnparsedAuditSummary` (without `clusters`). |
+| `Rise/typescript/src/scripts/audit_rules.test.ts` | 414 lines | `L147–192` has 4 exact `parseAuditCliArgs` `toEqual` assertions; `L219–224` asserts `/--filter and --limit require --unparsed/`; `L343–385` tests `collectUnparsedAbilityUnits` (`L375–384` checks exact `empty` `toEqual` without `clusters`); `L389–413` tests `formatUnparsedAuditReport`. |
 | `Rise/typescript/src/scripts/update_plan_checkbox.ts` | 195 lines | Explicitly throws `'Flags --all and --section are mutually exclusive.'` at `L27`. |
 | `Rise/.agent/rules/system_prompt.md` | 28 lines | Lists canonical commands; lacks `audit:rules` summary, `plan:check` exclusivity note, and scratch `--tsconfig` note. |
 | `Rise/.agent/skills/project-plan/SKILL.md` | 16 lines | Rise-specific plan overrides (items 1–7); lacks worker-brief / `MODULE_MAP.md` rule. |
@@ -54,17 +54,17 @@ Specific root-cause incidents verified via `analyze:session --steps`:
 ## 4. Replacement Equivalence Matrix
 
 - **Module map location:** `SKILL.md ### Module Map` → `MODULE_MAP.md ### Module Map` (verbatim move; `skill_map.test.ts` updated in the same step so parity never lapses).
-- **Existing `audit:rules` flags:** All existing flags remain behaviorally identical; `UnparsedAuditSummary.clusters` is omitted when `!options?.cluster`, keeping existing `toEqual` tests green. Only the error message wording for missing `--unparsed` expands from `--filter and --limit require --unparsed.` to `--filter, --terms, --limit, and --cluster require --unparsed.`.
+- **Existing `audit:rules` flags:** All existing flags remain behaviorally identical except `AuditCliArgs` adds required `cluster: boolean` (default `false`; the 4 `parseAuditCliArgs` `toEqual` assertions at `audit_rules.test.ts:147–192` are updated accordingly) and the missing-`--unparsed` error wording expands from `--filter and --limit require --unparsed.` to `--filter, --terms, --limit, and --cluster require --unparsed.`. `UnparsedAuditSummary.clusters` is omitted when `!options?.cluster`, keeping existing `UnparsedAuditSummary` `toEqual` tests green.
 
 ## 5. Helper-Body & Cross-Ref Spot-Checks
 
 - **`audit_rules.ts` circularity check:** `rg -n "audit_rules_unparsed|audit_rules_corpus" typescript/src/` returned only `audit_rules_corpus.ts` and `audit_rules.test.ts`. Importing `clusterUnparsedClauses` from `@src/scripts/audit_rules` into `audit_rules_unparsed.ts` stays strictly acyclic.
 - **`configure-global-rules.cjs`:** Writes composed `system-prompt.md` + `token-hygiene.md` into `~/.gemini/GEMINI.md` and syncs frontmatter-bearing modular rules (`ui-design.md`) to `~/.gemini/config/rules/`. Tested by `test/configure-global-rules.test.ts`.
-- **Plan cross-refs:** Earlier compiler plans (`rules_compiler_spells_b.md`, `rules_compiler_spells_c.md`, etc.) mention `rules-compiler/SKILL.md`; they are historical/in-flight and left untouched — the bold link at the top of `SKILL.md` redirects readers to `MODULE_MAP.md`.
+- **Plan cross-refs:** Earlier compiler plans (including `rules_compiler_spells_b.md` and `rules_compiler_spells_c.md`) mention `rules-compiler/SKILL.md`; they are historical/in-flight and left untouched — the bold link at the top of `SKILL.md` redirects readers to `MODULE_MAP.md`.
 
 ## 6. Prior-Art / Cross-Repo Pitfalls
 
-- **Existing `token_efficiency_improvements.md` in `antigravity-tools/.agent/planning/`:** Avoided duplicating existing `command-guards.ts` hooks (`TSX_WRONG_CWD`, `PS51_MULTILINE_INLINE_EVAL`, etc.) by reading `command-guards.ts` on `HEAD`.
+- **Existing `token_efficiency_improvements.md` in `antigravity-tools/.agent/planning/`:** Avoided duplicating existing `command-guards.ts` hooks (`TSX_WRONG_CWD`, `PS51_MULTILINE_INLINE_EVAL`, `WINDOWS_CMD_SHIM_ESCAPED_QUOTE`) by reading `command-guards.ts` on `HEAD`.
 - **Windows sandbox note for `~/.gemini/GEMINI.md`:** `configure-global-rules.cjs` writes outside both repos; run it outside the sandbox by itself if sandboxed execution denies access to `~/.gemini/`.
 
 ## 7. Key Trade-Offs & Rejected Alternatives

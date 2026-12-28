@@ -5,9 +5,9 @@ Grounded companion ledger (permanent ADR/evidence): [token_efficiency_followup_r
 ## §0 Baseline, Session Protocol & Execution Plan
 
 - **Baseline `HEAD`:**
-  - `Rise`: `430fbda75` (**dirty in-flight `5f-b` work:** 17 modified, 10 untracked files — including `.agent/skills/rules-compiler/SKILL.md` and `typescript/src/compiler/skill_map.test.ts`, which currently expect `52` pure non-test `.ts` files). Baseline gate `npm.cmd run verify -- --gates eol,feats-lock,typecheck,lint`: PASS (`eol` 514 LF, `feats-lock` 89/428/32, `typecheck` 0 errors, `lint` 0 errors/0 warnings).
+  - `Rise`: `30666e2b7` (clean working tree; includes committed `5f-b` work and `.agent/skills/rules-compiler/SKILL.md` at `110` lines / `20,808` B + `typescript/src/compiler/skill_map.test.ts` expecting `52` pure non-test `.ts` files). Prior `430fbda75` baseline gate `npm.cmd run verify -- --gates eol,feats-lock,typecheck,lint`: PASS (`eol` 517 LF, `feats-lock` 89/428/32, `typecheck` 0 errors, `lint` 0 errors/0 warnings).
   - `antigravity-tools`: `0e2c0d6` (clean). Baseline gate `npm.cmd test`: PASS (`175/175`).
-- **In-flight safety note:** Execute **Step 2** only when no concurrent worker is editing `rules-compiler/SKILL.md` or `skill_map.test.ts` (otherwise re-read the live module table count immediately before moving it to `MODULE_MAP.md`).
+- **In-flight safety note:** `Rise` is clean on `30666e2b7`; still re-read the live `SKILL.md` module table count immediately before moving it to `MODULE_MAP.md` in case another commit lands first.
 - **Stop-and-flag rules:** Stop and report if `HEAD` changes unexpectedly on touched files, a `§2` contract conflicts with live types, `audit_rules.test.ts` reveals a conflicting existing assertion, or `SKILL.md` exceeds `6,500` bytes after splitting.
 - **Worker context & token-hygiene handoff rules:**
   - **Omit `*_reference.md` by default:** Do not attach `token_efficiency_followup_reference.md` to execution worker prompts; pass it only to Phase 5 reviewers or when debugging a contract.
@@ -45,8 +45,8 @@ Follow the **Mode** column strictly when invoked with `"Implement token_efficien
 
 ### Why & Risks
 
-- **Why:** Sessions `006ce36b` (`10.89M` raw tokens) and `a7e7ced4` (`5.24M` raw tokens) wasted ~4.9M est. re-read tokens on repeated full reads of `SKILL.md` (`~20 KB`) and plan files, hit preventable CLI failures (`npm` banner breaking `JSON.parse`, `cmd.exe` mangling `|` in `--filter`, `@src/*` failing in scratch `.ts` scripts, `plan:check --all --section`), and created 5 ad-hoc scratch scripts plus 6 inline PowerShell JSON filters to cluster unparsed clauses.
-- **Risks & Rollback:** All changes are additive CLI flags, documentation splits, and rule text edits (fully reversible via `git checkout`). The only coordination risk is `5f-b`'s uncommitted edits to `SKILL.md` and `skill_map.test.ts`; Step 2 preserves the live module table verbatim (all current rows) without rewriting descriptions.
+- **Why:** Sessions `006ce36b` (`10.89M` raw tokens) and `a7e7ced4` (`5.24M` raw tokens) wasted `~4.9M` est. **shared** re-read tokens (`6.19M` total est. re-read) on repeated full reads of `SKILL.md` (`~20 KB`) and plan files, hit preventable CLI failures (`npm` banner breaking `JSON.parse`, `cmd.exe` mangling `|` in `--filter`, `@src/*` failing in scratch `.ts` scripts, `plan:check --all --section`), and created 5 ad-hoc scratch scripts plus 6 inline PowerShell JSON filters to cluster unparsed clauses.
+- **Risks & Rollback:** All changes are additive CLI flags, documentation splits, and rule text edits (fully reversible via `git checkout`). Step 2 preserves the live module table verbatim (all current rows) without rewriting descriptions.
 
 ## §2 Concrete Contracts
 
@@ -71,7 +71,7 @@ Follow the **Mode** column strictly when invoked with `"Implement token_efficien
    ```
    - `--terms <csv>`: missing/empty/`--`-prefixed value throws `Missing value for --terms.`. Split on `,`, trim, lowercase, drop empty entries; throw `Invalid --terms value: "<raw>". Expected at least one non-empty term.` if empty.
    - `--cluster`: boolean flag (default `false`).
-   - `--out <path>`: missing/empty/`--`-prefixed value throws `Missing value for --out.`. Allowed in all modes (default, `--json`, `--unparsed`, `--unparsed --json`, `--cluster-unparsed`).
+   - `--out <path>`: missing, whitespace-only, or `--`-prefixed value (`!next || !next.trim() || next.startsWith('--')`) throws `Missing value for --out.`. Allowed in all modes (default, `--json`, `--unparsed`, `--unparsed --json`, `--cluster-unparsed`).
    - Cross-flag validation:
      - `!unparsed && (filter !== undefined || terms !== undefined || limitSet || cluster)` throws `--filter, --terms, --limit, and --cluster require --unparsed.`.
      - `filter !== undefined && terms !== undefined` throws `--filter and --terms are mutually exclusive.`.
@@ -99,26 +99,27 @@ Follow the **Mode** column strictly when invoked with `"Implement token_efficien
    }
    ```
    - If both `filter !== undefined` and `terms !== undefined`, throw `--filter and --terms are mutually exclusive.`.
-   - `terms` matching: normalize each term (`trim().toLowerCase()`), reject empty normalized list; a failed unit matches if **at least one** term is a substring of `entry.unitKey.toLowerCase()`, `entry.message.toLowerCase()`, or any `clause.toLowerCase()` in `entry.unparsedClauses`.
-   - When `options?.cluster === true`: collect `{ unitKey: entry.unitKey, text }` from **all** `matched` entries (before `--limit` slicing; using non-empty `entry.unparsedClauses` entries, or `entry.message` if none), pass to `clusterUnparsedClauses(clauses, options.minCount ?? 2)`, and include `clusters` on the returned object. Omit `clusters` when `!options?.cluster` (preserves existing `toEqual` test expectations).
-   - `formatUnparsedAuditReport(summary)`: when `summary.clusters !== undefined`, append a blank line, `Clusters (minCount/shown: ${summary.clusters.length} total):` header, and up to `25` rows formatted `  ${c.count}x ${c.pattern} (e.g. ${c.exampleUnitKeys.join(', ')})`. (Note: exact header wording `Clusters (total=${summary.clusters.length}):`.)
+   - `terms` matching: normalize each term (`trim().toLowerCase()`), dropping empty entries; if the resulting array is empty, throw `Invalid --terms value: expected at least one non-empty term.`. A failed unit matches if **at least one** term is a substring of `entry.unitKey.toLowerCase()`, `entry.message.toLowerCase()`, or any `clause.toLowerCase()` in `entry.unparsedClauses`.
+   - `minCount` validation: when `options?.minCount !== undefined`, require `Number.isInteger(minCount) && minCount >= 1`; otherwise throw `Invalid --min-count value: "${String(options.minCount)}"`.
+   - When `options?.cluster === true`: collect `{ unitKey: entry.unitKey, text }` from **all** `matched` entries (before `--limit` slicing; using entries where `clause.trim().length > 0` in `entry.unparsedClauses`, or `entry.message` if none), pass to `clusterUnparsedClauses(clauses, options.minCount ?? 2)`, and include `clusters` on the returned object. Omit `clusters` when `!options?.cluster` (preserves existing `toEqual` test expectations).
+   - `formatUnparsedAuditReport(summary)`: when `summary.clusters !== undefined`, append a blank line, `Clusters (total=${summary.clusters.length}):` (always emitted when `summary.clusters !== undefined`, including `0`), and up to `25` rows formatted `  ${c.count}x ${c.pattern} (e.g. ${c.exampleUnitKeys.join(', ')})`.
 
 3. **`audit_rules_corpus.ts`:**
-   - Pass `terms`, `cluster`, and `minCount` into `collectUnparsedAbilityUnits`.
+   - Add `import fs from 'node:fs';` and `import path from 'node:path';`, update the line-3 usage comment to include `--terms`, `--cluster`, and `--out`, and pass `terms`, `cluster`, and `minCount` into `collectUnparsedAbilityUnits`.
    - Format output string identically to existing branches (`JSON.stringify(..., null, 2)` for `--json`, formatted report otherwise).
    - When `args.out !== undefined`: resolve `path.resolve(args.out)`, call `fs.mkdirSync(path.dirname(outPath), { recursive: true })`, write LF-only UTF-8 (`output.replace(/\r\n/g, '\n').trimEnd() + '\n'`), and print `Wrote ${args.out} (${Buffer.byteLength(content, 'utf8')} bytes)` to stdout (zero npm banner inside the file). Exit code still reflects `report.hasFailures`.
 
 ### §2.2 `rules-compiler` Skill Split & Parity Test (`Rise/`)
 
 - Create `.agent/skills/rules-compiler/MODULE_MAP.md` containing the verbatim `### Module Map (...)` section and `### Outside Pure src/compiler/` section moved from `SKILL.md` (with a 1-line title header `# Rules Compiler Module Map`).
-- Keep `SKILL.md` (`<= 6,500` bytes, LF endings) containing: frontmatter, 1-paragraph overview, `## Purity Boundary & Acyclic DAG` summary paragraph + bold link to `[MODULE_MAP.md](MODULE_MAP.md)` (instructing workers to read it **only** when locating/adding/moving a module), `## Conventions & Gates`, and `## Audit & Verification Commands` updated with `--terms`, `--cluster`, `--out`, `--silent` (for piped JSON), and the `plan:check` mutually-exclusive note (`--all` **or** `--section`).
+- Keep `SKILL.md` (`<= 6,500` bytes, LF endings) containing: frontmatter, 1-paragraph overview, `## Purity Boundary & Acyclic DAG` summary paragraph + bold link to `[MODULE_MAP.md](MODULE_MAP.md)` (instructing workers to read it **only** when locating/adding/moving a module), `### Directory Growth Convention` updated at `L81` to say `keep MODULE_MAP.md updated in lockstep (skill_map.test.ts)`, `## Conventions & Gates`, and `## Audit & Verification Commands` updated with `--terms`, `--cluster`, `--out`, `--silent` (for piped JSON), `MODULE_MAP.md` parity comment at `L105`, and the `plan:check` mutually-exclusive note (`--all` **or** `--section`).
 - Update `typescript/src/compiler/skill_map.test.ts`:
-  - Read module table from `../../../.agent/skills/rules-compiler/MODULE_MAP.md` (keep live `expect(actualFiles).toHaveLength(...)` matching the live file count at execution time — `52` at baseline `HEAD`).
+  - Read module table from `../../../.agent/skills/rules-compiler/MODULE_MAP.md` (keep live `expect(actualFiles).toHaveLength(...)` matching the live file count at execution time — `52` at baseline `HEAD`), and update the error message (`L24`) and `describe` title (`L36`) to reference `MODULE_MAP.md`.
   - Add assertion that `SKILL.md` contains `MODULE_MAP.md` and `Buffer.byteLength(skillContent, 'utf8') <= 6500`.
 
 ### §2.3 Rule & Skill Guidance Updates
 
-- `antigravity-tools/rules/token-hygiene.md` (add 2 concise bullets or fold cleanly into existing bullets without bloating baseline tax by > ~120 words):
+- `antigravity-tools/rules/token-hygiene.md` (append 2 concise bullets, ~97 words total):
   1. **Self-Contained Subagent Briefs**: When delegating a single step from a plan file, inline the step spec, exact file paths, and key helper/type names in the spawn brief and explicitly tell the worker **not** to re-read the full plan file or large reference docs/skills unless a needed symbol is missing.
   2. **Scratch `@src/*` Imports, Clean JSON & `cmd.exe` Pipes**: Scratch `.ts` files outside `typescript/` importing `@src/*` require `npx.cmd tsx --tsconfig tsconfig.json <path>` run from `typescript/`; always pass `--silent` when piping `npm.cmd run ... -- --json` (or use `--out <path>`); never pass unescaped `|` alternations through `npm.cmd`/`npx.cmd` shims on Windows (use comma-separated flags like `--terms` or single-quoted direct invocations).
 - `Rise/.agent/rules/system_prompt.md`:
@@ -137,15 +138,15 @@ Follow the **Mode** column strictly when invoked with `"Implement token_efficien
   - `typescript/src/scripts/audit_rules_unparsed.ts`
   - `typescript/src/scripts/audit_rules_corpus.ts`
   - `typescript/src/scripts/audit_rules.test.ts`
-- **Worker Gate:** `Push-Location typescript; npx.cmd vitest run src/scripts/audit_rules.test.ts; npx.cmd prettier --write src/scripts/audit_rules.ts src/scripts/audit_rules_unparsed.ts src/scripts/audit_rules_corpus.ts src/scripts/audit_rules.test.ts`
+- **Worker Gate:** `Push-Location typescript; npx.cmd prettier --write src/scripts/audit_rules.ts src/scripts/audit_rules_unparsed.ts src/scripts/audit_rules_corpus.ts src/scripts/audit_rules.test.ts; if ($LASTEXITCODE -eq 0) { npx.cmd vitest run src/scripts/audit_rules.test.ts }`
 - **Wave / Final Gate:** Wave 1 gate (`eol,feats-lock,typecheck,lint`)
 - **Model:** `inherit`
 
-- [ ] Extend `AuditCliArgs` and `parseAuditCliArgs` in `audit_rules.ts` with `--terms`, `--cluster`, and `--out` per `§2.1.1` (leaving lines outside `L145–305` untouched).
-- [ ] Extend `audit_rules_unparsed.ts` with `terms` matching, `cluster` grouping (reusing `clusterUnparsedClauses`), optional `clusters` field, and `formatUnparsedAuditReport` cluster rendering per `§2.1.2`.
-- [ ] Update `audit_rules_corpus.ts` to pass `terms`, `cluster`, and `minCount` and support `--out <path>` LF-only UTF-8 file writing (creating parent dirs, zero npm banner inside file) per `§2.1.3`.
-- [ ] Update the existing `--filter and --limit require --unparsed` assertion in `audit_rules.test.ts` (`L217–223`) and add tests covering: valid/invalid `--terms`, `--cluster`, `--out`, `--filter` + `--terms` mutual exclusion, empty/blank/whitespace `--terms` rejection, clustering across matched units **before** `--limit` truncation, omitting `clusters` when `cluster` is false/unset, and `formatUnparsedAuditReport` cluster lines.
-- [ ] Smoke-test once from `typescript/`: `npm.cmd run audit:rules -- --corpus spell --unparsed --terms wall,barrier --cluster --out "$env:TEMP/rise_audit_smoke.json" --json` and verify the written file starts with `{` (no `>` npm banner) and parses via `ConvertFrom-Json`.
+- [x] Extend `AuditCliArgs` and `parseAuditCliArgs` in `audit_rules.ts` with `--terms`, `--cluster`, and `--out` per `§2.1.1` (leaving lines outside `L145–305` untouched).
+- [x] Extend `audit_rules_unparsed.ts` with `terms` matching, `minCount` validation, `cluster` grouping (reusing `clusterUnparsedClauses`), optional `clusters` field, and `formatUnparsedAuditReport` cluster rendering per `§2.1.2`.
+- [x] Update `audit_rules_corpus.ts` to add `fs`/`path` imports, update the line-3 usage comment, pass `terms`, `cluster`, and `minCount`, and support `--out <path>` LF-only UTF-8 file writing (creating parent dirs, zero npm banner inside file) per `§2.1.3`.
+- [x] Update the **4 existing `parseAuditCliArgs` `toEqual` assertions** in `audit_rules.test.ts` (`L147–153`, `L155–176`, `L178–184`, `L185–192`) to include `cluster: false`, update the `--filter and --limit require --unparsed` assertions (`L219–224`), and add tests covering: valid/invalid `--terms`, `--cluster`, `--out`, `--filter` + `--terms` mutual exclusion, empty/blank/whitespace `--terms` rejection, invalid `minCount` rejection, clustering across matched units **before** `--limit` truncation, omitting `clusters` when `cluster` is false/unset, and `formatUnparsedAuditReport` cluster lines (including `0` clusters).
+- [x] Smoke-test once from `typescript/`: `npm.cmd run audit:rules -- --corpus spell --unparsed --terms wall,barrier --cluster --out "$env:TEMP/rise_audit_smoke.json" --json` and verify the written file starts with `{` (no `>` npm banner) and parses via `ConvertFrom-Json`. *(Exit code `1` is expected if `report.hasFailures` is `true`.)*
 
 ### Step 2: Split `rules-compiler/SKILL.md` into `MODULE_MAP.md`
 - **Contracts:** `§2.2`
@@ -153,14 +154,14 @@ Follow the **Mode** column strictly when invoked with `"Implement token_efficien
   - `.agent/skills/rules-compiler/MODULE_MAP.md` [new]
   - `.agent/skills/rules-compiler/SKILL.md`
   - `typescript/src/compiler/skill_map.test.ts`
-- **Worker Gate:** `Push-Location typescript; npx.cmd vitest run src/compiler/skill_map.test.ts; npx.cmd prettier --check src/compiler/skill_map.test.ts`
+- **Worker Gate:** `Push-Location typescript; npx.cmd vitest run src/compiler/skill_map.test.ts; if ($LASTEXITCODE -eq 0) { npx.cmd prettier --check src/compiler/skill_map.test.ts }`
 - **Wave / Final Gate:** Wave 1 gate (`eol,feats-lock,typecheck,lint`)
 - **Model:** `inherit`
 
-- [ ] Read the **live** `### Module Map` and `### Outside Pure src/compiler/` sections of `.agent/skills/rules-compiler/SKILL.md` and move them verbatim into `.agent/skills/rules-compiler/MODULE_MAP.md` (LF endings, `# Rules Compiler Module Map` header).
-- [ ] Trim `.agent/skills/rules-compiler/SKILL.md` to `<= 6,500` bytes (LF endings): keep purity boundary summary, conventions, and gates; replace the moved table with a bold link to `MODULE_MAP.md` instructing workers to read it only when locating/adding/moving a module; update CLI examples with `--terms`, `--cluster`, `--out`, `--silent`, and `plan:check` (`--all` **or** `--section`).
-- [ ] Update `typescript/src/compiler/skill_map.test.ts` to validate `MODULE_MAP.md` 1:1 parity against `src/compiler/` (preserving live file count assertion), verify `SKILL.md` references `MODULE_MAP.md`, and assert `SKILL.md` is `<= 6,500` bytes.
-- [ ] Confirm negative check: `SKILL.md` no longer contains `### Module Map` (0 matches).
+- [x] Read the **live** `### Module Map` and `### Outside Pure src/compiler/` sections of `.agent/skills/rules-compiler/SKILL.md` and move them verbatim into `.agent/skills/rules-compiler/MODULE_MAP.md` (LF endings, `# Rules Compiler Module Map` header).
+- [x] Trim `.agent/skills/rules-compiler/SKILL.md` to `<= 6,500` bytes (LF endings): keep purity boundary summary, conventions, and gates; replace the moved table with a bold link to `MODULE_MAP.md` instructing workers to read it only when locating/adding/moving a module; update `L81` and `L105` to reference `MODULE_MAP.md`; update CLI examples with `--terms`, `--cluster`, `--out`, `--silent`, and `plan:check` (`--all` **or** `--section`).
+- [x] Update `typescript/src/compiler/skill_map.test.ts` to validate `MODULE_MAP.md` 1:1 parity against `src/compiler/` (preserving live file count assertion), update `L24`/`L36` text to `MODULE_MAP.md`, verify `SKILL.md` references `MODULE_MAP.md`, and assert `SKILL.md` is `<= 6,500` bytes.
+- [x] Confirm negative check: `SKILL.md` no longer contains `### Module Map` (0 matches).
 
 ### Step 3: Update Rules, Sync Global Config & Run Final Gate
 - **Contracts:** `§2.3`
@@ -173,7 +174,7 @@ Follow the **Mode** column strictly when invoked with `"Implement token_efficien
 - **Wave / Final Gate:** `node scripts/configure-global-rules.cjs` + `antigravity-tools` `npm.cmd test` + `Rise` `npm.cmd run verify` + `plan:check`
 - **Model:** `inherit`
 
-- [ ] Apply the exact edits from `§2.3` to `antigravity-tools/rules/token-hygiene.md`, `Rise/.agent/rules/system_prompt.md`, and `Rise/.agent/skills/project-plan/SKILL.md` (LF endings).
-- [ ] Run `Push-Location c:\Users\vadsk\github\antigravity-tools; node scripts/configure-global-rules.cjs; npm.cmd test` (syncing `~/.gemini/GEMINI.md` and confirming all tests pass). *(Note: if the sandbox blocks writing `~/.gemini/GEMINI.md`, re-run `node scripts/configure-global-rules.cjs` outside the sandbox by itself.)*
-- [ ] Run `Push-Location typescript; npm.cmd run verify` and confirm all default gates pass (`eol,feats-lock,typecheck,lint,prettier-check,test,validate:stamina,validate:monsters`).
-- [ ] Flip all checkboxes via `npm.cmd --prefix typescript run plan:check -- --all ../.agent/planning/token_efficiency_followup.md` and update `Status:` in `token_efficiency_followup_reference.md` to `Completed (<commit>)`.
+- [x] Apply the exact edits from `§2.3` to `antigravity-tools/rules/token-hygiene.md`, `Rise/.agent/rules/system_prompt.md`, and `Rise/.agent/skills/project-plan/SKILL.md` (LF endings).
+- [x] Run `Push-Location c:\Users\vadsk\github\antigravity-tools; node scripts/configure-global-rules.cjs; if ($LASTEXITCODE -eq 0) { npm.cmd test }` (syncing `~/.gemini/GEMINI.md` and confirming all tests pass). *(Note: if the sandbox blocks writing `~/.gemini/GEMINI.md`, re-run `node scripts/configure-global-rules.cjs` outside the sandbox by itself.)*
+- [x] Run `Push-Location typescript; npm.cmd run verify` and confirm all default gates pass (`eol,feats-lock,typecheck,lint,prettier-check,test,validate:stamina,validate:monsters`).
+- [x] Flip all checkboxes via `npm.cmd --prefix typescript run plan:check -- --all ../.agent/planning/token_efficiency_followup.md` and update `Status:` in `token_efficiency_followup_reference.md` to `Completed (<commit>)`.

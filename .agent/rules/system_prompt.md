@@ -13,11 +13,12 @@ Concise workspace map, canonical commands, and domain-rule pointers. Mechanical 
 - **Run full tests:** `npm.cmd run test` (runs `vitest run --reporter=minimal` directly against `src/**/*.test.ts`)
 - **Run single test:** `npx.cmd vitest run src/<path>.test.ts`
 - **Validate domain rules:** `npm.cmd run validate_stamina`, `npm.cmd run validate_monsters`, `npm.cmd run validate_spells -- --all`
+- **Audit rules compiler:** `npm.cmd run audit:rules -- --corpus <kind> --unparsed [--terms a,b,c] [--cluster] [--out <path>]` (pass `--silent` when piping `--json`; run scratch `.ts` scripts importing `@src/*` from `typescript/` via `npx.cmd tsx --tsconfig tsconfig.json <path>`)
 - **LaTeX lint & log triage:** `npm.cmd run lint:latex -- [paths...]`, `npm.cmd run parse_latex_log -- [log-file...]`
 - **Generate TypeScript → LaTeX:** `bin/rtgen.ps1` (Windows) / `bin/rtgen` (Unix) from repo root
 - **Generate art & assets:** `bin/rgen` from repo root
 - **Generate Rust → LaTeX:** run `cargo` / `./rust/src/bin/generate_rust_files.fish` from repo root (ignore `rust/target/` in searches)
-- **Plan checkbox helper:** `npm.cmd run plan:check -- [--uncheck] [--all | --section <heading>] <plan-file> [match-substring...]`
+- **Plan checkbox helper:** `npm.cmd run plan:check -- [--uncheck] [--all | --section <heading>] <plan-file> [match-substring...]` (`--all` and `--section` are mutually exclusive)
 
 ## Conditional Domain Rules (read when relevant)
 

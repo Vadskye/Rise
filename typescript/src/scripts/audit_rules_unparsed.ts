@@ -3,7 +3,11 @@
  */
 
 import { parseAbilityFromUnit } from '@src/compiler/parser/functions_like_delta';
-import type { ClassifiedUnit } from '@src/scripts/audit_rules';
+import {
+  clusterUnparsedClauses,
+  type ClassifiedUnit,
+  type ClauseCluster,
+} from '@src/scripts/audit_rules';
 
 export interface UnparsedUnitEntry {
   readonly unitKey: string;
@@ -20,11 +24,18 @@ export interface UnparsedAuditSummary {
   readonly shown: number;
   readonly truncated: number;
   readonly entries: readonly UnparsedUnitEntry[];
+  readonly clusters?: readonly ClauseCluster[];
 }
 
 export interface UnparsedAuditOptions {
   /** Case-insensitive RegExp source matched against `unitKey`, `unparsedClauses`, or `message`. */
   readonly filter?: string;
+  /** Case-insensitive literal substrings matched with OR semantics against `unitKey`, `unparsedClauses`, or `message`. */
+  readonly terms?: readonly string[];
+  /** When true, cluster normalized unparsed clauses across all matched entries before `--limit` slicing. */
+  readonly cluster?: boolean;
+  /** Minimum cluster size when `cluster` is true (default `2`, integer `>= 1`). */
+  readonly minCount?: number;
   /** Maximum number of failed entries to include in `entries` (default `40`, integer `>= 1`). */
   readonly limit?: number;
 }
@@ -50,7 +61,27 @@ export function collectUnparsedAbilityUnits(
     throw new Error(`Invalid --limit value: "${String(options?.limit)}"`);
   }
 
+  if (options?.filter !== undefined && options?.terms !== undefined) {
+    throw new Error('--filter and --terms are mutually exclusive.');
+  }
+
+  if (
+    options?.minCount !== undefined &&
+    (!Number.isInteger(options.minCount) || options.minCount < 1)
+  ) {
+    throw new Error(`Invalid --min-count value: "${String(options.minCount)}"`);
+  }
+
   const filterRegex = options?.filter !== undefined ? new RegExp(options.filter, 'i') : undefined;
+  let normalizedTerms: readonly string[] | undefined;
+  if (options?.terms !== undefined) {
+    normalizedTerms = options.terms
+      .map((term) => term.trim().toLowerCase())
+      .filter((term) => term.length > 0);
+    if (normalizedTerms.length === 0) {
+      throw new Error('Invalid --terms value: expected at least one non-empty term.');
+    }
+  }
 
   let totalChecked = 0;
   let totalParsed = 0;
@@ -85,9 +116,37 @@ export function collectUnparsedAbilityUnits(
       if (!matchesFilter) {
         continue;
       }
+    } else if (normalizedTerms !== undefined) {
+      const keyLower = entry.unitKey.toLowerCase();
+      const messageLower = entry.message.toLowerCase();
+      const matchesTerms = normalizedTerms.some(
+        (term) =>
+          keyLower.includes(term) ||
+          messageLower.includes(term) ||
+          entry.unparsedClauses.some((clause) => clause.toLowerCase().includes(term)),
+      );
+      if (!matchesTerms) {
+        continue;
+      }
     }
 
     matched.push(entry);
+  }
+
+  let clusters: readonly ClauseCluster[] | undefined;
+  if (options?.cluster === true) {
+    const clauses: { unitKey: string; text: string }[] = [];
+    for (const entry of matched) {
+      const nonEmptyClauses = entry.unparsedClauses.filter((clause) => clause.trim().length > 0);
+      if (nonEmptyClauses.length > 0) {
+        for (const text of nonEmptyClauses) {
+          clauses.push({ unitKey: entry.unitKey, text });
+        }
+      } else {
+        clauses.push({ unitKey: entry.unitKey, text: entry.message });
+      }
+    }
+    clusters = clusterUnparsedClauses(clauses, options.minCount ?? 2);
   }
 
   const matchingFailed = matched.length;
@@ -103,6 +162,7 @@ export function collectUnparsedAbilityUnits(
     shown,
     truncated,
     entries,
+    ...(clusters !== undefined ? { clusters } : {}),
   };
 }
 
@@ -129,6 +189,14 @@ export function formatUnparsedAuditReport(summary: UnparsedAuditSummary): string
 
   if (summary.truncated > 0) {
     lines.push(`... and ${summary.truncated} more`);
+  }
+
+  if (summary.clusters !== undefined) {
+    lines.push('');
+    lines.push(`Clusters (total=${summary.clusters.length}):`);
+    for (const c of summary.clusters.slice(0, 25)) {
+      lines.push(`  ${c.count}x ${c.pattern} (e.g. ${c.exampleUnitKeys.join(', ')})`);
+    }
   }
 
   return lines.join('\n');

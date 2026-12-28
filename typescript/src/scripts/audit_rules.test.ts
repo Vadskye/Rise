@@ -149,6 +149,7 @@ describe('audit_rules', () => {
       minCount: 2,
       json: false,
       unparsed: false,
+      cluster: false,
       limit: 40,
     });
     expect(
@@ -169,6 +170,7 @@ describe('audit_rules', () => {
       minCount: 3,
       json: true,
       unparsed: false,
+      cluster: false,
       limit: 40,
       corpus: 'maneuver',
       build: 'stock_fighter_11',
@@ -180,6 +182,7 @@ describe('audit_rules', () => {
       minCount: 2,
       json: false,
       unparsed: true,
+      cluster: false,
       limit: 40,
     });
     expect(parseAuditCliArgs(['--filter', 'foo', '--unparsed', '--limit', '15'])).toEqual({
@@ -187,9 +190,44 @@ describe('audit_rules', () => {
       minCount: 2,
       json: false,
       unparsed: true,
+      cluster: false,
       filter: 'foo',
       limit: 15,
     });
+    expect(
+      parseAuditCliArgs([
+        '--unparsed',
+        '--terms',
+        ' Wall , , BARRIER ',
+        '--cluster',
+        '--min-count',
+        '4',
+        '--out',
+        'tmp/audit.json',
+      ]),
+    ).toEqual({
+      clusterUnparsed: false,
+      minCount: 4,
+      json: false,
+      unparsed: true,
+      cluster: true,
+      terms: ['wall', 'barrier'],
+      out: 'tmp/audit.json',
+      limit: 40,
+    });
+    expect(parseAuditCliArgs(['--out', 'tmp/default.txt'])).toEqual({
+      clusterUnparsed: false,
+      minCount: 2,
+      json: false,
+      unparsed: false,
+      cluster: false,
+      out: 'tmp/default.txt',
+      limit: 40,
+    });
+    expect(parseAuditCliArgs(['--json', '--out', 'tmp/report.json']).out).toBe('tmp/report.json');
+    expect(parseAuditCliArgs(['--cluster-unparsed', '--out', 'tmp/clusters.txt']).out).toBe(
+      'tmp/clusters.txt',
+    );
 
     expect(() => parseAuditCliArgs(['--corpus'])).toThrow(/Missing value for --corpus/);
     expect(() => parseAuditCliArgs(['--corpus', 'bogus'])).toThrow(/Invalid --corpus value/);
@@ -217,11 +255,37 @@ describe('audit_rules', () => {
       /Invalid --limit value/,
     );
     expect(() => parseAuditCliArgs(['--filter', 'foo'])).toThrow(
-      /--filter and --limit require --unparsed/,
+      /--filter, --terms, --limit, and --cluster require --unparsed/,
+    );
+    expect(() => parseAuditCliArgs(['--terms', 'foo'])).toThrow(
+      /--filter, --terms, --limit, and --cluster require --unparsed/,
+    );
+    expect(() => parseAuditCliArgs(['--cluster'])).toThrow(
+      /--filter, --terms, --limit, and --cluster require --unparsed/,
     );
     expect(() => parseAuditCliArgs(['--limit', '40'])).toThrow(
-      /--filter and --limit require --unparsed/,
+      /--filter, --terms, --limit, and --cluster require --unparsed/,
     );
+    expect(() => parseAuditCliArgs(['--unparsed', '--filter', 'foo', '--terms', 'bar'])).toThrow(
+      /--filter and --terms are mutually exclusive/,
+    );
+    expect(() => parseAuditCliArgs(['--unparsed', '--terms'])).toThrow(/Missing value for --terms/);
+    expect(() => parseAuditCliArgs(['--unparsed', '--terms', ''])).toThrow(
+      /Missing value for --terms/,
+    );
+    expect(() => parseAuditCliArgs(['--unparsed', '--terms', '--json'])).toThrow(
+      /Missing value for --terms/,
+    );
+    expect(() => parseAuditCliArgs(['--unparsed', '--terms', '   '])).toThrow(
+      'Invalid --terms value: "   ". Expected at least one non-empty term.',
+    );
+    expect(() => parseAuditCliArgs(['--unparsed', '--terms', ' , , '])).toThrow(
+      /Invalid --terms value: " , , "\. Expected at least one non-empty term\./,
+    );
+    expect(() => parseAuditCliArgs(['--out'])).toThrow(/Missing value for --out/);
+    expect(() => parseAuditCliArgs(['--out', ''])).toThrow(/Missing value for --out/);
+    expect(() => parseAuditCliArgs(['--out', '   '])).toThrow(/Missing value for --out/);
+    expect(() => parseAuditCliArgs(['--out', '--json'])).toThrow(/Missing value for --out/);
     expect(() => parseAuditCliArgs(['--unknown'])).toThrow(/Unknown CLI argument/);
   });
 
@@ -382,7 +446,68 @@ describe('audit_rules', () => {
       truncated: 0,
       entries: [],
     });
+    expect('clusters' in empty).toBe(false);
     expect(() => collectUnparsedAbilityUnits(units, { limit: 0 })).toThrow(/Invalid --limit value/);
+    expect(() => collectUnparsedAbilityUnits(units, { minCount: 0 })).toThrow(
+      /Invalid --min-count value/,
+    );
+    expect(() => collectUnparsedAbilityUnits(units, { minCount: 1.5 })).toThrow(
+      /Invalid --min-count value/,
+    );
+    expect(() => collectUnparsedAbilityUnits(units, { filter: 'foo', terms: ['bar'] })).toThrow(
+      /--filter and --terms are mutually exclusive/,
+    );
+    expect(() => collectUnparsedAbilityUnits(units, { terms: [] })).toThrow(
+      /Invalid --terms value: expected at least one non-empty term\./,
+    );
+    expect(() => collectUnparsedAbilityUnits(units, { terms: ['  ', ''] })).toThrow(
+      /Invalid --terms value: expected at least one non-empty term\./,
+    );
+
+    const byTerms = collectUnparsedAbilityUnits(units, { terms: [' BANANA ', 'cheese'] });
+    expect(byTerms.matchingFailed).toBe(2);
+    expect(byTerms.entries.map((e) => e.unitKey)).toEqual(['spell:banana beta', 'cantrip:gamma']);
+    expect('clusters' in byTerms).toBe(false);
+
+    const clusterUnits: ClassifiedUnit[] = [
+      makeUnit({
+        corpus: 'spell',
+        unitKey: 'spell:wall alpha',
+        normalizedText: 'Conjure a metaphysical wall of 10 feet.',
+      }),
+      makeUnit({
+        corpus: 'spell',
+        unitKey: 'spell:wall beta',
+        normalizedText: 'Conjure a metaphysical wall of 20 feet.',
+      }),
+      makeUnit({
+        corpus: 'spell',
+        unitKey: 'spell:other',
+        normalizedText: 'Conjure a porcelain teacup.',
+      }),
+    ];
+    const clustered = collectUnparsedAbilityUnits(clusterUnits, {
+      terms: ['wall'],
+      cluster: true,
+      limit: 1,
+    });
+    expect(clustered.matchingFailed).toBe(2);
+    expect(clustered.shown).toBe(1);
+    expect(clustered.truncated).toBe(1);
+    expect(clustered.clusters).toEqual([
+      {
+        pattern: 'conjure a metaphysical wall of <n> feet.',
+        count: 2,
+        exampleUnitKeys: ['spell:wall alpha', 'spell:wall beta'],
+      },
+    ]);
+
+    const clusteredHighMin = collectUnparsedAbilityUnits(clusterUnits, {
+      terms: ['wall'],
+      cluster: true,
+      minCount: 3,
+    });
+    expect(clusteredHighMin.clusters).toEqual([]);
   });
 
   it('formats unparsed audit summary header and truncation footer', () => {
@@ -410,5 +535,23 @@ describe('audit_rules', () => {
       '- [maneuver:duck alpha] (maneuver): Summon a flock of metaphysical ducks.',
     );
     expect(output.trimEnd().endsWith('... and 2 more')).toBe(true);
+    expect(output).not.toContain('Clusters (total=');
+
+    const withClusters = formatUnparsedAuditReport({
+      ...summary,
+      clusters: [
+        {
+          pattern: 'summon a flock of metaphysical ducks.',
+          count: 3,
+          exampleUnitKeys: ['maneuver:duck alpha', 'spell:duck beta'],
+        },
+      ],
+    });
+    expect(withClusters).toContain(
+      '\n\nClusters (total=1):\n  3x summon a flock of metaphysical ducks. (e.g. maneuver:duck alpha, spell:duck beta)',
+    );
+
+    const withZeroClusters = formatUnparsedAuditReport({ ...summary, clusters: [] });
+    expect(withZeroClusters).toContain('\n\nClusters (total=0):');
   });
 });
