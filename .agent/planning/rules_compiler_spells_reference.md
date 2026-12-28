@@ -1,6 +1,6 @@
 # Reference Ledger: Stage 5f — Broad Active Spells & Cantrips (`978`)
 
-- **Status:** Draft (awaiting execution of `5f-a` → `5f-b` → `5f-c`)
+- **Status:** In progress (`5f-a` + `5f-b`/`5f-c` foundations complete; focused cluster pass raised spells from `212` → `297` parsed, `11/11` cantrips, `308/926` total parsed, `247` complete, `618` unparsed remaining; `MIN_SPELLS_PARSED = 308`, `MIN_COMPILED = 1360`)
 - **Plan Date:** 2026-12-27
 - **Baseline `HEAD`:** `Rise` `bc199ab24` (working tree clean prior to adding the 4 untracked Stage `5f` plan files)
 - **Baseline Gate:** `npm.cmd --prefix typescript run verify -- --gates eol,feats-lock,typecheck,lint` → `eol` PASS (`490` baseline LF files; `494` with the 4 untracked plan files), `feats-lock` PASS (`89` feats, `428` features, `32` embedded abilities, `sha256=f68c42d9a830`), `typecheck` PASS (`0` errors on `tsconfig.json` & `tsconfig.test.json`), `lint` PASS (`0` errors, `0` warnings).

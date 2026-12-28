@@ -452,4 +452,249 @@ export const SPELL_ATTACK_DEBUFF_PATTERNS: readonly PatternDef<ParsedClauseItem>
       accuracyModifier: signedModifier(m, 'sign', 'amount'),
     }),
   },
+  {
+    id: 'spell_conditional_acc_bonus_if_or_against',
+    priorityGroup: 'conditional_acc_bonus',
+    priority: 0,
+    slots: [
+      { kind: 'literal', text: 'you' },
+      { kind: 'literal', text: 'gain' },
+      { kind: 'literal', text: 'a' },
+      { kind: 'keyword', capture: 'sign', values: SIGN_WORDS },
+      { kind: 'int', capture: 'amount' },
+      { kind: 'literal', text: 'accuracy' },
+      { kind: 'literal', text: 'bonus' },
+      { kind: 'keyword', capture: 'prep', values: ['if', 'against'] },
+      { kind: 'rest', capture: 'cond' },
+    ],
+    build: (m) => ({
+      kind: 'clause_annotation',
+      tag: 'conditional_accuracy_bonus',
+      accuracyModifier: signedModifier(m, 'sign', 'amount'),
+    }),
+  },
+  {
+    id: 'spell_conditional_acc_penalty_against',
+    priorityGroup: 'conditional_acc_bonus',
+    priority: 0,
+    slots: [
+      { kind: 'literal', text: 'you' },
+      { kind: 'literal', text: 'take' },
+      { kind: 'literal', text: 'a' },
+      { kind: 'keyword', capture: 'sign', values: SIGN_WORDS },
+      { kind: 'int', capture: 'amount' },
+      { kind: 'literal', text: 'penalty' },
+      { kind: 'literal', text: 'to' },
+      { kind: 'literal', text: 'accuracy' },
+      { kind: 'literal', text: 'with' },
+      { kind: 'literal', text: 'this' },
+      { kind: 'literal', text: 'attack' },
+      { kind: 'literal', text: 'against' },
+      { kind: 'rest', capture: 'cond' },
+    ],
+    build: (m) => ({
+      kind: 'clause_annotation',
+      tag: 'conditional_accuracy_bonus',
+      accuracyModifier: signedModifier(m, 'sign', 'amount'),
+    }),
+  },
+  pat(
+    'spell_if_sustained_acc_bonus',
+    'if you sustained the spell , you gain a {sign:sign} {amount:int} accuracy bonus with the attack',
+    (m) => ({
+      kind: 'clause_annotation',
+      tag: 'conditional_accuracy_bonus',
+      accuracyModifier: signedModifier(m, 'sign', 'amount'),
+    }),
+  ),
+  pat(
+    'spell_attack_vs_count_targets_range',
+    'make an attack vs . {def1:defense} [hasDef2: and {def2:defense}] against [upTo: up to] {count:int} targets within {range:rangeBand} range',
+    (m) => ({
+      kind: 'attack_single',
+      defenses: defenseList(m),
+      range: toRangeBandCode(strCapture(m, 'range')),
+    }),
+    { priorityGroup: 'attack_vs', priority: 14 },
+  ),
+  pat(
+    'spell_attack_vs_creature_touch_article',
+    'make an attack vs . {def1:defense} [hasDef2: and {def2:defense}] against a creature you touch',
+    (m) => ({
+      kind: 'attack_single',
+      defenses: defenseList(m),
+      range: 'adjacent',
+    }),
+    { priorityGroup: 'attack_vs', priority: 14 },
+  ),
+  pat(
+    'spell_attack_vs_creature_touch_count',
+    'make an attack vs . {def1:defense} [hasDef2: and {def2:defense}] against {count:int} creature you touch',
+    (m) => ({
+      kind: 'attack_single',
+      defenses: defenseList(m),
+      range: 'adjacent',
+    }),
+    { priorityGroup: 'attack_vs', priority: 14 },
+  ),
+  pat(
+    'spell_attack_vs_adjacent_creature',
+    'make an attack vs . {def1:defense} [hasDef2: and {def2:defense}] against an adjacent creature',
+    (m) => ({
+      kind: 'attack_single',
+      defenses: defenseList(m),
+      range: 'adjacent',
+    }),
+    { priorityGroup: 'attack_vs', priority: 14 },
+  ),
+  pat(
+    'spell_attack_vs_each_creature_area_range',
+    'make an attack vs . {def1:defense} [hasDef2: and {def2:defense}] against each creature in a {size:areaSize} {shape:areaShape} within {range:rangeBand} range',
+    (m) => ({
+      kind: 'attack_area',
+      defenses: defenseList(m),
+      shape: strCapture(m, 'shape') as 'burst' | 'cone' | 'line' | 'radius',
+      size: toAreaSizeCode(strCapture(m, 'size')),
+      range: toRangeBandCode(strCapture(m, 'range')),
+      selector: 'everything',
+    }),
+    { priorityGroup: 'attack_vs', priority: 13 },
+  ),
+  pat(
+    'spell_attack_vs_everything_in_the_area',
+    'make an attack vs . {def1:defense} [hasDef2: and {def2:defense}] against everything in the area',
+    (m) => ({
+      kind: 'attack_area',
+      defenses: defenseList(m),
+      shape: 'radius',
+      size: 'small',
+      selector: 'everything',
+    }),
+    { priorityGroup: 'attack_vs', priority: 13 },
+  ),
+  pat(
+    'spell_attack_vs_all_creatures_area_from_you',
+    'make an attack vs . {def1:defense} [hasDef2: and {def2:defense}] against all creatures within a {size:areaSize} {shape:areaShape} from you',
+    (m) => ({
+      kind: 'attack_area',
+      defenses: defenseList(m),
+      shape: strCapture(m, 'shape') as 'burst' | 'cone' | 'line' | 'radius',
+      size: toAreaSizeCode(strCapture(m, 'size')),
+      selector: 'everything',
+      from: 'you',
+    }),
+    { priorityGroup: 'attack_vs', priority: 13 },
+  ),
+  pat(
+    'spell_attack_vs_creature_in_range',
+    'make an attack vs . {def1:defense} [hasDef2: and {def2:defense}] against {count:int} creature in {range:rangeBand} range',
+    (m) => ({
+      kind: 'attack_single',
+      defenses: defenseList(m),
+      range: toRangeBandCode(strCapture(m, 'range')),
+    }),
+    { priorityGroup: 'attack_vs', priority: 13 },
+  ),
+  pat(
+    'spell_attack_vs_qualified_creature_range',
+    'make an attack vs . {def1:defense} [hasDef2: and {def2:defense}] against {count:int} {qual:mortal|shadowed|living|undead|elemental} creature within {range:rangeBand} range',
+    (m) => ({
+      kind: 'attack_single',
+      defenses: defenseList(m),
+      range: toRangeBandCode(strCapture(m, 'range')),
+    }),
+    { priorityGroup: 'attack_vs', priority: 13 },
+  ),
+  pat(
+    'spell_attack_vs_article_qualified_creature_range',
+    'make an attack vs . {def1:defense} [hasDef2: and {def2:defense}] against a {qual:mortal|shadowed|living|undead|elemental} creature within {range:rangeBand} range',
+    (m) => ({
+      kind: 'attack_single',
+      defenses: defenseList(m),
+      range: toRangeBandCode(strCapture(m, 'range')),
+    }),
+    { priorityGroup: 'attack_vs', priority: 13 },
+  ),
+  pat(
+    'spell_attack_vs_all_shadowed_area',
+    'make an attack vs . {def1:defense} [hasDef2: and {def2:defense}] against all shadowed creatures in a {size:areaSize} {shape:areaShape} from you',
+    (m) => ({
+      kind: 'attack_area',
+      defenses: defenseList(m),
+      shape: strCapture(m, 'shape') as 'burst' | 'cone' | 'line' | 'radius',
+      size: toAreaSizeCode(strCapture(m, 'size')),
+      selector: 'everything',
+      from: 'you',
+    }),
+    { priorityGroup: 'attack_vs', priority: 13 },
+  ),
+  pat(
+    'spell_burn_bleed_dot_brief_half_power',
+    'the target [hasAlso: also] briefly {dotVerb:burns|bleeds} for {dice:dice} damage + half power',
+    (m) => ({
+      kind: 'dot_clause',
+      effect: strCapture(m, 'dotVerb') === 'burns' ? 'burn' : 'bleed',
+      duration: 'brief',
+      formula: {
+        kind: 'dice_plus_power',
+        damage: {
+          dice: parseDiceToken(strCapture(m, 'dice')),
+          powerFactor: 0.5,
+        },
+      },
+    }),
+  ),
+  pat(
+    'spell_burn_bleed_corrode_dot_condition_half_power',
+    'the target [hasAlso: also] {dotVerb:burns|bleeds|corrodes} for {dice:dice} damage + half power as a condition',
+    (m) => {
+      const verb = strCapture(m, 'dotVerb');
+      return {
+        kind: 'dot_clause',
+        effect: verb === 'burns' ? 'burn' : verb === 'bleeds' ? 'bleed' : 'corrode',
+        duration: 'condition',
+        formula: {
+          kind: 'dice_plus_power',
+          damage: {
+            dice: parseDiceToken(strCapture(m, 'dice')),
+            powerFactor: 0.5,
+          },
+        },
+      };
+    },
+  ),
+  pat(
+    'spell_delayed_damage_end_of_next_turn',
+    'at the end of its next turn , it takes {dice:dice} damage + half power',
+    (m) => ({
+      kind: 'damage_formula',
+      formula: {
+        dice: parseDiceToken(strCapture(m, 'dice')),
+        powerFactor: 0.5,
+      },
+    }),
+  ),
+  pat(
+    'spell_extra_damage_applies_to_both',
+    'any extra damage applies to both the initial damage and the {dotNoun:burning|bleeding|corroding} damage',
+    () => ({
+      kind: 'clause_annotation',
+      tag: 'choose_target_note',
+    }),
+  ),
+  {
+    id: 'spell_attack_automatically_fails_unless',
+    slots: [
+      { kind: 'literal', text: 'this' },
+      { kind: 'literal', text: 'attack' },
+      { kind: 'literal', text: 'automatically' },
+      { kind: 'literal', text: 'fails' },
+      { kind: 'literal', text: 'unless' },
+      { kind: 'rest', capture: 'cond' },
+    ],
+    build: () => ({
+      kind: 'clause_annotation',
+      tag: 'choose_target_note',
+    }),
+  },
 ];

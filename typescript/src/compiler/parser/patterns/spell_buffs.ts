@@ -131,6 +131,20 @@ export const SPELL_BUFF_PATTERNS: readonly PatternDef<ParsedClauseItem>[] = [
     }),
   },
   {
+    id: 'self_buff_bare',
+    priorityGroup: 'sustain_self_buff',
+    priority: 0,
+    slots: [
+      { kind: 'literal', text: 'you' },
+      { kind: 'literal', text: 'are' },
+      { kind: 'effect', capture: 'effect', values: ENGINE_EFFECT_IDS },
+    ],
+    build: (match) => ({
+      kind: 'sustain_self_buff',
+      effect: effectCapture(match, 'effect'),
+    }),
+  },
+  {
     id: 'sustain_self_buff',
     priorityGroup: 'sustain_self_buff',
     priority: 0,

@@ -50,12 +50,12 @@ import ts from 'typescript';
  * Monotonic corpus ratchet for the Rise rules compiler.
  * Raise `MIN_COMPILED` and tighten `MAX_ESCAPE_HATCHES` as Stages 5f-5h land.
  */
-const MIN_COMPILED = 1302;
+const MIN_COMPILED = 1360;
 const MIN_MANEUVERS_PARSED = 302;
 const MIN_MANEUVERS_COMPLETE = 301;
 const MAX_MANEUVERS_ENGINE_GAP = 1;
 const MIN_CANTRIPS_PARSED = 11;
-const MIN_SPELLS_PARSED = 223;
+const MIN_SPELLS_PARSED = 308;
 const MIN_MARTIAL_ARCHETYPE_ROWS = 172;
 const MIN_CASTER_ARCHETYPE_ROWS = 194;
 const MIN_SPECIES_ARCHETYPE_ROWS = 90;

@@ -5,7 +5,17 @@
  */
 
 import type { PatternDef } from '@src/compiler/pattern_dsl';
-import { intCapture, pat, type ParsedClauseItem } from '@src/compiler/parser/patterns/shared';
+import {
+  defenseList,
+  effectCapture,
+  intCapture,
+  parseDiceToken,
+  pat,
+  strCapture,
+  toAreaSizeCode,
+  type ParsedClauseItem,
+} from '@src/compiler/parser/patterns/shared';
+import { ENGINE_EFFECT_IDS } from '@src/core_mechanics/effect_ids';
 
 /** Spell summon, illusion/social, environmental, skill, and long-tail pattern definitions. */
 export const SPELL_SUMMON_NICHE_PATTERNS: readonly PatternDef<ParsedClauseItem>[] = [
@@ -421,5 +431,294 @@ export const SPELL_SUMMON_NICHE_PATTERNS: readonly PatternDef<ParsedClauseItem>[
       tag: 'conditional_accuracy_bonus',
       accuracyModifier: intCapture(m, 'bonus'),
     }),
+  ),
+
+  // --- High-frequency reactive attacks, sustain triggers & niche spell clauses ---
+  pat(
+    'spell_reactive_enemy_enters_emanation',
+    'whenever an enemy enters a {size:areaSize} radius emanation from you , make a reactive attack vs . {def1:defense} [hasDef2: and {def2:defense}] against them',
+    (m) => ({
+      kind: 'reactive_attack',
+      defenses: defenseList(m),
+    }),
+  ),
+  pat(
+    'spell_reactive_melee_attack_against_you',
+    '[hasUntil: until your next turn ,] whenever a creature makes a melee attack against you [hasWep: using a free hand or non-long weapon] , make a reactive attack vs . {def1:defense} [hasDef2: and {def2:defense}] against them',
+    (m) => ({
+      kind: 'reactive_attack',
+      defenses: defenseList(m),
+    }),
+  ),
+  pat(
+    'spell_reactive_creature_within_range_attacks_you',
+    'whenever a creature within {range:rangeBand} range of you attacks you , make a reactive attack vs . {def1:defense} [hasDef2: and {def2:defense}] against them',
+    (m) => ({
+      kind: 'reactive_attack',
+      defenses: defenseList(m),
+    }),
+  ),
+  pat(
+    'spell_cast_or_sustain_area_enemies_radius',
+    'when you cast or sustain this spell , make an attack vs . {def1:defense} [hasDef2: and {def2:defense}] against all enemies within a {size:areaSize} radius of you',
+    (m) => ({
+      kind: 'attack_area',
+      defenses: defenseList(m),
+      shape: 'radius',
+      size: toAreaSizeCode(strCapture(m, 'size')),
+      selector: 'enemies',
+      from: 'you',
+    }),
+    { priorityGroup: 'attack_vs', priority: 11 },
+  ),
+  pat(
+    'spell_if_choose_self_lasts_briefly',
+    'if you choose yourself , the effect lasts briefly',
+    () => ({
+      kind: 'clause_annotation',
+      tag: 'choose_target_note',
+    }),
+  ),
+  pat('spell_then_ability_dismissed', 'then , this ability is dismissed', () => ({
+    kind: 'sustain_trigger_spec',
+    phase: 'on_sustain',
+  })),
+  pat('spell_dangerous_for_some_creatures', 'this can be dangerous for some creatures', () => ({
+    kind: 'clause_annotation',
+    tag: 'choose_target_note',
+  })),
+  pat(
+    'spell_grounded_immune_forced_movement',
+    'while you are grounded , you are immune to push , fling , and teleport effects from attacks',
+    () => ({
+      kind: 'spatial_rider',
+      rider: { kind: 'push_or_pull_feet', direction: 'away', feet: 0 },
+    }),
+  ),
+  {
+    id: 'spell_if_spent_ice_crystal_clause',
+    slots: [
+      { kind: 'literal', text: 'if' },
+      { kind: 'literal', text: 'you' },
+      { kind: 'literal', text: 'spent' },
+      { kind: 'literal', text: 'an' },
+      { kind: 'literal', text: 'ice' },
+      { kind: 'literal', text: 'crystal' },
+      { kind: 'rest', capture: 'effect' },
+    ],
+    build: () => ({
+      kind: 'clause_annotation',
+      tag: 'choose_target_note',
+    }),
+  },
+  {
+    id: 'spell_if_source_of_water_area_clause',
+    slots: [
+      { kind: 'literal', text: 'if' },
+      { kind: 'literal', text: 'there' },
+      { kind: 'literal', text: 'is' },
+      { kind: 'literal', text: 'a' },
+      { kind: 'rest', capture: 'cond' },
+    ],
+    build: () => ({
+      kind: 'clause_annotation',
+      tag: 'choose_target_note',
+    }),
+  },
+  pat(
+    'spell_immune_until_short_rest_after_action',
+    'after it takes this standard action , it becomes immune to this effect until it finishes a short rest',
+    () => ({
+      kind: 'clause_annotation',
+      tag: 'choose_target_note',
+    }),
+  ),
+  pat(
+    'spell_unseal_time_lock_standard',
+    'you can unseal the time lock as a standard action',
+    () => ({
+      kind: 'sustain_trigger_spec',
+      phase: 'on_sustain',
+    }),
+  ),
+  pat(
+    'spell_sized_appropriately_max_item',
+    'it is sized appropriately for you , up to a maximum of a {size:areaSize} size item',
+    () => ({
+      kind: 'unmodeled_domain',
+      domain: 'non_combat_utility',
+    }),
+  ),
+  pat(
+    'spell_item_rank_cannot_exceed',
+    "the item's rank cannot exceed your spellcasting rank with this spell",
+    () => ({
+      kind: 'unmodeled_domain',
+      domain: 'non_combat_utility',
+    }),
+  ),
+  pat(
+    'spell_briefly_dazed_when_arrives',
+    'the target is briefly dazed when it arrives',
+    () => ({
+      kind: 'target_effect',
+      effect: 'dazed',
+      duration: 'brief',
+    }),
+    { priorityGroup: 'brief_effect_target', priority: 15 },
+  ),
+  pat('spell_strike_chains_once', 'the strike chains once', () => ({
+    kind: 'clause_annotation',
+    tag: 'choose_target_note',
+  })),
+  pat('spell_all_falling_damage_doubled', 'all falling damage that it takes is doubled', () => ({
+    kind: 'clause_annotation',
+    tag: 'conditional_multiplier',
+  })),
+  pat(
+    'spell_choose_single_ft_square_range',
+    'choose a single {ft:int} - ft . square within {range:rangeBand} range',
+    () => ({
+      kind: 'clause_annotation',
+      tag: 'choose_target_note',
+    }),
+  ),
+  pat(
+    'spell_no_curse_effects',
+    'it also does not include curse effects , which are more difficult to remove',
+    () => ({
+      kind: 'clause_annotation',
+      tag: 'choose_target_note',
+    }),
+  ),
+  pat(
+    'spell_non_visual_magical_guess',
+    'identifying non-visual magical effects can be difficult , so you may have to guess which area to target',
+    () => ({
+      kind: 'unmodeled_domain',
+      domain: 'non_combat_utility',
+    }),
+  ),
+  pat(
+    'spell_monster_no_rank_one_third',
+    'for effects that have no specific rank , such as some monster abilities , treat their rank as being equal to {num:int} third of their level',
+    () => ({
+      kind: 'unmodeled_domain',
+      domain: 'non_combat_utility',
+    }),
+  ),
+  pat('spell_reduces_base_speed', 'it also reduces your base speed', () => ({
+    kind: 'unmodeled_domain',
+    domain: 'movement_mode',
+  })),
+  pat(
+    'spell_mundane_melee_strike_natural_weapons',
+    'make a mundane melee strike using natural weapons',
+    () => ({
+      kind: 'unmodeled_domain',
+      domain: 'natural_weapon_form',
+    }),
+  ),
+  pat(
+    'spell_flickers_astral_expanse',
+    'the target flickers to a nearby safe location in the astral expanse',
+    () => ({
+      kind: 'spatial_rider',
+      rider: { kind: 'teleport_feet', feet: 0 },
+    }),
+  ),
+  pat(
+    'spell_dropping_prone_bonus_check',
+    'dropping prone as part of this action gives a + {bonus:int} bonus to this check',
+    () => ({
+      kind: 'clause_annotation',
+      tag: 'choose_target_note',
+    }),
+  ),
+  {
+    id: 'spell_if_target_injured_briefly_effect',
+    slots: [
+      { kind: 'literal', text: 'if' },
+      { kind: 'literal', text: 'the' },
+      { kind: 'literal', text: 'target' },
+      { kind: 'literal', text: 'is' },
+      { kind: 'literal', text: 'injured' },
+      { kind: 'literal', text: ',' },
+      { kind: 'literal', text: 'it' },
+      { kind: 'literal', text: 'is' },
+      { kind: 'literal', text: 'briefly' },
+      { kind: 'effect', capture: 'effect', values: ENGINE_EFFECT_IDS },
+    ],
+    build: (m) => ({
+      kind: 'target_effect',
+      effect: effectCapture(m, 'effect'),
+      duration: 'brief',
+      requiresInjured: true,
+    }),
+  },
+  pat(
+    'spell_if_choose_targets_adjacent',
+    'if you choose {count:int} targets , they must be adjacent to each other',
+    () => ({
+      kind: 'clause_annotation',
+      tag: 'choose_target_note',
+    }),
+  ),
+  pat(
+    'spell_you_are_also_briefly_effect',
+    'you are also briefly {effect:effect}',
+    (m) => ({
+      kind: 'brief_effect_self',
+      effect: effectCapture(m, 'effect'),
+      isThen: false,
+    }),
+    { priorityGroup: 'brief_effect_self', priority: 5 },
+  ),
+  pat(
+    'spell_then_briefly_gain_def_bonus',
+    'then , you briefly gain a + {bonus:int} bonus to your {def:defense} defense',
+    () => ({
+      kind: 'sustain_trigger_spec',
+      phase: 'on_cast_or_sustain',
+    }),
+  ),
+  pat(
+    'spell_attack_also_hits_def_prone',
+    "if your attack result also hits the target's {def:defense} defense , it falls prone",
+    () => ({
+      kind: 'target_effect',
+      effect: 'prone',
+      duration: 'brief',
+    }),
+  ),
+  pat(
+    'spell_choose_self_or_living_ally_range',
+    'choose yourself or {count:int} living ally within {range:rangeBand} range',
+    () => ({
+      kind: 'ally_boon_target',
+      targetScope: 'self_and_allies',
+    }),
+  ),
+  pat(
+    'spell_choose_self_or_ally_object_touch',
+    '{verb:choose|chose} yourself , or {count:int} ally or unattended object you touch',
+    () => ({
+      kind: 'ally_boon_target',
+      targetScope: 'self_and_allies',
+    }),
+  ),
+  pat(
+    'spell_extract_magic_damage_and_frightened',
+    '{dice:dice} damage + power , and the target is briefly {effect:effect} by you',
+    (m) => ({
+      kind: 'damage_and_effect',
+      formula: {
+        dice: parseDiceToken(strCapture(m, 'dice')),
+        powerFactor: 1,
+      },
+      effect: effectCapture(m, 'effect'),
+      duration: 'brief',
+    }),
+    { priorityGroup: 'damage_per_power', priority: 15 },
   ),
 ];
