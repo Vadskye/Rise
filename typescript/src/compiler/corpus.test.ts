@@ -31,7 +31,9 @@ import { compileAugment } from '@src/compiler/lower/augment_lower';
 import {
   compileFeatFeature,
   EXCLUDED_STAGE_5G1_FEAT_KEYS,
+  EXCLUDED_STAGE_5G2B_FEAT_KEYS,
   STAGE_5G1_FEATS,
+  STAGE_5G2B_FEATS,
 } from '@src/compiler/lower/feat_passive_lower';
 import { compileMaterial } from '@src/compiler/lower/material_lower';
 import { normalizeUnitText } from '@src/compiler/normalize';
@@ -47,7 +49,7 @@ import ts from 'typescript';
  * Monotonic corpus ratchet for the Rise rules compiler.
  * Raise `MIN_COMPILED` and tighten `MAX_ESCAPE_HATCHES` as Stages 5f-5h land.
  */
-const MIN_COMPILED = 1052;
+const MIN_COMPILED = 1212;
 const MIN_MANEUVERS_PARSED = 302;
 const MIN_MANEUVERS_COMPLETE = 301;
 const MAX_MANEUVERS_ENGINE_GAP = 1;
@@ -57,6 +59,7 @@ const MIN_MARTIAL_ARCHETYPE_ROWS = 172;
 const MIN_CASTER_ARCHETYPE_ROWS = 194;
 const MIN_ARCHETYPE_SUBCHOICES = 8;
 const MIN_MARTIAL_FEAT_ROWS = 168;
+const MIN_CASTER_FEAT_ROWS = 169;
 const MAX_ESCAPE_HATCHES = 2;
 
 const STAGE_5G2A_SUBCHOICE_SPECS: readonly {
@@ -392,6 +395,33 @@ describe('corpus ratchet', () => {
       compiledUnitKeys.add(unit.unitKey);
     }
     expect(martialFeatRows).toBeGreaterThanOrEqual(MIN_MARTIAL_FEAT_ROWS);
+
+    // Stage 5g-2b: 37 remaining combat-relevant feats (169 5g rows) compile with 0 UNPARSED_CLAUSE
+    const stage5g2bFeatSet = new Set(STAGE_5G2B_FEATS);
+    const casterFeatUnits = extractFeatUnits(
+      FEATS_DATA.filter((feat) => stage5g2bFeatSet.has(feat.name)),
+    );
+    let casterFeatRows = 0;
+    for (const unit of casterFeatUnits) {
+      const result = compileFeatFeature(unit, { level: unit.level ?? 21 });
+      if (EXCLUDED_STAGE_5G2B_FEAT_KEYS.has(unit.unitKey)) {
+        expect(result.status, `${unit.unitKey} should be excluded_non_combat`).toBe(
+          'excluded_non_combat',
+        );
+        continue;
+      }
+      expect(result.status, `${unit.unitKey}: ${result.diagnostics[0]?.clauseText ?? ''}`).toBe(
+        'complete',
+      );
+      expect(
+        result.diagnostics.some((d) => d.reasonCode === 'UNPARSED_CLAUSE'),
+        `${unit.unitKey} UNPARSED_CLAUSE`,
+      ).toBe(false);
+      casterFeatRows += 1;
+      compiledUnitKeys.add(unit.unitKey);
+    }
+    expect(casterFeatRows).toBeGreaterThanOrEqual(MIN_CASTER_FEAT_ROWS);
+    expect(martialFeatRows + casterFeatRows).toBe(337);
 
     // Stage 5f: cantrip (11/11) & spell parse floor (223/926 combined; 703 spells remain)
     let cantripsParsed = 0;

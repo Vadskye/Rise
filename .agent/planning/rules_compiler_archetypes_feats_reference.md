@@ -1,12 +1,12 @@
 # Reference Ledger: Stage 5g (Archetypes, `\parhead` Sub-Choices & Feats)
 
-- **Status:** `5g-1` Completed (`bc199ab24`); `5g-2a` Completed (pending commit); `5g-2b` / `5g-3` Draft (awaiting execution)
+- **Status:** `5g-1` Completed (`bc199ab24`); `5g-2a` Completed (`b761f9c25`); `5g-2b` Completed (pending commit); `5g-3` Draft (awaiting execution)
 - **Plan Date:** 2026-12-27 (`5g-1` baseline `15dbfe4ae`; `5g-2a/2b/3` baseline `a7fa48dbc`)
 - **Baseline `HEAD` (`5g-2a/2b/3`):** `Rise` `a7fa48dbc` (`minimize module map`); clean working tree prior to updating this ledger and adding the 3 draft plan files; `npm.cmd run verify -- --gates eol,feats-lock,typecheck,lint` PASS (`eol` `518` LF files, `feats-lock` `89`/`428`/`32` `sha256=f68c42d9a830`, `typecheck` `0` errors, `lint` `0` errors / `0` warnings).
 - **Summary:** Permanently retained shared Mode B reference ledger for all four Stage `5g` sub-plans:
   - `5g-1` (Done): `25` core martial archetypes (`172` rows) + `40` martial/non-magical feats (`168` `5g` rows).
   - `5g-2a` (Done): `30` caster/hybrid archetypes (`194` rows after `9326a5aaf`) + `8` `\parhead` sub-choice headers (`archetype_subchoice_lower.ts`).
-  - `5g-2b` (Draft): `37` remaining combat-relevant feats (`169` `5g` rows; `COMPILED_FEATS` `43 → 77`).
+  - `5g-2b` (Done): `37` remaining combat-relevant feats (`169` `5g` rows; `COMPILED_FEATS` `43 → 77`).
   - `5g-3` (Draft): `10` uncommon species archetypes (`90` rows) + Stage `5g` exit ratchet.
 - **Note on `5f`:** `5f-a` (`430fbda75`) and `5f-c` (`30666e2b7`) are committed; `5f-b` (zones/barriers/sustain/attune) is pending. All `53` new embedded ability instances across `5g-2a`/`5g-2b`/`5g-3` are explicitly deferred to a single post-`5f-b` pass (`embedded_action_ref` markers, zero silent drops).
 
@@ -56,8 +56,8 @@
 | Slice | Archetypes / Rows | Ok / Fail (on `a7fa48dbc`) | `\parhead` Sub-Choices | Feats / `5g` Rows | Embedded Blocks (`new` / `5c`) | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | `5g-1` | `25` martial / `172` | `172` / `0` | `0` | `40` / `168` | `52` arch + `12` feat (`5c`: `7`+`1`) | Done (`bc199ab24`) |
-| `5g-2a` | `30` caster/hybrid / `194` | `194` / `0` | `8` (`ArcaneScholar` ×4, `CovenantKeeper` ×3, `Alchemist` ×1) | — | `28` new (deferred) / `3` `5c` (`contingency`, `mage_armor` ×2) | Done (pending commit) |
-| `5g-2b` | — | `60` / `109` (feats) | — | `37` / `169` | `13` new / `0` `5c` | Draft |
+| `5g-2a` | `30` caster/hybrid / `194` | `194` / `0` | `8` (`ArcaneScholar` ×4, `CovenantKeeper` ×3, `Alchemist` ×1) | — | `28` new (deferred) / `3` `5c` (`contingency`, `mage_armor` ×2) | Done (`b761f9c25`) |
+| `5g-2b` | — | `169` / `0` (feats) | — | `37` / `169` | `13` new (deferred) / `0` `5c` | Done (pending commit) |
 | `5g-3` | `10` uncommon species / `90` | `28` / `62` | — | — | `12` new / `0` `5c` | Draft |
 | **Total `5g`** | **`65` / `459`** | — | **`8`** | **`77` / `337`** (`+12` excl.-only) | **`117` new arch/feat** (`5g-1`: `64`, `5g-2a/2b/3`: `53`) | — |
 

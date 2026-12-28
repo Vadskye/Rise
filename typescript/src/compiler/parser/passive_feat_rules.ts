@@ -587,6 +587,255 @@ const FEAT_PATTERN_RULES: readonly FeatPatternRule[] = [
     re: /^(?:The (?:range of your blindsense|effects of your adaptive|number of secondary targets|accuracy and defense bonuses|bonus(?:es)? from your|defense bonus from your|maximum movement)|This ability also (?:causes|protects))/i,
     build: (_, clean, name) => makeUpgrade(name, clean),
   },
+  // Stage 5g-2b: Sphere Focus:* parameterized metamagic, rank-upgrade, and sphere-rider rules.
+  {
+    re: /^You learn an additional (?:nondamaging )?(?:targeted |area )?spell[\s\S]*?(?:This is a metamagic effect|if you have no active ice crystals)/i,
+    build: (_, clean, name) => {
+      const { baseName } = stripPlusSuffix(name);
+      return [
+        {
+          kind: 'pending_choice',
+          owner: '5d',
+          choiceKind: `metamagic:${baseName.toLowerCase()}`,
+        },
+      ];
+    },
+  },
+  {
+    re: /^You gain a \+(\d+) bonus to your ([A-Za-z ]+?) and ([A-Za-z ]+?) skills\. In addition, you gain a \+(\d+) bonus to your Reflex defense\.?$/i,
+    build: (m) => [
+      {
+        kind: 'non_combat_access',
+        note: `skill_bonus:${m[2].trim().toLowerCase()},${m[3].trim().toLowerCase()}`,
+      },
+      { kind: 'derived_stat', stat: 'reflex', value: n(m[4]) },
+    ],
+  },
+  {
+    re: /^You gain a \+(\d+) enhancement bonus to your Armor defense\.?$/i,
+    build: (m) => [{ kind: 'derived_stat', stat: 'armor_defense', value: n(m[1]) }],
+  },
+  {
+    re: /^You gain a \+(\d+) enhancement bonus to the ([A-Za-z ]+?) skill\. In addition, you gain a \+(\d+) bonus to your defenses when determining whether an attack gets a critical hit against you/i,
+    build: (m) => [
+      { kind: 'non_combat_access', note: `skill_bonus:${m[2].trim().toLowerCase()}` },
+      {
+        kind: 'roll_rule',
+        rule: 'crit_negation_pct',
+        value: n(m[3]),
+        note: 'crit_threshold_defense',
+      },
+    ],
+  },
+  {
+    re: /^You gain a \+(\d+) bonus to your accuracy, magical power, and mundane power\./i,
+    build: (m) => [
+      { kind: 'derived_stat', stat: 'accuracy', value: n(m[1]) },
+      { kind: 'derived_stat', stat: 'magical_power', value: n(m[1]) },
+      { kind: 'derived_stat', stat: 'mundane_power', value: n(m[1]) },
+      { kind: 'roll_rule', rule: 'action_economy', note: 'no_resurrection_penalty' },
+    ],
+  },
+  {
+    re: /^You gain a \+(\d+) enhancement bonus to your mundane power, Strength-based skills, Dexterity-based skills, and Constitution-based skills\.?$/i,
+    build: (m) => [
+      { kind: 'derived_stat', stat: 'mundane_power', value: n(m[1]) },
+      { kind: 'non_combat_access', note: 'skill_bonus:str_dex_con' },
+    ],
+  },
+  {
+    re: /^You are immune to ([A-Za-z]+) and ([A-Za-z]+) attacks\.?$/i,
+    build: (m) => [
+      { kind: 'tag_defense', mode: 'immune', tag: m[1] },
+      { kind: 'tag_defense', mode: 'immune', tag: m[2] },
+    ],
+  },
+  {
+    re: /^You are immune to push, fling, teleport, and prone effects from attacks\.?$/i,
+    build: () => [
+      { kind: 'tag_defense', mode: 'immune', tag: 'push' },
+      { kind: 'tag_defense', mode: 'immune', tag: 'fling' },
+      { kind: 'tag_defense', mode: 'immune', tag: 'teleport' },
+      { kind: 'tag_defense', mode: 'immune', tag: 'prone' },
+    ],
+  },
+  {
+    re: /^You gain a \+(\d+) foot bonus to your range with (?:ranged )?(?:spells|abilities) from the ([A-Za-z]+) mystic sphere/i,
+    build: (m) => [
+      {
+        kind: 'roll_rule',
+        rule: 'action_economy',
+        value: n(m[1]),
+        note: `sphere_range_bonus:${m[2].toLowerCase()}`,
+      },
+    ],
+  },
+  {
+    re: /^Once per turn, after you make an attack with a spell from the ([A-Za-z]+) mystic sphere/i,
+    build: (m, _, name) => [
+      {
+        kind: 'pending_choice',
+        owner: '5g',
+        choiceKind: `feat_passive:${stripPlusSuffix(name).baseName.toLowerCase()}`,
+      },
+    ],
+  },
+  {
+    re: /^You gain a slow fly speed with a maximum height of (\d+) feet/i,
+    build: (m) => [
+      {
+        kind: 'roll_rule',
+        rule: 'action_economy',
+        value: n(m[1]),
+        note: 'slow_fly_speed_and_sphere_height_bonus',
+      },
+    ],
+  },
+  {
+    re: /^You gain a \+(\d+) accuracy bonus with (?:spells from the ([A-Za-z]+) mystic sphere|strikes using weapons you created with spells from the ([A-Za-z]+) mystic sphere)/i,
+    build: (m, _, name) => [
+      {
+        kind: 'pending_choice',
+        owner: '5g',
+        choiceKind: `feat_passive:${stripPlusSuffix(name).baseName.toLowerCase()}`,
+      },
+    ],
+  },
+  {
+    re: /^While you are shadowed, you take no damage when an area ability attacks and misses/i,
+    build: (_, clean) => [{ kind: 'roll_rule', rule: 'evasion', note: clean }],
+  },
+  {
+    re: /^While you are shadowed, the distance you can teleport with spells from the ([A-Za-z]+) mystic sphere is doubled/i,
+    build: (m) => [
+      {
+        kind: 'roll_rule',
+        rule: 'action_economy',
+        note: `shadowed_teleport_double:${m[1].toLowerCase()}`,
+      },
+    ],
+  },
+  {
+    re: /^(?:Your Fire abilities cannot damage your allies|This ability functions once per short rest|You can use your oracle ability once per short rest|The accuracy bonus from your hidden influence ability|You no longer treat those creatures as being resistant|The extra damage increases to twice your character rank|You can replace the Attune tag with Sustain \(free\)|You can store up to \d+ poison doses)/i,
+    build: (_, clean, name) => makeUpgrade(name, clean),
+  },
+  {
+    re: /^(?:You learn how to transport creatures|Once per long rest, you can (?:use the desperate exertion|gain the benefit of the augury)|You can perform mental tasks more quickly|Whenever you (?:cast a spell from the (?:Chronomancy|Prayer)|would gain an ice crystal|use the run or sprint ability|attune to a spell from the Fabrication|make a vital roll|become poisoned by a contact or ingestion|injure a living creature with a Toxicology|are grounded, rocks rise up)|At the (?:end|start) of your turn, if you (?:have no ice crystals|are grounded)|The distance that your abilities can chain|All of your targeted [A-Za-z]+ spells chain|When you use (?:a magical ability that has the Emotion tag|the distant hand cantrip)|You can see through solid objects|Each creature that is attuned to at least 1 of your Prayer spells|Your speed is not reduced when moving in heavy undergrowth|Your allies who can see or hear you also gain the benefit|Your Life abilities from the [A-Za-z]+ mystic sphere affect)/i,
+    build: (_, clean, name) => [
+      {
+        kind: 'pending_choice',
+        owner: '5g',
+        choiceKind: `feat_passive:${stripPlusSuffix(name).baseName.toLowerCase()}`,
+      },
+    ],
+  },
+  // Stage 5g-2b: 3 Ancestry + 13 other caster/magical feats.
+  {
+    re: /^You gain a \+(\d+) bonus to vital rolls and a \+(\d+) bonus to your durability\.?$/i,
+    build: (m) => [
+      { kind: 'roll_rule', rule: 'action_economy', value: n(m[1]), note: 'vital_roll_bonus' },
+      { kind: 'derived_stat', stat: 'durability', value: n(m[2]) },
+    ],
+  },
+  {
+    re: /^You gain additional hit points equal to twice your durability\.?$/i,
+    build: () => [
+      {
+        kind: 'roll_rule',
+        rule: 'action_economy',
+        value: 2,
+        note: 'hp_bonus_durability_multiplier',
+      },
+    ],
+  },
+  {
+    re: /^You gain a \+(\d+) enhancement bonus to your mundane power\.?$/i,
+    build: (m) => [{ kind: 'derived_stat', stat: 'mundane_power', value: n(m[1]) }],
+  },
+  {
+    re: /^You gain a \+(\d+) bonus to your power\. While you have a wealth item/i,
+    build: (m) => [
+      { kind: 'derived_stat', stat: 'mundane_power', value: n(m[1]) },
+      { kind: 'derived_stat', stat: 'magical_power', value: n(m[1]) },
+      { kind: 'pending_choice', owner: '5g', choiceKind: 'wealth_is_power_bonus' },
+    ],
+  },
+  {
+    re: /^Choose a type of dragon from among the dragons on Dragon Types\./i,
+    build: () => [
+      { kind: 'pending_choice', owner: '5d', choiceKind: 'draconic_ancestry_dragon_type' },
+    ],
+  },
+  {
+    re: /^You become a rank (\d+) spellcaster in your chosen mystic sphere\./i,
+    build: (m) => [{ kind: 'pending_choice', owner: '5g', choiceKind: `spellwarped_rank:${m[1]}` }],
+  },
+  {
+    re: /^Whenever you are hit by a critical hit, there is a (\d+)% chance that the attack is treated as a regular hit/i,
+    build: (m) => [
+      {
+        kind: 'roll_rule',
+        rule: 'crit_negation_pct',
+        value: n(m[1]),
+        note: 'entropic_defense',
+      },
+    ],
+  },
+  {
+    re: /^Whenever you make an attack roll, your minimum attack result is equal to (\d+)/i,
+    build: (m) => [
+      { kind: 'roll_rule', rule: 'action_economy', value: n(m[1]), note: 'min_attack_roll' },
+    ],
+  },
+  {
+    re: /^Whenever you make a check, your minimum check result is equal to (\d+)/i,
+    build: (m) => [
+      { kind: 'roll_rule', rule: 'action_economy', value: n(m[1]), note: 'min_check_roll' },
+    ],
+  },
+  {
+    re: /^You can swear a blood oath to your allies in a ritual\./i,
+    build: () => [{ kind: 'non_combat_access', note: 'ritual:blood_oath' }],
+  },
+  {
+    re: /^Your ranged strikes with Projectile weapons are unaffected by all miss chances/i,
+    build: () => [
+      {
+        kind: 'roll_rule',
+        rule: 'action_economy',
+        value: 100,
+        note: 'ignore_miss_chance:projectile',
+      },
+    ],
+  },
+  {
+    re: /^Your ranged strikes with Projectile weapons are unaffected by cover/i,
+    build: () => [{ kind: 'roll_rule', rule: 'action_economy', note: 'ignore_cover:projectile' }],
+  },
+  {
+    re: /^You connect to the magical essence of the universe differently from other spellcasters/i,
+    build: () => [
+      { kind: 'roll_rule', rule: 'action_economy', note: 'no_somatic_or_verbal_components' },
+    ],
+  },
+  {
+    re: /^You can cast spells using a non-Projectile weapon you hold in at least 1 hand/i,
+    build: () => [{ kind: 'roll_rule', rule: 'action_economy', note: 'weapon_as_implement' }],
+  },
+  {
+    re: /^(?:The ability's limit increases to \d+ spells|You take only half of the damage that the target takes|You become immune to attacks with your dragon's ability tag|You can also use your fractured mind ability|The accuracy penalty is removed|Your spellbook contains up to \d+ spells|You can learn any \d+ spells from your spellbook at once|You also apply any accuracy and damage from magic weapon properties)/i,
+    build: (_, clean, name) => makeUpgrade(name, clean),
+  },
+  {
+    re: /^(?:While you have at least 1 ghostly spirit active|The last ghostly spirit from your ancestral battlecry|Whenever you cast (?:a spell, you may use this ability|an Attune spell that is not a deep attunement|a damaging spell, you can choose 1 weapon)|You learn (?:additional spell\. The spell must have the Attune tag|a spell with the Barrier ability tag)|After you roll to determine a random effect on your turn|Whenever you roll for a random effect on your turn|You can always choose to use somatic components|Objects you create with Barrier abilities|You gain a \+\d+ accuracy bonus with Barrier abilities)/i,
+    build: (_, __, name) => [
+      {
+        kind: 'pending_choice',
+        owner: '5g',
+        choiceKind: `feat_passive:${stripPlusSuffix(name).baseName.toLowerCase()}`,
+      },
+    ],
+  },
 ];
 
 /**

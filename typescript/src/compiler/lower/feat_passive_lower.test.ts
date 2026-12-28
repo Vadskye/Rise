@@ -13,8 +13,10 @@ import { StrictCompileError } from '@src/compiler/lower';
 import {
   EXCLUDED_FEAT_FEATURE_KEYS,
   EXCLUDED_STAGE_5G1_FEAT_KEYS,
+  EXCLUDED_STAGE_5G2B_FEAT_KEYS,
   STAGE_5C_FEATS,
   STAGE_5G1_FEATS,
+  STAGE_5G2B_FEATS,
   compileFeatFeature,
   type FeatFeatureCompileOutput,
 } from '@src/compiler/lower/feat_passive_lower';
@@ -533,6 +535,120 @@ describe('feat_passive_lower (Stage 5g-1, 40 feats / 168 owned + 34 excluded row
         stat: 'durability',
         newValue: 3,
       });
+    }
+  });
+});
+
+describe('feat_passive_lower (Stage 5g-2b, 37 feats / 169 owned + 7 excluded rows)', () => {
+  const stage5g2bSet = new Set(STAGE_5G2B_FEATS);
+  const featUnits = extractFeatUnits(FEATS_DATA.filter((f) => stage5g2bSet.has(f.name)));
+  const unitByKey = new Map(featUnits.map((u) => [u.unitKey, u]));
+
+  it('compiles 169/169 5g rows with 0 UNPARSED_CLAUSE and classifies 7/7 excluded rows', () => {
+    expect(STAGE_5G2B_FEATS).toHaveLength(37);
+    expect(EXCLUDED_STAGE_5G2B_FEAT_KEYS.size).toBe(7);
+    expect(new Set([...STAGE_5G1_FEATS, ...STAGE_5G2B_FEATS]).size).toBe(77);
+    expect(featUnits).toHaveLength(176);
+
+    const excludedSeen: string[] = [];
+    const compiledSeen: string[] = [];
+    const failures: string[] = [];
+
+    for (const unit of featUnits) {
+      try {
+        const result = compileFeatFeature(unit, { level: unit.level ?? 21 });
+        if (result.status === 'excluded_non_combat') {
+          excludedSeen.push(unit.unitKey);
+        } else if (result.status === 'complete') {
+          compiledSeen.push(unit.unitKey);
+        } else {
+          failures.push(`${unit.unitKey}: unexpected status ${result.status}`);
+        }
+      } catch (err) {
+        failures.push(`${unit.unitKey}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    expect(failures).toEqual([]);
+    expect(excludedSeen.sort()).toEqual([...EXCLUDED_STAGE_5G2B_FEAT_KEYS].sort());
+    expect(excludedSeen).toHaveLength(7);
+    expect(compiledSeen).toHaveLength(169);
+  });
+
+  it('defers embedded blocks on Telekinesis and Thaumaturgy cleanly', () => {
+    const tk = compileFeatFeature(unitByKey.get('feat_feature:Sphere Focus: Telekinesis:6:0')!);
+    expect(tk.ast?.kind).toBe('bundle');
+    if (tk.ast?.kind === 'bundle') {
+      expect(tk.ast.bundle.passive?.mods).toContainEqual(
+        expect.objectContaining({
+          kind: 'embedded_action_ref',
+          slug: 'violent_hand',
+          status: 'unsupported_engine_gap',
+        }),
+      );
+    }
+
+    const th = compileFeatFeature(unitByKey.get('feat_feature:Sphere Focus: Thaumaturgy:12:0')!);
+    expect(th.ast?.kind).toBe('bundle');
+    if (th.ast?.kind === 'bundle') {
+      expect(th.ast.bundle.passive?.mods).toContainEqual(
+        expect.objectContaining({
+          kind: 'embedded_action_ref',
+          slug: 'countermagic',
+          status: 'unsupported_engine_gap',
+        }),
+      );
+    }
+  });
+
+  it('compiles Sphere Focus metamagic, Draconic Ancestry, Spellwarped ranks, and Blood Magic:12:0', () => {
+    const windborne = compileFeatFeature(
+      unitByKey.get('feat_feature:Sphere Focus: Aeromancy:6:0')!,
+    );
+    expect(windborne.ast?.kind).toBe('bundle');
+    if (windborne.ast?.kind === 'bundle') {
+      expect(windborne.ast.bundle.passive?.mods).toEqual([
+        { kind: 'pending_choice', owner: '5d', choiceKind: 'metamagic:windborne spell' },
+      ]);
+    }
+
+    const draconic = compileFeatFeature(unitByKey.get('feat_feature:Draconic Ancestry:1:0')!);
+    expect(draconic.ast?.kind).toBe('bundle');
+    if (draconic.ast?.kind === 'bundle') {
+      expect(draconic.ast.bundle.passive?.mods).toEqual([
+        { kind: 'pending_choice', owner: '5d', choiceKind: 'draconic_ancestry_dragon_type' },
+      ]);
+    }
+
+    for (const [lvl, rank] of [
+      [3, 1],
+      [6, 2],
+      [9, 3],
+      [12, 4],
+      [15, 5],
+      [18, 6],
+      [21, 7],
+    ] as const) {
+      const sw = compileFeatFeature(unitByKey.get(`feat_feature:Spellwarped:${lvl}:0`)!);
+      expect(sw.ast?.kind).toBe('bundle');
+      if (sw.ast?.kind === 'bundle') {
+        expect(sw.ast.bundle.passive?.mods).toEqual([
+          { kind: 'pending_choice', owner: '5g', choiceKind: `spellwarped_rank:${rank}` },
+        ]);
+      }
+    }
+
+    const fountain = compileFeatFeature(unitByKey.get('feat_feature:Blood Magic:12:0')!);
+    expect(fountain.ast?.kind).toBe('bundle');
+    if (fountain.ast?.kind === 'bundle') {
+      expect(fountain.ast.bundle.passive?.mods).toEqual([
+        {
+          kind: 'roll_rule',
+          rule: 'action_economy',
+          value: 2,
+          note: 'hp_bonus_durability_multiplier',
+        },
+      ]);
     }
   });
 });

@@ -119,10 +119,10 @@ Add the **`34`** new compiled feat names (`STAGE_5G2B_FEATS` minus the `3` alrea
 - **Worker Gate:** `npx.cmd vitest run src/compiler/lower/feat_passive_lower.test.ts src/compiler/lower/embedded_action_lower.test.ts` + `npm.cmd run verify -- --gates typecheck,lint,eol`
 - **Model:** `inherit`
 
-- [ ] Verify the exact `7` `excluded_non_combat` `unitKey`s in `Celestial Ancestry` (`2`) and `Telepath` (`5`) via `runRulesAudit()` (zero guessing).
-- [ ] Add `STAGE_5G2B_FEATS` (`37`) and `EXCLUDED_STAGE_5G2B_FEAT_KEYS` (`7`) to `feat_passive_lower.ts`, and update the `compileFeatFeature` excluded guard (`feat_passive_lower.ts:276–280`) to check `|| EXCLUDED_STAGE_5G2B_FEAT_KEYS.has(unit.unitKey)` without modifying `STAGE_5C_FEATS`, `STAGE_5G1_FEATS`, or existing excluded sets.
-- [ ] Register all `13` `5g-2b` embedded slugs (`§2.2`) in `DEFERRED_POST_5FB_SLUGS` inside `embedded_action_lower.ts`, and assert in `embedded_action_lower.test.ts` that the deferred set grows cleanly (`28 → 41`) with zero overlap against `ARCHETYPE_EMBEDDED_ABILITIES` / `STAGE_5G1_EMBEDDED_ABILITIES`.
-- [ ] Confirm in `feat_passive_lower.test.ts` that `STAGE_5G2B_FEATS` partitions cleanly with `STAGE_5G1_FEATS` (`40 + 37 = 77` combat-relevant feats; `12` excluded-only) and embedded blocks return deferred `embedded_action_ref` markers.
+- [x] Verify the exact `7` `excluded_non_combat` `unitKey`s in `Celestial Ancestry` (`2`) and `Telepath` (`5`) via `runRulesAudit()` (zero guessing).
+- [x] Add `STAGE_5G2B_FEATS` (`37`) and `EXCLUDED_STAGE_5G2B_FEAT_KEYS` (`7`) to `feat_passive_lower.ts`, and update the `compileFeatFeature` excluded guard (`feat_passive_lower.ts:276–280`) to check `|| EXCLUDED_STAGE_5G2B_FEAT_KEYS.has(unit.unitKey)` without modifying `STAGE_5C_FEATS`, `STAGE_5G1_FEATS`, or existing excluded sets.
+- [x] Register all `13` `5g-2b` embedded slugs (`§2.2`) in `DEFERRED_POST_5FB_SLUGS` inside `embedded_action_lower.ts`, and assert in `embedded_action_lower.test.ts` that the deferred set grows cleanly (`28 → 41`) with zero overlap against `ARCHETYPE_EMBEDDED_ABILITIES` / `STAGE_5G1_EMBEDDED_ABILITIES`.
+- [x] Confirm in `feat_passive_lower.test.ts` that `STAGE_5G2B_FEATS` partitions cleanly with `STAGE_5G1_FEATS` (`40 + 37 = 77` combat-relevant feats; `12` excluded-only) and embedded blocks return deferred `embedded_action_ref` markers.
 
 ### Step 2: `21` `Sphere Focus:*` Feats (`94` Rows)
 
@@ -131,10 +131,10 @@ Add the **`34`** new compiled feat names (`STAGE_5G2B_FEATS` minus the `3` alrea
 - **Worker Gate:** `npx.cmd vitest run src/compiler/lower/feat_passive_lower.test.ts src/compiler/corpus.test.ts` + `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] List the failing `Sphere Focus:*` rows by running `compileFeatFeature` across those `21` feats (or `npm.cmd run --silent audit:rules -- --corpus feat_feature --unparsed --filter "Sphere Focus"`).
-- [ ] Append shared parameterized declarative rules in `passive_feat_rules.ts` matching the metamagic/rank-access/focus clauses across all `21` spheres (zero speculative optionals; every rule matches `>= 1` real row).
-- [ ] Verify all **`94/94`** `5g` rows across all `21` `Sphere Focus:*` feats compile `complete` (`0` `UNPARSED_CLAUSE`), including deferred embedded refs on `Telekinesis` (`violent_hand`) and `Thaumaturgy` (`countermagic`).
-- [ ] Add representative unit tests in `feat_passive_lower.test.ts` covering metamagic non-stacking, cross-rank spell access, and sphere-specific riders.
+- [x] List the failing `Sphere Focus:*` rows by running `compileFeatFeature` across those `21` feats (or `npm.cmd run --silent audit:rules -- --corpus feat_feature --unparsed --filter "Sphere Focus"`).
+- [x] Append shared parameterized declarative rules in `passive_feat_rules.ts` matching the metamagic/rank-access/focus clauses across all `21` spheres (zero speculative optionals; every rule matches `>= 1` real row).
+- [x] Verify all **`94/94`** `5g` rows across all `21` `Sphere Focus:*` feats compile `complete` (`0` `UNPARSED_CLAUSE`), including deferred embedded refs on `Telekinesis` (`violent_hand`) and `Thaumaturgy` (`countermagic`).
+- [x] Add representative unit tests in `feat_passive_lower.test.ts` covering metamagic non-stacking, cross-rank spell access, and sphere-specific riders.
 
 ### Step 3: `3` Ancestry + `13` Other Caster/Magical Feats (`75` Rows)
 
@@ -143,10 +143,10 @@ Add the **`34`** new compiled feat names (`STAGE_5G2B_FEATS` minus the `3` alrea
 - **Worker Gate:** `npx.cmd vitest run src/compiler/lower/feat_passive_lower.test.ts src/compiler/corpus.test.ts` + `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] List the failing rows for the `3` Ancestry feats (`Barbaric`, `Celestial`, `Draconic`) and `13` other caster/magical feats (`Blood Magic` .. `Wardweaver`) by running `compileFeatFeature` over those `16` feats.
-- [ ] Append declarative rules in `passive_feat_rules.ts` covering `Blood Magic` (`12:0` HP = `2 × durability`), `Boongiver`, `Draconic Ancestry` (incl. `1:0` `\trefnp` dragon table ref), `Spellwarped` (all `7` repeated `Spell Rank` rows by `unitKey`), `Twinhand Spellcaster`, and `Wardweaver`.
-- [ ] Verify all **`169/169`** `5g` rows across `STAGE_5G2B_FEATS` compile `complete` (`0` `UNPARSED_CLAUSE`) with `0` regressions on `STAGE_5G1_FEATS` (`168/168`) or `STAGE_5C_FEATS`.
-- [ ] Add targeted unit tests in `feat_passive_lower.test.ts` for `Draconic Ancestry:1:0`, `Spellwarped` repeated `Spell Rank`, and `Blood Magic:12:0`.
+- [x] List the failing rows for the `3` Ancestry feats (`Barbaric`, `Celestial`, `Draconic`) and `13` other caster/magical feats (`Blood Magic` .. `Wardweaver`) by running `compileFeatFeature` over those `16` feats.
+- [x] Append declarative rules in `passive_feat_rules.ts` covering `Blood Magic` (`12:0` HP = `2 × durability`), `Boongiver`, `Draconic Ancestry` (incl. `1:0` `\trefnp` dragon table ref), `Spellwarped` (all `7` repeated `Spell Rank` rows by `unitKey`), `Twinhand Spellcaster`, and `Wardweaver`.
+- [x] Verify all **`169/169`** `5g` rows across `STAGE_5G2B_FEATS` compile `complete` (`0` `UNPARSED_CLAUSE`) with `0` regressions on `STAGE_5G1_FEATS` (`168/168`) or `STAGE_5C_FEATS`.
+- [x] Add targeted unit tests in `feat_passive_lower.test.ts` for `Draconic Ancestry:1:0`, `Spellwarped` repeated `Spell Rank`, and `Blood Magic:12:0`.
 
 ### Step 4: `COMPILED_FEATS` (`43 → 77`), Fixture Swap, Ratchet & Exit Gate
 
@@ -155,8 +155,8 @@ Add the **`34`** new compiled feat names (`STAGE_5G2B_FEATS` minus the `3` alrea
 - **Wave / Final Gate:** Full `npm.cmd run verify` (single run)
 - **Model:** `inherit`
 
-- [ ] Add the **`34`** newly compiled feat names to `COMPILED_FEATS` in `src/builds/build_validator.ts` (`43 → 77`).
-- [ ] Update `src/builds/build_validator.test.ts`: swap `'Blood Magic'` → `'Awareness Specialization'` at lines `215`, `240`, `284`, and update `COMPILED_FEATS.size` assertion at line `237` from `43 → 77` (assert `COMPILED_FEATS.has('Blood Magic') === true` and `COMPILED_FEATS.has('Awareness Specialization') === false`).
-- [ ] Add `MIN_CASTER_FEAT_ROWS = 169` in `src/compiler/corpus.test.ts` (verifying `168 + 169 = 337` total `5g`-owned feat rows compile `complete`) and raise `MIN_COMPILED` to the exact live compiled unit count.
-- [ ] Run full `npm.cmd run verify` once from `typescript/` (must pass all default gates cleanly, including `starter_builds.test.ts`).
-- [ ] Update `rules_compiler_archetypes_feats_reference.md` status for `5g-2b` (`Completed (<commit>)`) and mark all checkboxes done via `npm.cmd run plan:check`.
+- [x] Add the **`34`** newly compiled feat names to `COMPILED_FEATS` in `src/builds/build_validator.ts` (`43 → 77`).
+- [x] Update `src/builds/build_validator.test.ts`: swap `'Blood Magic'` → `'Awareness Specialization'` at lines `215`, `240`, `284`, and update `COMPILED_FEATS.size` assertion at line `237` from `43 → 77` (assert `COMPILED_FEATS.has('Blood Magic') === true` and `COMPILED_FEATS.has('Awareness Specialization') === false`).
+- [x] Add `MIN_CASTER_FEAT_ROWS = 169` in `src/compiler/corpus.test.ts` (verifying `168 + 169 = 337` total `5g`-owned feat rows compile `complete`) and raise `MIN_COMPILED` to the exact live compiled unit count.
+- [x] Run full `npm.cmd run verify` once from `typescript/` (must pass all default gates cleanly, including `starter_builds.test.ts`).
+- [x] Update `rules_compiler_archetypes_feats_reference.md` status for `5g-2b` (`Completed (<commit>)`) and mark all checkboxes done via `npm.cmd run plan:check`.

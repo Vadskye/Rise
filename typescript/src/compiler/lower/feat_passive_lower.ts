@@ -129,6 +129,58 @@ export const EXCLUDED_STAGE_5G1_FEAT_KEYS: ReadonlySet<string> = new Set([
   'feat_feature:Toughness:6:1',
 ]);
 
+/** Canonical sorted list of the 37 feats covered by the Stage `5g-2b` slice. */
+export const STAGE_5G2B_FEATS: readonly string[] = [
+  'Barbaric Ancestry',
+  'Blood Magic',
+  'Boongiver',
+  'Celestial Ancestry',
+  'Draconic Ancestry',
+  'Entropist',
+  'Fateweaver',
+  'Mental Magic',
+  'Mystic Archer',
+  'Mystic Synthesist',
+  'Prepared Spellcasting',
+  'Spellsword',
+  'Spellwarped',
+  'Sphere Focus: Aeromancy',
+  'Sphere Focus: Aquamancy',
+  'Sphere Focus: Astromancy',
+  'Sphere Focus: Channel Divinity',
+  'Sphere Focus: Chronomancy',
+  'Sphere Focus: Cryomancy',
+  'Sphere Focus: Electromancy',
+  'Sphere Focus: Enchantment',
+  'Sphere Focus: Fabrication',
+  'Sphere Focus: Photomancy',
+  'Sphere Focus: Polymorph',
+  'Sphere Focus: Prayer',
+  'Sphere Focus: Pyromancy',
+  'Sphere Focus: Revelation',
+  'Sphere Focus: Telekinesis',
+  'Sphere Focus: Terramancy',
+  'Sphere Focus: Thaumaturgy',
+  'Sphere Focus: Toxicology',
+  'Sphere Focus: Umbramancy',
+  'Sphere Focus: Verdamancy',
+  'Sphere Focus: Vivimancy',
+  'Telepath',
+  'Twinhand Spellcaster',
+  'Wardweaver',
+];
+
+// Temporary until Stage 5h unifies 5c + 5g sets.
+export const EXCLUDED_STAGE_5G2B_FEAT_KEYS: ReadonlySet<string> = new Set([
+  'feat_feature:Celestial Ancestry:12:0',
+  'feat_feature:Celestial Ancestry:18:0',
+  'feat_feature:Telepath:1:0',
+  'feat_feature:Telepath:12:0',
+  'feat_feature:Telepath:12:1',
+  'feat_feature:Telepath:18:0',
+  'feat_feature:Telepath:18:1',
+]);
+
 /** Discriminated output produced when compiling a single `feat_feature` unit. */
 export type FeatFeatureCompileOutput =
   | { readonly kind: 'bundle'; readonly bundle: CompiledFeatureBundle }
@@ -288,7 +340,8 @@ export function compileFeatFeature(
 
   if (
     EXCLUDED_FEAT_FEATURE_KEYS.has(unit.unitKey) ||
-    EXCLUDED_STAGE_5G1_FEAT_KEYS.has(unit.unitKey)
+    EXCLUDED_STAGE_5G1_FEAT_KEYS.has(unit.unitKey) ||
+    EXCLUDED_STAGE_5G2B_FEAT_KEYS.has(unit.unitKey)
   ) {
     return {
       corpus: unit.corpus,

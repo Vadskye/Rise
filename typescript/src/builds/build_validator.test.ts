@@ -212,7 +212,7 @@ describe('validateBuildSpec', () => {
   it('emits UNCOMPILED_FEAT and FEAT_PREREQUISITE_UNPARSED warnings for valid feats', () => {
     const result = validateBuildSpec(
       makeMinimalSpec({
-        feats: [{ name: 'Blood Magic' }],
+        feats: [{ name: 'Awareness Specialization' }],
       }),
     );
 
@@ -224,7 +224,7 @@ describe('validateBuildSpec', () => {
     expect(result.diagnostics.every((d) => d.severity === 'warning')).toBe(true);
   });
 
-  it('suppresses UNCOMPILED_FEAT for compiled Stage 5c + 5g-1 feats while preserving FEAT_PREREQUISITE_UNPARSED', () => {
+  it('suppresses UNCOMPILED_FEAT for compiled Stage 5c + 5g-1 + 5g-2b feats while preserving FEAT_PREREQUISITE_UNPARSED', () => {
     const result = validateBuildSpec(
       makeMinimalSpec({
         feats: [{ name: 'Toughness' }],
@@ -234,10 +234,11 @@ describe('validateBuildSpec', () => {
     expect(result.spec).not.toBeNull();
     expect(result.diagnostics.map((d) => d.code)).toEqual(['FEAT_PREREQUISITE_UNPARSED']);
     expect(result.diagnostics[0].severity).toBe('warning');
-    expect(COMPILED_FEATS.size).toBe(43);
+    expect(COMPILED_FEATS.size).toBe(77);
     expect(COMPILED_FEATS.has('Toughness')).toBe(true);
     expect(COMPILED_FEATS.has('Arbalist')).toBe(true);
-    expect(COMPILED_FEATS.has('Blood Magic')).toBe(false);
+    expect(COMPILED_FEATS.has('Blood Magic')).toBe(true);
+    expect(COMPILED_FEATS.has('Awareness Specialization')).toBe(false);
   });
 
   it('emits ABILITY_CASING_MISMATCH warnings for case-insensitive maneuver/spell matches', () => {
@@ -281,7 +282,7 @@ describe('assertValidBuildSpec', () => {
   it('allows warnings when strict is false and throws on warnings when strict is true', () => {
     const { diagnostics } = validateBuildSpec(
       makeMinimalSpec({
-        feats: [{ name: 'Blood Magic' }],
+        feats: [{ name: 'Awareness Specialization' }],
       }),
     );
 

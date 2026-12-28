@@ -156,6 +156,32 @@ export const STAGE_5G2A_DEFERRED_SLUGS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Embedded ability slugs across the 37 Stage `5g-2b` combat-relevant feats
+ * deferred until Stage `5f-b` completes (spell/sustain/attune embedded pass).
+ */
+export const STAGE_5G2B_DEFERRED_SLUGS: ReadonlySet<string> = new Set([
+  'ancestral_battlecry',
+  'share_boon',
+  'celestial_benevolence',
+  'scouring_light',
+  'draconic_breath',
+  'sudden_entropy',
+  'fateseal',
+  'imbue_projectile',
+  'spellstrike',
+  'violent_hand',
+  'countermagic',
+  'mindbreak',
+  'twinspell',
+]);
+
+/** Combined post-`5f-b` deferred embedded ability slugs (`5g-2a` + `5g-2b`). */
+export const DEFERRED_POST_5FB_SLUGS: ReadonlySet<string> = new Set([
+  ...STAGE_5G2A_DEFERRED_SLUGS,
+  ...STAGE_5G2B_DEFERRED_SLUGS,
+]);
+
+/**
  * Routes a single embedded LaTeX ability block through classification, active-ability
  * parsing, and IR lowering without ever throwing on unmodeled blocks.
  */
@@ -196,7 +222,7 @@ export function routeEmbeddedAbility(
     };
   }
 
-  if (STAGE_5G2A_DEFERRED_SLUGS.has(slug)) {
+  if (DEFERRED_POST_5FB_SLUGS.has(slug)) {
     return {
       status: 'unsupported_engine_gap',
       slug,
