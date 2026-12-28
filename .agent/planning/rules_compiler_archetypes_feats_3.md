@@ -102,11 +102,11 @@ Add all `12` slugs to `DEFERRED_POST_5FB_SLUGS` in `embedded_action_lower.ts` wi
 - **Worker Gate:** `npx.cmd vitest run src/compiler/lower/archetype_passive_lower.test.ts src/compiler/lower/embedded_action_lower.test.ts src/compiler/corpus.test.ts` + `npm.cmd run verify -- --gates typecheck,lint,eol`
 - **Model:** `inherit`
 
-- [ ] Add `STAGE_5G3_ARCHETYPES` (`10`) and `STAGE_5G3_EMBEDDED_ABILITIES` (`12`) to `archetype_passive_lower.ts`, add all `12` slugs to `DEFERRED_POST_5FB_SLUGS` in `embedded_action_lower.ts`, and assert in `embedded_action_lower.test.ts` that the deferred set totals `53` (`28 + 13 + 12`) with zero overlap against `ARCHETYPE_EMBEDDED_ABILITIES` / `STAGE_5G1_EMBEDDED_ABILITIES`.
-- [ ] List the `62` failing species rows by running `compileArchetypePassive` across `STAGE_5G3_ARCHETYPES`.
-- [ ] Append declarative rule-table entries in `passive_stat_rules.ts` covering all `10` species (`Automaton`, `Dragon`, `Dryad`, `Harpy`, `Incarnation`, `Naiad`, `Oozeborn`, `Treant`, `Troll`, `Vampire`).
-- [ ] Verify all **`90/90`** `STAGE_5G3_ARCHETYPES` rows compile `complete` (`0` `UNPARSED_CLAUSE`) with `0` regressions on `5g-1` (`172/172`) or `5g-2a` (`197/197`).
-- [ ] Add focused unit tests in `archetype_passive_lower.test.ts` covering `Dragon:2:Draconic Power`, `Automaton:6:Artificial Mind`, `Vampire` core passives, and deferred `embedded_action_ref` markers.
+- [x] Add `STAGE_5G3_ARCHETYPES` (`10`) and `STAGE_5G3_EMBEDDED_ABILITIES` (`12`) to `archetype_passive_lower.ts`, add all `12` slugs to `DEFERRED_POST_5FB_SLUGS` in `embedded_action_lower.ts`, and assert in `embedded_action_lower.test.ts` that the deferred set totals `53` (`28 + 13 + 12`) with zero overlap against `ARCHETYPE_EMBEDDED_ABILITIES` / `STAGE_5G1_EMBEDDED_ABILITIES`.
+- [x] List the `62` failing species rows by running `compileArchetypePassive` across `STAGE_5G3_ARCHETYPES`.
+- [x] Append declarative rule-table entries in `passive_stat_rules.ts` covering all `10` species (`Automaton`, `Dragon`, `Dryad`, `Harpy`, `Incarnation`, `Naiad`, `Oozeborn`, `Treant`, `Troll`, `Vampire`).
+- [x] Verify all **`90/90`** `STAGE_5G3_ARCHETYPES` rows compile `complete` (`0` `UNPARSED_CLAUSE`) with `0` regressions on `5g-1` (`172/172`) or `5g-2a` (`197/197`).
+- [x] Add focused unit tests in `archetype_passive_lower.test.ts` covering `Dragon:2:Draconic Power`, `Automaton:6:Artificial Mind`, `Vampire` core passives, and deferred `embedded_action_ref` markers.
 
 ### Step 2: Rank `1–7` Dual-Staging-`Creature` Species Parity Suite (`10 × 7 = 70`)
 
@@ -115,9 +115,9 @@ Add all `12` slugs to `DEFERRED_POST_5FB_SLUGS` in `embedded_action_lower.ts` wi
 - **Worker Gate:** `npx.cmd vitest run src/builds/species_parity.test.ts src/builds/martial_parity.test.ts src/builds/caster_parity.test.ts` + `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] Mirror `martial_parity.test.ts` to run isolated dual-staging-`Creature` comparisons across all `10` `STAGE_5G3_ARCHETYPES` × ranks `1–7` (`70` checks), plus explicit `compiled.initiative` vs. `legacy.initiative` assertions.
-- [ ] Record every discrepancy in `src/builds/species_parity_drift.ts` as `.tex`-wins legacy bug/approximation/hardcoded-choice.
-- [ ] Assert `0` unlisted diffs and `0` stale drift rows across `species_parity.test.ts`, with `0` regressions in `martial_parity.test.ts` (`175`) and `caster_parity.test.ts` (`210`).
+- [x] Mirror `martial_parity.test.ts` to run isolated dual-staging-`Creature` comparisons across all `10` `STAGE_5G3_ARCHETYPES` × ranks `1–7` (`70` checks), plus explicit `compiled.initiative` vs. `legacy.initiative` assertions.
+- [x] Record every discrepancy in `src/builds/species_parity_drift.ts` as `.tex`-wins legacy bug/approximation/hardcoded-choice.
+- [x] Assert `0` unlisted diffs and `0` stale drift rows across `species_parity.test.ts`, with `0` regressions in `martial_parity.test.ts` (`175`) and `caster_parity.test.ts` (`210`).
 
 ### Step 3: Full Stage `5g` Ratchet, Roadmap Sync & Exit Gate
 
@@ -126,8 +126,8 @@ Add all `12` slugs to `DEFERRED_POST_5FB_SLUGS` in `embedded_action_lower.ts` wi
 - **Wave / Final Gate:** Full `npm.cmd run verify` (single run)
 - **Model:** `inherit`
 
-- [ ] Add `MIN_SPECIES_ARCHETYPE_ROWS = 90` to `src/compiler/corpus.test.ts` (verifying total `65` archetypes / `459` rows, `8` `\parhead` sub-choices, and `77` feats / `337` `5g` rows compile `complete`) and raise `MIN_COMPILED` to the exact live compiled unit count.
-- [ ] Run `audit:rules` to verify final Stage `5g` coverage metrics (`0` duplicates, `0` unmapped LaTeX macros in `5g`, `MAX_ESCAPE_HATCHES = 2` unchanged).
-- [ ] Run full `npm.cmd run verify` once from `typescript/` (must pass all default gates cleanly).
-- [ ] Sync `.agent/planning/rules_compiler_plan.md` §0 Stage `5g` row + exit summary (noting `65/65` archetypes / `459` rows, `8/8` `\parhead` sub-choices, `77/77` combat-relevant feats / `337` rows, `65 × 7 = 455` parity checks, and `53` embedded blocks deferred until post-`5f-b`).
-- [ ] Update `rules_compiler_archetypes_feats_reference.md` `Status` to `Completed (<commit>)` and mark all checkboxes done via `npm.cmd run plan:check`.
+- [x] Add `MIN_SPECIES_ARCHETYPE_ROWS = 90` to `src/compiler/corpus.test.ts` (verifying total `65` archetypes / `459` rows, `8` `\parhead` sub-choices, and `77` feats / `337` `5g` rows compile `complete`) and raise `MIN_COMPILED` to the exact live compiled unit count.
+- [x] Run `audit:rules` to verify final Stage `5g` coverage metrics (`0` duplicates, `0` unmapped LaTeX macros in `5g`, `MAX_ESCAPE_HATCHES = 2` unchanged).
+- [x] Run full `npm.cmd run verify` once from `typescript/` (must pass all default gates cleanly).
+- [x] Sync `.agent/planning/rules_compiler_plan.md` §0 Stage `5g` row + exit summary (noting `65/65` archetypes / `459` rows, `8/8` `\parhead` sub-choices, `77/77` combat-relevant feats / `337` rows, `65 × 7 = 455` parity checks, and `53` embedded blocks deferred until post-`5f-b`).
+- [x] Update `rules_compiler_archetypes_feats_reference.md` `Status` to `Completed (<commit>)` and mark all checkboxes done via `npm.cmd run plan:check`.

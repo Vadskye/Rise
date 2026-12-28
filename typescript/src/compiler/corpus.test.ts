@@ -25,6 +25,7 @@ import {
   compileArchetypePassive,
   STAGE_5G1_ARCHETYPES,
   STAGE_5G2A_ARCHETYPES,
+  STAGE_5G3_ARCHETYPES,
 } from '@src/compiler/lower/archetype_passive_lower';
 import { compileArchetypeSubChoice } from '@src/compiler/lower/archetype_subchoice_lower';
 import { compileAugment } from '@src/compiler/lower/augment_lower';
@@ -49,7 +50,7 @@ import ts from 'typescript';
  * Monotonic corpus ratchet for the Rise rules compiler.
  * Raise `MIN_COMPILED` and tighten `MAX_ESCAPE_HATCHES` as Stages 5f-5h land.
  */
-const MIN_COMPILED = 1212;
+const MIN_COMPILED = 1302;
 const MIN_MANEUVERS_PARSED = 302;
 const MIN_MANEUVERS_COMPLETE = 301;
 const MAX_MANEUVERS_ENGINE_GAP = 1;
@@ -57,6 +58,7 @@ const MIN_CANTRIPS_PARSED = 11;
 const MIN_SPELLS_PARSED = 223;
 const MIN_MARTIAL_ARCHETYPE_ROWS = 172;
 const MIN_CASTER_ARCHETYPE_ROWS = 194;
+const MIN_SPECIES_ARCHETYPE_ROWS = 90;
 const MIN_ARCHETYPE_SUBCHOICES = 8;
 const MIN_MARTIAL_FEAT_ROWS = 168;
 const MIN_CASTER_FEAT_ROWS = 169;
@@ -343,6 +345,37 @@ describe('corpus ratchet', () => {
       }
     }
     expect(casterArchetypeRows).toBeGreaterThanOrEqual(MIN_CASTER_ARCHETYPE_ROWS);
+
+    // Stage 5g-3: 10 uncommon species archetypes (90 RankAbility rows) compile with 0 UNPARSED_CLAUSE
+    let speciesArchetypeRows = 0;
+    for (const archetypeId of STAGE_5G3_ARCHETYPES) {
+      const entry = ARCHETYPE_REGISTRY[archetypeId as keyof typeof ARCHETYPE_REGISTRY];
+      for (const ability of entry.getRankAbilities()) {
+        const unit: IntermediateUnit = {
+          corpus: 'archetype',
+          unitKey: buildArchetypeUnitKey(archetypeId, ability.rank, ability.name, 0),
+          name: ability.name,
+          rank: ability.rank,
+          rawText: ability.description,
+          normalizedText: normalizeUnitText(ability.description),
+        };
+        const result = compileArchetypePassive(unit);
+        expect(result.status, `${unit.unitKey}: ${result.diagnostics[0]?.clauseText ?? ''}`).toBe(
+          'complete',
+        );
+        expect(
+          result.diagnostics.some((d) => d.reasonCode === 'UNPARSED_CLAUSE'),
+          `${unit.unitKey} UNPARSED_CLAUSE`,
+        ).toBe(false);
+        speciesArchetypeRows += 1;
+        compiledUnitKeys.add(unit.unitKey);
+      }
+    }
+    expect(speciesArchetypeRows).toBeGreaterThanOrEqual(MIN_SPECIES_ARCHETYPE_ROWS);
+    expect(
+      STAGE_5G1_ARCHETYPES.length + STAGE_5G2A_ARCHETYPES.length + STAGE_5G3_ARCHETYPES.length,
+    ).toBe(65);
+    expect(martialArchetypeRows + casterArchetypeRows + speciesArchetypeRows).toBe(456);
 
     // Stage 5g-2a: 8 combat-relevant \parhead sub-choice headers compile strictly complete
     let archetypeSubChoices = 0;

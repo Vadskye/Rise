@@ -8,6 +8,7 @@ import {
   ARCHETYPE_EMBEDDED_ABILITIES,
   STAGE_5C_ARCHETYPES,
   STAGE_5G1_ARCHETYPES,
+  STAGE_5G3_ARCHETYPES,
   compileArchetypePassive,
   parseArchetypePassiveUnit,
 } from '@src/compiler/lower/archetype_passive_lower';
@@ -581,5 +582,84 @@ describe('archetype_passive_lower (Stage 5g-2a Batch B: druid, sorcerer, wizard 
       'form_of_the_viper',
       'form_of_the_wolf',
     ]);
+  });
+});
+
+describe('archetype_passive_lower (Stage 5g-3, 10 uncommon species archetypes / 90 RankAbility rows)', () => {
+  const units5g3: IntermediateUnit[] = [];
+  for (const archetypeId of STAGE_5G3_ARCHETYPES) {
+    const entry = ARCHETYPE_REGISTRY[archetypeId as keyof typeof ARCHETYPE_REGISTRY];
+    for (const ability of entry.getRankAbilities()) {
+      units5g3.push({
+        corpus: 'archetype',
+        unitKey: buildArchetypeUnitKey(archetypeId, ability.rank, ability.name, 0),
+        name: ability.name,
+        rank: ability.rank,
+        rawText: ability.description,
+        normalizedText: normalizeUnitText(ability.description),
+      });
+    }
+  }
+
+  const byKey = (key: string): CompiledPassiveIR => {
+    const unit = units5g3.find((u) => u.unitKey === key);
+    expect(unit, `missing unit ${key}`).toBeDefined();
+    return compileArchetypePassive(unit!).ast!.passive!;
+  };
+
+  it('parses and lowers all 90/90 RankAbility rows across STAGE_5G3_ARCHETYPES with 0 UNPARSED_CLAUSE', () => {
+    expect(STAGE_5G3_ARCHETYPES).toHaveLength(10);
+    expect(units5g3).toHaveLength(90);
+
+    for (const unit of units5g3) {
+      const parsed = parseArchetypePassiveUnit(unit);
+      expect(parsed.status, `parse failed for ${unit.unitKey}`).toBe('complete');
+      expect(parsed.diagnostics).toEqual([]);
+      const result = compileArchetypePassive(unit);
+      expect(result.status, `lower failed for ${unit.unitKey}`).toBe('complete');
+      expect(result.diagnostics).toEqual([]);
+      expect(result.ast?.passive?.mods.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('lowers Dragon:2:Draconic Power, Automaton:6:Artificial Mind, Vampire passives, and deferred refs', () => {
+    expect(byKey('archetype:Dragon:2:Draconic Power:0').mods).toEqual([
+      {
+        kind: 'roll_rule',
+        rule: 'power_attr_override',
+        note: 'half_str_to_magical_half_wil_to_mundane',
+      },
+    ]);
+    expect(byKey('archetype:Automaton:6:Artificial Mind:0').mods).toEqual([
+      { kind: 'tag_defense', mode: 'immune', tag: 'Compulsion' },
+      { kind: 'tag_defense', mode: 'immune', tag: 'Emotion' },
+    ]);
+    expect(byKey('archetype:Vampire:5:Unholy Resilience:0').mods).toEqual([
+      { kind: 'derived_stat', stat: 'armor_defense', value: 1 },
+      { kind: 'derived_stat', stat: 'brawn', value: 1 },
+      { kind: 'derived_stat', stat: 'reflex', value: 1 },
+      { kind: 'derived_stat', stat: 'mental', value: 1 },
+      { kind: 'derived_stat', stat: 'fortitude', value: -2 },
+    ]);
+    expect(byKey('archetype:Vampire:3:Charming Gaze:0').mods).toEqual(
+      expect.arrayContaining([
+        { kind: 'pending_choice', owner: '5g', choiceKind: 'embedded_ability:charming_gaze' },
+        expect.objectContaining({
+          kind: 'embedded_action_ref',
+          slug: 'charming_gaze',
+          status: 'unsupported_engine_gap',
+        }),
+      ]),
+    );
+    expect(byKey('archetype:Dragon:1:Dragon Breath:0').mods).toEqual(
+      expect.arrayContaining([
+        { kind: 'pending_choice', owner: '5g', choiceKind: 'embedded_ability:dragon_breath' },
+        expect.objectContaining({
+          kind: 'embedded_action_ref',
+          slug: 'dragon_breath',
+          status: 'unsupported_engine_gap',
+        }),
+      ]),
+    );
   });
 });

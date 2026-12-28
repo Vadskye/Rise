@@ -1,6 +1,6 @@
 # Reference Ledger: Stage 5g (Archetypes, `\parhead` Sub-Choices & Feats)
 
-- **Status:** `5g-1` Completed (`bc199ab24`); `5g-2a` Completed (`b761f9c25`); `5g-2b` Completed (pending commit); `5g-3` Draft (awaiting execution)
+- **Status:** Completed (`5g-1` `bc199ab24`; `5g-2a` `b761f9c25`; `5g-2b` `6759aaf37`; `5g-3` pending commit; `53` embedded blocks deferred post-`5f-b`)
 - **Plan Date:** 2026-12-27 (`5g-1` baseline `15dbfe4ae`; `5g-2a/2b/3` baseline `a7fa48dbc`)
 - **Baseline `HEAD` (`5g-2a/2b/3`):** `Rise` `a7fa48dbc` (`minimize module map`); clean working tree prior to updating this ledger and adding the 3 draft plan files; `npm.cmd run verify -- --gates eol,feats-lock,typecheck,lint` PASS (`eol` `518` LF files, `feats-lock` `89`/`428`/`32` `sha256=f68c42d9a830`, `typecheck` `0` errors, `lint` `0` errors / `0` warnings).
 - **Summary:** Permanently retained shared Mode B reference ledger for all four Stage `5g` sub-plans:

@@ -175,10 +175,30 @@ export const STAGE_5G2B_DEFERRED_SLUGS: ReadonlySet<string> = new Set([
   'twinspell',
 ]);
 
-/** Combined post-`5f-b` deferred embedded ability slugs (`5g-2a` + `5g-2b`). */
+/**
+ * Embedded ability slugs across the 10 Stage `5g-3` uncommon species archetypes
+ * deferred until Stage `5f-b` completes (spell/sustain/attune embedded pass).
+ */
+export const STAGE_5G3_DEFERRED_SLUGS: ReadonlySet<string> = new Set([
+  'sharpening_slash',
+  'dragon_breath',
+  'consume_wealth',
+  'fey_charm',
+  'luring_song',
+  'siren_song',
+  'essence_spike',
+  'ingest_object',
+  'animate_plants',
+  'charming_gaze',
+  'creature_of_the_night',
+  'dominating_gaze',
+]);
+
+/** Combined post-`5f-b` deferred embedded ability slugs (`5g-2a` + `5g-2b` + `5g-3`). */
 export const DEFERRED_POST_5FB_SLUGS: ReadonlySet<string> = new Set([
   ...STAGE_5G2A_DEFERRED_SLUGS,
   ...STAGE_5G2B_DEFERRED_SLUGS,
+  ...STAGE_5G3_DEFERRED_SLUGS,
 ]);
 
 /**

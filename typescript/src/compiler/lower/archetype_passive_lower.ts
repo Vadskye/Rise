@@ -152,6 +152,37 @@ export const STAGE_5G1_ARCHETYPES: readonly string[] = [
   'WildernessWarrior',
 ];
 
+// Temporary until Stage 5h unifies 5c + 5g sets (and post-5f-b embedded pass compiles them).
+/** All 12 new embedded ability slugs across the 10 Stage `5g-3` uncommon species archetypes. */
+export const STAGE_5G3_EMBEDDED_ABILITIES: ReadonlySet<string> = new Set([
+  'sharpening_slash',
+  'dragon_breath',
+  'consume_wealth',
+  'fey_charm',
+  'luring_song',
+  'siren_song',
+  'essence_spike',
+  'ingest_object',
+  'animate_plants',
+  'charming_gaze',
+  'creature_of_the_night',
+  'dominating_gaze',
+]);
+
+/** Canonical list of the 10 uncommon species archetypes covered by Stage `5g-3`. */
+export const STAGE_5G3_ARCHETYPES: readonly string[] = [
+  'Automaton',
+  'Dragon',
+  'Dryad',
+  'Harpy',
+  'Incarnation',
+  'Naiad',
+  'Oozeborn',
+  'Treant',
+  'Troll',
+  'Vampire',
+];
+
 /** Canonical list of the 30 caster/hybrid archetypes covered by Stage `5g-2a`. */
 export const STAGE_5G2A_ARCHETYPES: readonly string[] = [
   // Cleric (5)
@@ -295,7 +326,8 @@ export function lowerArchetypePassive(
     } else if (
       !ARCHETYPE_EMBEDDED_ABILITIES.has(slug) &&
       !STAGE_5G1_EMBEDDED_ABILITIES.has(slug) &&
-      !STAGE_5G2A_DEFERRED_SLUGS.has(slug)
+      !STAGE_5G2A_DEFERRED_SLUGS.has(slug) &&
+      !STAGE_5G3_EMBEDDED_ABILITIES.has(slug)
     ) {
       return {
         corpus: unit.corpus,

@@ -15,6 +15,7 @@ import {
   DEFERRED_POST_5FB_SLUGS,
   STAGE_5G2A_DEFERRED_SLUGS,
   STAGE_5G2B_DEFERRED_SLUGS,
+  STAGE_5G3_DEFERRED_SLUGS,
   routeEmbeddedAbility,
   type EmbeddedActionOutcome,
 } from '@src/compiler/lower/embedded_action_lower';
@@ -297,10 +298,11 @@ describe('embedded_action_lower (Stage 5g-1, 52 archetype + 12 feat = 64 blocks)
     expect(embeddedLowerSrc).not.toMatch(/@src\/(combat|builds|classes\/archetypes)\//);
   });
 
-  it('tracks 28 Stage 5g-2a + 13 Stage 5g-2b = 41 deferred slugs with zero overlap against 5c/5g-1 sets', () => {
+  it('tracks 28 Stage 5g-2a + 13 Stage 5g-2b + 12 Stage 5g-3 = 53 deferred slugs with zero overlap against 5c/5g-1 sets', () => {
     expect(STAGE_5G2A_DEFERRED_SLUGS.size).toBe(28);
     expect(STAGE_5G2B_DEFERRED_SLUGS.size).toBe(13);
-    expect(DEFERRED_POST_5FB_SLUGS.size).toBe(41);
+    expect(STAGE_5G3_DEFERRED_SLUGS.size).toBe(12);
+    expect(DEFERRED_POST_5FB_SLUGS.size).toBe(53);
     for (const slug of DEFERRED_POST_5FB_SLUGS) {
       expect(ARCHETYPE_EMBEDDED_ABILITIES.has(slug)).toBe(false);
       expect(STAGE_5G1_EMBEDDED_ABILITIES.has(slug)).toBe(false);

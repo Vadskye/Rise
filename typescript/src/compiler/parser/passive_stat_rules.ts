@@ -304,6 +304,105 @@ const ARCHETYPE_PASSIVE_TABLE: Readonly<Record<string, readonly PassiveModPayloa
   'expert metamage': [nc('insight_points_2_metamagic_per_point')],
   'contingency+': [ru('contingency', 'stamina_cost_1', 1)],
   'contingency++': [ru('contingency', 'extra_attunement_point_max_3_contingencies', 3)],
+  // --- uncommon species (Stage 5g-3) ---
+  // Automaton
+  'sharpening slash': [nc('sharpening_slash_intro')],
+  'embedded apparel': [nc('embed_magic_apparel_extra_slot_and_attune')],
+  reassembly: [rr('ignore_vital_wounds', 'replace_parts_10min_3_stamina_resurrect_8hr')],
+  'artificial mind': [
+    { kind: 'tag_defense', mode: 'immune', tag: 'Compulsion' },
+    { kind: 'tag_defense', mode: 'immune', tag: 'Emotion' },
+  ],
+  'infinite edge': [rr('action_economy', 'always_honed_empowered_instead')],
+  // Dragon
+  'dragonic wealth': [nc('draconic_wealth_rank_items')],
+  'dragon breath': [nc('dragon_breath_intro')],
+  'draconic power': [rr('power_attr_override', 'half_str_to_magical_half_wil_to_mundane')],
+  'consume wealth': [nc('consume_wealth_intro')],
+  'draconic bulk': [
+    { kind: 'attribute', attribute: 'dexterity', value: -1 },
+    { kind: 'attribute', attribute: 'strength', value: 1 },
+    { kind: 'attribute', attribute: 'constitution', value: 1 },
+    { kind: 'derived_stat', stat: 'weapon_dice_increment', value: 1 },
+    nc('size_medium_base_speed_30'),
+  ],
+  'draconic bulk+': [
+    { kind: 'attribute', attribute: 'dexterity', value: -1 },
+    { kind: 'attribute', attribute: 'strength', value: 1 },
+    { kind: 'derived_stat', stat: 'armor_defense', value: 1 },
+    { kind: 'derived_stat', stat: 'weapon_dice_increment', value: 1 },
+    ru('draconic_bulk', 'size_large_base_speed_40_dex_-2_str_+2_wdi_+2', 2),
+  ],
+  'draconic hoard': [nc('draconic_hoard_rank7_con_rank8_attune')],
+  // Dryad
+  'tree stride': [nc('walk_through_and_meld_living_trees_heal_half')],
+  'tree stride+': [nc('teleport_between_living_plants')],
+  'natural speech': [nc('speak_with_plants_and_animals')],
+  'fey charm': [nc('fey_charm_intro')],
+  'tree bond+': [ru('tree_bond', 'grove_doubles_tree_bond_and_enchanting_appearance')],
+  'acorns of life': [rr('action_economy', 'throw_acorn_grow_tree_minor_action', 10)],
+  // Harpy
+  'luring song': [nc('luring_song_intro')],
+  'sharp talons': [
+    { kind: 'derived_stat', stat: 'weapon_dice_increment', value: 1 },
+    nc('talons_gain_keen_tag'),
+  ],
+  'siren song': [nc('siren_song_intro')],
+  'caress the enthralled': [nc('accuracy_vs_luring_or_siren_song:+2')],
+  'harpy wings+': [ru('harpy_wings', 'average_fly_30ft_unsteady_penalty_minus_1')],
+  'mythic siren': [nc('luring_and_siren_song_accuracy:+5_subtle_tag')],
+  // Incarnation
+  'essence spike': [nc('essence_spike_intro')],
+  'essence infusion+': [ru('essence_infusion', 'immune_instead_of_resistant_accuracy_+1', 1)],
+  'intrinsic essence': [pc('intrinsic_essence_attune_spell')],
+  // Naiad
+  'water bond': [nc('water_bond_conditional_power_and_vital_rolls')],
+  'fluid freedom': [nc('water_tag_and_exclude_allies_while_water_bonded')],
+  'freshwater fountain': [rr('action_economy', 'create_water_ritual_no_stamina')],
+  'aqueous form': [rr('action_economy', 'cast_aqueous_form_attune_no_components')],
+  // Oozeborn
+  'acidic pseudopod': [nc('pseudopod_natural_weapon_1d8_acid_long')],
+  'ingest object': [nc('ingest_object_intro')],
+  'compressible body+': [nc('squeezing_penalty_reduction:1')],
+  'acidic pseudopod+': [{ kind: 'derived_stat', stat: 'weapon_dice_increment', value: 1 }],
+  'third arm': [nc('mold_body_3_arms_pseudopods_light_tag')],
+  // Treant
+  'animate plants': [nc('animate_plants_intro')],
+  'tall as the noble pine': [
+    { kind: 'attribute', attribute: 'strength', value: 1 },
+    { kind: 'attribute', attribute: 'dexterity', value: -1 },
+    nc('size_large_no_speed_increase'),
+  ],
+  'ingrained healing+': [ru('ingrained_healing', 'heal_twice_rank_remove_condition_no_stamina', 2)],
+  'tall as the noble pine+': [
+    { kind: 'attribute', attribute: 'strength', value: 1 },
+    { kind: 'attribute', attribute: 'dexterity', value: -1 },
+    ru('tall_as_the_noble_pine', 'size_huge_base_speed_40_str_+2_dex_-2', 2),
+  ],
+  // Troll
+  regeneration: [rr('action_economy', 'regen_rank_hp_turn_end_suppressed_by_acid_fire')],
+  'tough hide': [nc('max_hp_bonus_equals_durability')],
+  'tough hide+': [ru('tough_hide', 'max_hp_bonus_twice_durability', 2)],
+  tusks: [{ kind: 'derived_stat', stat: 'weapon_dice_increment', value: 1 }],
+  'regeneration+': [ru('regeneration', 'twice_rank_remove_vital_wound_3_stamina', 2)],
+  'hulking size': [nc('size_large_base_speed_40')],
+  // Vampire
+  'blood drain': [rr('action_economy', 'bite_spend_1_stamina_heal_damage_dealt')],
+  'gentle fangs': [nc('bite_nonlethal_or_subdual_no_wake')],
+  'sheltering coffin': [nc('home_coffin_long_rest_recover_2_vital_wounds')],
+  'charming gaze': [nc('charming_gaze_intro')],
+  'creature of the night': [nc('creature_of_the_night_intro')],
+  'reviving coffin': [nc('home_coffin_resurrect_24h')],
+  'unholy resilience': [
+    { kind: 'derived_stat', stat: 'armor_defense', value: 1 },
+    { kind: 'derived_stat', stat: 'brawn', value: 1 },
+    { kind: 'derived_stat', stat: 'reflex', value: 1 },
+    { kind: 'derived_stat', stat: 'mental', value: 1 },
+    { kind: 'derived_stat', stat: 'fortitude', value: -2 },
+  ],
+  'dominating gaze': [nc('dominating_gaze_intro')],
+  'blood drain+': [ru('blood_drain', 'no_stamina_cost_brief_cooldown')],
+  'reviving coffin+': [ru('reviving_coffin', 'limit_5_home_coffins', 5)],
 };
 
 /**
@@ -830,6 +929,11 @@ export function classifyArchetypePassive(
         text.toLowerCase().includes('full potential') ? 'full_potential' : 'improve',
       ),
     ];
+  }
+  if (lowerName === 'draconic mind') {
+    return text.toLowerCase().includes('if your constitution is higher')
+      ? [pc('draconic_mind_int_per_wil:+1_or_+2_if_con_higher')]
+      : undefined;
   }
   return ARCHETYPE_PASSIVE_TABLE[lowerName];
 }
