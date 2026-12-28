@@ -255,7 +255,7 @@ export const SPELL_MOVEMENT_POLYMORPH_PATTERNS: readonly PatternDef<ParsedClause
   ),
   pat(
     'spell_movement_falls_end_of_turn',
-    'it normally falls at the end of its turn , potentially causing it to take falling damage',
+    'it normally falls at the end of its turn [hasFallDmg: , potentially causing it to take falling damage]',
     () => ({
       kind: 'unmodeled_domain',
       domain: 'movement_mode',

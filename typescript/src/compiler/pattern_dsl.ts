@@ -64,6 +64,20 @@ export interface PatternRegistry<TOut = PatternMatch> {
   parse(cursor: TokenCursor): ParseResult<TOut>;
 }
 
+export type PatternValidationIssueKind =
+  | 'duplicate_id'
+  | 'invalid_slot'
+  | 'duplicate_template'
+  | 'overlapping_enum'
+  | 'literal_prefix_enum_collision'
+  | 'literal_prefix_collision';
+
+export interface PatternValidationIssue {
+  readonly kind: PatternValidationIssueKind;
+  readonly patternIds: readonly string[];
+  readonly message: string;
+}
+
 /** Concise string-template builder producing validated `PatternDef` records. */
 export interface PatternBuilder<TOut> {
   (
@@ -418,7 +432,9 @@ function checkVariantPair(
   va: readonly AtomicSlot[],
   idB: string,
   vb: readonly AtomicSlot[],
-): { readonly key: string; readonly message: string } | undefined {
+):
+  | { readonly key: string; readonly kind: PatternValidationIssueKind; readonly message: string }
+  | undefined {
   // Open-ended `rest` tails stay outside shadowing validation.
   if (hasRestTail(va) || hasRestTail(vb)) {
     return undefined;
@@ -441,33 +457,49 @@ function checkVariantPair(
     }
   }
 
-  let kind:
+  let label:
     | 'Duplicate pattern template'
     | 'Overlapping finite-enum slots'
     | 'Literal-prefix / finite-enum collision'
     | 'Literal-prefix collision';
+  let kind: PatternValidationIssueKind;
 
   if (va.length === vb.length) {
     if (allExact) {
-      kind = 'Duplicate pattern template';
+      label = 'Duplicate pattern template';
+      kind = 'duplicate_template';
     } else if (sawEnumOverlap) {
-      kind = 'Overlapping finite-enum slots';
+      label = 'Overlapping finite-enum slots';
+      kind = 'overlapping_enum';
     } else {
       return undefined;
     }
   } else {
-    kind = sawEnumOverlap ? 'Literal-prefix / finite-enum collision' : 'Literal-prefix collision';
+    if (sawEnumOverlap) {
+      label = 'Literal-prefix / finite-enum collision';
+      kind = 'literal_prefix_enum_collision';
+    } else {
+      label = 'Literal-prefix collision';
+      kind = 'literal_prefix_collision';
+    }
   }
 
   return {
-    key: `${idA}\0${idB}\0${kind}`,
-    message: `${kind} between "${idA}" and "${idB}". Place them in a documented priorityGroup with distinct priority values if intentional.`,
+    key: `${idA}\0${idB}\0${label}`,
+    kind,
+    message: `${label} between "${idA}" and "${idB}". Place them in a documented priorityGroup with distinct priority values if intentional.`,
   };
 }
 
-function validateRegistry<TOut>(defs: readonly PatternDef<TOut>[]): void {
+/**
+ * Collects all validation issues (duplicate ids, invalid slots, and shadowing collisions)
+ * across a list of pattern definitions without throwing.
+ */
+export function collectPatternRegistryIssues<TOut>(
+  defs: readonly PatternDef<TOut>[],
+): readonly PatternValidationIssue[] {
   const seenIds = new Set<string>();
-  const errors: string[] = [];
+  const issues: PatternValidationIssue[] = [];
   const expanded: {
     readonly def: PatternDef<TOut>;
     readonly variants: readonly (readonly AtomicSlot[])[];
@@ -476,11 +508,23 @@ function validateRegistry<TOut>(defs: readonly PatternDef<TOut>[]): void {
   for (const def of defs) {
     const isDuplicateId = seenIds.has(def.id);
     if (isDuplicateId) {
-      errors.push(`Duplicate pattern id "${def.id}".`);
+      issues.push({
+        kind: 'duplicate_id',
+        patternIds: [def.id],
+        message: `Duplicate pattern id "${def.id}".`,
+      });
     } else {
       seenIds.add(def.id);
     }
-    const slotsValid = validateOptionalFlagsAndRest(def.id, def.slots, true, errors);
+    const slotErrors: string[] = [];
+    const slotsValid = validateOptionalFlagsAndRest(def.id, def.slots, true, slotErrors);
+    for (const message of slotErrors) {
+      issues.push({
+        kind: 'invalid_slot',
+        patternIds: [def.id],
+        message,
+      });
+    }
     if (!isDuplicateId && slotsValid) {
       expanded.push({ def, variants: expandVariants(def.slots) });
     }
@@ -499,20 +543,29 @@ function validateRegistry<TOut>(defs: readonly PatternDef<TOut>[]): void {
           const hit = checkVariantPair(a.def.id, va, b.def.id, vb);
           if (hit && !seenPairErrors.has(hit.key)) {
             seenPairErrors.add(hit.key);
-            errors.push(hit.message);
+            issues.push({
+              kind: hit.kind,
+              patternIds: [a.def.id, b.def.id],
+              message: hit.message,
+            });
           }
         }
       }
     }
   }
 
-  if (errors.length === 1) {
-    throw new Error(errors[0]);
+  return issues;
+}
+
+function validateRegistry<TOut>(defs: readonly PatternDef<TOut>[]): void {
+  const issues = collectPatternRegistryIssues(defs);
+  if (issues.length === 1) {
+    throw new Error(issues[0].message);
   }
-  if (errors.length > 1) {
+  if (issues.length > 1) {
     throw new Error(
-      `Pattern registry validation failed with ${errors.length} error(s):\n` +
-        errors.map((err, idx) => `  ${idx + 1}. ${err}`).join('\n'),
+      `Pattern registry validation failed with ${issues.length} error(s):\n` +
+        issues.map((issue, idx) => `  ${idx + 1}. ${issue.message}`).join('\n'),
     );
   }
 }

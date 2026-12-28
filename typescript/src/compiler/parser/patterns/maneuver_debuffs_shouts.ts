@@ -313,6 +313,7 @@ export const MANEUVER_DEBUFF_SHOUT_PATTERNS: readonly PatternDef<ParsedClauseIte
         damage: { dice: parseDiceToken(strCapture(m, 'dice')), powerFactor: 1 },
       },
     }),
+    { priorityGroup: 'burn_for_damage', priority: 15 },
   ),
   pat(
     'each_hit_brief_bleed_power',

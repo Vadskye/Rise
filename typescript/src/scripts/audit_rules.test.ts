@@ -5,10 +5,15 @@ import {
   detectRuleOfTwoWarnings,
   filterUnits,
   formatAuditReport,
+  formatCompactAuditSummary,
   parseAuditCliArgs,
   runRulesAudit,
   type ClassifiedUnit,
 } from '@src/scripts/audit_rules';
+import {
+  collectActiveAbilityStats,
+  formatActiveAbilityStats,
+} from '@src/scripts/audit_rules_stats';
 import {
   collectUnparsedAbilityUnits,
   formatUnparsedAuditReport,
@@ -149,6 +154,8 @@ describe('audit_rules', () => {
       minCount: 2,
       json: false,
       unparsed: false,
+      stats: false,
+      summary: false,
       cluster: false,
       limit: 40,
     });
@@ -170,6 +177,8 @@ describe('audit_rules', () => {
       minCount: 3,
       json: true,
       unparsed: false,
+      stats: false,
+      summary: false,
       cluster: false,
       limit: 40,
       corpus: 'maneuver',
@@ -182,6 +191,28 @@ describe('audit_rules', () => {
       minCount: 2,
       json: false,
       unparsed: true,
+      stats: false,
+      summary: false,
+      cluster: false,
+      limit: 40,
+    });
+    expect(parseAuditCliArgs(['--stats'])).toEqual({
+      clusterUnparsed: false,
+      minCount: 2,
+      json: false,
+      unparsed: false,
+      stats: true,
+      summary: false,
+      cluster: false,
+      limit: 40,
+    });
+    expect(parseAuditCliArgs(['--summary'])).toEqual({
+      clusterUnparsed: false,
+      minCount: 2,
+      json: false,
+      unparsed: false,
+      stats: false,
+      summary: true,
       cluster: false,
       limit: 40,
     });
@@ -190,6 +221,8 @@ describe('audit_rules', () => {
       minCount: 2,
       json: false,
       unparsed: true,
+      stats: false,
+      summary: false,
       cluster: false,
       filter: 'foo',
       limit: 15,
@@ -210,9 +243,22 @@ describe('audit_rules', () => {
       minCount: 4,
       json: false,
       unparsed: true,
+      stats: false,
+      summary: false,
       cluster: true,
       terms: ['wall', 'barrier'],
       out: 'tmp/audit.json',
+      limit: 40,
+    });
+    expect(parseAuditCliArgs(['--unparsed', '--names', ' Foo , , spell:BAR '])).toEqual({
+      clusterUnparsed: false,
+      minCount: 2,
+      json: false,
+      unparsed: true,
+      stats: false,
+      summary: false,
+      cluster: false,
+      names: ['foo', 'spell:bar'],
       limit: 40,
     });
     expect(parseAuditCliArgs(['--out', 'tmp/default.txt'])).toEqual({
@@ -220,6 +266,8 @@ describe('audit_rules', () => {
       minCount: 2,
       json: false,
       unparsed: false,
+      stats: false,
+      summary: false,
       cluster: false,
       out: 'tmp/default.txt',
       limit: 40,
@@ -281,6 +329,26 @@ describe('audit_rules', () => {
     );
     expect(() => parseAuditCliArgs(['--unparsed', '--terms', ' , , '])).toThrow(
       /Invalid --terms value: " , , "\. Expected at least one non-empty term\./,
+    );
+    expect(() => parseAuditCliArgs(['--stats', '--unparsed'])).toThrow(
+      /--stats and --unparsed are mutually exclusive/,
+    );
+    expect(() => parseAuditCliArgs(['--stats', '--summary'])).toThrow(
+      /--stats and --summary are mutually exclusive/,
+    );
+    expect(() => parseAuditCliArgs(['--summary', '--unparsed'])).toThrow(
+      /--summary and --unparsed are mutually exclusive/,
+    );
+    expect(() => parseAuditCliArgs(['--names', 'foo'])).toThrow(/--names requires --unparsed\./);
+    expect(() => parseAuditCliArgs(['--unparsed', '--names', 'foo', '--filter', 'bar'])).toThrow(
+      /--names cannot be combined with --filter or --terms\./,
+    );
+    expect(() => parseAuditCliArgs(['--unparsed', '--names', 'foo', '--terms', 'bar'])).toThrow(
+      /--names cannot be combined with --filter or --terms\./,
+    );
+    expect(() => parseAuditCliArgs(['--unparsed', '--names'])).toThrow(/Missing value for --names/);
+    expect(() => parseAuditCliArgs(['--unparsed', '--names', ' , , '])).toThrow(
+      /Invalid --names value: " , , "\. Expected at least one non-empty name\./,
     );
     expect(() => parseAuditCliArgs(['--out'])).toThrow(/Missing value for --out/);
     expect(() => parseAuditCliArgs(['--out', ''])).toThrow(/Missing value for --out/);
@@ -553,5 +621,250 @@ describe('audit_rules', () => {
 
     const withZeroClusters = formatUnparsedAuditReport({ ...summary, clusters: [] });
     expect(withZeroClusters).toContain('\n\nClusters (total=0):');
+  });
+
+  it('filters unparsed ability units by --names (unitKey, bare key, bare name, case-insensitive)', () => {
+    const makeUnit = (
+      overrides: Pick<ClassifiedUnit, 'corpus' | 'unitKey' | 'name' | 'normalizedText'>,
+    ): ClassifiedUnit => ({
+      ...overrides,
+      owner: '5e',
+      classificationSource: 'auto',
+      reason: 'Synthetic test unit.',
+      rawText: overrides.normalizedText,
+    });
+
+    const units: ClassifiedUnit[] = [
+      makeUnit({
+        corpus: 'maneuver',
+        unitKey: 'maneuver:shared strike',
+        name: 'Shared Strike',
+        normalizedText: 'Summon a flock of metaphysical ducks.',
+      }),
+      makeUnit({
+        corpus: 'spell',
+        unitKey: 'spell:shared strike',
+        name: 'Shared Strike',
+        normalizedText: 'Summon a flock of metaphysical ducks.',
+      }),
+      makeUnit({
+        corpus: 'cantrip',
+        unitKey: 'cantrip:display-key',
+        name: 'Fancy Display Name',
+        normalizedText: 'Conjure a porcelain teacup.',
+      }),
+      makeUnit({
+        corpus: 'spell',
+        unitKey: 'spell:other',
+        name: 'Other',
+        normalizedText: 'Conjure a porcelain teacup.',
+      }),
+    ];
+
+    expect(
+      collectUnparsedAbilityUnits(units, { names: ['SPELL:SHARED STRIKE'] }).entries.map(
+        (e) => e.unitKey,
+      ),
+    ).toEqual(['spell:shared strike']);
+    expect(
+      collectUnparsedAbilityUnits(units, { names: ['shared strike'] }).entries.map(
+        (e) => e.unitKey,
+      ),
+    ).toEqual(['maneuver:shared strike', 'spell:shared strike']);
+    expect(
+      collectUnparsedAbilityUnits(units, { names: ['  display-key '] }).entries.map(
+        (e) => e.unitKey,
+      ),
+    ).toEqual(['cantrip:display-key']);
+    expect(
+      collectUnparsedAbilityUnits(units, { names: ['fancy display name'] }).entries.map(
+        (e) => e.unitKey,
+      ),
+    ).toEqual(['cantrip:display-key']);
+
+    expect(() => collectUnparsedAbilityUnits(units, { names: ['other'], filter: 'other' })).toThrow(
+      /--names cannot be combined with --filter or --terms\./,
+    );
+    expect(() =>
+      collectUnparsedAbilityUnits(units, { names: ['other'], terms: ['other'] }),
+    ).toThrow(/--names cannot be combined with --filter or --terms\./);
+    expect(() => collectUnparsedAbilityUnits(units, { names: [] })).toThrow(
+      /Invalid --names value: expected at least one non-empty name\./,
+    );
+    expect(() => collectUnparsedAbilityUnits(units, { names: ['  ', ''] })).toThrow(
+      /Invalid --names value: expected at least one non-empty name\./,
+    );
+  });
+
+  it('collects mutually exclusive lowering stats and failure sub-counters', () => {
+    const makeUnit = (
+      overrides: Pick<ClassifiedUnit, 'corpus' | 'unitKey' | 'normalizedText'> &
+        Partial<Pick<ClassifiedUnit, 'rawText' | 'owner' | 'metadata' | 'name'>>,
+    ): ClassifiedUnit => ({
+      corpus: overrides.corpus,
+      unitKey: overrides.unitKey,
+      name: overrides.name ?? overrides.unitKey,
+      owner: overrides.owner ?? '5e',
+      classificationSource: 'auto',
+      reason: 'Synthetic test unit.',
+      rawText: overrides.rawText ?? overrides.normalizedText,
+      normalizedText: overrides.normalizedText,
+      ...(overrides.metadata !== undefined ? { metadata: overrides.metadata } : {}),
+    });
+
+    const twoWeaponRend = auditReport.units.find((u) => u.unitKey === 'maneuver:two-weapon rend');
+    expect(twoWeaponRend).toBeDefined();
+
+    const units: ClassifiedUnit[] = [
+      // complete
+      makeUnit({
+        corpus: 'maneuver',
+        unitKey: 'maneuver:complete strike',
+        normalizedText: 'Make a strike with a +1 accuracy bonus.',
+      }),
+      // escapeHatch (real registered unit with bespoke rider)
+      twoWeaponRend!,
+      // unsupportedEngineGap (fallback domain in action_lower.ts)
+      makeUnit({
+        corpus: 'cantrip',
+        unitKey: 'cantrip:feather fall',
+        normalizedText: '.',
+      }),
+      // unsupportedUnparsedClause (parses ok with no meaningful tokens, no attack/buff/domain)
+      makeUnit({
+        corpus: 'spell',
+        unitKey: 'spell:empty parsed clause',
+        normalizedText: '.',
+      }),
+      // latexListTokenFailures via unparsedClauses containing \begin
+      makeUnit({
+        corpus: 'spell',
+        unitKey: 'spell:list failure',
+        normalizedText: 'Summon \\begin{itemize} ducks.',
+      }),
+      // latexListTokenFailures via unparsedClauses: [''] fallback to unit.rawText
+      makeUnit({
+        corpus: 'spell',
+        unitKey: 'spell:empty fallback list',
+        rawText: '\\begin{itemize}\\item item\\end{itemize}',
+        normalizedText: '',
+      }),
+      // basePassedFunctionsLikeDeltaFailures
+      makeUnit({
+        corpus: 'maneuver',
+        unitKey: 'maneuver:delta failure',
+        normalizedText: 'Ignored when base metadata present.',
+        metadata: {
+          functionsLikeBase: 'maneuver:complete strike',
+          baseNormalizedText: 'Make a strike with a +1 accuracy bonus.',
+          exceptThatChain: ['Unrecognized metaphysical duck delta.'],
+        },
+      }),
+      // excluded_non_combat ignored
+      makeUnit({
+        corpus: 'spell',
+        unitKey: 'spell:excluded',
+        owner: 'excluded_non_combat',
+        normalizedText: 'Summon a flock of metaphysical ducks.',
+      }),
+    ];
+
+    const stats = collectActiveAbilityStats(units);
+    expect(stats).toMatchObject({
+      totalChecked: 7,
+      totalParsed: 4,
+      totalFailed: 3,
+      complete: 1,
+      escapeHatch: 1,
+      unsupportedEngineGap: 1,
+      unsupportedUnparsedClause: 1,
+      otherStatus: 0,
+      latexListTokenFailures: 2,
+      basePassedFunctionsLikeDeltaFailures: 1,
+    });
+    expect(
+      stats.complete +
+        stats.escapeHatch +
+        stats.unsupportedEngineGap +
+        stats.unsupportedUnparsedClause +
+        stats.otherStatus,
+    ).toBe(stats.totalParsed);
+    expect(stats.byCorpus.maneuver).toMatchObject({
+      totalChecked: 3,
+      totalParsed: 2,
+      totalFailed: 1,
+      complete: 1,
+      escapeHatch: 1,
+      basePassedFunctionsLikeDeltaFailures: 1,
+    });
+    expect(stats.byCorpus.cantrip).toMatchObject({
+      totalChecked: 1,
+      totalParsed: 1,
+      unsupportedEngineGap: 1,
+    });
+    expect(stats.byCorpus.spell).toMatchObject({
+      totalChecked: 3,
+      totalParsed: 1,
+      totalFailed: 2,
+      unsupportedUnparsedClause: 1,
+      latexListTokenFailures: 2,
+    });
+
+    const formatted = formatActiveAbilityStats(stats);
+    expect(formatted).toContain('=== Active Ability Parse & Lowering Stats ===');
+    expect(formatted).toContain('total');
+    expect(formatted).toContain('maneuver');
+    expect(formatted).toContain('cantrip');
+    expect(formatted).toContain('spell');
+
+    // Verify mutual exclusivity invariant across the full real corpus as well.
+    const realStats = collectActiveAbilityStats(auditReport.units);
+    expect(realStats.totalParsed + realStats.totalFailed).toBe(realStats.totalChecked);
+    expect(
+      realStats.complete +
+        realStats.escapeHatch +
+        realStats.unsupportedEngineGap +
+        realStats.unsupportedUnparsedClause +
+        realStats.otherStatus,
+    ).toBe(realStats.totalParsed);
+  });
+
+  it('formats compact audit summary without unmapped macros, missing mechanics, or clusters', () => {
+    const syntheticHatches: EscapeHatchRegistry = {
+      'spell:alpha': {
+        unitKey: 'spell:alpha',
+        corpus: 'spell',
+        category: 'delayed_damage',
+        reasonCode: 'MISSING_HOOK_DELAYED_DMG',
+        rationale: 'Delayed blast test entry 1.',
+      },
+      'spell:beta': {
+        unitKey: 'spell:beta',
+        corpus: 'spell',
+        category: 'delayed_damage',
+        reasonCode: 'MISSING_HOOK_DELAYED_DMG',
+        rationale: 'Delayed blast test entry 2.',
+      },
+    };
+    const report = {
+      ...runRulesAudit({ escapeHatches: syntheticHatches }),
+      duplicateUnitKeys: ['spell:dup'],
+      missingFunctionsLikeBases: ['spell:missing-base'],
+      excludedFunctionsLikeGaps: ['spell:excluded-gap'],
+      unclassifiedUnitKeys: ['spell:unclassified'],
+    };
+
+    const compact = formatCompactAuditSummary(report);
+    expect(compact).toContain('=== Rise Rules Corpus Audit ===');
+    expect(compact).toContain('Counts:');
+    expect(compact).toContain('Per-Corpus Breakdown:');
+    expect(compact).toContain('DUPLICATE UNIT KEYS (1):');
+    expect(compact).toContain('MISSING FUNCTIONS_LIKE BASES (1):');
+    expect(compact).toContain('EXCLUDED NON-COMBAT FUNCTIONS_LIKE GAPS (1):');
+    expect(compact).toContain('UNCLASSIFIED UNITS (1):');
+    expect(compact).toContain('[RULE OF TWO CANDIDATE]');
+    expect(compact).not.toContain('Unmapped LaTeX Macros');
+    expect(compact).not.toContain('Stage 5b Missing-Mechanic Shortlist');
+    expect(compact).not.toContain('Top Clustered Clauses');
   });
 });

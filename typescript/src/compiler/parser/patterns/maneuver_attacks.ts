@@ -190,10 +190,15 @@ export const MANEUVER_ATTACK_PATTERNS: readonly PatternDef<ParsedClauseItem>[] =
     }),
     { priorityGroup: 'make_strike', priority: 10 },
   ),
-  pat('strike_mult_followup', 'the strike deals {multWord:multWord} damage', (m) => ({
-    kind: 'strike_multiplier',
-    globalMultiplier: readMultiplier(m),
-  })),
+  pat(
+    'strike_mult_followup',
+    'the strike deals {multWord:multWord} damage',
+    (m) => ({
+      kind: 'strike_multiplier',
+      globalMultiplier: readMultiplier(m),
+    }),
+    { priorityGroup: 'strike_mult_followup', priority: 10 },
+  ),
   pat(
     'strike_mult_followup_weapon',
     'the strike deals {multWord:triple|quadruple} weapon damage',

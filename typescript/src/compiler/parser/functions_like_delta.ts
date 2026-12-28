@@ -158,6 +158,24 @@ function applyInjuryEffect(ability: ParsedAbility, effect: ParsedEffectSpec): Pa
   };
 }
 
+function applyHealUpgrade(
+  ability: ParsedAbility,
+  diceRaw: string,
+  powerClause?: string,
+  perDieRaw?: string,
+  perPowerRaw?: string,
+): ParsedAbility {
+  const dice = parseDiceToken(diceRaw);
+  const powerMultiplier: 0 | 0.5 | 1 =
+    powerClause === ' + power' ? 1 : perDieRaw ? (perPowerRaw === '2' ? 0.5 : 1) : 0;
+  const nextHeal: ParsedHealSpec = {
+    ...(ability.healSpec ?? {}),
+    dice,
+    powerMultiplier,
+  };
+  return { ...ability, healSpec: nextHeal };
+}
+
 function ensureWallSpec(ability: ParsedAbility): ParsedAbility {
   if (ability.zoneBarrierSpec?.kind === 'wall') {
     return ability;
@@ -239,32 +257,170 @@ function mergeSpatialRider(
 }
 
 function tryApplySpellDelta(ability: ParsedAbility, norm: string): ParsedAbility | undefined {
-  // 1. damage_upgrade (+ optional double_extra_damage / accuracy_removed / conditional accuracy / area_increase tail)
-  const dmgUpgradeMatch = norm.match(
-    /^the damage increases to (\d+d\d+)(?: damage)?( \+ power| plus (\d+d\d+) per (\d+) power)?(?:,\s*and any extra damage is doubled)?(?:,\s*(?:and|but) the accuracy (?:bonus|penalty) is removed)?(?:,\s*and the accuracy bonus applies if the target's [a-z]+ is \d+ or less)?(?:\.\s*in addition,\s*the area increases to (?:a |an )?([a-z]+) ([a-z]+))?\.?$/i,
+  // 1. damage_upgrade (+ optional recognized modifier/area/rider/heal tails; fails closed on unknown tail)
+  const dmgPrefixMatch = norm.match(
+    /^(?:the damage increases to )?(\d+d\d+)(?: damage)?( \+ power| plus (\d+d\d+) per(?: (\d+))? power)?(?: in [a-z ]+,\s*or \d+d\d+(?: damage)?(?: \+ power| plus \d+d\d+ per(?: \d+)? power)? normally)?([\s\S]*)$/i,
   );
-  if (dmgUpgradeMatch) {
-    const doubleExtra = /and any extra damage is doubled/i.test(norm);
-    const formula = parseDamageFormulaParts(
-      dmgUpgradeMatch[1],
-      dmgUpgradeMatch[2] === ' + power',
-      dmgUpgradeMatch[3],
-      dmgUpgradeMatch[4],
-      doubleExtra,
-    );
-    let next = applyDamageUpgrade(ability, formula);
-    if (dmgUpgradeMatch[5] && dmgUpgradeMatch[6]) {
-      const updatedArea = buildUpdatedAreaSpec(
-        next.areaSpec,
-        dmgUpgradeMatch[5],
-        dmgUpgradeMatch[6],
-        false,
-      );
-      if (updatedArea) {
-        next = { ...next, areaSpec: updatedArea };
+  if (dmgPrefixMatch) {
+    const hasPrefix = /^the damage increases to /i.test(norm);
+    const hasPowerOrExtra =
+      Boolean(dmgPrefixMatch[2]) || /any extra damage/i.test(dmgPrefixMatch[5]);
+    if (hasPrefix || hasPowerOrExtra) {
+      let remaining = dmgPrefixMatch[5].trim();
+      let doubleExtra = false;
+      let next = ability;
+      let matchedUnknownTail = false;
+
+      while (remaining.length > 0 && remaining !== '.') {
+        let matched = false;
+
+        const extraMatch = remaining.match(
+          /^,\s*(?:and )?any extra damage(?: on the initial hit)? is (?:doubled|tripled|quadrupled)/i,
+        );
+        if (extraMatch) {
+          doubleExtra = true;
+          remaining = remaining.slice(extraMatch[0].length).trim();
+          matched = true;
+          continue;
+        }
+
+        const accRemovedMatch = remaining.match(
+          /^,\s*(?:and|but) the accuracy (?:bonus|penalty) is removed/i,
+        );
+        if (accRemovedMatch) {
+          remaining = remaining.slice(accRemovedMatch[0].length).trim();
+          matched = true;
+          continue;
+        }
+
+        const condAccMatch = remaining.match(
+          /^,\s*and the accuracy bonus applies if the target's [a-z]+ is \d+ or less/i,
+        );
+        if (condAccMatch) {
+          remaining = remaining.slice(condAccMatch[0].length).trim();
+          matched = true;
+          continue;
+        }
+
+        const areaTailMatch = remaining.match(
+          /^(?:\.\s*in addition,|,\s*and) the area increases to (?:a |an )?([a-z]+) ([a-z]+)( from (?:you|the corpse))?(?: within ([a-z]+) range)?/i,
+        );
+        if (areaTailMatch) {
+          const updatedArea = buildUpdatedAreaSpec(
+            next.areaSpec,
+            areaTailMatch[1],
+            areaTailMatch[2],
+            Boolean(areaTailMatch[3]),
+          );
+          if (updatedArea) {
+            const range = areaTailMatch[4]
+              ? toRangeBandCode(areaTailMatch[4].toLowerCase())
+              : undefined;
+            next = {
+              ...next,
+              areaSpec: range ? { ...updatedArea, range } : updatedArea,
+              ...(range ? { targetRange: range } : {}),
+            };
+          }
+          remaining = remaining.slice(areaTailMatch[0].length).trim();
+          matched = true;
+          continue;
+        }
+
+        const noticeDvMatch = remaining.match(
+          /^,\s*and the dv to notice [a-z ]+ increases to (\d+)/i,
+        );
+        if (noticeDvMatch) {
+          const awarenessDv = Number.parseInt(noticeDvMatch[1], 10);
+          if (next.hazardRepeatSpec) {
+            next = {
+              ...next,
+              hazardRepeatSpec: { ...next.hazardRepeatSpec, awarenessDv },
+            };
+          }
+          remaining = remaining.slice(noticeDvMatch[0].length).trim();
+          matched = true;
+          continue;
+        }
+
+        const teleportRangeTailMatch = remaining.match(
+          /^,\s*and the teleportation range increases to ([a-z]+) range/i,
+        );
+        if (teleportRangeTailMatch) {
+          const range = toRangeBandCode(teleportRangeTailMatch[1].toLowerCase());
+          next = { ...next, targetRange: range };
+          remaining = remaining.slice(teleportRangeTailMatch[0].length).trim();
+          matched = true;
+          continue;
+        }
+
+        const condInsteadMatch = remaining.match(
+          /^(?:,\s*and|\.\s*) the target is (?:also )?([a-z]+) as a condition instead of briefly/i,
+        );
+        if (condInsteadMatch) {
+          const effectId = resolveEngineEffect(condInsteadMatch[1]);
+          if (!effectId) {
+            matchedUnknownTail = true;
+            break;
+          }
+          next = applyHitEffect(next, { effect: effectId, duration: 'condition' });
+          remaining = remaining.slice(condInsteadMatch[0].length).trim();
+          matched = true;
+          continue;
+        }
+
+        const enemiesOnlyMatch = remaining.match(/^,\s*and it only targets enemies in the area/i);
+        if (enemiesOnlyMatch) {
+          if (next.areaSpec) {
+            next = { ...next, areaSpec: { ...next.areaSpec, selector: 'enemies' } };
+          }
+          remaining = remaining.slice(enemiesOnlyMatch[0].length).trim();
+          matched = true;
+          continue;
+        }
+
+        const killObjectsMatch = remaining.match(
+          /^,\s*and it can kill objects that are [a-z]+ or smaller/i,
+        );
+        if (killObjectsMatch) {
+          remaining = remaining.slice(killObjectsMatch[0].length).trim();
+          matched = true;
+          continue;
+        }
+
+        const healTailMatch = remaining.match(
+          /^,\s*and the healing increases to (\d+d\d+)(?: hit points)?( \+ power| plus (\d+d\d+) per(?: (\d+))? power)?/i,
+        );
+        if (healTailMatch) {
+          next = applyHealUpgrade(
+            next,
+            healTailMatch[1],
+            healTailMatch[2],
+            healTailMatch[3],
+            healTailMatch[4],
+          );
+          remaining = remaining.slice(healTailMatch[0].length).trim();
+          matched = true;
+          continue;
+        }
+
+        if (!matched) {
+          matchedUnknownTail = true;
+          break;
+        }
+      }
+
+      if (!matchedUnknownTail) {
+        const formula = parseDamageFormulaParts(
+          dmgPrefixMatch[1],
+          dmgPrefixMatch[2] === ' + power',
+          dmgPrefixMatch[3],
+          dmgPrefixMatch[3] ? (dmgPrefixMatch[4] ?? '1') : undefined,
+          doubleExtra,
+        );
+        return applyDamageUpgrade(next, formula);
       }
     }
-    return next;
   }
 
   // 2. damage_upgrade_both (+ optional area_increase tail)
@@ -345,7 +501,9 @@ function tryApplySpellDelta(ability: ParsedAbility, norm: string): ParsedAbility
 
   // 2e. condition / difficulty-value overrides
   if (
-    /^the difficulty value of the [a-z ]+ check to stop [a-z ]+ increases to \d+\.?$/i.test(norm)
+    /^the (?:difficulty value|dv) (?:of the [a-z ]+ check(?: to stop [a-z ]+)?|to [a-z ]+) increases to \d+(?:,\s*or to \d+ on a critical hit)?\.?$/i.test(
+      norm,
+    )
   ) {
     return ability;
   }
@@ -358,6 +516,19 @@ function tryApplySpellDelta(ability: ParsedAbility, norm: string): ParsedAbility
     )
   ) {
     return ability;
+  }
+  const injuryPartMatch = norm.match(
+    /^as part of the same condition,\s*the target is also (briefly )?([a-z]+) while it is injured(?:\.\s*at the start of its turn,\s*the target can make a dv \d+ [a-z]+ check\.\s*success means that it stops being [a-z]+ during that turn)?\.?$/i,
+  );
+  if (injuryPartMatch) {
+    const effectId = resolveEngineEffect(injuryPartMatch[2]);
+    if (!effectId) {
+      return undefined;
+    }
+    return applyInjuryEffect(ability, {
+      effect: effectId,
+      duration: injuryPartMatch[1] ? 'brief' : 'condition',
+    });
   }
 
   // 2f. wall area / range / HP / defense / orientation deltas
@@ -445,9 +616,9 @@ function tryApplySpellDelta(ability: ParsedAbility, norm: string): ParsedAbility
     return applyDamageUpgrade(ability, formula);
   }
 
-  // 6. area_increase (+ optional damage upgrade tail)
+  // 6. area_increase (+ optional range / damage upgrade tail)
   const areaIncMatch = norm.match(
-    /^the area(?: of [a-z ]+)? increases to (?:a |an )?([a-z]+) ([a-z]+)(?: zone)?( from you)?(?:,\s*and the damage increases to (\d+d\d+)(?: damage)?( \+ power| plus (\d+d\d+) per (\d+) power)?)?\.?$/i,
+    /^the (?:area|radius)(?: of [a-z ]+)? increases to (?:a |an )?([a-z]+) ([a-z]+)(?: zone)?( from you)?(?: within ([a-z]+) range)?(?:,\s*and the damage increases to (\d+d\d+)(?: damage)?( \+ power| plus (\d+d\d+) per(?: (\d+))? power)?)?\.?$/i,
   );
   if (areaIncMatch) {
     const updatedArea = buildUpdatedAreaSpec(
@@ -459,13 +630,52 @@ function tryApplySpellDelta(ability: ParsedAbility, norm: string): ParsedAbility
     if (!updatedArea) {
       return undefined;
     }
-    let next: ParsedAbility = { ...ability, areaSpec: updatedArea };
-    if (areaIncMatch[4]) {
+    const range = areaIncMatch[4] ? toRangeBandCode(areaIncMatch[4].toLowerCase()) : undefined;
+    let next: ParsedAbility = {
+      ...ability,
+      areaSpec: range ? { ...updatedArea, range } : updatedArea,
+      ...(range ? { targetRange: range } : {}),
+    };
+    if (areaIncMatch[5]) {
       const formula = parseDamageFormulaParts(
-        areaIncMatch[4],
-        areaIncMatch[5] === ' + power',
-        areaIncMatch[6],
+        areaIncMatch[5],
+        areaIncMatch[6] === ' + power',
         areaIncMatch[7],
+        areaIncMatch[7] ? (areaIncMatch[8] ?? '1') : undefined,
+      );
+      next = applyDamageUpgrade(next, formula);
+    }
+    return next;
+  }
+
+  // 6b. "it affects a <size> <shape> within <range> range, and the damage increases to ..."
+  const itAffectsAreaMatch = norm.match(
+    /^it affects (?:a |an )?([a-z]+) ([a-z]+)( from you)?(?: within ([a-z]+) range)?(?:,\s*and the damage increases to (\d+d\d+)(?: damage)?( \+ power| plus (\d+d\d+) per(?: (\d+))? power)?)?\.?$/i,
+  );
+  if (itAffectsAreaMatch) {
+    const updatedArea = buildUpdatedAreaSpec(
+      ability.areaSpec,
+      itAffectsAreaMatch[1],
+      itAffectsAreaMatch[2],
+      Boolean(itAffectsAreaMatch[3]),
+    );
+    if (!updatedArea) {
+      return undefined;
+    }
+    const range = itAffectsAreaMatch[4]
+      ? toRangeBandCode(itAffectsAreaMatch[4].toLowerCase())
+      : undefined;
+    let next: ParsedAbility = {
+      ...ability,
+      areaSpec: range ? { ...updatedArea, range } : updatedArea,
+      ...(range ? { targetRange: range } : {}),
+    };
+    if (itAffectsAreaMatch[5]) {
+      const formula = parseDamageFormulaParts(
+        itAffectsAreaMatch[5],
+        itAffectsAreaMatch[6] === ' + power',
+        itAffectsAreaMatch[7],
+        itAffectsAreaMatch[7] ? (itAffectsAreaMatch[8] ?? '1') : undefined,
       );
       next = applyDamageUpgrade(next, formula);
     }
@@ -500,7 +710,7 @@ function tryApplySpellDelta(ability: ParsedAbility, norm: string): ParsedAbility
     };
   }
   const targetFiveMatch = norm.match(
-    /^it affects up to (\d+) creatures of your choice from among yourself and your allies within ([a-z]+) range\.?$/i,
+    /^it affects up to (\d+) creatures of your choice from among yourself and your (?:[a-z]+ or (?:larger|smaller) )?allies within ([a-z]+) range\.?$/i,
   );
   if (targetFiveMatch) {
     const maxTargets = Number.parseInt(targetFiveMatch[1], 10);
@@ -538,12 +748,23 @@ function tryApplySpellDelta(ability: ParsedAbility, norm: string): ParsedAbility
     return { ...ability, abilityType: nextType };
   }
 
-  // 9. also_briefly_shielded
+  // 9. also_briefly_shielded / it also makes you (briefly) <effect>
   const shieldedMatch = norm.match(/^you are also (briefly )?shielded(?: from all attacks)?\.?$/i);
   if (shieldedMatch) {
     return applySelfEffect(ability, {
       effect: 'shielded',
       duration: shieldedMatch[1] ? 'brief' : 'condition',
+    });
+  }
+  const makesYouMatch = norm.match(/^it also makes you (briefly )?([a-z]+)\.?$/i);
+  if (makesYouMatch) {
+    const effectId = resolveEngineEffect(makesYouMatch[2]);
+    if (!effectId) {
+      return undefined;
+    }
+    return applySelfEffect(ability, {
+      effect: effectId,
+      duration: makesYouMatch[1] ? 'brief' : 'condition',
     });
   }
 
@@ -552,20 +773,112 @@ function tryApplySpellDelta(ability: ParsedAbility, norm: string): ParsedAbility
     /^the (?:healing|recovery) increases to (\d+d\d+)(?: hit points)?( \+ power| plus (\d+d\d+) per(?: (\d+))? power)?\.?$/i,
   );
   if (healMatch) {
-    const dice = parseDiceToken(healMatch[1]);
-    const powerMultiplier: 0 | 0.5 | 1 =
-      healMatch[2] === ' + power' ? 1 : healMatch[3] ? (healMatch[4] === '2' ? 0.5 : 1) : 0;
-    const nextHeal: ParsedHealSpec = {
-      ...(ability.healSpec ?? {}),
-      dice,
-      powerMultiplier,
-    };
-    return { ...ability, healSpec: nextHeal };
+    return applyHealUpgrade(ability, healMatch[1], healMatch[2], healMatch[3], healMatch[4]);
   }
 
-  // 11. strike_at_destination
-  if (/^you can (?:also )?make a strike at the destination\.?$/i.test(norm)) {
-    return ability;
+  // 11. strike_at_destination (+ optional powerBasis sentence)
+  const strikeDestMatch = norm.match(
+    /^you can (?:also )?make a strike at (?:the|your) destination(?:\.\s*(you use the higher of your magical power and your mundane power to determine your damage with the strike(?: \(see power\))?))?\.?$/i,
+  );
+  if (strikeDestMatch) {
+    return strikeDestMatch[1]
+      ? { ...ability, powerBasis: 'higher_of_mundane_or_magical' }
+      : ability;
+  }
+
+  // 12. free-hand removal + target range override
+  const noFreeHandTargetMatch = norm.match(
+    /^it does not require a free hand,\s*and it targets (\d+) creature(?:s)? within ([a-z]+) range\.?$/i,
+  );
+  if (noFreeHandTargetMatch) {
+    const maxTargets = Number.parseInt(noFreeHandTargetMatch[1], 10);
+    const range = toRangeBandCode(noFreeHandTargetMatch[2].toLowerCase());
+    return {
+      ...ability,
+      castingMeta: { ...ability.castingMeta, freeHandRequired: false },
+      targetRange: range,
+      ...(ability.areaSpec ? { areaSpec: { ...ability.areaSpec, maxTargets, range } } : {}),
+    };
+  }
+
+  // 13. undergrowth terrain upgrade
+  if (
+    /^the area becomes heavy undergrowth instead of light undergrowth(?:\.\s*since the grass retreats whenever you move,\s*it does not impede your movement)?\.?$/i.test(
+      norm,
+    )
+  ) {
+    return {
+      ...ability,
+      zoneBarrierSpec: {
+        ...(ability.zoneBarrierSpec ?? { kind: 'undergrowth' as const }),
+        kind: 'undergrowth',
+      },
+    };
+  }
+
+  // 14. domain-tagged non-attack / rule-modifier deltas
+  if (/^you also add your speed to your available movement\.?$/i.test(norm)) {
+    return { ...ability, unmodeledDomain: 'movement_mode' };
+  }
+  if (
+    /^you can also move through mundane,\s*inanimate objects that are no more than \d+ inches thick\.?$/i.test(
+      norm,
+    )
+  ) {
+    return { ...ability, unmodeledDomain: 'movement_mode' };
+  }
+  if (/^the number of illusory duplicates increases to \d+\.?$/i.test(norm)) {
+    return { ...ability, unmodeledDomain: 'illusion_or_social' };
+  }
+  if (
+    /^the (?:item|weapon) you create is magical(?:,\s*but cannot be made from any special material)?\.\s*when you learn this spell,\s*you choose a single magic /i.test(
+      norm,
+    )
+  ) {
+    return { ...ability, unmodeledDomain: 'non_combat_utility' };
+  }
+  if (
+    /^you gain a [+-]\d+ accuracy bonus for each weight category by which the target is heavier than [a-z]+\./i.test(
+      norm,
+    )
+  ) {
+    return { ...ability, unmodeledDomain: 'modifier_rule' };
+  }
+  if (/^when this spell prevents the target from casting a spell,/i.test(norm)) {
+    return { ...ability, unmodeledDomain: 'dispel_suppress' };
+  }
+  if (/^the target only spends \d+ stamina\.?$/i.test(norm)) {
+    return { ...ability, unmodeledDomain: 'resource_economy' };
+  }
+  const chainRangeMatch = norm.match(
+    /^the attack chains (\d+) times,\s*and the range increases to ([a-z]+) range\.?$/i,
+  );
+  if (chainRangeMatch) {
+    const targetRange = toRangeBandCode(chainRangeMatch[2].toLowerCase());
+    return { ...ability, targetRange };
+  }
+  if (
+    /^the maximum distance from you to the object increases to \d+ feet(?:\.\s*this can cause you to take falling damage)?\.?$/i.test(
+      norm,
+    )
+  ) {
+    return { ...ability, unmodeledDomain: 'movement_mode' };
+  }
+  if (/^it can also affect [a-z]+ effects\.?$/i.test(norm)) {
+    return { ...ability, unmodeledDomain: 'dispel_suppress' };
+  }
+  if (/^on a hit,\s*the effect ends completely instead of being suppressed\.?$/i.test(norm)) {
+    return { ...ability, unmodeledDomain: 'dispel_suppress' };
+  }
+  if (
+    /^(?:you can repeat the teleportation and strike\.\s*)?this spell does not have somatic components\.?$/i.test(
+      norm,
+    )
+  ) {
+    return {
+      ...ability,
+      castingMeta: { ...ability.castingMeta, noSomatic: true },
+    };
   }
 
   return undefined;

@@ -15,6 +15,7 @@
   - Add entries to `src/compiler/data/combat_relevance_overrides.ts` **only** for spells verified against rules text to have zero combat interaction.
   - Never add duplicate-category `ESCAPE_HATCH_REGISTRY` entries (`MAX_ESCAPE_HATCHES = 2`).
   - Toggle checkboxes with `npm.cmd run plan:check`. Omit `*_reference.md` from execution worker prompts by default. Run `typecheck` before parallel `vitest` on schema/registry edits.
+  - **Brief & dump hygiene:** Reuse the single Wave 0 dump (`$env:TEMP/rise_5fd_remaining.txt`) via `--names` / `--terms` instead of re-running full audits in Steps 1–4. Forward the previous step's `shared.ts`, `MODULE_MAP.md`, and `skill_map.test.ts` count delta directly into the next step's brief, and inline the `rules-compiler/SKILL.md` Pattern & Test Cheatsheet (`template syntax`, `activeAbilityRegistry.parse(createCursor(raw))`, `parseActiveAbility(text, key)`, `check:patterns`).
   - Workers return `<= 15` lines and never start Step `N+1`.
 
 ### Execution Plan (`Coordinator` vs. `Worker`)
@@ -83,7 +84,7 @@ Reuse the closed `CompileReasonCode` variants in `types.ts` (including the `4` e
   - `typescript/src/compiler/parser/spell_zone_shapes.test.ts` [new]
   - `.agent/skills/rules-compiler/MODULE_MAP.md`
   - `typescript/src/compiler/skill_map.test.ts`
-- **Worker Gate:** `npx.cmd vitest run src/compiler/parser/spell_zone_shapes.test.ts src/compiler/skill_map.test.ts`
+- **Worker Gate:** `Set-Location typescript; npx.cmd prettier --write src/compiler/parser/patterns/spell_zone_shapes.ts src/compiler/parser/patterns/shared.ts src/compiler/parser/clause_patterns.ts src/compiler/parser/spell_zone_shapes.test.ts src/compiler/skill_map.test.ts; if ($LASTEXITCODE -eq 0) { npm.cmd run check:patterns }; if ($LASTEXITCODE -eq 0) { npx.cmd vitest run src/compiler/parser/spell_zone_shapes.test.ts src/compiler/skill_map.test.ts }`
 - **Wave / Final Gate:** `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
@@ -100,7 +101,7 @@ Reuse the closed `CompileReasonCode` variants in `types.ts` (including the `4` e
   - `typescript/src/compiler/parser/spell_dispel_breath.test.ts` [new]
   - `.agent/skills/rules-compiler/MODULE_MAP.md`
   - `typescript/src/compiler/skill_map.test.ts`
-- **Worker Gate:** `npx.cmd vitest run src/compiler/parser/spell_dispel_breath.test.ts src/compiler/skill_map.test.ts`
+- **Worker Gate:** `Set-Location typescript; npx.cmd prettier --write src/compiler/parser/patterns/spell_dispel_breath.ts src/compiler/parser/patterns/shared.ts src/compiler/parser/clause_patterns.ts src/compiler/parser/spell_dispel_breath.test.ts src/compiler/skill_map.test.ts; if ($LASTEXITCODE -eq 0) { npm.cmd run check:patterns }; if ($LASTEXITCODE -eq 0) { npx.cmd vitest run src/compiler/parser/spell_dispel_breath.test.ts src/compiler/skill_map.test.ts }`
 - **Wave / Final Gate:** `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
@@ -115,7 +116,7 @@ Reuse the closed `CompileReasonCode` variants in `types.ts` (including the `4` e
   - `typescript/src/compiler/parser/patterns/spell_zones_barriers.ts`
   - `typescript/src/compiler/parser/spell_support_sustain.test.ts`
   - `typescript/src/compiler/parser/spell_zones_barriers.test.ts`
-- **Worker Gate:** `npx.cmd vitest run src/compiler/parser/spell_support_sustain.test.ts src/compiler/parser/spell_zones_barriers.test.ts`
+- **Worker Gate:** `Set-Location typescript; npx.cmd prettier --write src/compiler/parser/patterns/spell_support_sustain.ts src/compiler/parser/patterns/spell_zones_barriers.ts src/compiler/parser/spell_support_sustain.test.ts src/compiler/parser/spell_zones_barriers.test.ts; if ($LASTEXITCODE -eq 0) { npm.cmd run check:patterns }; if ($LASTEXITCODE -eq 0) { npx.cmd vitest run src/compiler/parser/spell_support_sustain.test.ts src/compiler/parser/spell_zones_barriers.test.ts }`
 - **Wave / Final Gate:** `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
@@ -130,7 +131,7 @@ Reuse the closed `CompileReasonCode` variants in `types.ts` (including the `4` e
   - `typescript/src/compiler/parser/spell_support_sustain.test.ts`
   - `typescript/src/compiler/data/combat_relevance_overrides.ts`
   - `typescript/src/scripts/audit_rules.test.ts`
-- **Worker Gate:** `npx.cmd vitest run src/compiler/parser/spell_support_sustain.test.ts src/scripts/audit_rules.test.ts`
+- **Worker Gate:** `Set-Location typescript; npx.cmd prettier --write src/compiler/parser/patterns/spell_support_sustain.ts src/compiler/parser/spell_support_sustain.test.ts src/compiler/data/combat_relevance_overrides.ts src/scripts/audit_rules.test.ts; if ($LASTEXITCODE -eq 0) { npm.cmd run check:patterns }; if ($LASTEXITCODE -eq 0) { npx.cmd vitest run src/compiler/parser/spell_support_sustain.test.ts src/scripts/audit_rules.test.ts }`
 - **Wave / Final Gate:** `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
@@ -145,10 +146,10 @@ Reuse the closed `CompileReasonCode` variants in `types.ts` (including the `4` e
   - `.agent/planning/rules_compiler_plan.md`
   - `.agent/planning/rules_compiler_spells_rem_reference.md`
   - `.agent/planning/rules_compiler_spells_e.md`
-- **Worker Gate:** `npm.cmd run verify`
+- **Worker Gate:** `Set-Location typescript; npm.cmd run audit:rules -- --stats; if ($LASTEXITCODE -eq 0) { npm.cmd run verify }`
 - **Wave / Final Gate:** Full `npm.cmd run verify` (once)
 - **Model:** `inherit`
 
-- [ ] Run `npm.cmd run audit:rules -- --corpus spell --unparsed --cluster --min-count 2 --limit 400 --out $env:TEMP/rise_5fe_remaining.txt` and record exact remaining count (target `<= 235` failing).
+- [ ] Run `npm.cmd run audit:rules -- --stats` and `npm.cmd run audit:rules -- --corpus spell --unparsed --cluster --min-count 2 --limit 400 --out $env:TEMP/rise_5fe_remaining.txt` and record exact remaining count (target `<= 235` failing).
 - [ ] Raise `MIN_SPELLS_PARSED` and `MIN_COMPILED` in `corpus.test.ts` to exact verified floors (keep `MAX_ESCAPE_HATCHES = 2`).
 - [ ] Update `rules_compiler_plan.md` §0 `5f` row counts, update `rules_compiler_spells_rem_reference.md` status note, flip checkboxes via `npm.cmd run plan:check`, and run full `npm.cmd run verify`.

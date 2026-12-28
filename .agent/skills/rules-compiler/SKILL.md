@@ -11,7 +11,7 @@ Pure, deterministic, acyclic compiler infrastructure that parses Rise rules text
 
 ESLint (`typescript/eslint.config.mjs`) enforces that non-test `.ts` files in `src/compiler/` import **no** Node/compiler I/O (`fs`, `path`, `process`, `typescript`), **no** `Creature` / `weapons` / `damage_calculation` / `sheet_worker` / `extract_feats` / `builds/` / `classes/archetypes` / `stock_characters/` / `combat/`, and use **no** `JSON.stringify`, `Math.random()`, or `setCurrentCharacterSheet`.
 
-**[MODULE_MAP.md](MODULE_MAP.md)** holds the full 52-file module table and `src/scripts/` audit companions — read it **only** when locating, adding, or moving a module.
+**[MODULE_MAP.md](MODULE_MAP.md)** holds the full module table (`skill_map.test.ts` enforces 1:1 parity) and `src/scripts/` companions — read it **only** when locating, adding, or moving a module.
 
 ### Directory Growth Convention (Stage `5c`+)
 
@@ -24,15 +24,32 @@ Keep Stage `5a` flat (`13` pure modules). When real-corpus lowering modules mult
 3. **Dynamic Overrides Workflow:** Automatic rules in `src/scripts/audit_rules.ts` classify the bulk of every corpus (`ritual`, `narrative`/`mobility`-only spells, maneuvers, combat spells, materials, `Combat`/`Casting` feats, `* Maneuver`/`* Spell` augments). Add an entry to `src/compiler/data/combat_relevance_overrides.ts` **only** for judgment calls (e.g., combat-relevant `Skill`/`General`/`Ancestry` feat features, non-augment `* Spell` headers like `Soulwoven Spell`, or combat-relevant non-augment `\parhead` headers like `Sphere Specialization` and `Covenant of ...`).
 4. **Pure-Leaf Sharing:** Share `normalizeTagString` from `@src/core_mechanics/tag_utils` and effect ID partitions from `@src/core_mechanics/effect_ids`. Never import `combat/ability_adapter.ts` into pure modules.
 
+## Pattern & Test Cheatsheet
+
+- **Template syntax (`pattern_dsl.ts`):** `{name:int}`, `{name:dice}`, `{name:effect}`, `{name:defense}`, `{name:<enumKey>}`, `{name:a|b|c}`, `{name:...}` (final top-level slot only), `[flag:...]` (non-nested, explicit `flag:` prefix). `keyword`, `rest`, and `optional` are internal AST `kind`s, **not** template keywords.
+- **Test imports & return shapes:**
+  - `createCursor` (`@src/compiler/combinators`), `lex` (`@src/compiler/lexer`), `normalizeUnitText` (`@src/compiler/normalize`)
+  - `activeAbilityRegistry.parse(createCursor(raw))` → `{ ok: true, value }`
+  - `parseActiveAbility(text, key)` (`@src/compiler/parser/ability_parser`) → `{ ok: true, ability }`
+- **CWD:** Run `vitest` / `prettier` / `tsx` from `typescript/` (`Set-Location typescript;`), never `npx.cmd --prefix typescript vitest`.
+
 ## Audit & Verification Commands (from `typescript/`)
 
 ```powershell
+# Standalone pattern-DSL load & collision checker (reports file, priorityGroup, priority)
+npm.cmd run check:patterns
+npm.cmd run check:patterns -- --json
+
 # Full 6-corpus audit with clause clustering and Rule-of-Two checks
 npm.cmd run audit:rules -- --cluster-unparsed --min-count 3
 
+# Compact lowering stats (mutually exclusive buckets + per-corpus) or totals/warnings summary
+npm.cmd run audit:rules -- --stats [--json]
+npm.cmd run audit:rules -- --summary [--json]
+
 # Filtered unparsed active-ability units (capped to --limit, default 40)
-# Supports --terms, --cluster, and --out <path> to reduce output volume
-npm.cmd run audit:rules -- --corpus <kind> --unparsed [--filter <regex>] [--terms] [--cluster] [--limit <n>] [--out <path>]
+# --names <csv> matches case-insensitive unit.name, unitKey, or bare key after ':' (no --filter/--terms)
+npm.cmd run audit:rules -- --corpus <kind> --unparsed [--filter <regex> | --names <csv>] [--terms] [--cluster] [--limit <n>] [--out <path>]
 
 # Machine-readable audit output (use --silent when piping JSON)
 npm.cmd run --silent audit:rules -- --json [--out <path>]

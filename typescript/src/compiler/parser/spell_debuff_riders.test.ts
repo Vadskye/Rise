@@ -238,7 +238,7 @@ describe('spell_debuff_riders patterns', () => {
 
   describe('negative / reject checks', () => {
     it('does not match unrelated narrative or unsupported multiplier words', () => {
-      expect(matchClause('You embody the soul of the undying phoenix')).toBeUndefined();
+      expect(matchClause('You bake a delightful lemon tart')).toBeUndefined();
       expect(matchClause('Quadruple damage, and the target is also briefly dazed')).toBeUndefined();
       expect(matchClause('Never: You gain 10 gold pieces')).toBeUndefined();
       expect(

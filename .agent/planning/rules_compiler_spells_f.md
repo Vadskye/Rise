@@ -14,6 +14,7 @@
   - Keep every `parser/patterns/spell_*.ts` file `<= ~750L`. Update `.agent/skills/rules-compiler/MODULE_MAP.md` and `src/compiler/skill_map.test.ts` in lockstep (`57 → 58 → 59 → 60`).
   - Never add duplicate-category `ESCAPE_HATCH_REGISTRY` entries (`MAX_ESCAPE_HATCHES = 2`).
   - Toggle checkboxes with `npm.cmd run plan:check`. Omit `*_reference.md` from execution worker prompts by default. Run `typecheck` before parallel `vitest` on schema/registry edits.
+  - **Brief & dump hygiene:** Reuse the single Wave 0 dump (`$env:TEMP/rise_5fe_remaining.txt`) via `--names` / `--terms` instead of re-running full audits in Steps 1–3. Forward the previous step's `shared.ts`, `MODULE_MAP.md`, and `skill_map.test.ts` count delta directly into the next step's brief, and inline the `rules-compiler/SKILL.md` Pattern & Test Cheatsheet (`template syntax`, `activeAbilityRegistry.parse(createCursor(raw))`, `parseActiveAbility(text, key)`, `check:patterns`).
   - Workers return `<= 15` lines and never start Step `N+1`.
 
 ### Execution Plan (`Coordinator` vs. `Worker`)
@@ -87,13 +88,13 @@ For every combat-relevant `cantrip` and `spell` unit (exact denominator = `926 -
   - `typescript/src/compiler/parser/spell_form_flicker.test.ts` [new]
   - `.agent/skills/rules-compiler/MODULE_MAP.md`
   - `typescript/src/compiler/skill_map.test.ts`
-- **Worker Gate:** `npx.cmd vitest run src/compiler/parser/spell_form_flicker.test.ts src/compiler/skill_map.test.ts`
+- **Worker Gate:** `Set-Location typescript; npx.cmd prettier --write src/compiler/parser/patterns/spell_form_flicker.ts src/compiler/parser/patterns/shared.ts src/compiler/parser/clause_patterns.ts src/compiler/parser/spell_form_flicker.test.ts src/compiler/skill_map.test.ts; if ($LASTEXITCODE -eq 0) { npm.cmd run check:patterns }; if ($LASTEXITCODE -eq 0) { npx.cmd vitest run src/compiler/parser/spell_form_flicker.test.ts src/compiler/skill_map.test.ts }`
 - **Wave / Final Gate:** `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] Create `spell_form_flicker.ts` covering: walking on air/water/ice-trails (`air walk`, `skate`, `skyskate`), moving through creatures (`phasestep`), liquid-form motion (`fluid motion`), Astral Expanse flicker/banishment/refuge/instability/translocation/transposition, size category increases/decreases (`divine might`), natural weapons/tentacles (`aqueous tentacle`, `octopus tentacles`, `stonefist`), gravity/ground-bind (`earthbind`), `shadowstep`, and `flourishing grass`.
-- [ ] Register `SPELL_FORM_FLICKER_PATTERNS` in `activeAbilityRegistry`, update `MODULE_MAP.md` and `skill_map.test.ts` (`57 → 58`), and verify each unlocked base cascades cleanly through its `functionsLike` variants.
-- [ ] Add unit tests covering representative movement, flicker, polymorph, and multi-variant base spells.
+- [x] Create `spell_form_flicker.ts` covering: walking on air/water/ice-trails (`air walk`, `skate`, `skyskate`), moving through creatures (`phasestep`), liquid-form motion (`fluid motion`), Astral Expanse flicker/banishment/refuge/instability/translocation/transposition, size category increases/decreases (`divine might`), natural weapons/tentacles (`aqueous tentacle`, `octopus tentacles`, `stonefist`), gravity/ground-bind (`earthbind`), `shadowstep`, and `flourishing grass`.
+- [x] Register `SPELL_FORM_FLICKER_PATTERNS` in `activeAbilityRegistry`, update `MODULE_MAP.md` and `skill_map.test.ts` (`57 → 58`), and verify each unlocked base cascades cleanly through its `functionsLike` variants.
+- [x] Add unit tests covering representative movement, flicker, polymorph, and multi-variant base spells.
 
 ### Step 2: Chronomancy/Time Mechanics & `ice crystal` Resource Economy (`58 → 59`)
 - **Contracts:** `None`
@@ -104,12 +105,12 @@ For every combat-relevant `cantrip` and `spell` unit (exact denominator = `926 -
   - `typescript/src/compiler/parser/spell_chronomancy_resources.test.ts` [new]
   - `.agent/skills/rules-compiler/MODULE_MAP.md`
   - `typescript/src/compiler/skill_map.test.ts`
-- **Worker Gate:** `npx.cmd vitest run src/compiler/parser/spell_chronomancy_resources.test.ts src/compiler/skill_map.test.ts`
+- **Worker Gate:** `Set-Location typescript; npx.cmd prettier --write src/compiler/parser/patterns/spell_chronomancy_resources.ts src/compiler/parser/patterns/shared.ts src/compiler/parser/clause_patterns.ts src/compiler/parser/spell_chronomancy_resources.test.ts src/compiler/skill_map.test.ts; if ($LASTEXITCODE -eq 0) { npm.cmd run check:patterns }; if ($LASTEXITCODE -eq 0) { npx.cmd vitest run src/compiler/parser/spell_chronomancy_resources.test.ts src/compiler/skill_map.test.ts }`
 - **Wave / Final Gate:** `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] Create `spell_chronomancy_resources.ts` covering: `time lock` (`mind`/`location`/`health`), `time stop`, `instant reversal -- decision`, `pour time sideways`, `greater haste`, `weapon haste`, `rewind damage`, `accelerated evasion`/`draw`/`dodge`, `hostile timeseal`, `temporal stasis`, `stasis` end-triggers (`time ebbs and flows`, `time bends and twists`), and `ice crystal` gain/spend/accuracy-scaling clauses (`cone of cold`, `frostbite`, `freezing wind`, `frost breath`, `frostblade`, `bonechill`).
-- [ ] Register `SPELL_CHRONOMANCY_RESOURCE_PATTERNS` in `activeAbilityRegistry`, update `MODULE_MAP.md` and `skill_map.test.ts` (`58 → 59`), and add unit tests covering time and ice-crystal spells.
+- [x] Create `spell_chronomancy_resources.ts` covering: `time lock` (`mind`/`location`/`health`), `time stop`, `instant reversal -- decision`, `pour time sideways`, `greater haste`, `weapon haste`, `rewind damage`, `accelerated evasion`/`draw`/`dodge`, `hostile timeseal`, `temporal stasis`, `stasis` end-triggers (`time ebbs and flows`, `time bends and twists`), and `ice crystal` gain/spend/accuracy-scaling clauses (`cone of cold`, `frostbite`, `freezing wind`, `frost breath`, `frostblade`, `bonechill`).
+- [x] Register `SPELL_CHRONOMANCY_RESOURCE_PATTERNS` in `activeAbilityRegistry`, update `MODULE_MAP.md` and `skill_map.test.ts` (`58 → 59`), and add unit tests covering time and ice-crystal spells.
 
 ### Step 3: Item/Shield Creation, Enhancement Buffs & Illusion/Charm/Mental (`59 → 60`)
 - **Contracts:** `None`
@@ -120,12 +121,12 @@ For every combat-relevant `cantrip` and `spell` unit (exact denominator = `926 -
   - `typescript/src/compiler/parser/spell_creation_mental.test.ts` [new]
   - `.agent/skills/rules-compiler/MODULE_MAP.md`
   - `typescript/src/compiler/skill_map.test.ts`
-- **Worker Gate:** `npx.cmd vitest run src/compiler/parser/spell_creation_mental.test.ts src/compiler/skill_map.test.ts`
+- **Worker Gate:** `Set-Location typescript; npx.cmd prettier --write src/compiler/parser/patterns/spell_creation_mental.ts src/compiler/parser/patterns/shared.ts src/compiler/parser/clause_patterns.ts src/compiler/parser/spell_creation_mental.test.ts src/compiler/skill_map.test.ts; if ($LASTEXITCODE -eq 0) { npm.cmd run check:patterns }; if ($LASTEXITCODE -eq 0) { npx.cmd vitest run src/compiler/parser/spell_creation_mental.test.ts src/compiler/skill_map.test.ts }`
 - **Wave / Final Gate:** `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] Create `spell_creation_mental.ts` covering: item/weapon/armor/shield creation & dismissal (`forge`, `mystic forge`, `instant shield`, `desperate shieldwall`, `icecraft`), enhancement buffs (`distant spells`, `blindsense`/`blindsight`, `divine mantle`/`offering`/`power`/`endurance`, `unwavering faith`, `aquatic agility`, `wind shear`, `zephyr shield`, `windblade`), and illusion/charm/compulsion/amnesia/fear/detection/mind clauses.
-- [ ] Register `SPELL_CREATION_MENTAL_PATTERNS` in `activeAbilityRegistry`, update `MODULE_MAP.md` and `skill_map.test.ts` (`59 → 60`), and add unit tests covering creation, enhancement, and mental/social spells.
+- [x] Create `spell_creation_mental.ts` covering: item/weapon/armor/shield creation & dismissal (`forge`, `mystic forge`, `instant shield`, `desperate shieldwall`, `icecraft`), enhancement buffs (`distant spells`, `blindsense`/`blindsight`, `divine mantle`/`offering`/`power`/`endurance`, `unwavering faith`, `aquatic agility`, `wind shear`, `zephyr shield`, `windblade`), and illusion/charm/compulsion/amnesia/fear/detection/mind clauses.
+- [x] Register `SPELL_CREATION_MENTAL_PATTERNS` in `activeAbilityRegistry`, update `MODULE_MAP.md` and `skill_map.test.ts` (`59 → 60`), and add unit tests covering creation, enhancement, and mental/social spells.
 
 ### Step 4: Final Long-Tail Unparsed Closure (`N → 0` Failing)
 - **Contracts:** `§2.1`
@@ -140,13 +141,13 @@ For every combat-relevant `cantrip` and `spell` unit (exact denominator = `926 -
   - `typescript/src/compiler/normalize.ts`
   - `typescript/src/compiler/normalize.test.ts`
   - `typescript/src/compiler/corpus.test.ts`
-- **Worker Gate:** `npx.cmd vitest run src/compiler/normalize.test.ts src/compiler/corpus.test.ts` + `npm.cmd run audit:rules -- --corpus spell --unparsed --limit 40` + `--corpus cantrip --unparsed --limit 40`
+- **Worker Gate:** `Set-Location typescript; npx.cmd prettier --write src/compiler/parser/patterns/spell_creation_mental.ts src/compiler/parser/patterns/spell_form_flicker.ts src/compiler/parser/patterns/spell_chronomancy_resources.ts src/compiler/parser/patterns/spell_dispel_breath.ts src/compiler/parser/patterns/spell_zone_shapes.ts src/compiler/parser/patterns/spell_attack_variants.ts src/compiler/parser/patterns/spell_debuff_riders.ts src/compiler/normalize.ts src/compiler/normalize.test.ts src/compiler/corpus.test.ts; if ($LASTEXITCODE -eq 0) { npm.cmd run check:patterns }; if ($LASTEXITCODE -eq 0) { npx.cmd vitest run src/compiler/normalize.test.ts src/compiler/corpus.test.ts }; if ($LASTEXITCODE -eq 0) { npm.cmd run audit:rules -- --corpus spell --unparsed --limit 40 }; if ($LASTEXITCODE -eq 0) { npm.cmd run audit:rules -- --corpus cantrip --unparsed --limit 40 }`
 - **Wave / Final Gate:** `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] Run `audit:rules -- --corpus spell --unparsed --limit 250` and close every remaining long-tail clause inside the `60`-module layout (handling verified minor prose typos such as `"to to"`, `"cannot by"`, `"a ice crystal"`, `"an different"` cleanly in `normalize.ts` or narrow optional pattern tokens without altering `.ts` source data).
-- [ ] Verify **`0` unparsed cantrips, `0` unparsed spells, `0` `unsupported:UNPARSED_CLAUSE` lowering fallthroughs, `0` missing bases, `0` duplicate keys, and `0` unmapped LaTeX macros**.
-- [ ] Verify `ESCAPE_HATCH_REGISTRY` stays `<= 2` with `0` Rule-of-Two candidates and inspect whether `spell:delayed fireball` is `graduationReady`.
+- [x] Run `audit:rules -- --corpus spell --unparsed --limit 250` and close every remaining long-tail clause inside the `60`-module layout (handling verified minor prose typos such as `"to to"`, `"cannot by"`, `"a ice crystal"`, `"an different"` cleanly in `normalize.ts` or narrow optional pattern tokens without altering `.ts` source data).
+- [x] Verify **`0` unparsed cantrips, `0` unparsed spells, `0` `unsupported:UNPARSED_CLAUSE` lowering fallthroughs, `0` missing bases, `0` duplicate keys, and `0` unmapped LaTeX macros**.
+- [x] Verify `ESCAPE_HATCH_REGISTRY` stays `<= 2` with `0` Rule-of-Two candidates and inspect whether `spell:delayed fireball` is `graduationReady`.
 
 ### Step 5: Final `corpus.test.ts` Partition Ratchet, Stage `5f` Sync & Full Gate
 - **Contracts:** `§2.1`
@@ -158,11 +159,11 @@ For every combat-relevant `cantrip` and `spell` unit (exact denominator = `926 -
   - `.agent/planning/rules_compiler_spells_reference.md`
   - `.agent/planning/rules_compiler_spells_rem_reference.md`
   - `.agent/planning/rules_compiler_spells_f.md`
-- **Worker Gate:** `npm.cmd run verify` + `npm.cmd run audit:rules -- --cluster-unparsed --min-count 3`
+- **Worker Gate:** `Set-Location typescript; npm.cmd run audit:rules -- --stats; if ($LASTEXITCODE -eq 0) { npm.cmd run audit:rules -- --cluster-unparsed --min-count 3 }; if ($LASTEXITCODE -eq 0) { npm.cmd run verify }`
 - **Wave / Final Gate:** Full `npm.cmd run verify` (once)
 - **Model:** `inherit`
 
-- [ ] Update `corpus.test.ts` to assert the exact `§2.1` disjoint partition (`unparsed === 0`, `unsupported === 0`, `complete + unsupported_engine_gap + escape_hatch === combatRelevant`, raised `MIN_COMPILED` and `MIN_SPELLS_PARSED`) and update the stale comment at `corpus.test.ts:461`.
-- [ ] Extend `spells_invariance.test.ts` with regression assertions for `\begin`/`\end` list stripping, `functionsLike` multi-sentence deltas, and `0` lowering fallthroughs.
-- [ ] Update `rules_compiler_plan.md` §0 Stage Tracker (`5f` → **Done** with exact verified counts) and Stage `5f` section.
-- [ ] Update `Status:` to `Completed (<commit>)` in `rules_compiler_spells_reference.md` and `rules_compiler_spells_rem_reference.md`, flip remaining checkboxes via `npm.cmd run plan:check` across `5f-c` and `5f-f`, and run full `npm.cmd run verify`.
+- [x] Update `corpus.test.ts` to assert the exact `§2.1` disjoint partition (`unparsed === 0`, `unsupported === 0`, `complete + unsupported_engine_gap + escape_hatch === combatRelevant`, raised `MIN_COMPILED` and `MIN_SPELLS_PARSED`) and update the stale comment at `corpus.test.ts:461`.
+- [x] Extend `spells_invariance.test.ts` with regression assertions for `\begin`/`\end` list stripping, `functionsLike` multi-sentence deltas, and `0` lowering fallthroughs.
+- [x] Update `rules_compiler_plan.md` §0 Stage Tracker (`5f` → **Done** with exact verified counts) and Stage `5f` section.
+- [x] Update `Status:` to `Completed (<commit>)` in `rules_compiler_spells_reference.md` and `rules_compiler_spells_rem_reference.md`, flip remaining checkboxes via `npm.cmd run plan:check` across `5f-c` and `5f-f`, and run full `npm.cmd run verify`.

@@ -15,12 +15,160 @@ import {
   effectCapture,
   intCapture,
   parseDiceToken,
+  pat,
+  signedModifier,
   strCapture,
   toAreaSizeCode,
   toRangeBandCode,
   type ParsedClauseItem,
+  type SpellUnmodeledDomainKind,
 } from '@src/compiler/parser/patterns/shared';
 import { ENGINE_EFFECT_IDS } from '@src/core_mechanics/effect_ids';
+
+const BF_UNMODELED: readonly (readonly [string, string, SpellUnmodeledDomainKind])[] = [
+  [
+    'spell_bf_kinetic_shield_empower',
+    'during the effect , if the target takes damage , it is briefly empowered',
+    'modifier_rule',
+  ],
+  [
+    'spell_bf_kinetic_shield_empower_shared',
+    'during the effect , if you or the target takes damage , you are briefly empowered',
+    'modifier_rule',
+  ],
+  [
+    'spell_bf_damage_max_object',
+    'this damage is maximized if the target is an object or static creature',
+    'modifier_rule',
+  ],
+  [
+    'spell_bf_disintegrate_vital',
+    'if this damage reduces an object to 0 hit points , or gives a creature a vital wound that knocks it unconscious , the target is completely disintegrated',
+    'modifier_rule',
+  ],
+  [
+    'spell_bf_baleful_polymorph',
+    'if it is injured and was already confused by this ability , it also shapeshifts into a {size:areaSize} squirrel as a condition',
+    'natural_weapon_form',
+  ],
+  [
+    'spell_bf_squirrel_stats',
+    'squirrels have a {speed:int} foot speed , an average climb speed , and a bite natural weapon',
+    'natural_weapon_form',
+  ],
+  [
+    'spell_bf_no_speak_hands',
+    '{subj:they|you} cannot speak and have no free hands[climb: , but you do not need hands to climb]',
+    'natural_weapon_form',
+  ],
+  [
+    'spell_bf_size_modifiers',
+    '[red: reducing] [inc: increasing] [your1: your] [sz: size] [this1: this] gives you a {s1:sign} {v1:int} brawn defense {l1:bonus|penalty} , [a1: a] {s2:sign} {v2:int} {l2:bonus|penalty} to strength for the purpose of determining your weight limits , a {s3:sign} {v3:int} reflex defense {l3:bonus|penalty} , and a {s4:sign} {v4:int} {l4:bonus|penalty} to [your2: your] stealth [sk: skill]',
+    'modifier_rule',
+  ],
+  [
+    'spell_bf_malleable_body',
+    'your body and equipment becomes highly flexible and malleable , allowing you to compress your body or contort yourself into odd shapes',
+    'movement_mode',
+  ],
+  [
+    'spell_bf_climb_speed_upgrade',
+    'if you already have a slow climb speed , your climb speed becomes average instead',
+    'movement_mode',
+  ],
+  ['spell_bf_no_hands_climb', 'you do not need hands to climb', 'movement_mode'],
+  [
+    'spell_bf_choose_physical_skill',
+    'when you cast this spell , choose a skill based on strength , dexterity , or constitution',
+    'modifier_rule',
+  ],
+  [
+    'spell_bf_skill_bonus_that',
+    'you gain a {sign:sign} {amt:int} enhancement bonus to that skill',
+    'modifier_rule',
+  ],
+  [
+    'spell_bf_skill_bonus_all_group',
+    'you gain a {sign:sign} {amt:int} enhancement bonus to all {sk:craft|knowledge} skills',
+    'modifier_rule',
+  ],
+  [
+    'spell_bf_each_target_skill_bonus',
+    'each target gains a {sign:sign} {amt:int} enhancement bonus to skills using the chosen attribute',
+    'modifier_rule',
+  ],
+  [
+    'spell_bf_social_intuition_bonus',
+    'if you have social insight as a trained skill , you gain a {sign:sign} {amt:int} enhancement bonus to it',
+    'modifier_rule',
+  ],
+  [
+    'spell_bf_shapeshift_form',
+    'you shapeshift into a {size:areaSize} {form:snake|wolf}',
+    'natural_weapon_form',
+  ],
+  [
+    'spell_bf_reduces_base_speed',
+    'this reduces your base speed to {speed:int} feet , among other effects',
+    'movement_mode',
+  ],
+  [
+    'spell_bf_form_snake_traits',
+    'as a snake , you have an average climb speed and a bite natural weapon',
+    'natural_weapon_form',
+  ],
+  [
+    'spell_bf_form_wolf_traits',
+    'as a wolf , you are multipedal and have a bite natural weapon',
+    'natural_weapon_form',
+  ],
+  ['spell_bf_gain_scent', 'you also gain the scent ability', 'non_combat_utility'],
+  [
+    'spell_bf_curse_diff_seeing',
+    'the target has difficulty {verb:seeing|looking} [at: at you] until it finishes a short rest',
+    'modifier_rule',
+  ],
+  [
+    'spell_bf_curse_slothful',
+    'the target becomes slothful until it finishes a short rest',
+    'modifier_rule',
+  ],
+  [
+    'spell_bf_curse_nemesis',
+    'the target perceives you as its nemesis until it finishes a short rest',
+    'modifier_rule',
+  ],
+  [
+    'spell_bf_slothful_slowed',
+    'while a slothful creature is injured , it is slowed',
+    'modifier_rule',
+  ],
+  [
+    'spell_bf_injured_treats_invisible',
+    'while it is injured , it treats you as being invisible',
+    'modifier_rule',
+  ],
+  [
+    'spell_bf_flame_blade_weapons',
+    "each target's manufactured weapons shed light like a torch , and strikes with those weapons gain the fire tag",
+    'modifier_rule',
+  ],
+  [
+    'spell_bf_choose_active_fire',
+    'choose {n:int} {size:areaSize} or larger active fire within {range:rangeBand} range',
+    'modifier_rule',
+  ],
+  [
+    'spell_bf_extinguish_fire_then',
+    'then , if that fire was {size:areaSize} or smaller , it is extinguished',
+    'non_combat_utility',
+  ],
+  [
+    'spell_bf_extinguish_fire_this',
+    'this extinguishes the fire if it was {size:areaSize} or smaller',
+    'non_combat_utility',
+  ],
+];
 
 /** Spell damage, self-buff, reactive attack, and delayed-detonation pattern definitions. */
 export const SPELL_BUFF_PATTERNS: readonly PatternDef<ParsedClauseItem>[] = [
@@ -82,6 +230,8 @@ export const SPELL_BUFF_PATTERNS: readonly PatternDef<ParsedClauseItem>[] = [
   },
   {
     id: 'burn_for_damage',
+    priorityGroup: 'burn_for_damage',
+    priority: 15,
     slots: [
       { kind: 'literal', text: 'the' },
       { kind: 'literal', text: 'target' },
@@ -340,4 +490,266 @@ export const SPELL_BUFF_PATTERNS: readonly PatternDef<ParsedClauseItem>[] = [
       size: toAreaSizeCode(strCapture(match, 'size')),
     }),
   },
+
+  // --- Wards, shields, and reactive self-buffs ---
+  ...BF_UNMODELED.map(([id, tmpl, domain]) =>
+    pat(id, tmpl, () => ({ kind: 'unmodeled_domain', domain })),
+  ),
+  pat(
+    'spell_bf_dismiss_on_damage',
+    'when you take damage , this effect is dismissed at the start of your next turn',
+    () => ({ kind: 'sustain_trigger_spec', phase: 'start_of_turn', dismissOnUse: true }),
+  ),
+  pat(
+    'spell_bf_steeled_fortified',
+    'you are steeled and fortified',
+    () => ({ kind: 'sustain_self_effect', effects: ['steeled', 'fortified'] }),
+    { priorityGroup: 'sustain_self_buff', priority: 5 },
+  ),
+  pat('spell_bf_both_briefly_shielded', 'you and the target are both briefly shielded', () => ({
+    kind: 'ally_boon_target',
+    targetScope: 'ally',
+    effects: ['shielded'],
+    duration: 'brief',
+  })),
+  pat(
+    'spell_bf_ends_if_moved_ungrounded',
+    'if a target moves from its location or stops being grounded , this effect immediately ends on it',
+    () => ({ kind: 'sustain_trigger_spec', phase: 'on_sustain', dismissOutOfRange: true }),
+  ),
+  pat(
+    'spell_bf_living_bleed_half_power',
+    'if the target takes damage and is living , it briefly bleeds for damage equal to half your power',
+    () => ({
+      kind: 'dot_clause',
+      effect: 'bleed',
+      duration: 'brief',
+      formula: { kind: 'power_fraction', powerFactor: 0.5 },
+    }),
+  ),
+  pat(
+    'spell_bf_mundane_natural_strike',
+    'make a mundane melee strike with a {accSign:sign} {accAmount:int} accuracy {accLabel:bonus|penalty} using natural weapons',
+    (m) => ({
+      kind: 'strike',
+      isMelee: true,
+      isDualStrike: false,
+      strikeCount: 1,
+      accuracyModifier: signedModifier(m, 'accSign', 'accAmount'),
+    }),
+    { priorityGroup: 'make_typed_melee_strike', priority: 12 },
+  ),
+  pat(
+    'spell_bf_strike_line_dims',
+    'the strike targets everything in a {len:int} ft . long , {wid:int} ft . wide line from you',
+    (m) => ({
+      kind: 'strike_target_area',
+      area: {
+        shape: 'line',
+        lengthFt: intCapture(m, 'len'),
+        widthFt: intCapture(m, 'wid'),
+        selector: 'everything',
+        from: 'you',
+      },
+    }),
+  ),
+  pat(
+    'spell_bf_next_turn_single_attack',
+    'during your next turn , you can spend a standard action to make an attack vs . {def1:defense} against a creature within {range:rangeBand} range',
+    (m) => ({
+      kind: 'attack_single',
+      defenses: defenseList(m),
+      range: toRangeBandCode(strCapture(m, 'range')),
+    }),
+  ),
+  pat(
+    'spell_bf_next_turn_up_to_attack',
+    'during your next turn , you can spend a standard action to make an attack vs . {def1:defense} against up to {count:int} creatures within {range:rangeBand} range',
+    (m) => ({
+      kind: 'attack_single',
+      defenses: defenseList(m),
+      range: toRangeBandCode(strCapture(m, 'range')),
+    }),
+  ),
+  pat(
+    'spell_bf_cripple_damage_and_cond',
+    "{dice:dice} damage + power , and the target's body deteriorates as a condition",
+    (m) => ({
+      kind: 'damage_and_effect',
+      formula: { dice: parseDiceToken(strCapture(m, 'dice')), powerFactor: 1 },
+      duration: 'condition',
+    }),
+    { priorityGroup: 'damage_per_power', priority: 12 },
+  ),
+  pat(
+    'spell_bf_attack_creatures_area_range',
+    'make an attack vs . {def1:defense} [hasDef2: and {def2:defense}] against all creatures in a {size:areaSize} {shape:areaShape} within {range:rangeBand} range',
+    (m) => ({
+      kind: 'attack_area',
+      defenses: defenseList(m),
+      shape: strCapture(m, 'shape') as 'burst' | 'cone' | 'line' | 'radius',
+      size: toAreaSizeCode(strCapture(m, 'size')),
+      range: toRangeBandCode(strCapture(m, 'range')),
+      selector: 'everything',
+    }),
+    { priorityGroup: 'attack_vs', priority: 9 },
+  ),
+  pat(
+    'spell_bf_brief_bleed_dice_power',
+    'the target briefly bleeds for {dice:dice} damage + power',
+    (m) => ({
+      kind: 'dot_clause',
+      effect: 'bleed',
+      duration: 'brief',
+      formula: {
+        kind: 'dice_plus_power',
+        damage: { dice: parseDiceToken(strCapture(m, 'dice')), powerFactor: 1 },
+      },
+    }),
+  ),
+  pat(
+    'spell_bf_removed_on_damage',
+    'if the target takes damage , this condition is removed',
+    () => ({ kind: 'sustain_trigger_spec', phase: 'on_attack_roll', dismissOnUse: true }),
+  ),
+  pat(
+    'spell_bf_unstable_heat_trigger',
+    'whenever you hit a creature with a brawling attack or a creature hits you with a brawling attack , make an attack vs . {def1:defense} against that creature',
+    (m) => ({ kind: 'reactive_attack', defenses: defenseList(m) }),
+  ),
+  pat(
+    'spell_bf_dismiss_after_make_attack',
+    'after you make this attack , this ability is dismissed',
+    () => ({ kind: 'sustain_trigger_spec', phase: 'on_attack_roll', dismissOnUse: true }),
+  ),
+  pat(
+    'spell_bf_dismiss_after_enhance',
+    'after you enhance an ability in this way , this ability is dismissed',
+    () => ({ kind: 'sustain_trigger_spec', phase: 'on_attack_roll', dismissOnUse: true }),
+  ),
+  pat(
+    'spell_bf_dismiss_after_resurrect',
+    'after you are restored to life in this way , this ability is dismissed',
+    () => ({ kind: 'sustain_trigger_spec', phase: 'on_attack_roll', dismissOnUse: true }),
+  ),
+  pat(
+    'spell_bf_fire_consumes_zone',
+    'fire consumes a {size:areaSize} radius zone from your location',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bf_when_do_attack_area_from_you',
+    'when you do , make an attack vs . {def1:defense} and {def2:defense} against everything within a {size:areaSize} {shape:areaShape} from you',
+    (m) => ({
+      kind: 'attack_area',
+      defenses: defenseList(m),
+      shape: strCapture(m, 'shape') as 'burst' | 'cone' | 'line' | 'radius',
+      size: toAreaSizeCode(strCapture(m, 'size')),
+      selector: 'everything',
+      from: 'you',
+    }),
+    { priorityGroup: 'attack_vs', priority: 9 },
+  ),
+  pat(
+    'spell_bf_when_do_attack_single',
+    'when you do , make an attack vs . {def1:defense} against a creature within {range:rangeBand} range',
+    (m) => ({
+      kind: 'attack_single',
+      defenses: defenseList(m),
+      range: toRangeBandCode(strCapture(m, 'range')),
+    }),
+    { priorityGroup: 'attack_vs', priority: 8 },
+  ),
+  pat(
+    'spell_bf_flame_serpent_line',
+    'when you cast this spell , an attack vs . {def1:defense} and {def2:defense} against everything in a {size:areaSize} , {wid:int} ft . wide shapeable line that is entirely within {range:rangeBand} range of you',
+    (m) => ({
+      kind: 'attack_area',
+      defenses: defenseList(m),
+      shape: 'line',
+      size: toAreaSizeCode(strCapture(m, 'size')),
+      widthFt: intCapture(m, 'wid'),
+      range: toRangeBandCode(strCapture(m, 'range')),
+      selector: 'everything',
+    }),
+  ),
+  pat(
+    'spell_bf_flame_serpent_head_tail',
+    'the line cannot intersect itself , and you must designate {n:int} end of the line as the head of the flame serpent and the other end as the tail of the flame serpent',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bf_sustain_repeat_new_line',
+    'whenever you sustain this spell , you can repeat this attack in a new line',
+    () => ({ kind: 'sustain_trigger_spec', phase: 'on_sustain' }),
+  ),
+  pat(
+    'spell_bf_flame_serpent_chain',
+    'the tail of the new line must be adjacent to the head of the old line , and it cannot intersect any space occupied by the line during your last turn',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bf_personal_ignition_grapple',
+    'at the end of your turn , make an attack vs . {def1:defense} against any creature that you are either grappling or are grappled by',
+    (m) => ({ kind: 'reactive_attack', defenses: defenseList(m) }),
+  ),
+  pat(
+    'spell_bf_personal_ignition_reactive',
+    'in addition , whenever a creature makes a melee attack against you using a free hand or natural weapon , make a reactive attack vs . {def1:defense} against them',
+    (m) => ({ kind: 'reactive_attack', defenses: defenseList(m) }),
+  ),
+  pat(
+    'spell_bf_flame_aura_radiate',
+    'heat constantly radiates in a {size:areaSize} radius emanation from you',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat('spell_bf_intensify_flames', 'as a minor action , you can intensify the flames', () => ({
+    kind: 'sustain_trigger_spec',
+    phase: 'on_sustain',
+  })),
+  pat(
+    'spell_bf_attack_area_in_acc',
+    'when you do , make an attack vs . {def1:defense} with a {accSign:sign} {accAmount:int} accuracy {accLabel:bonus|penalty} against everything in the area',
+    (m) => ({ kind: 'reactive_attack', defenses: defenseList(m) }),
+  ),
+  pat(
+    'spell_bf_attack_radius_from_it',
+    'make an attack vs . {def1:defense} and {def2:defense} against everything within {art:a|an} {size:areaSize} radius from it',
+    (m) => ({
+      kind: 'attack_area',
+      defenses: defenseList(m),
+      shape: 'radius',
+      size: toAreaSizeCode(strCapture(m, 'size')),
+      selector: 'everything',
+    }),
+  ),
+  pat(
+    'spell_bf_flame_dash_line',
+    'in addition , make an attack vs . {def1:defense} and {def2:defense} against everything in a {wid:int} ft . wide line between your starting location and your ending location',
+    (m) => ({
+      kind: 'attack_area',
+      defenses: defenseList(m),
+      shape: 'line',
+      size: 'med',
+      widthFt: intCapture(m, 'wid'),
+      selector: 'everything',
+    }),
+  ),
+  pat(
+    'spell_bf_recover_activate',
+    'whenever you use the recover ability , you can activate this ability',
+    () => ({ kind: 'sustain_trigger_spec', phase: 'on_attack_roll' }),
+  ),
+  pat(
+    'spell_bf_if_do_attack_enemies_radius',
+    'if you do , make an attack vs . {def1:defense} and {def2:defense} against all enemies within a {size:areaSize} radius from you',
+    (m) => ({
+      kind: 'attack_area',
+      defenses: defenseList(m),
+      shape: 'radius',
+      size: toAreaSizeCode(strCapture(m, 'size')),
+      selector: 'enemies',
+      from: 'you',
+    }),
+  ),
 ];

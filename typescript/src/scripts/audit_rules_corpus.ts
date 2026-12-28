@@ -1,11 +1,20 @@
 /**
  * Thin CLI entrypoint for the Rise rules corpus audit.
- * Usage: npm.cmd run audit:rules -- [--corpus <kind>] [--build <name>] [--unit <unitKey>] [--unparsed] [--filter <regex> | --terms <csv>] [--cluster] [--limit <n>] [--cluster-unparsed] [--min-count <n>] [--out <path>] [--json]
+ * Usage: npm.cmd run audit:rules -- [--corpus <kind>] [--build <name>] [--unit <unitKey>] [--stats | --summary | --unparsed] [--filter <regex> | --terms <csv> | --names <csv>] [--cluster] [--limit <n>] [--cluster-unparsed] [--min-count <n>] [--out <path>] [--json]
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { formatAuditReport, parseAuditCliArgs, runRulesAudit } from '@src/scripts/audit_rules';
+import {
+  formatAuditReport,
+  formatCompactAuditSummary,
+  parseAuditCliArgs,
+  runRulesAudit,
+} from '@src/scripts/audit_rules';
+import {
+  collectActiveAbilityStats,
+  formatActiveAbilityStats,
+} from '@src/scripts/audit_rules_stats';
 import {
   collectUnparsedAbilityUnits,
   formatUnparsedAuditReport,
@@ -20,10 +29,31 @@ function main(): void {
   });
 
   let output: string;
-  if (args.unparsed) {
+  if (args.stats) {
+    const stats = collectActiveAbilityStats(report.units);
+    output = args.json ? JSON.stringify(stats, null, 2) : formatActiveAbilityStats(stats);
+  } else if (args.summary) {
+    if (args.json) {
+      const compactSummary = {
+        counts: report.counts,
+        corpusSummaries: report.corpusSummaries,
+        duplicateUnitKeys: report.duplicateUnitKeys,
+        missingFunctionsLikeBases: report.missingFunctionsLikeBases,
+        excludedFunctionsLikeGaps: report.excludedFunctionsLikeGaps,
+        unclassifiedUnitKeys: report.unclassifiedUnitKeys,
+        ruleOfTwoWarnings: report.ruleOfTwoWarnings,
+        ...(report.filters !== undefined ? { filters: report.filters } : {}),
+        hasFailures: report.hasFailures,
+      };
+      output = JSON.stringify(compactSummary, null, 2);
+    } else {
+      output = formatCompactAuditSummary(report);
+    }
+  } else if (args.unparsed) {
     const summary = collectUnparsedAbilityUnits(report.units, {
       ...(args.filter !== undefined ? { filter: args.filter } : {}),
       ...(args.terms !== undefined ? { terms: args.terms } : {}),
+      ...(args.names !== undefined ? { names: args.names } : {}),
       ...(args.cluster ? { cluster: true } : {}),
       minCount: args.minCount,
       limit: args.limit,

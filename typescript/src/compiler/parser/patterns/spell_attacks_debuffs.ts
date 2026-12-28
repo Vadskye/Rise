@@ -643,6 +643,7 @@ export const SPELL_ATTACK_DEBUFF_PATTERNS: readonly PatternDef<ParsedClauseItem>
         },
       },
     }),
+    { priorityGroup: 'burn_for_damage', priority: 15 },
   ),
   pat(
     'spell_burn_bleed_corrode_dot_condition_half_power',
@@ -673,6 +674,33 @@ export const SPELL_ATTACK_DEBUFF_PATTERNS: readonly PatternDef<ParsedClauseItem>
         powerFactor: 0.5,
       },
     }),
+    { priorityGroup: 'delayed_damage_next_turn', priority: 12 },
+  ),
+  pat(
+    'spell_delayed_damage_end_of_next_turn_per_mag_power',
+    'at the end of its next turn , it takes {dice:dice} damage per {perPower:int} magical power',
+    (m) => ({
+      kind: 'damage_formula',
+      formula: {
+        dice: parseDiceToken(strCapture(m, 'dice')),
+        powerPerDie: {
+          die: parseDiceToken(strCapture(m, 'dice')),
+          powerPer: Number.parseInt(strCapture(m, 'perPower'), 10),
+        },
+      },
+    }),
+    { priorityGroup: 'delayed_damage_next_turn', priority: 12 },
+  ),
+  pat(
+    'spell_delayed_damage_end_of_next_turn_bare',
+    'at the end of its next turn , it takes {dice:dice} damage',
+    (m) => ({
+      kind: 'damage_formula',
+      formula: {
+        dice: parseDiceToken(strCapture(m, 'dice')),
+      },
+    }),
+    { priorityGroup: 'delayed_damage_next_turn', priority: 10 },
   ),
   pat(
     'spell_extra_damage_applies_to_both',

@@ -504,6 +504,17 @@ export function lowerActiveAbility(
         'spell:boon of tempered steel': 'modifier_rule',
         'spell:reveal victory': 'modifier_rule',
         'spell:greater reveal victory': 'modifier_rule',
+        'spell:magnetic blade': 'modifier_rule',
+        'spell:empowered magnetic blade': 'modifier_rule',
+        'spell:call lightning': 'modifier_rule',
+        'spell:mighty call lightning': 'modifier_rule',
+        'spell:greater foresee safety': 'modifier_rule',
+        'spell:stoneskin': 'damage_reduction',
+        'spell:shadowguide': 'modifier_rule',
+        'spell:greater shadowguide': 'modifier_rule',
+        'spell:mass vineward': 'damage_reduction',
+        'spell:precognitive precision': 'modifier_rule',
+        'spell:greater precognitive precision': 'modifier_rule',
       } as Readonly<Record<string, SpellUnmodeledDomainKind | undefined>>
     )[meta.unitKey];
   if (fallbackDomain) {

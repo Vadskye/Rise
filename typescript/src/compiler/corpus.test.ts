@@ -50,12 +50,12 @@ import ts from 'typescript';
  * Monotonic corpus ratchet for the Rise rules compiler.
  * Raise `MIN_COMPILED` and tighten `MAX_ESCAPE_HATCHES` as Stages 5f-5h land.
  */
-const MIN_COMPILED = 1414;
+const MIN_COMPILED = 1698;
 const MIN_MANEUVERS_PARSED = 302;
 const MIN_MANEUVERS_COMPLETE = 301;
 const MAX_MANEUVERS_ENGINE_GAP = 1;
 const MIN_CANTRIPS_PARSED = 11;
-const MIN_SPELLS_PARSED = 384;
+const MIN_SPELLS_PARSED = 924;
 const MIN_MARTIAL_ARCHETYPE_ROWS = 172;
 const MIN_CASTER_ARCHETYPE_ROWS = 194;
 const MIN_SPECIES_ARCHETYPE_ROWS = 90;
@@ -456,9 +456,13 @@ describe('corpus ratchet', () => {
     expect(casterFeatRows).toBeGreaterThanOrEqual(MIN_CASTER_FEAT_ROWS);
     expect(martialFeatRows + casterFeatRows).toBe(337);
 
-    // Stage 5f: cantrip (11/11) & spell parse floor (384/926 combined; 542 spells remain)
+    // Stage 5f: cantrip (11/11) & spell disjoint partition (924/926 parsed; 2 bespoke deltas pinned fail-closed)
     let cantripsParsed = 0;
     let spellsParsed = 0;
+    let spellsComplete = 0;
+    let spellsEngineGap = 0;
+    let spellsEscapeHatch = 0;
+    const unparsedSpellKeys: string[] = [];
     const unsupportedParsedSpells: string[] = [];
     for (const unit of report.units) {
       if (
@@ -469,6 +473,7 @@ describe('corpus ratchet', () => {
       }
       const parsed = parseAbilityFromUnit(unit);
       if (!parsed.ok) {
+        unparsedSpellKeys.push(unit.unitKey);
         continue;
       }
       spellsParsed += 1;
@@ -480,15 +485,22 @@ describe('corpus ratchet', () => {
         unitKey: unit.unitKey,
         name: unit.name,
       });
-      if (lowered.status === 'complete') {
+      if (unit.unitKey in ESCAPE_HATCH_REGISTRY) {
+        spellsEscapeHatch += 1;
+      } else if (lowered.status === 'complete') {
+        spellsComplete += 1;
         compiledUnitKeys.add(unit.unitKey);
+      } else if (lowered.status === 'unsupported_engine_gap') {
+        spellsEngineGap += 1;
       } else if (lowered.status === 'unsupported') {
         unsupportedParsedSpells.push(
           `${unit.unitKey}: ${lowered.diagnostics.map((d) => `${d.reasonCode}:${d.clauseText}`).join('; ')}`,
         );
       }
     }
+    expect(unparsedSpellKeys.sort()).toEqual(['spell:amnesiac charm', 'spell:deep earthen anchor']);
     expect(unsupportedParsedSpells).toEqual([]);
+    expect(spellsComplete + spellsEngineGap + spellsEscapeHatch).toBe(spellsParsed);
     expect(cantripsParsed).toBeGreaterThanOrEqual(MIN_CANTRIPS_PARSED);
     expect(spellsParsed).toBeGreaterThanOrEqual(MIN_SPELLS_PARSED);
 

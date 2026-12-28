@@ -152,8 +152,11 @@ export interface AuditCliArgs {
   readonly minCount: number;
   readonly json: boolean;
   readonly unparsed: boolean;
+  readonly stats: boolean;
+  readonly summary: boolean;
   readonly filter?: string;
   readonly terms?: readonly string[];
+  readonly names?: readonly string[];
   readonly cluster: boolean;
   readonly limit: number;
   readonly out?: string;
@@ -214,8 +217,11 @@ export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
   let minCount = 2;
   let json = false;
   let unparsed = false;
+  let stats = false;
+  let summary = false;
   let filter: string | undefined;
   let terms: readonly string[] | undefined;
+  let names: readonly string[] | undefined;
   let cluster = false;
   let limit = 40;
   let limitSet = false;
@@ -232,6 +238,10 @@ export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
       json = true;
     } else if (arg === '--unparsed') {
       unparsed = true;
+    } else if (arg === '--stats') {
+      stats = true;
+    } else if (arg === '--summary') {
+      summary = true;
     } else if (arg === '--cluster') {
       cluster = true;
     } else if (arg === '--filter') {
@@ -260,6 +270,20 @@ export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
         throw new Error(`Invalid --terms value: "${next}". Expected at least one non-empty term.`);
       }
       terms = parsedTerms;
+      i++;
+    } else if (arg === '--names') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('--')) {
+        throw new Error('Missing value for --names.');
+      }
+      const parsedNames = next
+        .split(',')
+        .map((name) => name.trim().toLowerCase())
+        .filter((name) => name.length > 0);
+      if (parsedNames.length === 0) {
+        throw new Error(`Invalid --names value: "${next}". Expected at least one non-empty name.`);
+      }
+      names = parsedNames;
       i++;
     } else if (arg === '--out') {
       const next = argv[i + 1];
@@ -316,11 +340,26 @@ export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
     }
   }
 
+  if (stats && unparsed) {
+    throw new Error('--stats and --unparsed are mutually exclusive.');
+  }
+  if (stats && summary) {
+    throw new Error('--stats and --summary are mutually exclusive.');
+  }
+  if (summary && unparsed) {
+    throw new Error('--summary and --unparsed are mutually exclusive.');
+  }
+  if (!unparsed && names !== undefined) {
+    throw new Error('--names requires --unparsed.');
+  }
   if (!unparsed && (filter !== undefined || terms !== undefined || limitSet || cluster)) {
     throw new Error('--filter, --terms, --limit, and --cluster require --unparsed.');
   }
   if (filter !== undefined && terms !== undefined) {
     throw new Error('--filter and --terms are mutually exclusive.');
+  }
+  if (names !== undefined && (filter !== undefined || terms !== undefined)) {
+    throw new Error('--names cannot be combined with --filter or --terms.');
   }
 
   return {
@@ -328,10 +367,13 @@ export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
     minCount,
     json,
     unparsed,
+    stats,
+    summary,
     cluster,
     limit,
     ...(filter !== undefined ? { filter } : {}),
     ...(terms !== undefined ? { terms } : {}),
+    ...(names !== undefined ? { names } : {}),
     ...(out !== undefined ? { out } : {}),
     ...(corpus !== undefined ? { corpus } : {}),
     ...(build !== undefined ? { build } : {}),
@@ -1367,6 +1409,87 @@ export function runRulesAudit(options: AuditOptions = {}): RulesAuditReport {
     ...(filters ? { filters } : {}),
     hasFailures,
   };
+}
+
+/**
+ * Formats a compact audit summary containing counts, per-corpus breakdown,
+ * integrity errors, and Rule-of-Two warnings (omitting unmapped macros,
+ * missing mechanics, and clause clusters).
+ */
+export function formatCompactAuditSummary(report: RulesAuditReport): string {
+  const lines: string[] = [];
+  const { counts } = report;
+  lines.push('=== Rise Rules Corpus Audit ===');
+  if (report.filters) {
+    const active: string[] = [];
+    if (report.filters.corpus) {
+      active.push(`corpus=${report.filters.corpus}`);
+    }
+    if (report.filters.buildName) {
+      active.push(`build=${report.filters.buildName}`);
+    }
+    if (report.filters.unitKey) {
+      active.push(`unit=${report.filters.unitKey}`);
+    }
+    if (active.length > 0) {
+      lines.push(`Filters: ${active.join(', ')} (${report.units.length} matching units)`);
+    }
+  }
+  lines.push(
+    `Counts: ${counts.archetypes} archetypes / ${counts.archetypeRankAbilities} rank abilities, ` +
+      `${counts.parheadHeaders} \\parhead (${counts.subparheadHeaders} \\subparhead folded), ` +
+      `${counts.feats} feats / ${counts.featFeatures} features (+${counts.featEmbeddedAbilities} embedded), ` +
+      `${counts.maneuvers} maneuvers, ${counts.cantrips} cantrips + ${counts.spells} spells, ` +
+      `${counts.rituals} rituals, ${counts.materials} materials + ${counts.dragonTypes} Dragon Types`,
+  );
+  lines.push('');
+
+  lines.push('Per-Corpus Breakdown:');
+  for (const s of report.corpusSummaries) {
+    const owners = Object.entries(s.ownerCounts)
+      .filter(([, n]) => n > 0)
+      .map(([k, n]) => `${k}=${n}`)
+      .join(', ');
+    lines.push(
+      `  ${s.corpus.padEnd(13)} total=${String(s.total).padStart(4)}  ` +
+        `combat=${String(s.combatRelevant).padStart(4)} (${s.combatRelevantPct.toFixed(1)}%)  ` +
+        `share=${s.totalCorpusPct.toFixed(1)}%  unclassified=${s.unclassified}  [${owners}]`,
+    );
+  }
+  lines.push('');
+
+  if (report.duplicateUnitKeys.length > 0) {
+    lines.push(`DUPLICATE UNIT KEYS (${report.duplicateUnitKeys.length}):`);
+    for (const k of report.duplicateUnitKeys) {
+      lines.push(`  - ${k}`);
+    }
+  }
+  if (report.missingFunctionsLikeBases.length > 0) {
+    lines.push(`MISSING FUNCTIONS_LIKE BASES (${report.missingFunctionsLikeBases.length}):`);
+    for (const m of report.missingFunctionsLikeBases) {
+      lines.push(`  - ${m}`);
+    }
+  }
+  if (report.excludedFunctionsLikeGaps.length > 0) {
+    lines.push(
+      `EXCLUDED NON-COMBAT FUNCTIONS_LIKE GAPS (${report.excludedFunctionsLikeGaps.length}):`,
+    );
+    for (const m of report.excludedFunctionsLikeGaps) {
+      lines.push(`  - ${m}`);
+    }
+  }
+  if (report.unclassifiedUnitKeys.length > 0) {
+    lines.push(`UNCLASSIFIED UNITS (${report.unclassifiedUnitKeys.length}):`);
+    for (const k of report.unclassifiedUnitKeys) {
+      lines.push(`  - ${k}`);
+    }
+  }
+
+  for (const warning of report.ruleOfTwoWarnings) {
+    lines.push(warning.message);
+  }
+
+  return lines.join('\n').trimEnd();
 }
 
 export function formatAuditReport(

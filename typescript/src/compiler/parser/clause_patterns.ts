@@ -16,7 +16,10 @@ import type { ParsedClauseItem } from '@src/compiler/parser/patterns/shared';
 import { SPELL_ATTACK_DEBUFF_PATTERNS } from '@src/compiler/parser/patterns/spell_attacks_debuffs';
 import { SPELL_ATTACK_VARIANT_PATTERNS } from '@src/compiler/parser/patterns/spell_attack_variants';
 import { SPELL_BUFF_PATTERNS } from '@src/compiler/parser/patterns/spell_buffs';
+import { SPELL_CHRONOMANCY_RESOURCE_PATTERNS } from '@src/compiler/parser/patterns/spell_chronomancy_resources';
+import { SPELL_CREATION_MENTAL_PATTERNS } from '@src/compiler/parser/patterns/spell_creation_mental';
 import { SPELL_DEBUFF_RIDER_PATTERNS } from '@src/compiler/parser/patterns/spell_debuff_riders';
+import { SPELL_FORM_FLICKER_PATTERNS } from '@src/compiler/parser/patterns/spell_form_flicker';
 import { SPELL_HAZARD_POISON_PATTERNS } from '@src/compiler/parser/patterns/spell_hazards_poisons';
 import { SPELL_METADATA_BOON_PATTERNS } from '@src/compiler/parser/patterns/spell_metadata_boons';
 import { SPELL_MOVEMENT_POLYMORPH_PATTERNS } from '@src/compiler/parser/patterns/spell_movement_polymorph';
@@ -64,7 +67,10 @@ export { MANEUVER_SUPPORT_PATTERNS } from '@src/compiler/parser/patterns/maneuve
 export { SPELL_ATTACK_DEBUFF_PATTERNS } from '@src/compiler/parser/patterns/spell_attacks_debuffs';
 export { SPELL_ATTACK_VARIANT_PATTERNS } from '@src/compiler/parser/patterns/spell_attack_variants';
 export { SPELL_BUFF_PATTERNS } from '@src/compiler/parser/patterns/spell_buffs';
+export { SPELL_CHRONOMANCY_RESOURCE_PATTERNS } from '@src/compiler/parser/patterns/spell_chronomancy_resources';
+export { SPELL_CREATION_MENTAL_PATTERNS } from '@src/compiler/parser/patterns/spell_creation_mental';
 export { SPELL_DEBUFF_RIDER_PATTERNS } from '@src/compiler/parser/patterns/spell_debuff_riders';
+export { SPELL_FORM_FLICKER_PATTERNS } from '@src/compiler/parser/patterns/spell_form_flicker';
 export { SPELL_HAZARD_POISON_PATTERNS } from '@src/compiler/parser/patterns/spell_hazards_poisons';
 export { SPELL_METADATA_BOON_PATTERNS } from '@src/compiler/parser/patterns/spell_metadata_boons';
 export { SPELL_MOVEMENT_POLYMORPH_PATTERNS } from '@src/compiler/parser/patterns/spell_movement_polymorph';
@@ -85,7 +91,10 @@ export const activeAbilityRegistry: PatternRegistry<ParsedClauseItem> = createPa
   ...SPELL_ATTACK_DEBUFF_PATTERNS,
   ...SPELL_ATTACK_VARIANT_PATTERNS,
   ...SPELL_BUFF_PATTERNS,
+  ...SPELL_CHRONOMANCY_RESOURCE_PATTERNS,
+  ...SPELL_CREATION_MENTAL_PATTERNS,
   ...SPELL_DEBUFF_RIDER_PATTERNS,
+  ...SPELL_FORM_FLICKER_PATTERNS,
   ...SPELL_HAZARD_POISON_PATTERNS,
   ...SPELL_METADATA_BOON_PATTERNS,
   ...SPELL_MOVEMENT_POLYMORPH_PATTERNS,

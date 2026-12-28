@@ -117,6 +117,17 @@ export const SPELL_DEBUFF_RIDER_PATTERNS: readonly PatternDef<ParsedClauseItem>[
   // of ungrouped patterns in `spell_buffs.ts` / `maneuver_debuffs_shouts.ts` /
   // `spell_attacks_debuffs.ts`, so only non-colliding variants are registered here.
   pat(
+    'spell_burn_for_dice_only',
+    'the target [hasAlso: also] briefly burns for {dice:dice} damage',
+    (m) => ({
+      kind: 'burn_for_damage',
+      formula: {
+        dice: parseDiceToken(strCapture(m, 'dice')),
+      },
+    }),
+    { priorityGroup: 'burn_for_damage', priority: 10 },
+  ),
+  pat(
     'spell_burn_for_dice_plus_per_power',
     'the target [hasAlso: also] briefly burns for {dice:dice} damage plus {perDie:dice} per {perPower:int} power',
     (m) => ({
@@ -214,7 +225,7 @@ export const SPELL_DEBUFF_RIDER_PATTERNS: readonly PatternDef<ParsedClauseItem>[
       strikeCount: 1,
       globalMultiplier: multWordValue(strCapture(m, 'multWord')),
     }),
-    { priorityGroup: 'make_strike', priority: 13 },
+    { priorityGroup: 'make_typed_melee_strike', priority: 13 },
   ),
 
   // --- Recurring condition-rider sentences (target) ---
@@ -562,5 +573,85 @@ export const SPELL_DEBUFF_RIDER_PATTERNS: readonly PatternDef<ParsedClauseItem>[
       duration: 'brief',
     }),
     { priorityGroup: 'spell_condition_rider', priority: 13 },
+  ),
+
+  // --- Remaining element vuln/res/imm, invis, illumination, and status clauses ---
+  // Note: poison, powderkeg burn, chilling slash delayed damage, and size-change
+  // templates collide with ungrouped patterns in spell_form_flicker.ts,
+  // maneuver_debuffs_shouts.ts, and spell_attacks_debuffs.ts; handled there.
+  pat(
+    'spell_while_injured_elem_mod',
+    'in addition , while it is injured , it is {mod:vulnerable|resistant|immune} to {element:element} {noun:abilities|attacks}',
+    () => ({ kind: 'unmodeled_domain', domain: 'damage_reduction' }),
+    { priorityGroup: 'spell_while_injured', priority: 16 },
+  ),
+  pat(
+    'spell_briefly_elem_mod',
+    'in addition , it is briefly {mod:vulnerable|resistant|immune} to {element:element} {noun:abilities|attacks}',
+    () => ({ kind: 'unmodeled_domain', domain: 'damage_reduction' }),
+    { priorityGroup: 'spell_condition_rider', priority: 16 },
+  ),
+  pat(
+    'spell_oil_slick_prone_elem_mod',
+    'the target falls prone , and is briefly {mod:vulnerable|resistant|immune} to {element:element} {noun:abilities|attacks}',
+    () => ({ kind: 'target_effect', effect: 'prone', duration: 'brief' }),
+    { priorityGroup: 'target_effect_state', priority: 16 },
+  ),
+  pat(
+    'spell_flense_vulnerable_all',
+    'the target becomes vulnerable to all damage as a condition',
+    () => ({
+      kind: 'unmodeled_domain',
+      domain: 'damage_reduction',
+    }),
+  ),
+  pat(
+    'spell_you_become_invisible',
+    'you become invisible',
+    () => ({
+      kind: 'self_effect',
+      effect: 'invisible',
+      duration: 'brief',
+    }),
+    { priorityGroup: 'spell_condition_rider', priority: 16 },
+  ),
+  pat(
+    'spell_shadow_blossom_failure_chance',
+    'all attacks against you briefly have a {pct:int} % failure chance',
+    () => ({ kind: 'self_effect', effect: 'failure chance', duration: 'brief' }),
+  ),
+  pat(
+    'spell_flash_illumination_around_you',
+    'in addition , brilliant illumination briefly fills a {dist:int} foot radius around you',
+    () => ({ kind: 'unmodeled_domain', domain: 'non_combat_utility' }),
+  ),
+  pat(
+    'spell_flash_illumination_around_area',
+    'in addition , brilliant illumination briefly fills a {dist:int} foot radius around the area',
+    () => ({ kind: 'unmodeled_domain', domain: 'non_combat_utility' }),
+  ),
+  pat(
+    'spell_solar_flare_illumination',
+    'when you cast this spell , brilliant illumination briefly fills a {dist:int} foot radius emanation around you',
+    () => ({ kind: 'unmodeled_domain', domain: 'non_combat_utility' }),
+  ),
+  pat(
+    'spell_pillars_of_light_illumination',
+    'whether you hit or miss , brilliant illumination briefly fills a {dist:int} foot radius from each area',
+    () => ({ kind: 'unmodeled_domain', domain: 'non_combat_utility' }),
+  ),
+  pat(
+    'spell_target_body_deteriorates',
+    "[inAdd: in addition ,] the target's body deteriorates as a condition",
+    () => ({ kind: 'unmodeled_domain', domain: 'modifier_rule' }),
+  ),
+  pat('spell_lightward_field', 'you are briefly protected by a field of light', () => ({
+    kind: 'unmodeled_domain',
+    domain: 'damage_reduction',
+  })),
+  pat(
+    'spell_solipsism_immune_after',
+    'after this effect ends , the target becomes immune to it until it finishes a short rest',
+    () => ({ kind: 'unmodeled_domain', domain: 'modifier_rule' }),
   ),
 ];

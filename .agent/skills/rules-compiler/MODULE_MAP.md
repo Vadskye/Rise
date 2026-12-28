@@ -1,6 +1,6 @@
 # Rules Compiler Module Map
 
-### Module Map (55 Pure Non-Test `.ts` Files)
+### Module Map (58 Pure Non-Test `.ts` Files)
 
 1:1 parity with `typescript/src/compiler/` is enforced by `skill_map.test.ts`.
 
@@ -32,7 +32,10 @@
 |`parser/patterns/spell_attacks_debuffs.ts`|3|Spell attacks, composite dice, caps, corrode DoTs, defense penalties|
 |`parser/patterns/spell_attack_variants.ts`|3|Spell attack size/grounded headers, mundane strikes, Sweeping, acc bonuses, crit/injury riders|
 |`parser/patterns/spell_buffs.ts`|3|Spell damage formulas, self-buffs, reactive attacks, delayed detonation|
+|`parser/patterns/spell_chronomancy_resources.ts`|3|Chronomancy time lock/stop/stasis/haste/evasion and ice-crystal cryomancy clauses|
+|`parser/patterns/spell_creation_mental.ts`|3|Item/weapon/armor/shield creation, enhancement buffs & senses, and illusion/charm/compulsion/amnesia/mind clauses|
 |`parser/patterns/spell_debuff_riders.ts`|3|Tiered sustain lists, following-effects headers, burn DoTs, damage multipliers, condition riders|
+|`parser/patterns/spell_form_flicker.ts`|3|Air/water/ice walking, liquid motion, Astral flicker, size shifts, tentacles/stonefist, earthbind, shadowstep|
 |`parser/patterns/spell_hazards_poisons.ts`|3|Repeating hazards, escalation damage, delayed forms, poisons|
 |`parser/patterns/spell_metadata_boons.ts`|3|Casting prerequisites, sphere targeting, rank scaling, boons, cantrips|
 |`parser/patterns/spell_movement_polymorph.ts`|3|Movement speeds, hover/falling, forced movement, teleport, polymorph|
@@ -65,5 +68,7 @@
 ### Outside Pure `src/compiler/` (`typescript/src/scripts/`)
 
 - `audit_rules.ts`: 6-corpus audit engine using `ts.createSourceFile` (no runtime `builds/` or `classes/archetypes/` imports), LaTeX macro/clustering/Rule-of-Two reports.
-- `audit_rules_unparsed.ts`: Filtered unparsed-unit helper for `--unparsed`.
+- `audit_rules_stats.ts`: Combat active-ability lowering bucket & failure sub-counter summary (`--stats`).
+- `audit_rules_unparsed.ts`: Filtered unparsed-unit helper for `--unparsed` (incl. `--names <csv>`).
 - `audit_rules_corpus.ts`: CLI entrypoint for `npm.cmd run audit:rules`.
+- `check_patterns.ts`: Standalone CLI loader & collision checker for `npm.cmd run check:patterns`.

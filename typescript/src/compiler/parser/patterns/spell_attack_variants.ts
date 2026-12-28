@@ -606,4 +606,97 @@ export const SPELL_ATTACK_VARIANT_PATTERNS: readonly PatternDef<ParsedClauseItem
       duration: 'brief',
     }),
   ),
+
+  // --- 5. Remaining strike, reactive attack, area attack, prone, and delayed damage variants ---
+  pat(
+    'spell_then_mundane_melee_strike',
+    'then , you can make a mundane melee strike',
+    () => ({ kind: 'strike', isMelee: true, isDualStrike: false, strikeCount: 1 }),
+    { priorityGroup: 'make_strike', priority: 13 },
+  ),
+  pat(
+    'spell_strike_metallic_weapon',
+    'make a strike using a metallic weapon',
+    () => ({ kind: 'strike', isMelee: false, isDualStrike: false, strikeCount: 1 }),
+    { priorityGroup: 'make_strike', priority: 13 },
+  ),
+  pat(
+    'spell_atk_lightward_reactive',
+    'in addition , whenever a creature within {range:rangeBand} range attacks you , make a reactive attack vs . {def1:defense} against them',
+    (m) => ({
+      kind: 'attack_single',
+      defenses: defenseList(m),
+      range: toRangeBandCode(strCapture(m, 'range')),
+    }),
+    { priorityGroup: 'attack_vs', priority: 16 },
+  ),
+  pat(
+    'spell_atk_thorns_reactive',
+    'in addition , whenever a creature makes a melee attack against you using a free hand or non-long weapon , make a reactive attack vs . {def1:defense} against them',
+    (m) => ({ kind: 'attack_single', defenses: defenseList(m), range: 'adjacent' }),
+    { priorityGroup: 'attack_vs', priority: 16 },
+  ),
+  pat(
+    'spell_atk_spore_cloud',
+    'make an attack vs . {def1:defense} against all creatures in a {size:areaSize} radius zone within {range:rangeBand} range',
+    (m) => ({
+      kind: 'attack_area',
+      defenses: defenseList(m),
+      shape: 'radius',
+      size: toAreaSizeCode(strCapture(m, 'size')),
+      range: toRangeBandCode(strCapture(m, 'range')),
+      selector: 'everything',
+    }),
+    { priorityGroup: 'attack_vs', priority: 16 },
+  ),
+  pat(
+    'spell_atk_still_dancing_shadows',
+    'make an attack vs . {def1:defense} against all shadowed creatures in a {size:areaSize} radius within {range:rangeBand} range',
+    (m) => ({
+      kind: 'attack_area',
+      defenses: defenseList(m),
+      shape: 'radius',
+      size: toAreaSizeCode(strCapture(m, 'size')),
+      range: toRangeBandCode(strCapture(m, 'range')),
+      selector: 'everything',
+    }),
+    { priorityGroup: 'attack_vs', priority: 16 },
+  ),
+  pat(
+    'spell_atk_bloodfuel_blast',
+    'make an attack vs . {def1:defense} and {def2:defense} against everything within a {size:areaSize} cone from you',
+    (m) => ({
+      kind: 'attack_area',
+      defenses: defenseList(m),
+      shape: 'cone',
+      size: toAreaSizeCode(strCapture(m, 'size')),
+      selector: 'everything',
+      from: 'you',
+    }),
+    { priorityGroup: 'attack_vs', priority: 16 },
+  ),
+  pat(
+    'spell_atk_corpse_explosion',
+    'make an attack vs . {def1:defense} and {def2:defense} against everything within a {size:areaSize} radius from the corpse',
+    (m) => ({
+      kind: 'attack_area',
+      defenses: defenseList(m),
+      shape: 'radius',
+      size: toAreaSizeCode(strCapture(m, 'size')),
+      selector: 'everything',
+    }),
+    { priorityGroup: 'attack_vs', priority: 16 },
+  ),
+  pat(
+    'spell_in_addition_target_falls_prone',
+    'in addition , the target falls prone',
+    () => ({ kind: 'target_effect', effect: 'prone', duration: 'brief' }),
+    { priorityGroup: 'spell_condition_rider', priority: 12 },
+  ),
+  pat(
+    'spell_target_knocked_prone',
+    'the target is knocked prone',
+    () => ({ kind: 'target_effect', effect: 'prone', duration: 'brief' }),
+    { priorityGroup: 'target_effect_state', priority: 15 },
+  ),
 ];

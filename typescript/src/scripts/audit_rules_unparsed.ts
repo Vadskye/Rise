@@ -32,6 +32,12 @@ export interface UnparsedAuditOptions {
   readonly filter?: string;
   /** Case-insensitive literal substrings matched with OR semantics against `unitKey`, `unparsedClauses`, or `message`. */
   readonly terms?: readonly string[];
+  /**
+   * Case-insensitive exact names matched against `unit.name`, full `unitKey`, or bare key after `:`.
+   * Note: bare names match across corpora on collisions (e.g. `cantrip:` vs. `spell:` or maneuver vs. spell)
+   * unless prefixed with `<corpus>:` or combined with `--corpus`.
+   */
+  readonly names?: readonly string[];
   /** When true, cluster normalized unparsed clauses across all matched entries before `--limit` slicing. */
   readonly cluster?: boolean;
   /** Minimum cluster size when `cluster` is true (default `2`, integer `>= 1`). */
@@ -64,6 +70,12 @@ export function collectUnparsedAbilityUnits(
   if (options?.filter !== undefined && options?.terms !== undefined) {
     throw new Error('--filter and --terms are mutually exclusive.');
   }
+  if (
+    options?.names !== undefined &&
+    (options?.filter !== undefined || options?.terms !== undefined)
+  ) {
+    throw new Error('--names cannot be combined with --filter or --terms.');
+  }
 
   if (
     options?.minCount !== undefined &&
@@ -81,6 +93,16 @@ export function collectUnparsedAbilityUnits(
     if (normalizedTerms.length === 0) {
       throw new Error('Invalid --terms value: expected at least one non-empty term.');
     }
+  }
+  let namesSet: ReadonlySet<string> | undefined;
+  if (options?.names !== undefined) {
+    const normalizedNames = options.names
+      .map((name) => name.trim().toLowerCase())
+      .filter((name) => name.length > 0);
+    if (normalizedNames.length === 0) {
+      throw new Error('Invalid --names value: expected at least one non-empty name.');
+    }
+    namesSet = new Set(normalizedNames);
   }
 
   let totalChecked = 0;
@@ -126,6 +148,15 @@ export function collectUnparsedAbilityUnits(
           entry.unparsedClauses.some((clause) => clause.toLowerCase().includes(term)),
       );
       if (!matchesTerms) {
+        continue;
+      }
+    } else if (namesSet !== undefined) {
+      const keyLower = entry.unitKey.toLowerCase();
+      const colonIdx = keyLower.indexOf(':');
+      const bareKey = colonIdx >= 0 ? keyLower.slice(colonIdx + 1) : keyLower;
+      const matchesNames =
+        namesSet.has(unit.name.toLowerCase()) || namesSet.has(keyLower) || namesSet.has(bareKey);
+      if (!matchesNames) {
         continue;
       }
     }

@@ -11,6 +11,7 @@ import {
   intCapture,
   parseDiceToken,
   pat,
+  signedModifier,
   strCapture,
   toAreaSizeCode,
   type ParsedClauseItem,
@@ -397,6 +398,7 @@ export const SPELL_SUMMON_NICHE_PATTERNS: readonly PatternDef<ParsedClauseItem>[
       kind: 'sustain_trigger_spec',
       phase: 'on_cast_or_sustain',
     }),
+    { priorityGroup: 'enhance_defense_bonus', priority: 0 },
   ),
   pat(
     'spell_ranged_strike_defense_bonus',
@@ -436,11 +438,12 @@ export const SPELL_SUMMON_NICHE_PATTERNS: readonly PatternDef<ParsedClauseItem>[
   // --- High-frequency reactive attacks, sustain triggers & niche spell clauses ---
   pat(
     'spell_reactive_enemy_enters_emanation',
-    'whenever an enemy enters a {size:areaSize} radius emanation from you , make a reactive attack vs . {def1:defense} [hasDef2: and {def2:defense}] against them',
+    'whenever an enemy enters a {size:areaSize} radius emanation from you , make a reactive attack vs . {def1:defense} [hasDef2: and {def2:defense}] against them [hasAcc: with a {accSign:sign} {accAmount:int} accuracy {accLabel:bonus|penalty}]',
     (m) => ({
       kind: 'reactive_attack',
       defenses: defenseList(m),
       isEmanationAura: true,
+      ...(m.flags.hasAcc ? { accuracyModifier: signedModifier(m, 'accSign', 'accAmount') } : {}),
     }),
   ),
   pat(
@@ -619,6 +622,28 @@ export const SPELL_SUMMON_NICHE_PATTERNS: readonly PatternDef<ParsedClauseItem>[
       kind: 'unmodeled_domain',
       domain: 'natural_weapon_form',
     }),
+    { priorityGroup: 'make_typed_melee_strike', priority: 12 },
+  ),
+  pat(
+    'spell_typed_melee_strike_bare',
+    'make a {strikeKind:mundane|magical} melee strike',
+    () => ({
+      kind: 'strike',
+      isMelee: true,
+      isDualStrike: false,
+      strikeCount: 1,
+    }),
+    { priorityGroup: 'make_typed_melee_strike', priority: 10 },
+  ),
+  pat(
+    'spell_strike_double_metallic',
+    'the strike deals double damage against metallic targets',
+    () => ({
+      kind: 'clause_annotation',
+      tag: 'conditional_multiplier',
+      globalMultiplier: 2,
+    }),
+    { priorityGroup: 'strike_mult_followup', priority: 12 },
   ),
   pat(
     'spell_flickers_astral_expanse',

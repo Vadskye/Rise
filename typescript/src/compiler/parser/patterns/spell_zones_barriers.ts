@@ -234,6 +234,17 @@ export const SPELL_ZONE_BARRIER_PATTERNS: readonly PatternDef<ParsedClauseItem>[
       barrierKind: 'wall',
       hpFormula: 'fixed',
     }),
+    { priorityGroup: 'zone_hp_it_fixed_mult_power', priority: 10 },
+  ),
+  pat(
+    'zone_hp_it_fixed_mult_power_it',
+    'it has hit points equal to {mult:int} times your power , and it is destroyed when its hit points become negative',
+    () => ({
+      kind: 'zone_barrier_spec',
+      barrierKind: 'wall',
+      hpFormula: 'fixed',
+    }),
+    { priorityGroup: 'zone_hp_it_fixed_mult_power', priority: 20 },
   ),
   pat(
     'zone_hp_obj_fixed_mult_power',
@@ -438,5 +449,295 @@ export const SPELL_ZONE_BARRIER_PATTERNS: readonly PatternDef<ParsedClauseItem>[
       barrierKind: 'zone',
       obstructsSight: true,
     }),
+  ),
+
+  // --- River, geyser, fog, planar rupture, slowtime, frost, ice globe ---
+  pat(
+    'spell_bz_create_river_line',
+    'you create a continuous river of water in a {size:areaSize} , {width:int} ft . wide line-shaped zone from you',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_water_flows_direction',
+    'the water flows in a direction that you choose when you cast the spell',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_create_geyser_line',
+    'you create a geyser in a {size:areaSize} , {width:int} ft . wide vertical line-shaped zone within {range:rangeBand} range',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_fog_cloud_appears',
+    'a cloud of fog appears in a {size:areaSize} radius zone within {range:rangeBand} range',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone', obstructsSight: true }),
+  ),
+  pat(
+    'spell_bz_fog_difficult_terrain',
+    "in addition , the fog's area is difficult terrain",
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_astral_disruption_zone',
+    'in addition , you create a zone of astral disruption in a {size:areaSize} radius around you that persists briefly',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_planar_rupture_zone',
+    'you create a chaotic planar rupture in a {size:areaSize} radius zone within {range:rangeBand} range',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_planar_rupture_location',
+    'you create a chaotic planar rupture at a location within {range:rangeBand} range',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone', growsOverTime: true }),
+  ),
+  pat('spell_bz_area_increases_over_time', 'its area increases over time', () => ({
+    kind: 'zone_barrier_spec',
+    barrierKind: 'zone',
+    growsOverTime: true,
+  })),
+  pat(
+    'spell_bz_slowtime_field_zone',
+    'you create a field of slowed time in a {size:areaSize} radius zone within {range:rangeBand} range',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_injured_slowed_in_area',
+    'all injured creatures are slowed while they are in the area',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_frost_bomb_zone',
+    'you create a {size:areaSize} radius zone of growing cold within {range:rangeBand} range',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone', growsOverTime: true }),
+  ),
+  pat(
+    'spell_bz_brief_radius_zone',
+    'you briefly create a {size:areaSize} radius zone within {range:rangeBand} range',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_ice_lattice_cover',
+    'a thin lattice of ice fills the area , providing cover to everything in the area and making it difficult terrain',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_attack_ignores_spell_cover',
+    'this attack ignores the cover provided by this spell',
+    () => ({ kind: 'unmodeled_domain', domain: 'modifier_rule' }),
+  ),
+  pat(
+    'spell_bz_create_ice_cylinder',
+    'you create a cylinder of ice in a {size:areaSize} radius cylinder-shaped zone within {range:rangeBand} range',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'barrier' }),
+  ),
+  pat(
+    'spell_bz_cylinder_fails_occupied',
+    'the cylinder fails to form in any occupied space , but its walls fill in the space as much as possible',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'barrier' }),
+  ),
+
+  // --- Web, caltrops, dagger cloud, grease, cage, sphere, powderkeg, sawblade ---
+  pat(
+    'spell_bz_fill_zone_with_webs',
+    'you fill a {size:areaSize} radius zone within {range:rangeBand} range with webs',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_destroyed_by_fire',
+    'if it takes damage from a fire ability , it is immediately destroyed',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_create_caltrops',
+    'you create exceptionally sharp caltrops in up to {count:int} unoccupied squares on solid ground within {range:rangeBand} range',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_noticed_awareness_dv',
+    'they can generally be noticed with a difficulty value {dv:int} awareness check',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_caltrops_reactive_attack',
+    'whenever a grounded creature moves into any of the squares , unless the creature moves at half speed to avoid the danger , you make a reactive attack vs . {def1:defense} against them',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_caltrops_unusual_anatomy',
+    'caltrops may not be effective against creatures with an unusual anatomy',
+    () => ({ kind: 'unmodeled_domain', domain: 'non_combat_utility' }),
+  ),
+  pat(
+    'spell_bz_dagger_cloud_zone',
+    'when you cast this spell , a cloud of flying daggers appears in a {size:areaSize} radius zone within {range:rangeBand} range',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_coat_zone_in_grease',
+    'you briefly coat everything in a {size:areaSize} radius zone within {range:rangeBand} range in grease',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_choose_ally_size_or_smaller',
+    'choose yourself or {count:int} {size:areaSize} or smaller ally within {range:rangeBand} range',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'barrier' }),
+  ),
+  pat(
+    'spell_bz_create_metal_cage',
+    'you create a metal cage around the target in its space',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'barrier' }),
+  ),
+  pat(
+    'spell_bz_cage_bar_gap',
+    'the cage has a {gap:int} inch gap between its bars , allowing the target to see and be seen by creatures outside of the cage',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'barrier', obstructsSight: false }),
+  ),
+  pat(
+    'spell_bz_no_block_los_provides_cover',
+    'this does not block line of sight or line of effect , but it provides cover',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'barrier', obstructsSight: false }),
+  ),
+  pat(
+    'spell_bz_fails_if_other_creature_in_space',
+    "if another creature is in the target's space when this spell is cast , this spell fails without effect",
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'barrier' }),
+  ),
+  pat(
+    'spell_bz_entrapping_sphere_appears',
+    'a sphere of magical energy appears around the target in its space',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'barrier' }),
+  ),
+  pat(
+    'spell_bz_prevents_loe_outside',
+    'this prevents the target from having line of effect to anything outside of the area',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'barrier', blocksPassage: true }),
+  ),
+  pat(
+    'spell_bz_field_hp_twice_power',
+    'the field as a whole has hit points equal to twice your power',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'barrier', hpFormula: 'twice_power' }),
+  ),
+  pat('spell_bz_sphere_hp_doubled', "the sphere's hit points are doubled", () => ({
+    kind: 'zone_barrier_spec',
+    barrierKind: 'barrier',
+    hpFormula: 'twice_power',
+  })),
+  pat(
+    'spell_bz_create_powderkeg',
+    'you create a {size:areaSize} powderkeg on the ground within {range:rangeBand} range',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_powderkeg_hp_sustain',
+    'the powderkeg has {hp:int} hit points , and it automatically takes {dmg:int} damage whenever you sustain this spell',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone', hpFormula: 'fixed' }),
+  ),
+  pat(
+    'spell_bz_powderkeg_explode_trigger',
+    'it explodes when it reaches {hp:int} hit points , or when it takes any damage from a fire attack',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_powderkeg_explode_attack',
+    'when it explodes , make an attack vs . {def1:defense} and {def2:defense} against everything within a {size:areaSize} radius of it',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_powderkeg_dismiss_others',
+    'when you cast this spell , any other powderkegs you have created with it are immediately dismissed',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_create_sawblade_zone',
+    'you create a sawblade in a {size:areaSize} radius zone within {range:rangeBand} range',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+
+  // --- Light fields, pillars, illumination, auras & line bending ---
+  pat(
+    'spell_bz_create_light_field',
+    'you create a field of light in a {size:areaSize} radius zone from your location',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_create_kaleidoscopic_zone',
+    'you create a {size:areaSize} radius zone of multicolored patterns within {range:rangeBand} range',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_only_bright_illumination',
+    'this has no immediate effect other than creating bright illumination in the area',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_choose_cylinders',
+    'choose up to {count:int} {size:areaSize} radius cylinder-shaped areas within {range:rangeBand} range',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat('spell_bz_each_cylinder_height', 'each cylinder is {height:int} feet high', () => ({
+    kind: 'zone_barrier_spec',
+    barrierKind: 'zone',
+  })),
+  pat(
+    'spell_bz_attack_all_in_any_areas',
+    'make an attack vs . {def1:defense} against all creatures in any of those areas',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_overlap_no_multi_attack',
+    'the areas can overlap , but this does not allow you to make multiple attacks against the same creature',
+    () => ({ kind: 'unmodeled_domain', domain: 'modifier_rule' }),
+  ),
+  pat(
+    'spell_bz_brilliant_illum_radius',
+    '[lead: in addition ,|when you cast this spell ,|whether you hit or miss ,] brilliant illumination briefly fills a {radius:int} foot radius [eman: emanation] {prep:around|from} {adj:the|each|that} area',
+    () => ({ kind: 'unmodeled_domain', domain: 'non_combat_utility' }),
+  ),
+  pat(
+    'spell_bz_brilliant_illum_radius_you',
+    '[lead: in addition ,|when you cast this spell ,|whether you hit or miss ,] brilliant illumination briefly fills a {radius:int} foot radius [eman: emanation] around you',
+    () => ({ kind: 'unmodeled_domain', domain: 'non_combat_utility' }),
+  ),
+  pat(
+    'spell_bz_brilliant_illum_line',
+    'whether you hit or miss , brilliant illumination briefly fills a {radius:int} foot radius around a {width:int} ft . wide straight line between you and the target',
+    () => ({ kind: 'unmodeled_domain', domain: 'non_combat_utility' }),
+  ),
+  pat(
+    'spell_bz_brilliant_illum_start_end',
+    'a blast of brilliant illumination fills a {radius:int} foot radius around both your starting location and your ending location',
+    () => ({ kind: 'unmodeled_domain', domain: 'non_combat_utility' }),
+  ),
+  pat(
+    'spell_bz_surrounded_illum_emanation',
+    'you are surrounded by a {size:areaSize} radius emanation of brilliant illumination',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_aura_enter_reactive',
+    'whenever an enemy enters that area , make a reactive attack vs . {def1:defense} against them',
+    () => ({ kind: 'zone_barrier_spec', barrierKind: 'zone' }),
+  ),
+  pat(
+    'spell_bz_line_bend_angle',
+    'you can make the line bend at a {deg:int} degree angle once during its length',
+    () => ({ kind: 'unmodeled_domain', domain: 'modifier_rule' }),
+  ),
+  pat(
+    'spell_bz_include_no_los_loe',
+    'this can allow it to include areas that you do not have line of sight or line of effect to',
+    () => ({ kind: 'unmodeled_domain', domain: 'modifier_rule' }),
+  ),
+  pat(
+    'spell_bz_light_radius_scaled',
+    'all of your abilities and equipment that create light have their light radius {mult:doubled|tripled}',
+    () => ({ kind: 'unmodeled_domain', domain: 'non_combat_utility' }),
+  ),
+  pat(
+    'spell_bz_includes_mundane_torches',
+    'this includes mundane equipment you carry , such as torches',
+    () => ({ kind: 'unmodeled_domain', domain: 'non_combat_utility' }),
   ),
 ];
