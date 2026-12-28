@@ -110,13 +110,39 @@ describe('starter benchmark build library', () => {
 
   describe('stock level-11 baselines', () => {
     for (const filename of STOCK_BUILD_FILES) {
-      it(`${filename} loads with 0 errors, 0 warnings, and 0 parity diffs`, () => {
+      it(`${filename} loads legacy with 0 errors, 0 warnings, and 0 parity diffs`, () => {
         const raw = readBuildJson(filename);
-        const loaded = loadBuildSpec(raw, { strict: true, teamName: filename });
+        const loaded = loadBuildSpec(raw, {
+          useCompiler: false,
+          strict: true,
+          teamName: filename,
+        });
 
         expect(loaded.diagnostics).toEqual([]);
         expect(loaded.parityDiffs).toEqual([]);
         expect(loaded.snapshot.level).toBe(11);
+      });
+
+      it(`${filename} default-compiled parityDiffs match EXPECTED_STAT_DELTAS`, () => {
+        const raw = readBuildJson(filename);
+        const loaded = loadBuildSpec(raw, { throwOnError: false, teamName: filename });
+
+        expect(loaded.compileSummary).toBeDefined();
+        expect(loaded.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+        const deltaMap: Record<string, number> = {};
+        for (const diff of loaded.parityDiffs) {
+          deltaMap[diff.stat] = diff.delta;
+        }
+        expect(deltaMap).toEqual(EXPECTED_STAT_DELTAS[filename]);
+        for (const diff of loaded.parityDiffs) {
+          expect(
+            loaded.diagnostics.some(
+              (d) =>
+                d.code === 'PARITY_MISMATCH' &&
+                d.path === `sheetSnapshot.derivedStats.${diff.stat}`,
+            ),
+          ).toBe(true);
+        }
       });
     }
   });
@@ -127,6 +153,7 @@ describe('starter benchmark build library', () => {
         const raw = readBuildJson(filename);
         const loaded = loadBuildSpec(raw, { throwOnError: false, teamName: filename });
 
+        expect(loaded.compileSummary).toBeDefined();
         const errors = loaded.diagnostics.filter((d) => d.severity === 'error');
         expect(errors).toEqual([]);
 

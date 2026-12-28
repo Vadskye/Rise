@@ -21,6 +21,7 @@ import {
   resolveUsageTime,
 } from '@src/compiler/lower/action_support_lower';
 import type {
+  ActionFallbackIR,
   CompiledActionIR,
   CompiledHookIR,
   IrDurationType,
@@ -544,29 +545,48 @@ export function lowerActiveAbility(
   );
 }
 
+/** Structured result for compiling a single active ability without throwing on non-complete outcomes. */
+export type ActiveAbilityCompileResult =
+  | { readonly ok: true; readonly action: CompiledActionIR }
+  | {
+      readonly ok: false;
+      readonly result: LowerResult<CompiledActionIR>;
+      readonly fallback: ActionFallbackIR;
+    };
+
 /**
- * Parses and strictly lowers an `IntermediateUnit` into a `CompiledActionIR`.
- * Throws `StrictCompileError` on any non-complete result (fail-closed).
+ * Parses and lowers an `IntermediateUnit` into a `CompiledActionIR` result.
+ * Returns `{ ok: false, result, fallback }` on non-complete outcomes so callers
+ * can choose strict fail-closed throwing or fallback reporting.
  */
-export function compileActiveAbility(
+export function compileActiveAbilityResult(
   unit: IntermediateUnit,
   options?: {
     readonly escapeHatches?: EscapeHatchRegistry;
     readonly rank?: number;
     readonly level?: number;
   },
-): CompiledActionIR {
+): ActiveAbilityCompileResult {
   const parsed = parseAbilityFromUnit(unit);
   if (!parsed.ok) {
-    assertStrictCompileResult(
-      failActionResult(
-        { corpus: unit.corpus, unitKey: unit.unitKey, name: unit.name },
-        'unsupported',
-        parsed.reasonCode,
-        parsed.message,
-      ),
+    const result = failActionResult(
+      { corpus: unit.corpus, unitKey: unit.unitKey, name: unit.name },
+      'unsupported',
+      parsed.reasonCode,
+      parsed.message,
     );
-    throw new Error(parsed.message);
+    return {
+      ok: false,
+      result,
+      fallback: {
+        corpus: unit.corpus,
+        unitKey: unit.unitKey,
+        name: unit.name,
+        status: 'unsupported',
+        reasonCode: parsed.reasonCode,
+        message: parsed.message,
+      },
+    };
   }
 
   const lowered = lowerActiveAbility(
@@ -586,9 +606,52 @@ export function compileActiveAbility(
     options?.escapeHatches,
   );
 
-  const verified = assertStrictCompileResult(lowered);
-  if (!verified.output) {
+  if (lowered.status === 'excluded_non_combat') {
+    throw new Error(`Unexpected excluded_non_combat status for active ability "${unit.unitKey}".`);
+  }
+
+  if (lowered.status !== 'complete') {
+    const reasonCode = lowered.diagnostics[0]?.reasonCode ?? 'UNPARSED_CLAUSE';
+    const message =
+      lowered.diagnostics
+        .map((d) => `${d.reasonCode}${d.clauseText ? ` (${d.clauseText})` : ''}`)
+        .join('; ') || `${unit.unitKey} returned ${lowered.status}`;
+    return {
+      ok: false,
+      result: lowered,
+      fallback: {
+        corpus: unit.corpus,
+        unitKey: unit.unitKey,
+        name: unit.name,
+        status: lowered.status,
+        reasonCode,
+        message,
+      },
+    };
+  }
+
+  if (!lowered.output) {
     throw new Error(`Lowerer for "${unit.unitKey}" completed without returning CompiledActionIR.`);
   }
-  return verified.output;
+  return { ok: true, action: lowered.output };
+}
+
+/**
+ * Parses and strictly lowers an `IntermediateUnit` into a `CompiledActionIR`.
+ * Throws `StrictCompileError` on any non-complete result (fail-closed).
+ */
+export function compileActiveAbility(
+  unit: IntermediateUnit,
+  options?: {
+    readonly escapeHatches?: EscapeHatchRegistry;
+    readonly rank?: number;
+    readonly level?: number;
+  },
+): CompiledActionIR {
+  const res = compileActiveAbilityResult(unit, options);
+  if (!res.ok) {
+    assertStrictCompileResult(res.result);
+    throw new Error(res.fallback.message);
+  }
+  return res.action;
 }

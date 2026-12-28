@@ -7,11 +7,12 @@
 
 import type { EscapeHatchRegistry } from '@src/compiler/escape_hatches';
 import { assertStrictCompileResult } from '@src/compiler/lower';
-import { compileActiveAbility } from '@src/compiler/lower/action_lower';
+import { compileActiveAbilityResult } from '@src/compiler/lower/action_lower';
 import { compileArchetypePassive } from '@src/compiler/lower/archetype_passive_lower';
 import { compileAugment } from '@src/compiler/lower/augment_lower';
 import { compileFeatFeature } from '@src/compiler/lower/feat_passive_lower';
 import type {
+  ActionFallbackIR,
   CompiledActionIR,
   CompiledAugmentIR,
   CompiledBuildIR,
@@ -44,6 +45,8 @@ export interface BuildCompileInput {
   readonly buildLevel?: number;
   /** Optional escape-hatch registry override (defaults to `ESCAPE_HATCH_REGISTRY`). */
   readonly escapeHatches?: EscapeHatchRegistry;
+  /** How non-complete active abilities are handled (`'strict'` throws by default). */
+  readonly actionMode?: 'strict' | 'fallback';
 }
 
 /**
@@ -57,6 +60,8 @@ export function compileBuildUnits(input: BuildCompileInput): CompiledBuildIR {
   const augments: CompiledAugmentIR[] = [];
   const escapeHatchUnitKeys: string[] = [];
   const excludedUnitKeys: string[] = [];
+  const actionFallbacks: ActionFallbackIR[] = [];
+  const actionMode = input.actionMode ?? 'strict';
 
   for (const unit of input.archetypeUnits) {
     const result = assertStrictCompileResult(compileArchetypePassive(unit));
@@ -104,13 +109,21 @@ export function compileBuildUnits(input: BuildCompileInput): CompiledBuildIR {
   }
 
   for (const unit of input.actionUnits) {
-    const actionIr = compileActiveAbility(unit, {
+    const res = compileActiveAbilityResult(unit, {
       ...(input.buildLevel !== undefined ? { level: input.buildLevel } : {}),
       ...(input.escapeHatches ? { escapeHatches: input.escapeHatches } : {}),
     });
-    actions.push(actionIr);
-    if (actionIr.kind === 'attack' && actionIr.escapeHatch) {
-      escapeHatchUnitKeys.push(actionIr.unitKey);
+    if (!res.ok) {
+      if (actionMode === 'fallback') {
+        actionFallbacks.push(res.fallback);
+        continue;
+      }
+      assertStrictCompileResult(res.result);
+      throw new Error(res.fallback.message);
+    }
+    actions.push(res.action);
+    if (res.action.kind === 'attack' && res.action.escapeHatch) {
+      escapeHatchUnitKeys.push(res.action.unitKey);
     }
   }
 
@@ -133,5 +146,6 @@ export function compileBuildUnits(input: BuildCompileInput): CompiledBuildIR {
     augments,
     escapeHatchUnitKeys,
     excludedUnitKeys,
+    ...(actionFallbacks.length > 0 ? { actionFallbacks } : {}),
   };
 }

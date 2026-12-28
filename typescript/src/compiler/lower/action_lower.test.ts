@@ -1,10 +1,15 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { translateActionIr } from '@src/builds/compiler_adapter';
+import { compileBuildUnits } from '@src/compiler/compile_build';
 import { ESCAPE_HATCH_REGISTRY, findRuleOfTwoCandidates } from '@src/compiler/escape_hatches';
 import { extractAbilityUnit } from '@src/compiler/frontends';
 import { assertStrictCompileResult, StrictCompileError } from '@src/compiler/lower';
-import { compileActiveAbility, lowerActiveAbility } from '@src/compiler/lower/action_lower';
+import {
+  compileActiveAbility,
+  compileActiveAbilityResult,
+  lowerActiveAbility,
+} from '@src/compiler/lower/action_lower';
 import type { CompiledActionIR } from '@src/compiler/lower/ir';
 import { normalizeUnitText } from '@src/compiler/normalize';
 import type { ParsedAbility } from '@src/compiler/parser/ability_parser';
@@ -721,5 +726,93 @@ describe('Stage 5f-d Step 1: deterministic routing for all 15 previously UNPARSE
     } else {
       expect(lowered.output?.kind).toBe('attack');
     }
+  });
+});
+
+describe('Stage 5h-a Step 1: compileActiveAbilityResult & compileBuildUnits actionMode', () => {
+  it('returns ok: true for complete ability and ok: false fallbacks for gap and unparsed spells', () => {
+    const complete = compileActiveAbilityResult(getUnit('spell:fireball'));
+    expect(complete.ok).toBe(true);
+    if (complete.ok) {
+      expect(complete.action.kind).toBe('attack');
+    }
+
+    const gap = compileActiveAbilityResult(getUnit('spell:windblade'));
+    expect(gap.ok).toBe(false);
+    if (!gap.ok) {
+      expect(gap.fallback.unitKey).toBe('spell:windblade');
+      expect(gap.fallback.status).toBe('unsupported_engine_gap');
+    }
+
+    const unparsed = compileActiveAbilityResult(getUnit('spell:amnesiac charm'));
+    expect(unparsed.ok).toBe(false);
+    if (!unparsed.ok) {
+      expect(unparsed.fallback.unitKey).toBe('spell:amnesiac charm');
+      expect(unparsed.fallback.status).toBe('unsupported');
+    }
+  });
+
+  it('throws StrictCompileError in default/strict mode and collects actionFallbacks in fallback mode', () => {
+    const actionUnits = [
+      getUnit('spell:fireball'),
+      getUnit('spell:delayed fireball'),
+      getUnit('spell:windblade'),
+      getUnit('spell:amnesiac charm'),
+    ];
+
+    expect(() =>
+      compileBuildUnits({
+        archetypeUnits: [],
+        featUnits: [],
+        actionUnits,
+      }),
+    ).toThrow(StrictCompileError);
+
+    expect(() =>
+      compileBuildUnits({
+        archetypeUnits: [],
+        featUnits: [],
+        actionUnits,
+        actionMode: 'strict',
+      }),
+    ).toThrow(StrictCompileError);
+
+    const compiled = compileBuildUnits({
+      archetypeUnits: [],
+      featUnits: [],
+      actionUnits,
+      actionMode: 'fallback',
+    });
+
+    expect(compiled.actions.map((a) => a.unitKey)).toEqual([
+      'spell:fireball',
+      'spell:delayed fireball',
+    ]);
+    expect(compiled.escapeHatchUnitKeys).toEqual(['spell:delayed fireball']);
+    expect(compiled.actionFallbacks?.map((f) => f.unitKey)).toEqual([
+      'spell:windblade',
+      'spell:amnesiac charm',
+    ]);
+    expect(compiled.actionFallbacks?.map((f) => f.status)).toEqual([
+      'unsupported_engine_gap',
+      'unsupported',
+    ]);
+  });
+
+  it('omits actionFallbacks when every active ability compiles cleanly (including escape hatches)', () => {
+    const escapeHatchRes = compileActiveAbilityResult(getUnit('spell:delayed fireball'));
+    expect(escapeHatchRes.ok).toBe(true);
+    if (escapeHatchRes.ok && escapeHatchRes.action.kind === 'attack') {
+      expect(escapeHatchRes.action.escapeHatch).toBe(true);
+    }
+
+    const compiled = compileBuildUnits({
+      archetypeUnits: [],
+      featUnits: [],
+      actionUnits: [getUnit('spell:fireball'), getUnit('spell:delayed fireball')],
+      actionMode: 'fallback',
+    });
+    expect(compiled.actionFallbacks).toBeUndefined();
+    expect(compiled.escapeHatchUnitKeys).toEqual(['spell:delayed fireball']);
   });
 });

@@ -6,6 +6,7 @@ import {
   clearAllCharacterSheets,
 } from '@src/character_sheet/current_character_sheet';
 import type { SelfBuffActionSpec } from '@src/combat/combat_types';
+import { StrictCompileError } from '@src/compiler/lower';
 import { loadBuildSpec, withBuiltCreature } from './build_loader';
 import type { CharacterBuildSpec } from './build_spec_types';
 import { translatePassiveMod } from './compiler_adapter';
@@ -408,5 +409,68 @@ describe('loadBuildSpec with useCompiler: true', () => {
         addTag: 'Sweeping (3)',
       },
     ]);
+  });
+});
+
+describe('Stage 5h-a Step 2: default useCompiler: true and fallback diagnostics', () => {
+  it('uses the compiler by default when useCompiler is omitted', () => {
+    clearAllCharacterSheets();
+
+    const casterSpec = readBuildJson('outlier_buff_stacking_caster.json');
+    const loaded = loadBuildSpec(casterSpec, { throwOnError: false });
+    expect(loaded.compileSummary).toBeDefined();
+
+    const actionNames = loaded.snapshot.actions.map((a) => a.name);
+    expect(actionNames).toContain('Arcane Surge');
+    expect(actionNames).toContain('Haste');
+    expect(actionNames).toContain('Fire Shield');
+  });
+
+  it('emits COMPILER_ACTION_FALLBACK and COMPILER_ACTION_DROPPED and tracks compileSummary accurately', () => {
+    clearAllCharacterSheets();
+
+    const spec = makeBaseFighterSpec({
+      abilities: {
+        maneuvers: ['Steady Slam'],
+        spells: ['Fireball', 'Delayed Fireball', 'Windblade', 'Amnesiac Charm'],
+      },
+    });
+
+    const loaded = loadBuildSpec(spec, { throwOnError: false, strict: false });
+    const fallbackWarnings = loaded.diagnostics.filter(
+      (d) => d.code === 'COMPILER_ACTION_FALLBACK',
+    );
+    const droppedWarnings = loaded.diagnostics.filter((d) => d.code === 'COMPILER_ACTION_DROPPED');
+
+    expect(fallbackWarnings).toHaveLength(1);
+    expect(fallbackWarnings[0].path).toBe('spell:windblade');
+    expect(droppedWarnings).toHaveLength(1);
+    expect(droppedWarnings[0].path).toBe('spell:amnesiac charm');
+
+    expect(loaded.compileSummary).toMatchObject({
+      compiledActions: 3, // Steady Slam, Fireball, Delayed Fireball (escape hatch)
+      fallbackActions: 1, // Windblade
+      droppedActions: 1, // Amnesiac Charm
+      escapeHatchUnitKeys: ['spell:delayed fireball'],
+    });
+
+    expect(() => loadBuildSpec(spec, { strict: true })).toThrow(/COMPILER_ACTION_FALLBACK/);
+  });
+
+  it('keeps withBuiltCreature fail-closed by default when actionMode is omitted', () => {
+    clearAllCharacterSheets();
+
+    const spec = makeBaseFighterSpec({
+      abilities: {
+        maneuvers: [],
+        spells: ['Windblade'],
+      },
+    });
+
+    expect(() =>
+      withBuiltCreature(spec, { useCompiler: true, throwOnError: false }, ({ creature }) => {
+        return creature.id;
+      }),
+    ).toThrow(StrictCompileError);
   });
 });

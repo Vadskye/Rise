@@ -6,9 +6,15 @@ import {
 import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { buildSnapshotForCreature } from '@src/combat/combat_scenario';
 import { loadBuildSpec } from './build_loader';
-import type { CharacterBuildSpec } from './build_spec_types';
+import type { BuildDiagnostic, CharacterBuildSpec } from './build_spec_types';
 import { validateBuildSpec } from './build_validator';
 import { stockCharacterToBuildSpec } from './creature_to_build_spec';
+
+const ALLOWED_COMPILED_STOCK_WARNINGS = new Set<BuildDiagnostic['code']>([
+  'PARITY_MISMATCH',
+  'COMPILER_ACTION_FALLBACK',
+  'COMPILER_ACTION_DROPPED',
+]);
 
 const STOCK_CLASSES = [
   'Barbarian',
@@ -53,13 +59,34 @@ describe('stockCharacterToBuildSpec round-trip parity', () => {
       expect(validation.diagnostics).toEqual([]);
       expect(validation.spec).not.toBeNull();
 
-      const loaded = loadBuildSpec(spec, { strict: true });
+      const loaded = loadBuildSpec(spec, { useCompiler: false, strict: true });
       expect(loaded.diagnostics).toEqual([]);
       expect(loaded.parityDiffs).toEqual([]);
 
       const originalActionNames = originalSnapshot.actions.map((a) => a.name).sort();
       const loadedActionNames = loaded.snapshot.actions.map((a) => a.name).sort();
       expect(loadedActionNames).toEqual(originalActionNames);
+    },
+  );
+
+  it.each(cases)(
+    '$name loads cleanly with default compiler (0 errors, only expected parity/fallback warnings)',
+    ({ name }) => {
+      const stock = new StockCharacters();
+      stock.addAllCharacters();
+
+      const spec = stockCharacterToBuildSpec(stock, name, {
+        includeSheetSnapshot: true,
+      });
+
+      const loaded = loadBuildSpec(spec, { throwOnError: false });
+      expect(loaded.compileSummary).toBeDefined();
+      expect(loaded.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+      expect(
+        loaded.diagnostics.filter(
+          (d) => d.severity === 'warning' && !ALLOWED_COMPILED_STOCK_WARNINGS.has(d.code),
+        ),
+      ).toEqual([]);
     },
   );
 });

@@ -2,7 +2,13 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import cli from 'commander';
 import { loadBuildSpec } from '../builds/build_loader';
-import type { BuildDiagnostic, LoadedBuild, ParityDiffEntry } from '../builds/build_spec_types';
+import type {
+  BuildCompileSummary,
+  BuildDiagnostic,
+  LoadedBuild,
+  ParityDiffEntry,
+} from '../builds/build_spec_types';
+import { stockCharacterToBuildSpec } from '../builds/creature_to_build_spec';
 import { Creature } from '../character_sheet/creature';
 import { StockCharacters } from '../character_sheet/stock_characters';
 import {
@@ -23,6 +29,24 @@ interface SimulateFightOptions {
   verbose: boolean;
   seed?: number;
   strict: boolean;
+  legacy: boolean;
+}
+
+export interface ResolvedSide {
+  readonly displayName: string;
+  readonly snapshot: CombatantSnapshot;
+  readonly loaded?: LoadedBuild;
+  readonly isMonster?: boolean;
+}
+
+export function formatCompileSummary(summary: BuildCompileSummary): string {
+  const base = `Compiler: ${summary.compiledActions} compiled, ${summary.fallbackActions} fallback, ${summary.droppedActions} dropped`;
+  const hatchCount = summary.escapeHatchUnitKeys.length;
+  if (hatchCount === 0) {
+    return base;
+  }
+  const label = hatchCount === 1 ? 'escape hatch' : 'escape hatches';
+  return `${base} (${hatchCount} ${label})`;
 }
 
 function formatDiagnostics(label: string, diagnostics: readonly BuildDiagnostic[]): void {
@@ -49,7 +73,7 @@ function formatParityDiffs(label: string, parityDiffs: readonly ParityDiffEntry[
   }
 }
 
-function loadBuildFromFile(filePath: string, teamName: string): LoadedBuild {
+function loadBuildFromFile(filePath: string, teamName: string, legacy: boolean): LoadedBuild {
   const resolvedPath = path.resolve(process.cwd(), filePath);
   const rawText = fs.readFileSync(resolvedPath, 'utf8');
   const rawJson: unknown = JSON.parse(rawText);
@@ -57,7 +81,58 @@ function loadBuildFromFile(filePath: string, teamName: string): LoadedBuild {
     teamName,
     throwOnError: false,
     strict: false,
+    useCompiler: !legacy,
   });
+}
+
+export function resolveSideSnapshot(params: {
+  readonly sideLabel: string;
+  readonly buildPath?: string;
+  readonly teamName?: string;
+  readonly stock: StockCharacters | null;
+  readonly legacy: boolean;
+}): ResolvedSide {
+  const { sideLabel, buildPath, teamName, stock, legacy } = params;
+
+  if (buildPath) {
+    const loaded = loadBuildFromFile(buildPath, sideLabel, legacy);
+    return { displayName: loaded.spec.name, snapshot: loaded.snapshot, loaded };
+  }
+
+  if (!teamName) {
+    throw new Error(`Missing teamName or buildPath for ${sideLabel}.`);
+  }
+
+  if (!legacy && stock?.hasCharacter(teamName)) {
+    const spec = stockCharacterToBuildSpec(stock, teamName);
+    const loaded = loadBuildSpec(spec, {
+      teamName: sideLabel,
+      throwOnError: false,
+      strict: false,
+      useCompiler: true,
+    });
+    return { displayName: teamName, snapshot: loaded.snapshot, loaded };
+  }
+
+  if (!legacy) {
+    let monster: Creature;
+    try {
+      monster = cloneMonster(teamName);
+    } catch {
+      throw new Error(`Could not find character or monster named "${teamName}"`);
+    }
+    return {
+      displayName: teamName,
+      snapshot: buildSnapshotForCreature(monster, sideLabel),
+      isMonster: true,
+    };
+  }
+
+  const creature = resolveCreature(teamName, stock!);
+  return {
+    displayName: teamName,
+    snapshot: buildSnapshotForCreature(creature, sideLabel),
+  };
 }
 
 function printResults(result: CombatSimulationResult): void {
@@ -90,8 +165,9 @@ async function main({
   verbose,
   seed,
   strict,
+  legacy,
 }: SimulateFightOptions): Promise<void> {
-  const useSnapshots = Boolean(build1 || build2);
+  const useSnapshots = Boolean(build1 || build2 || !legacy);
 
   if (useSnapshots) {
     const stock = !build1 || !build2 ? new StockCharacters() : null;
@@ -103,33 +179,33 @@ async function main({
     let hasErrors = false;
     let hasWarnings = false;
 
-    const resolveSide = (
+    const resolveAndReport = (
       sideLabel: string,
       buildPath: string | undefined,
       teamName: string | undefined,
-    ): { displayName: string; snapshot: CombatantSnapshot } => {
-      if (buildPath) {
-        const loaded = loadBuildFromFile(buildPath, sideLabel);
-        formatDiagnostics(`${sideLabel}: ${loaded.spec.name}`, loaded.diagnostics);
-        formatParityDiffs(`${sideLabel}: ${loaded.spec.name}`, loaded.parityDiffs);
-        if (loaded.diagnostics.some((d) => d.severity === 'error')) {
+    ): ResolvedSide => {
+      const side = resolveSideSnapshot({ sideLabel, buildPath, teamName, stock, legacy });
+      if (side.loaded) {
+        const label = `${sideLabel}: ${side.loaded.spec.name}`;
+        formatDiagnostics(label, side.loaded.diagnostics);
+        formatParityDiffs(label, side.loaded.parityDiffs);
+        if (side.loaded.compileSummary) {
+          console.log(`[${label}] ${formatCompileSummary(side.loaded.compileSummary)}`);
+        }
+        if (side.loaded.diagnostics.some((d) => d.severity === 'error')) {
           hasErrors = true;
         }
-        if (loaded.diagnostics.some((d) => d.severity === 'warning')) {
+        if (side.loaded.diagnostics.some((d) => d.severity === 'warning')) {
           hasWarnings = true;
         }
-        return { displayName: loaded.spec.name, snapshot: loaded.snapshot };
+      } else if (side.isMonster) {
+        console.log(`[${sideLabel}: ${side.displayName}] Monster: snapshot only (no BuildSpec).`);
       }
-
-      const creature = resolveCreature(teamName!, stock!);
-      return {
-        displayName: teamName!,
-        snapshot: buildSnapshotForCreature(creature, sideLabel),
-      };
+      return side;
     };
 
-    const side1 = resolveSide('Team 1', build1, team1);
-    const side2 = resolveSide('Team 2', build2, team2);
+    const side1 = resolveAndReport('Team 1', build1, team1);
+    const side2 = resolveAndReport('Team 2', build2, team2);
 
     if (hasErrors || (strict && hasWarnings)) {
       const reason = hasErrors ? 'errors' : 'warnings (--strict)';
@@ -200,6 +276,7 @@ if (require.main === module) {
     .option('--iterations <number>', 'Number of iterations', (val) => parseInt(val, 10), 1000)
     .option('--seed <number>', 'RNG seed for deterministic simulations', (val) => parseInt(val, 10))
     .option('--strict', 'Exit with code 1 if any build diagnostic warnings are emitted')
+    .option('--legacy', 'Use legacy *Modifiers() and regex-only action parsing')
     .option('--verbose', 'Enable verbose logging for the first fight')
     .parse(process.argv);
 
@@ -232,6 +309,7 @@ if (require.main === module) {
     verbose: !!options.verbose,
     seed: options.seed,
     strict: !!options.strict,
+    legacy: !!options.legacy,
   }).catch((err) => {
     console.error(err);
     process.exit(1);

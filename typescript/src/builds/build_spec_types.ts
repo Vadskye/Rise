@@ -198,9 +198,19 @@ export interface BuildDiagnostic {
     | 'ABILITY_CASING_MISMATCH'
     | 'ATTUNEMENT_OVERFLOW'
     | 'UNMAPPED_ROLL20_ENTRY'
-    | 'PARITY_MISMATCH';
+    | 'PARITY_MISMATCH'
+    | 'COMPILER_ACTION_FALLBACK'
+    | 'COMPILER_ACTION_DROPPED';
   path: string;
   message: string;
+}
+
+export interface BuildCompileSummary {
+  readonly compiledActions: number;
+  readonly fallbackActions: number;
+  readonly droppedActions: number;
+  readonly escapeHatchUnitKeys: readonly string[];
+  readonly excludedUnitKeys: readonly string[];
 }
 
 export interface ParityDiffEntry {
@@ -215,4 +225,5 @@ export interface LoadedBuild {
   snapshot: CombatantSnapshot;
   diagnostics: BuildDiagnostic[];
   parityDiffs: ParityDiffEntry[];
+  compileSummary?: BuildCompileSummary;
 }

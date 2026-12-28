@@ -16,6 +16,7 @@ import {
 } from './build_normalizer';
 import { diffSheetSnapshot } from './build_parity';
 import type {
+  BuildCompileSummary,
   BuildDiagnostic,
   CharacterBuildSpec,
   CreaturePassiveMod,
@@ -44,6 +45,7 @@ export interface LoadBuildOptions {
   throwOnError?: boolean;
   strict?: boolean;
   useCompiler?: boolean;
+  actionMode?: 'strict' | 'fallback';
   creaturePassives?: readonly CreaturePassiveMod[];
   snapshotPassives?: readonly SnapshotPassiveMod[];
 }
@@ -165,7 +167,8 @@ export function withBuiltCreature<T>(
 ): T {
   const throwOnError = options.throwOnError ?? true;
   const strict = options.strict ?? false;
-  const useCompiler = options.useCompiler ?? false;
+  const useCompiler = options.useCompiler ?? true;
+  const actionMode = options.actionMode ?? 'strict';
 
   const normalized = normalizeBuildSpec(raw);
   const { spec, diagnostics } = validateBuildSpec(normalized);
@@ -250,7 +253,7 @@ export function withBuiltCreature<T>(
 
     let compiled: CompiledBuildIR | undefined;
     if (useCompiler) {
-      compiled = compileBuildUnits(extractBuildCompileInput(typedSpec));
+      compiled = compileBuildUnits({ ...extractBuildCompileInput(typedSpec), actionMode });
       const preMods = collectPreRecalcCompiledPassives(typedSpec, compiled);
       if (preMods.length > 0) {
         applyStaticPassivesToCreature(creature, preMods);
@@ -314,75 +317,120 @@ export function loadBuildSpec(raw: unknown, options: LoadBuildOptions = {}): Loa
   const throwOnError = options.throwOnError ?? true;
   const strict = options.strict ?? false;
 
-  return withBuiltCreature(raw, options, ({ spec, creature, diagnostics, compiled }) => {
-    const activeAttunementCost = (spec.equipment.attunements ?? [])
-      .filter((entry) => entry.active)
-      .reduce((sum, entry) => sum + (entry.deep ? 2 : 1), 0);
-    const maxAttunements = creature.attunement_points || 0;
-    if (activeAttunementCost > maxAttunements) {
-      const overflowDiagnostic: BuildDiagnostic = {
-        severity: 'error',
-        code: 'ATTUNEMENT_OVERFLOW',
-        path: 'equipment.attunements',
-        message: `Active attunement cost (${activeAttunementCost}) exceeds attunement points (${maxAttunements}).`,
-      };
-      diagnostics.push(overflowDiagnostic);
-    }
+  return withBuiltCreature(
+    raw,
+    { ...options, actionMode: options.actionMode ?? 'fallback' },
+    ({ spec, creature, diagnostics, compiled }) => {
+      const activeAttunementCost = (spec.equipment.attunements ?? [])
+        .filter((entry) => entry.active)
+        .reduce((sum, entry) => sum + (entry.deep ? 2 : 1), 0);
+      const maxAttunements = creature.attunement_points || 0;
+      if (activeAttunementCost > maxAttunements) {
+        const overflowDiagnostic: BuildDiagnostic = {
+          severity: 'error',
+          code: 'ATTUNEMENT_OVERFLOW',
+          path: 'equipment.attunements',
+          message: `Active attunement cost (${activeAttunementCost}) exceeds attunement points (${maxAttunements}).`,
+        };
+        diagnostics.push(overflowDiagnostic);
+      }
 
-    let snapshot = bindWeaponIndicesOnSnapshot(
-      buildSnapshotForCreature(creature, teamName, spec.simHints),
-    );
-    if (compiled) {
-      const actionCtx = {
-        magicalPower: snapshot.magicalPower,
-        mundanePower: snapshot.mundanePower,
-        defaultRank: snapshot.rank,
-      };
-      const compiledActions = compiled.actions.map((ir) => translateActionIr(ir, actionCtx));
-      snapshot = {
-        ...snapshot,
-        actions: mergeCompiledActions(snapshot.actions, compiledActions),
-      };
-      const compiledSnapshotPassives = collectCompiledSnapshotPassives(
-        spec,
-        compiled,
-        snapshot.weapons,
+      let snapshot = bindWeaponIndicesOnSnapshot(
+        buildSnapshotForCreature(creature, teamName, spec.simHints),
       );
-      if (compiledSnapshotPassives.length > 0) {
-        snapshot = applySnapshotPassives(snapshot, compiledSnapshotPassives);
-      }
-      if (compiled.materials && compiled.materials.length > 0) {
-        snapshot = applyCompiledMaterialsToSnapshot(
-          snapshot,
+      let compileSummary: BuildCompileSummary | undefined;
+      if (compiled) {
+        const legacyActionNames = new Set(
+          snapshot.actions
+            .filter(
+              (a) =>
+                a.sourceKind !== 'default' &&
+                a.sourceKind !== 'elite_default' &&
+                a.sourceKind !== 'weapon',
+            )
+            .map((a) => a.name.trim().toLowerCase()),
+        );
+        let fallbackActions = 0;
+        let droppedActions = 0;
+        for (const fb of compiled.actionFallbacks ?? []) {
+          if (legacyActionNames.has(fb.name.trim().toLowerCase())) {
+            fallbackActions += 1;
+            diagnostics.push({
+              severity: 'warning',
+              code: 'COMPILER_ACTION_FALLBACK',
+              path: fb.unitKey,
+              message: `${fb.name} fell back to legacy parser (${fb.status}: ${fb.reasonCode}): ${fb.message}`,
+            });
+          } else {
+            droppedActions += 1;
+            diagnostics.push({
+              severity: 'warning',
+              code: 'COMPILER_ACTION_DROPPED',
+              path: fb.unitKey,
+              message: `${fb.name} dropped (no compiler or legacy action; ${fb.status}: ${fb.reasonCode}): ${fb.message}`,
+            });
+          }
+        }
+        compileSummary = {
+          compiledActions: compiled.actions.length,
+          fallbackActions,
+          droppedActions,
+          escapeHatchUnitKeys: compiled.escapeHatchUnitKeys,
+          excludedUnitKeys: compiled.excludedUnitKeys,
+        };
+
+        const actionCtx = {
+          magicalPower: snapshot.magicalPower,
+          mundanePower: snapshot.mundanePower,
+          defaultRank: snapshot.rank,
+        };
+        const compiledActions = compiled.actions.map((ir) => translateActionIr(ir, actionCtx));
+        snapshot = {
+          ...snapshot,
+          actions: mergeCompiledActions(snapshot.actions, compiledActions),
+        };
+        const compiledSnapshotPassives = collectCompiledSnapshotPassives(
           spec,
-          compiled.materials,
-          translateActionIr,
-          actionCtx,
-        ).snapshot;
+          compiled,
+          snapshot.weapons,
+        );
+        if (compiledSnapshotPassives.length > 0) {
+          snapshot = applySnapshotPassives(snapshot, compiledSnapshotPassives);
+        }
+        if (compiled.materials && compiled.materials.length > 0) {
+          snapshot = applyCompiledMaterialsToSnapshot(
+            snapshot,
+            spec,
+            compiled.materials,
+            translateActionIr,
+            actionCtx,
+          ).snapshot;
+        }
+        if (compiled.augments && compiled.augments.length > 0) {
+          snapshot = applyCompiledAugmentsToSnapshot(snapshot, spec, compiled.augments).snapshot;
+        }
       }
-      if (compiled.augments && compiled.augments.length > 0) {
-        snapshot = applyCompiledAugmentsToSnapshot(snapshot, spec, compiled.augments).snapshot;
+
+      if (options.snapshotPassives && options.snapshotPassives.length > 0) {
+        snapshot = applySnapshotPassives(snapshot, options.snapshotPassives);
       }
-    }
+      const { parityDiffs, diagnostics: parityDiagnostics } = diffSheetSnapshot(
+        creature,
+        spec.sheetSnapshot,
+      );
+      diagnostics.push(...parityDiagnostics);
 
-    if (options.snapshotPassives && options.snapshotPassives.length > 0) {
-      snapshot = applySnapshotPassives(snapshot, options.snapshotPassives);
-    }
-    const { parityDiffs, diagnostics: parityDiagnostics } = diffSheetSnapshot(
-      creature,
-      spec.sheetSnapshot,
-    );
-    diagnostics.push(...parityDiagnostics);
+      if (throwOnError) {
+        assertValidBuildSpec(diagnostics, strict);
+      }
 
-    if (throwOnError) {
-      assertValidBuildSpec(diagnostics, strict);
-    }
-
-    return {
-      spec,
-      snapshot,
-      diagnostics,
-      parityDiffs,
-    };
-  });
+      return {
+        spec,
+        snapshot,
+        diagnostics,
+        parityDiffs,
+        ...(compileSummary ? { compileSummary } : {}),
+      };
+    },
+  );
 }

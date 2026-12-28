@@ -10,6 +10,7 @@ import type {
   PassiveModPayload,
   RangeBandCode,
 } from '@src/compiler/ast';
+import type { CompileReasonCode, CompileStatus, CorpusKind } from '@src/compiler/types';
 import type { RiseDefense } from '@src/core_mechanics/attributes';
 import type { DicePool } from '@src/core_mechanics/dice_pool';
 import type { EngineEffectId } from '@src/core_mechanics/effect_ids';
@@ -176,6 +177,16 @@ export interface CompiledFeatureBundle {
   readonly actions: readonly CompiledActionIR[];
 }
 
+/** Fallback diagnostic emitted when an active ability cannot be strictly compiled. */
+export interface ActionFallbackIR {
+  readonly corpus: CorpusKind;
+  readonly unitKey: string;
+  readonly name: string;
+  readonly status: Exclude<CompileStatus, 'complete' | 'excluded_non_combat'>;
+  readonly reasonCode: CompileReasonCode;
+  readonly message: string;
+}
+
 /** Complete pure IR output for a compiled character build. */
 export interface CompiledBuildIR {
   readonly passives: readonly CompiledPassiveIR[];
@@ -184,6 +195,7 @@ export interface CompiledBuildIR {
   readonly augments?: readonly CompiledAugmentIR[];
   readonly escapeHatchUnitKeys: readonly string[];
   readonly excludedUnitKeys: readonly string[];
+  readonly actionFallbacks?: readonly ActionFallbackIR[];
 }
 
 /** Extra damage payload attached to a compiled weapon special material. */
