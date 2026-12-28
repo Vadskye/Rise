@@ -48,12 +48,17 @@ export type {
   ParsedCastingMeta,
   ParsedDotSpec,
   ParsedEffectSpec,
+  ParsedHazardRepeatSpec,
   ParsedHealSpec,
   ParsedLineConstraint,
+  ParsedPoisonSpec,
   ParsedRangePenalty,
   ParsedRankUpgrade,
   ParsedReactiveAttack,
   ParsedRetaliateSpec,
+  ParsedSustainTriggerSpec,
+  ParsedZoneBarrierSpec,
+  SpellUnmodeledDomainKind,
 } from '@src/compiler/parser/ability_parser_types';
 export { foldClauseItem } from '@src/compiler/parser/ability_clause_folder';
 
@@ -208,6 +213,11 @@ export function buildParsedAbility(
     ...(attackHealHooks ? { attackHealHooks } : {}),
     ...(acc.removeConditions !== undefined ? { removeConditions: acc.removeConditions } : {}),
     ...(conditionalCleanseOnly ? { conditionalCleanseOnly: true } : {}),
+    ...(acc.zoneBarrierSpec ? { zoneBarrierSpec: acc.zoneBarrierSpec } : {}),
+    ...(acc.hazardRepeatSpec ? { hazardRepeatSpec: acc.hazardRepeatSpec } : {}),
+    ...(acc.poisonSpec ? { poisonSpec: acc.poisonSpec } : {}),
+    ...(acc.sustainTriggerSpec ? { sustainTriggerSpec: acc.sustainTriggerSpec } : {}),
+    ...(acc.unmodeledDomain ? { unmodeledDomain: acc.unmodeledDomain } : {}),
   };
 }
 

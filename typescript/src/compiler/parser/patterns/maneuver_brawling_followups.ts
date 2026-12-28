@@ -239,11 +239,17 @@ export const MANEUVER_BRAWLING_FOLLOWUP_PATTERNS: readonly PatternDef<ParsedClau
       kind: 'spatial_rider',
       rider: { kind: 'fling_feet', feet: intCapture(m, 'feet'), trigger: 'hit' },
     }),
+    { priorityGroup: 'spell_fling_geometry', priority: 0 },
   ),
-  pat('fling_direct', 'you fling the target [upTo: up to] {feet:int} feet', (m) => ({
-    kind: 'spatial_rider',
-    rider: { kind: 'fling_feet', feet: intCapture(m, 'feet'), trigger: 'hit' },
-  })),
+  pat(
+    'fling_direct',
+    'you fling the target [upTo: up to] {feet:int} feet',
+    (m) => ({
+      kind: 'spatial_rider',
+      rider: { kind: 'fling_feet', feet: intCapture(m, 'feet'), trigger: 'hit' },
+    }),
+    { priorityGroup: 'spell_fling_geometry', priority: 0 },
+  ),
   pat(
     'fling_cond_hit_def',
     "if your attack [hasResult: result] hits the target's {def1:defense} defense , you fling it [upTo: up to] {feet:int} feet",

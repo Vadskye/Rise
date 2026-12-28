@@ -15,7 +15,12 @@ import { MANEUVER_SUPPORT_PATTERNS } from '@src/compiler/parser/patterns/maneuve
 import type { ParsedClauseItem } from '@src/compiler/parser/patterns/shared';
 import { SPELL_ATTACK_DEBUFF_PATTERNS } from '@src/compiler/parser/patterns/spell_attacks_debuffs';
 import { SPELL_BUFF_PATTERNS } from '@src/compiler/parser/patterns/spell_buffs';
+import { SPELL_HAZARD_POISON_PATTERNS } from '@src/compiler/parser/patterns/spell_hazards_poisons';
 import { SPELL_METADATA_BOON_PATTERNS } from '@src/compiler/parser/patterns/spell_metadata_boons';
+import { SPELL_MOVEMENT_POLYMORPH_PATTERNS } from '@src/compiler/parser/patterns/spell_movement_polymorph';
+import { SPELL_SUMMON_NICHE_PATTERNS } from '@src/compiler/parser/patterns/spell_summons_niche';
+import { SPELL_SUPPORT_SUSTAIN_PATTERNS } from '@src/compiler/parser/patterns/spell_support_sustain';
+import { SPELL_ZONE_BARRIER_PATTERNS } from '@src/compiler/parser/patterns/spell_zones_barriers';
 
 export {
   AREA_SHAPE_WORDS,
@@ -43,6 +48,7 @@ export {
   type ParsedClauseArea,
   type ParsedClauseItem,
   type ParsedDamageFormula,
+  type SpellUnmodeledDomainKind,
 } from '@src/compiler/parser/patterns/shared';
 export { CORE_ATTACK_DEFENSE_PATTERNS } from '@src/compiler/parser/patterns/core_attack_defense';
 export { MANEUVER_ATTACK_PATTERNS } from '@src/compiler/parser/patterns/maneuver_attacks';
@@ -54,7 +60,12 @@ export { MANEUVER_PARRY_EFFECT_PATTERNS } from '@src/compiler/parser/patterns/ma
 export { MANEUVER_SUPPORT_PATTERNS } from '@src/compiler/parser/patterns/maneuver_support';
 export { SPELL_ATTACK_DEBUFF_PATTERNS } from '@src/compiler/parser/patterns/spell_attacks_debuffs';
 export { SPELL_BUFF_PATTERNS } from '@src/compiler/parser/patterns/spell_buffs';
+export { SPELL_HAZARD_POISON_PATTERNS } from '@src/compiler/parser/patterns/spell_hazards_poisons';
 export { SPELL_METADATA_BOON_PATTERNS } from '@src/compiler/parser/patterns/spell_metadata_boons';
+export { SPELL_MOVEMENT_POLYMORPH_PATTERNS } from '@src/compiler/parser/patterns/spell_movement_polymorph';
+export { SPELL_SUMMON_NICHE_PATTERNS } from '@src/compiler/parser/patterns/spell_summons_niche';
+export { SPELL_SUPPORT_SUSTAIN_PATTERNS } from '@src/compiler/parser/patterns/spell_support_sustain';
+export { SPELL_ZONE_BARRIER_PATTERNS } from '@src/compiler/parser/patterns/spell_zones_barriers';
 
 /** Single load-time-validated registry combining all active-ability clause patterns. */
 export const activeAbilityRegistry: PatternRegistry<ParsedClauseItem> = createPatternRegistry([
@@ -68,5 +79,10 @@ export const activeAbilityRegistry: PatternRegistry<ParsedClauseItem> = createPa
   ...MANEUVER_SUPPORT_PATTERNS,
   ...SPELL_ATTACK_DEBUFF_PATTERNS,
   ...SPELL_BUFF_PATTERNS,
+  ...SPELL_HAZARD_POISON_PATTERNS,
   ...SPELL_METADATA_BOON_PATTERNS,
+  ...SPELL_MOVEMENT_POLYMORPH_PATTERNS,
+  ...SPELL_SUMMON_NICHE_PATTERNS,
+  ...SPELL_SUPPORT_SUSTAIN_PATTERNS,
+  ...SPELL_ZONE_BARRIER_PATTERNS,
 ]);

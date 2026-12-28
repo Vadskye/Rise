@@ -43,11 +43,12 @@ import ts from 'typescript';
  * Monotonic corpus ratchet for the Rise rules compiler.
  * Raise `MIN_COMPILED` and tighten `MAX_ESCAPE_HATCHES` as Stages 5f-5h land.
  */
-const MIN_COMPILED = 853;
+const MIN_COMPILED = 869;
 const MIN_MANEUVERS_PARSED = 302;
 const MIN_MANEUVERS_COMPLETE = 301;
 const MAX_MANEUVERS_ENGINE_GAP = 1;
-const MIN_SPELLS_PARSED = 118;
+const MIN_CANTRIPS_PARSED = 11;
+const MIN_SPELLS_PARSED = 223;
 const MIN_MARTIAL_ARCHETYPE_ROWS = 172;
 const MIN_MARTIAL_FEAT_ROWS = 168;
 const MAX_ESCAPE_HATCHES = 2;
@@ -294,7 +295,8 @@ describe('corpus ratchet', () => {
     }
     expect(martialFeatRows).toBeGreaterThanOrEqual(MIN_MARTIAL_FEAT_ROWS);
 
-    // Stage 5f-a: spell & cantrip parse floor (all parsed spells/cantrips currently lower complete)
+    // Stage 5f: cantrip (11/11) & spell parse floor (223/926 combined; 703 spells remain)
+    let cantripsParsed = 0;
     let spellsParsed = 0;
     for (const unit of report.units) {
       if (
@@ -308,6 +310,9 @@ describe('corpus ratchet', () => {
         continue;
       }
       spellsParsed += 1;
+      if (unit.corpus === 'cantrip') {
+        cantripsParsed += 1;
+      }
       const lowered = lowerActiveAbility(parsed.ability, {
         corpus: unit.corpus,
         unitKey: unit.unitKey,
@@ -317,6 +322,7 @@ describe('corpus ratchet', () => {
         compiledUnitKeys.add(unit.unitKey);
       }
     }
+    expect(cantripsParsed).toBeGreaterThanOrEqual(MIN_CANTRIPS_PARSED);
     expect(spellsParsed).toBeGreaterThanOrEqual(MIN_SPELLS_PARSED);
 
     const compiled = compiledUnitKeys.size;

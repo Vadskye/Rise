@@ -190,7 +190,7 @@ const INLINE_NOOP_MACROS: ReadonlySet<string> = new Set(
 /** Zero-argument formatting/layout macros removed cleanly during normalization. */
 export const NOOP_FORMATTING_MACROS: ReadonlySet<string> = new Set([
   ...INLINE_NOOP_MACROS,
-  ...'rankline noindent indent par pari newline hrulefill phantomsection tableheaderrule targetrule item'.split(
+  ...'rankline noindent indent par pari newline hrulefill phantomsection tableheaderrule targetrule item beginmdframedraggeditemize endmdframedraggeditemize beginraggeditemize endraggeditemize'.split(
     ' ',
   ),
 ]);

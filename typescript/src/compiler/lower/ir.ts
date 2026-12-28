@@ -47,7 +47,13 @@ export type SpatialControlRider =
   | { readonly kind: 'redirect_attack'; readonly scope: 'melee_strike' | 'targeted_attack' }
   | { readonly kind: 'random_target'; readonly candidateCount: number }
   | { readonly kind: 'surface_blast'; readonly feetPerDamage: number }
-  | { readonly kind: 'drink_potion_free_hand' };
+  | { readonly kind: 'drink_potion_free_hand' }
+  | {
+      readonly kind: 'push_or_pull_feet';
+      readonly direction: 'away' | 'toward' | 'clockwise';
+      readonly feet: number;
+    }
+  | { readonly kind: 'teleport_feet'; readonly feet: number };
 
 /** Conditional gating on desperate exertion stamina costs. */
 export type ExertionCondition = 'unless_vital_wound' | 'no_move_rest_of_turn' | 'only_if_hits';

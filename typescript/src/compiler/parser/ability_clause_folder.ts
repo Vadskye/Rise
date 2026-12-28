@@ -552,8 +552,55 @@ export function foldClauseItem(
       acc.castingMeta = meta;
       return;
     }
+    case 'zone_barrier_spec':
+      acc.zoneBarrierSpec = {
+        kind: item.barrierKind,
+        ...(item.blocksPassage !== undefined ? { blocksPassage: item.blocksPassage } : {}),
+        ...(item.obstructsSight !== undefined ? { obstructsSight: item.obstructsSight } : {}),
+        ...(item.hpFormula !== undefined ? { hpFormula: item.hpFormula } : {}),
+        ...(item.rangedPenaltyThrough !== undefined
+          ? { rangedPenaltyThrough: item.rangedPenaltyThrough }
+          : {}),
+        ...(item.growsOverTime !== undefined ? { growsOverTime: item.growsOverTime } : {}),
+      };
+      return;
+    case 'hazard_repeat_spec':
+      acc.hazardRepeatSpec = {
+        mode: item.mode,
+        ...(item.openSpaceRequiredFt !== undefined
+          ? { openSpaceRequiredFt: item.openSpaceRequiredFt }
+          : {}),
+        ...(item.awarenessDv !== undefined ? { awarenessDv: item.awarenessDv } : {}),
+        ...(item.repeatFormula !== undefined ? { repeatFormula: item.repeatFormula } : {}),
+      };
+      return;
+    case 'poison_spec':
+      acc.poisonSpec = {
+        ...(item.accuracyFromSpell !== undefined
+          ? { accuracyFromSpell: item.accuracyFromSpell }
+          : {}),
+        ...(item.progressStages !== undefined ? { progressStages: item.progressStages } : {}),
+        ...(item.removeSuccesses !== undefined ? { removeSuccesses: item.removeSuccesses } : {}),
+        ...(item.requiresAlreadyPoisoned !== undefined
+          ? { requiresAlreadyPoisoned: item.requiresAlreadyPoisoned }
+          : {}),
+      };
+      return;
+    case 'sustain_trigger_spec':
+      acc.sustainTriggerSpec = {
+        phase: item.phase,
+        ...(item.dismissOnUse !== undefined ? { dismissOnUse: item.dismissOnUse } : {}),
+        ...(item.dismissOutOfRange !== undefined
+          ? { dismissOutOfRange: item.dismissOutOfRange }
+          : {}),
+        ...(item.iceCrystalDelta !== undefined ? { iceCrystalDelta: item.iceCrystalDelta } : {}),
+      };
+      return;
     case 'generic_sphere_choice':
       acc.genericSphereChoice = true;
+      return;
+    case 'unmodeled_domain':
+      acc.unmodeledDomain = acc.unmodeledDomain ?? item.domain;
       return;
   }
 }

@@ -14,7 +14,9 @@ import type { IrSupportTargetScope, SpatialControlRider } from '@src/compiler/lo
 import type {
   ExertionConditionKind,
   ParsedDamageFormula,
+  SpellUnmodeledDomainKind,
 } from '@src/compiler/parser/clause_patterns';
+export type { SpellUnmodeledDomainKind };
 import type { AbilityCostSpec, AbilityTypeSpec } from '@src/compiler/parser/sentence_segmenter';
 import type { RiseDefense } from '@src/core_mechanics/attributes';
 import type { DicePool } from '@src/core_mechanics/dice_pool';
@@ -129,6 +131,49 @@ export interface ParsedCastingMeta {
   readonly environmentalPrereqs?: readonly string[];
 }
 
+/** Structured wall, barrier, zone, or undergrowth specification extracted from spell rules text. */
+export interface ParsedZoneBarrierSpec {
+  readonly kind: 'wall' | 'barrier' | 'zone' | 'undergrowth';
+  readonly blocksPassage?: boolean;
+  readonly obstructsSight?: boolean;
+  readonly hpFormula?: 'twice_power' | 'power' | 'fixed';
+  readonly rangedPenaltyThrough?: number;
+  readonly growsOverTime?: boolean;
+}
+
+/** Structured repeating or delayed hazard specification extracted from spell rules text. */
+export interface ParsedHazardRepeatSpec {
+  readonly mode:
+    | 'cast_and_subsequent_actions'
+    | 'next_turn_repeat'
+    | 'each_escalation'
+    | 'delayed_form';
+  readonly openSpaceRequiredFt?: number;
+  readonly awarenessDv?: number;
+  readonly repeatFormula?: ParsedDamageFormula;
+}
+
+/** Structured poison-stage progression specification extracted from spell rules text. */
+export interface ParsedPoisonSpec {
+  readonly accuracyFromSpell?: boolean;
+  readonly progressStages?: number;
+  readonly removeSuccesses?: number;
+  readonly requiresAlreadyPoisoned?: boolean;
+}
+
+/** Structured sustain/trigger lifecycle specification extracted from spell rules text. */
+export interface ParsedSustainTriggerSpec {
+  readonly phase:
+    | 'on_cast_or_sustain'
+    | 'on_sustain'
+    | 'start_of_turn'
+    | 'end_of_turn'
+    | 'on_attack_roll';
+  readonly dismissOnUse?: boolean;
+  readonly dismissOutOfRange?: boolean;
+  readonly iceCrystalDelta?: -1 | 0 | 1;
+}
+
 /** Lossless parsed active ability ready for lowering without re-parsing raw prose. */
 export interface ParsedAbility {
   readonly sourceKey: string;
@@ -177,6 +222,11 @@ export interface ParsedAbility {
   readonly attackHealHooks?: readonly ParsedHealSpec[];
   readonly removeConditions?: number;
   readonly conditionalCleanseOnly?: boolean;
+  readonly zoneBarrierSpec?: ParsedZoneBarrierSpec;
+  readonly hazardRepeatSpec?: ParsedHazardRepeatSpec;
+  readonly poisonSpec?: ParsedPoisonSpec;
+  readonly sustainTriggerSpec?: ParsedSustainTriggerSpec;
+  readonly unmodeledDomain?: SpellUnmodeledDomainKind;
 }
 
 /** Parse failure payload for malformed or unrecognized clauses. */
@@ -248,4 +298,9 @@ export interface AbilityAccumulator {
   rawHealSpecs: ParsedHealSpec[];
   removeConditions?: number;
   conditionalCleanseSeen: boolean;
+  zoneBarrierSpec?: ParsedZoneBarrierSpec;
+  hazardRepeatSpec?: ParsedHazardRepeatSpec;
+  poisonSpec?: ParsedPoisonSpec;
+  sustainTriggerSpec?: ParsedSustainTriggerSpec;
+  unmodeledDomain?: SpellUnmodeledDomainKind;
 }

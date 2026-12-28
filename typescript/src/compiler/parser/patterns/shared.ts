@@ -17,6 +17,14 @@ import { ENGINE_EFFECT_IDS, type EngineEffectId } from '@src/core_mechanics/effe
 
 export type ExertionConditionKind = ExertionCondition;
 
+/** Optional non-attack domain tag for fail-closed gap routing in `action_lower.ts`. */
+export type SpellUnmodeledDomainKind =
+  | 'movement_mode'
+  | 'natural_weapon_form'
+  | 'summon_companion'
+  | 'illusion_or_social'
+  | 'non_combat_utility';
+
 export const MULTIPLIER_WORDS = ['double', 'triple', 'quadruple'] as const;
 
 export const DEFENSE_WORDS = ['armor', 'brawn', 'fortitude', 'reflex', 'mental'] as const;
@@ -510,7 +518,47 @@ export type ParsedClauseItem =
       readonly shadowedRequired?: boolean;
       readonly environmentalPrereq?: string;
     }
-  | { readonly kind: 'generic_sphere_choice' };
+  | {
+      readonly kind: 'zone_barrier_spec';
+      readonly barrierKind: 'wall' | 'barrier' | 'zone' | 'undergrowth';
+      readonly blocksPassage?: boolean;
+      readonly obstructsSight?: boolean;
+      readonly hpFormula?: 'twice_power' | 'power' | 'fixed';
+      readonly rangedPenaltyThrough?: number;
+      readonly growsOverTime?: boolean;
+    }
+  | {
+      readonly kind: 'hazard_repeat_spec';
+      readonly mode:
+        | 'cast_and_subsequent_actions'
+        | 'next_turn_repeat'
+        | 'each_escalation'
+        | 'delayed_form';
+      readonly openSpaceRequiredFt?: number;
+      readonly awarenessDv?: number;
+      readonly repeatFormula?: ParsedDamageFormula;
+    }
+  | {
+      readonly kind: 'poison_spec';
+      readonly accuracyFromSpell?: boolean;
+      readonly progressStages?: number;
+      readonly removeSuccesses?: number;
+      readonly requiresAlreadyPoisoned?: boolean;
+    }
+  | {
+      readonly kind: 'sustain_trigger_spec';
+      readonly phase:
+        | 'on_cast_or_sustain'
+        | 'on_sustain'
+        | 'start_of_turn'
+        | 'end_of_turn'
+        | 'on_attack_roll';
+      readonly dismissOnUse?: boolean;
+      readonly dismissOutOfRange?: boolean;
+      readonly iceCrystalDelta?: -1 | 0 | 1;
+    }
+  | { readonly kind: 'generic_sphere_choice' }
+  | { readonly kind: 'unmodeled_domain'; readonly domain: SpellUnmodeledDomainKind };
 
 /** Builds a normalized `strike` clause outcome from common strike template flags. */
 export function buildStrike(match: PatternMatch, strikeCount: number): ParsedClauseItem {

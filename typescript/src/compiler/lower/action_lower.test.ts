@@ -7,6 +7,7 @@ import { assertStrictCompileResult, StrictCompileError } from '@src/compiler/low
 import { compileActiveAbility, lowerActiveAbility } from '@src/compiler/lower/action_lower';
 import type { CompiledActionIR } from '@src/compiler/lower/ir';
 import { normalizeUnitText } from '@src/compiler/normalize';
+import type { ParsedAbility } from '@src/compiler/parser/ability_parser';
 import { parseActiveAbility } from '@src/compiler/parser/ability_parser';
 import type { IntermediateUnit } from '@src/compiler/types';
 import { DicePool } from '@src/core_mechanics/dice_pool';
@@ -566,5 +567,114 @@ describe('Step 3: usageTime propagation, retaliate isMagical, and adapter suppor
       expect(groupHeal.targetScope).toBe('ally');
       expect(groupHeal.flat).toBe(8);
     }
+  });
+});
+
+describe('lowerActiveAbility: Stage 5f-b §2.2 fail-closed engine-gap routing', () => {
+  function emptyParsed(unitKey: string): ParsedAbility {
+    return {
+      sourceKey: unitKey,
+      clause: { kind: 'clause_sequence', clauses: [] },
+      boilerplateConstants: [],
+      dotSpecs: [],
+      preEffects: [],
+      postEffects: [],
+      hitEffects: [],
+      injuryEffects: [],
+      rankUpgrades: [],
+    };
+  }
+
+  it('emits MISSING_HOOK_ZONE_BARRIER for zoneBarrierSpec with no modeled primary action', () => {
+    const base = emptyParsed('spell:test_wall');
+    const result = lowerActiveAbility(
+      { ...base, zoneBarrierSpec: { kind: 'wall', blocksPassage: true, hpFormula: 'twice_power' } },
+      { corpus: 'spell', unitKey: 'spell:test_wall', name: 'Test Wall' },
+    );
+    expect(result.status).toBe('unsupported_engine_gap');
+    expect(result.diagnostics[0]?.reasonCode).toBe('MISSING_HOOK_ZONE_BARRIER');
+    expect(() => assertStrictCompileResult(result)).toThrow(StrictCompileError);
+  });
+
+  it('emits MISSING_HOOK_DELAYED_DMG for delayed_form and next_turn_repeat hazards', () => {
+    for (const mode of ['delayed_form', 'next_turn_repeat'] as const) {
+      const unitKey = `spell:test_${mode}`;
+      const result = lowerActiveAbility(
+        { ...emptyParsed(unitKey), hazardRepeatSpec: { mode } },
+        { corpus: 'spell', unitKey, name: `Test ${mode}` },
+      );
+      expect(result.status).toBe('unsupported_engine_gap');
+      expect(result.diagnostics[0]?.reasonCode).toBe('MISSING_HOOK_DELAYED_DMG');
+      expect(() => assertStrictCompileResult(result)).toThrow(StrictCompileError);
+    }
+  });
+
+  it('emits MISSING_HOOK_POISON_STAGE for poison progressStages and accuracyFromSpell', () => {
+    const withStages = lowerActiveAbility(
+      { ...emptyParsed('spell:test_poison_stages'), poisonSpec: { progressStages: 1 } },
+      { corpus: 'spell', unitKey: 'spell:test_poison_stages', name: 'Test Poison Stages' },
+    );
+    expect(withStages.status).toBe('unsupported_engine_gap');
+    expect(withStages.diagnostics[0]?.reasonCode).toBe('MISSING_HOOK_POISON_STAGE');
+    expect(() => assertStrictCompileResult(withStages)).toThrow(StrictCompileError);
+
+    const withAccuracy = lowerActiveAbility(
+      { ...emptyParsed('spell:test_poison_acc'), poisonSpec: { accuracyFromSpell: true } },
+      { corpus: 'spell', unitKey: 'spell:test_poison_acc', name: 'Test Poison Acc' },
+    );
+    expect(withAccuracy.status).toBe('unsupported_engine_gap');
+    expect(withAccuracy.diagnostics[0]?.reasonCode).toBe('MISSING_HOOK_POISON_STAGE');
+    expect(() => assertStrictCompileResult(withAccuracy)).toThrow(StrictCompileError);
+  });
+
+  it('emits MISSING_HOOK_RETALIATION for on_attack_roll or dismissOnUse trigger rerolls', () => {
+    const onAttackRoll = lowerActiveAbility(
+      {
+        ...emptyParsed('spell:instant_reversal'),
+        sustainTriggerSpec: { phase: 'on_attack_roll' },
+      },
+      { corpus: 'spell', unitKey: 'spell:instant_reversal', name: 'Instant Reversal' },
+    );
+    expect(onAttackRoll.status).toBe('unsupported_engine_gap');
+    expect(onAttackRoll.diagnostics[0]?.reasonCode).toBe('MISSING_HOOK_RETALIATION');
+    expect(() => assertStrictCompileResult(onAttackRoll)).toThrow(StrictCompileError);
+
+    const dismissOnUse = lowerActiveAbility(
+      {
+        ...emptyParsed('spell:instant_reversal_dismiss'),
+        sustainTriggerSpec: { phase: 'on_sustain', dismissOnUse: true },
+      },
+      {
+        corpus: 'spell',
+        unitKey: 'spell:instant_reversal_dismiss',
+        name: 'Instant Reversal Dismiss',
+      },
+    );
+    expect(dismissOnUse.status).toBe('unsupported_engine_gap');
+    expect(dismissOnUse.diagnostics[0]?.reasonCode).toBe('MISSING_HOOK_RETALIATION');
+    expect(() => assertStrictCompileResult(dismissOnUse)).toThrow(StrictCompileError);
+  });
+
+  it('keeps modeled attack spells complete when carrying secondary zone/repeat/poison riders', () => {
+    const parsed = parseActiveAbility(
+      'Make an attack vs. Reflex against a creature within Short range. Hit: 2d6 damage + power.',
+      'spell:modeled_with_rider',
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) {
+      return;
+    }
+    const result = lowerActiveAbility(
+      {
+        ...parsed.ability,
+        zoneBarrierSpec: { kind: 'zone', growsOverTime: true },
+        hazardRepeatSpec: { mode: 'next_turn_repeat' },
+        poisonSpec: { accuracyFromSpell: true },
+        sustainTriggerSpec: { phase: 'on_attack_roll', dismissOnUse: true },
+      },
+      { corpus: 'spell', unitKey: 'spell:modeled_with_rider', name: 'Modeled With Rider' },
+    );
+    expect(result.status).toBe('complete');
+    expect(result.output?.kind).toBe('attack');
   });
 });

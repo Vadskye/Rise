@@ -432,6 +432,64 @@ export function lowerActiveAbility(
       `Rolled conditional cleanse in "${meta.unitKey}" has no CombatHookEffect target.`,
     );
   }
+  if (parsed.zoneBarrierSpec) {
+    return failActionResult(
+      meta,
+      'unsupported_engine_gap',
+      'MISSING_HOOK_ZONE_BARRIER',
+      `Zone/barrier mechanic (${parsed.zoneBarrierSpec.kind}) in "${meta.unitKey}" has no combat simulation hook.`,
+    );
+  }
+  if (
+    parsed.hazardRepeatSpec &&
+    (parsed.hazardRepeatSpec.mode === 'delayed_form' ||
+      parsed.hazardRepeatSpec.mode === 'next_turn_repeat')
+  ) {
+    return failActionResult(
+      meta,
+      'unsupported_engine_gap',
+      'MISSING_HOOK_DELAYED_DMG',
+      `Delayed or repeating hazard (${parsed.hazardRepeatSpec.mode}) in "${meta.unitKey}" has no combat simulation hook.`,
+    );
+  }
+  if (
+    parsed.poisonSpec &&
+    (parsed.poisonSpec.progressStages !== undefined || parsed.poisonSpec.accuracyFromSpell === true)
+  ) {
+    return failActionResult(
+      meta,
+      'unsupported_engine_gap',
+      'MISSING_HOOK_POISON_STAGE',
+      `Poison stage progression in "${meta.unitKey}" has no combat simulation hook.`,
+    );
+  }
+  if (
+    parsed.sustainTriggerSpec &&
+    (parsed.sustainTriggerSpec.phase === 'on_attack_roll' ||
+      parsed.sustainTriggerSpec.dismissOnUse === true)
+  ) {
+    return failActionResult(
+      meta,
+      'unsupported_engine_gap',
+      'MISSING_HOOK_RETALIATION',
+      `Unmodeled trigger reroll/retaliation in "${meta.unitKey}" has no combat simulation hook.`,
+    );
+  }
+  if (parsed.unmodeledDomain) {
+    const reasonByDomain = {
+      movement_mode: 'MISSING_HOOK_MOVEMENT_MODE',
+      natural_weapon_form: 'MISSING_HOOK_POLYMORPH',
+      summon_companion: 'MISSING_HOOK_SUMMON',
+      illusion_or_social: 'MISSING_HOOK_ILLUSION_SOCIAL',
+      non_combat_utility: 'NON_COMBAT_CLAUSE',
+    } as const;
+    return failActionResult(
+      meta,
+      'unsupported_engine_gap',
+      reasonByDomain[parsed.unmodeledDomain],
+      `Unmodeled spell domain (${parsed.unmodeledDomain}) in "${meta.unitKey}" has no combat simulation hook.`,
+    );
+  }
   return failActionResult(
     meta,
     'unsupported',

@@ -38,7 +38,7 @@ describe('rules-compiler SKILL.md module map parity', () => {
     const actualFiles = collectNonTestCompilerFiles(COMPILER_DIR);
     const documentedFiles = parseSkillMapPaths(fs.readFileSync(SKILL_MD_PATH, 'utf8'));
 
-    expect(actualFiles).toHaveLength(47);
+    expect(actualFiles).toHaveLength(52);
     expect(documentedFiles).toEqual(actualFiles);
   });
 });

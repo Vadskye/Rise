@@ -123,10 +123,10 @@ export interface ParsedSustainTriggerSpec {
 - **Wave / Final Gate:** `npm.cmd run verify -- --gates eol,typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] Append the `5` closed `CompileReasonCode` variants from `§2.1` to `typescript/src/compiler/types.ts:23-32`.
-- [ ] Add `ParsedZoneBarrierSpec`, `ParsedHazardRepeatSpec`, `ParsedPoisonSpec`, and `ParsedSustainTriggerSpec` to `ability_parser_types.ts` and optional fields on `ParsedAbility` / `AbilityAccumulator`.
-- [ ] Wire corresponding `ParsedClauseItem` union members into `patterns/shared.ts` and `foldClauseItem` in `ability_clause_folder.ts` without touching existing maneuver logic.
-- [ ] Propagate the new optional fields in `buildParsedAbility` (`ability_parser.ts`).
+- [x] Append the `5` closed `CompileReasonCode` variants from `§2.1` to `typescript/src/compiler/types.ts:23-32`.
+- [x] Add `ParsedZoneBarrierSpec`, `ParsedHazardRepeatSpec`, `ParsedPoisonSpec`, and `ParsedSustainTriggerSpec` to `ability_parser_types.ts` and optional fields on `ParsedAbility` / `AbilityAccumulator`.
+- [x] Wire corresponding `ParsedClauseItem` union members into `patterns/shared.ts` and `foldClauseItem` in `ability_clause_folder.ts` without touching existing maneuver logic.
+- [x] Propagate the new optional fields in `buildParsedAbility` (`ability_parser.ts`).
 
 ### Step 2: Walls, Barriers & Persistent Zones (`47 → 48`)
 - **Contracts:** `§2.1`
@@ -140,10 +140,10 @@ export interface ParsedSustainTriggerSpec {
 - **Wave / Final Gate:** `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] Inspect wall/barrier/zone clusters from `$env:TEMP/rise_5fa_remaining.json` before writing patterns.
-- [ ] Author declarative patterns in `spell_zones_barriers.ts` for walls of energy/element/wind, HP formulas (`twice your power`), destruction clauses, pass-blocking (`nothing can pass through`), sight obstruction, ranged penalties through walls, expanding storm/zone radii (`Large → Huge → Gargantuan`), and undergrowth/terrain upgrades (`Bramblepatch`).
-- [ ] Register `SPELL_ZONE_BARRIER_PATTERNS` in `activeAbilityRegistry`, update `SKILL.md` and `skill_map.test.ts` (`47 → 48`).
-- [ ] Add unit tests covering `Wall of Wind`, `Blade Barrier`, `Dust Storm`, `Bramblepatch`, and negative/reject tests for malformed HP/radius phrases.
+- [x] Inspect wall/barrier/zone clusters from `$env:TEMP/rise_5fa_remaining.json` before writing patterns.
+- [x] Author declarative patterns in `spell_zones_barriers.ts` for walls of energy/element/wind, HP formulas (`twice your power`), destruction clauses, pass-blocking (`nothing can pass through`), sight obstruction, ranged penalties through walls, expanding storm/zone radii (`Large → Huge → Gargantuan`), and undergrowth/terrain upgrades (`Bramblepatch`).
+- [x] Register `SPELL_ZONE_BARRIER_PATTERNS` in `activeAbilityRegistry`, update `SKILL.md` and `skill_map.test.ts` (`47 → 48`).
+- [x] Add unit tests covering `Wall of Wind`, `Blade Barrier`, `Dust Storm`, `Bramblepatch`, and negative/reject tests for malformed HP/radius phrases.
 
 ### Step 3: Repeating Hazards, Delayed Formations & Poison Progression (`48 → 49`)
 - **Contracts:** `§2.1`
@@ -157,9 +157,9 @@ export interface ParsedSustainTriggerSpec {
 - **Wave / Final Gate:** `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] Author declarative patterns in `spell_hazards_poisons.ts` for `when you cast this spell, and during each of your subsequent actions, make an attack vs. ...` (`22×`), `at the start of your next turn, this effect repeats in the same area` (`11×`), `immediately and with each escalation` (`11×`), delayed formations (`call dust devil`, `call tornado` incl. open-space requirement & Awareness DV), and poison clauses (`the poison's accuracy is equal to your accuracy with this spell` `14×`, `progresses by N stage`, `removes N successes`, `Intensify Poison`).
-- [ ] Register `SPELL_HAZARD_POISON_PATTERNS` in `activeAbilityRegistry`, update `SKILL.md` and `skill_map.test.ts` (`48 → 49`).
-- [ ] Add unit tests covering `Acid Pool`, `Call Dust Devil`, `Call Tornado`, `Intensify Poison`, escalation-damage spells in `Toxicology`, and negative/reject tests.
+- [x] Author declarative patterns in `spell_hazards_poisons.ts` for `when you cast this spell, and during each of your subsequent actions, make an attack vs. ...` (`22×`), `at the start of your next turn, this effect repeats in the same area` (`11×`), `immediately and with each escalation` (`11×`), delayed formations (`call dust devil`, `call tornado` incl. open-space requirement & Awareness DV), and poison clauses (`the poison's accuracy is equal to your accuracy with this spell` `14×`, `progresses by N stage`, `removes N successes`, `Intensify Poison`).
+- [x] Register `SPELL_HAZARD_POISON_PATTERNS` in `activeAbilityRegistry`, update `SKILL.md` and `skill_map.test.ts` (`48 → 49`).
+- [x] Add unit tests covering `Acid Pool`, `Call Dust Devil`, `Call Tornado`, `Intensify Poison`, escalation-damage spells in `Toxicology`, and negative/reject tests.
 
 ### Step 4: Sustain/Attune Maintenance, Healing, Cleanse & Cantrips (`49 → 50`)
 - **Contracts:** `§2.1`
@@ -173,9 +173,9 @@ export interface ParsedSustainTriggerSpec {
 - **Wave / Final Gate:** `npm.cmd run verify -- --gates typecheck,lint`
 - **Model:** `inherit`
 
-- [ ] Author declarative patterns in `spell_support_sustain.ts` for sustain/attune maintenance (`whenever you cast or sustain`, `whenever you sustain`, `at the end/start of your turn`, `dismissed`), ice-crystal tracking (`Crystal Growth`), end-of-turn healing (`Flow of Life`), spell `\hprank` heals/cleanse (`Vivimancy`, `Prayer`, `Channel Divinity`), falling-damage reduction (`Feather Fall`), and attack-roll reroll+dismiss (`Instant Reversal -- Attack`).
-- [ ] Register `SPELL_SUPPORT_SUSTAIN_PATTERNS` in `activeAbilityRegistry`, update `SKILL.md` and `skill_map.test.ts` (`49 → 50`).
-- [ ] Add unit tests verifying all sustain/attune cantrips and representative `Vivimancy` / `Prayer` / `Channel Divinity` spells parse cleanly.
+- [x] Author declarative patterns in `spell_support_sustain.ts` for sustain/attune maintenance (`whenever you cast or sustain`, `whenever you sustain`, `at the end/start of your turn`, `dismissed`), ice-crystal tracking (`Crystal Growth`), end-of-turn healing (`Flow of Life`), spell `\hprank` heals/cleanse (`Vivimancy`, `Prayer`, `Channel Divinity`), falling-damage reduction (`Feather Fall`), and attack-roll reroll+dismiss (`Instant Reversal -- Attack`).
+- [x] Register `SPELL_SUPPORT_SUSTAIN_PATTERNS` in `activeAbilityRegistry`, update `SKILL.md` and `skill_map.test.ts` (`49 → 50`).
+- [x] Add unit tests verifying all sustain/attune cantrips and representative `Vivimancy` / `Prayer` / `Channel Divinity` spells parse cleanly.
 
 ### Step 5: Lowering Gap Router, `5f-b` Audit Dump & Full Gate
 - **Contracts:** `§2.2`
@@ -187,6 +187,6 @@ export interface ParsedSustainTriggerSpec {
 - **Wave / Final Gate:** Full `npm.cmd run verify` (once)
 - **Model:** `inherit`
 
-- [ ] Wire `§2.2` fail-closed `unsupported_engine_gap` routing into `lowerActiveAbility` (preserving `ESCAPE_HATCH_REGISTRY` unchanged at `2` entries).
-- [ ] Add `action_lower.test.ts` assertions confirming each `§2.2` gap category emits its exact `CompileStatus` + `CompileReasonCode` (incl. `MISSING_HOOK_POISON_STAGE`) while modeled spells still return `status: 'complete'`.
-- [ ] Raise `MIN_SPELLS_PARSED` and `MIN_COMPILED` in `corpus.test.ts`, dump remaining `5f-c` units to `$env:TEMP/rise_5fb_remaining.json`, and pass full `npm.cmd run verify`.
+- [x] Wire `§2.2` fail-closed `unsupported_engine_gap` routing into `lowerActiveAbility` (preserving `ESCAPE_HATCH_REGISTRY` unchanged at `2` entries).
+- [x] Add `action_lower.test.ts` assertions confirming each `§2.2` gap category emits its exact `CompileStatus` + `CompileReasonCode` (incl. `MISSING_HOOK_POISON_STAGE`) while modeled spells still return `status: 'complete'`.
+- [x] Raise `MIN_SPELLS_PARSED` and `MIN_COMPILED` in `corpus.test.ts`, dump remaining `5f-c` units to `$env:TEMP/rise_5fb_remaining.json`, and pass full `npm.cmd run verify`.

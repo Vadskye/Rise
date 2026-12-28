@@ -245,4 +245,11 @@ export const COMBAT_RELEVANCE_OVERRIDES: Readonly<Record<string, RelevanceOverri
       owner: '5g',
       reason: 'Constitution does not raise injury point.',
     },
+
+    // Non-combat pure skill-bonus spells misclassified as 5f -> excluded_non_combat.
+    'spell:universal insight': {
+      owner: 'excluded_non_combat',
+      reason:
+        'Pure +1/+2 enhancement bonus to all skills with zero combat interaction (revelation.ts:242).',
+    },
   });

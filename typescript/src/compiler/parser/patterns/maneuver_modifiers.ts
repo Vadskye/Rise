@@ -98,6 +98,8 @@ export const MANEUVER_MODIFIER_PATTERNS: readonly PatternDef<ParsedClauseItem>[]
   },
   {
     id: 'reroll_spend_stamina',
+    priorityGroup: 'spend_stamina',
+    priority: 10,
     slots: [
       { kind: 'literal', text: 'you' },
       { kind: 'literal', text: 'can' },
