@@ -62,13 +62,6 @@ export function elementalist(): RankAbility[] {
       `,
     },
     {
-      complexity: 0,
-      name: 'Elemental Infusion',
-      isMagical: true,
-      rank: 3,
-      description: '',
-    },
-    {
       complexity: 1,
       name: 'Elemental Spell+',
       isMagical: true,
@@ -111,13 +104,6 @@ export function elementalist(): RankAbility[] {
     },
     {
       complexity: 0,
-      name: 'Elemental Infusion',
-      isMagical: true,
-      rank: 5,
-      description: '',
-    },
-    {
-      complexity: 0,
       name: 'Elemental Power+',
       isMagical: true,
       rank: 6,
@@ -139,13 +125,6 @@ export function elementalist(): RankAbility[] {
           \\item Water: Your swim speed increases to average.
         \\end{raggeditemize}
       `,
-    },
-    {
-      complexity: 0,
-      name: 'Elemental Infusion',
-      isMagical: true,
-      rank: 7,
-      description: '',
     },
   ];
 }
