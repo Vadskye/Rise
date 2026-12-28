@@ -23,6 +23,10 @@ export type SpellUnmodeledDomainKind =
   | 'natural_weapon_form'
   | 'summon_companion'
   | 'illusion_or_social'
+  | 'dispel_suppress'
+  | 'damage_reduction'
+  | 'resource_economy'
+  | 'modifier_rule'
   | 'non_combat_utility';
 
 export const MULTIPLIER_WORDS = ['double', 'triple', 'quadruple'] as const;
@@ -149,6 +153,19 @@ export function signedModifier(match: PatternMatch, signKey: string, amountKey: 
   const sign = strCapture(match, signKey);
   const amount = intCapture(match, amountKey);
   return sign === '-' ? -amount : amount;
+}
+
+/** Reads an optional signed accuracy modifier guarded by `flagKey` (`hasAcc` by default). */
+export function optionalAccMod(
+  match: PatternMatch,
+  flagKey = 'hasAcc',
+  signKey = 'accSign',
+  amountKey = 'accAmount',
+): number | undefined {
+  if (!match.flags[flagKey]) {
+    return undefined;
+  }
+  return signedModifier(match, signKey, amountKey);
 }
 
 /** Reads a validated `EngineEffectId` capture from a `PatternMatch`. */
@@ -312,7 +329,11 @@ export type ParsedClauseItem =
   | { readonly kind: 'half_damage' }
   | { readonly kind: 'speed_enhancement_bonus'; readonly amount: number }
   | { readonly kind: 'sustain_self_buff'; readonly effect: EngineEffectId }
-  | { readonly kind: 'reactive_attack'; readonly defenses: readonly RiseDefense[] }
+  | {
+      readonly kind: 'reactive_attack';
+      readonly defenses: readonly RiseDefense[];
+      readonly isEmanationAura?: boolean;
+    }
   | {
       readonly kind: 'delayed_bead_create';
       readonly beadSize: 'fine' | AreaSizeCode;

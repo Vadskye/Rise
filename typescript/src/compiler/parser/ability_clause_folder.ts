@@ -304,6 +304,11 @@ export function foldClauseItem(
       acc.preEffects.push({ effect: item.effect, duration: 'brief' });
       return;
     case 'reactive_attack':
+      if (item.isEmanationAura) {
+        acc.hasAttack = true;
+        acc.defenses = item.defenses;
+        return;
+      }
       acc.pendingReactiveDefenses = item.defenses;
       return;
     case 'delayed_bead_create':

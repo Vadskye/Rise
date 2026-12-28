@@ -290,8 +290,8 @@ export const SPELL_SUMMON_NICHE_PATTERNS: readonly PatternDef<ParsedClauseItem>[
     'spell_chains_one_additional',
     'your abilities that chain can chain {count:int} additional time',
     () => ({
-      kind: 'clause_annotation',
-      tag: 'choose_target_note',
+      kind: 'unmodeled_domain',
+      domain: 'modifier_rule',
     }),
   ),
   pat(
@@ -402,8 +402,8 @@ export const SPELL_SUMMON_NICHE_PATTERNS: readonly PatternDef<ParsedClauseItem>[
     'spell_ranged_strike_defense_bonus',
     'you gain a + {bonus:int} bonus to your defenses against ranged strikes',
     () => ({
-      kind: 'sustain_trigger_spec',
-      phase: 'on_cast_or_sustain',
+      kind: 'unmodeled_domain',
+      domain: 'modifier_rule',
     }),
   ),
   pat(
@@ -440,6 +440,7 @@ export const SPELL_SUMMON_NICHE_PATTERNS: readonly PatternDef<ParsedClauseItem>[
     (m) => ({
       kind: 'reactive_attack',
       defenses: defenseList(m),
+      isEmanationAura: true,
     }),
   ),
   pat(
@@ -491,8 +492,8 @@ export const SPELL_SUMMON_NICHE_PATTERNS: readonly PatternDef<ParsedClauseItem>[
     'spell_grounded_immune_forced_movement',
     'while you are grounded , you are immune to push , fling , and teleport effects from attacks',
     () => ({
-      kind: 'spatial_rider',
-      rider: { kind: 'push_or_pull_feet', direction: 'away', feet: 0 },
+      kind: 'unmodeled_domain',
+      domain: 'modifier_rule',
     }),
   ),
   {

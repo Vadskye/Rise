@@ -279,8 +279,12 @@ export function sectionFromLabel(label: string): ClauseSection {
 export function segmentSentences(text: string): readonly RawSegment[] {
   const segments: RawSegment[] = [];
   let currentSection: ClauseSection = 'body';
+  const cleaned = text
+    .replace(/\\(?:begin|end)raggeditemize\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 
-  for (const raw of splitIntoSentences(text)) {
+  for (const raw of splitIntoSentences(cleaned)) {
     let body = raw;
     const prefix = SECTION_PREFIX_RE.exec(body);
     if (prefix) {

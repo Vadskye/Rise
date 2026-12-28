@@ -1,6 +1,6 @@
 # Rules Compiler Module Map
 
-### Module Map (53 Pure Non-Test `.ts` Files)
+### Module Map (55 Pure Non-Test `.ts` Files)
 
 1:1 parity with `typescript/src/compiler/` is enforced by `skill_map.test.ts`.
 
@@ -30,7 +30,9 @@
 |`parser/patterns/maneuver_parries_effects.ts`|3|Constant riders, effect macros, secondary checks, parries, retaliate|
 |`parser/patterns/maneuver_support.ts`|3|Sustains, `\hprank` heals, cleanses, ally boons|
 |`parser/patterns/spell_attacks_debuffs.ts`|3|Spell attacks, composite dice, caps, corrode DoTs, defense penalties|
+|`parser/patterns/spell_attack_variants.ts`|3|Spell attack size/grounded headers, mundane strikes, Sweeping, acc bonuses, crit/injury riders|
 |`parser/patterns/spell_buffs.ts`|3|Spell damage formulas, self-buffs, reactive attacks, delayed detonation|
+|`parser/patterns/spell_debuff_riders.ts`|3|Tiered sustain lists, following-effects headers, burn DoTs, damage multipliers, condition riders|
 |`parser/patterns/spell_hazards_poisons.ts`|3|Repeating hazards, escalation damage, delayed forms, poisons|
 |`parser/patterns/spell_metadata_boons.ts`|3|Casting prerequisites, sphere targeting, rank scaling, boons, cantrips|
 |`parser/patterns/spell_movement_polymorph.ts`|3|Movement speeds, hover/falling, forced movement, teleport, polymorph|

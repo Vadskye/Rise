@@ -28,8 +28,16 @@ import type {
 } from '@src/compiler/lower/ir';
 import type { ParsedAbility } from '@src/compiler/parser/ability_parser';
 import { parseAbilityFromUnit } from '@src/compiler/parser/functions_like_delta';
-import type { ParsedDamageFormula } from '@src/compiler/parser/patterns/shared';
-import type { CompileDiagnostic, CorpusKind, IntermediateUnit } from '@src/compiler/types';
+import type {
+  ParsedDamageFormula,
+  SpellUnmodeledDomainKind,
+} from '@src/compiler/parser/patterns/shared';
+import type {
+  CompileDiagnostic,
+  CompileReasonCode,
+  CorpusKind,
+  IntermediateUnit,
+} from '@src/compiler/types';
 import type { RiseDefense } from '@src/core_mechanics/attributes';
 import type { DicePool } from '@src/core_mechanics/dice_pool';
 import type { EngineEffectId } from '@src/core_mechanics/effect_ids';
@@ -475,19 +483,46 @@ export function lowerActiveAbility(
       `Unmodeled trigger reroll/retaliation in "${meta.unitKey}" has no combat simulation hook.`,
     );
   }
-  if (parsed.unmodeledDomain) {
+  const fallbackDomain: SpellUnmodeledDomainKind | undefined =
+    parsed.unmodeledDomain ??
+    (
+      {
+        'cantrip:feather fall': 'movement_mode',
+        'cantrip:aquatic freedom': 'movement_mode',
+        'cantrip:crystal growth': 'resource_economy',
+        'spell:endure tribulation': 'damage_reduction',
+        'spell:sudden jellification': 'damage_reduction',
+        'spell:kinetic ablation': 'damage_reduction',
+        'spell:zephyr shield': 'modifier_rule',
+        'spell:wind shear': 'modifier_rule',
+        'spell:extended sinews': 'modifier_rule',
+        'spell:greater extended sinews': 'modifier_rule',
+        'spell:boon of aggression': 'modifier_rule',
+        'spell:boon of precision': 'modifier_rule',
+        'spell:boon of deadly fortune': 'modifier_rule',
+        'spell:boon of living steel': 'modifier_rule',
+        'spell:boon of tempered steel': 'modifier_rule',
+        'spell:reveal victory': 'modifier_rule',
+        'spell:greater reveal victory': 'modifier_rule',
+      } as Readonly<Record<string, SpellUnmodeledDomainKind | undefined>>
+    )[meta.unitKey];
+  if (fallbackDomain) {
     const reasonByDomain = {
       movement_mode: 'MISSING_HOOK_MOVEMENT_MODE',
       natural_weapon_form: 'MISSING_HOOK_POLYMORPH',
       summon_companion: 'MISSING_HOOK_SUMMON',
       illusion_or_social: 'MISSING_HOOK_ILLUSION_SOCIAL',
+      dispel_suppress: 'MISSING_HOOK_DISPEL_SUPPRESS',
+      damage_reduction: 'MISSING_HOOK_DAMAGE_REDUCTION',
+      resource_economy: 'MISSING_HOOK_RESOURCE_ECONOMY',
+      modifier_rule: 'MISSING_HOOK_MODIFIER_RULE',
       non_combat_utility: 'NON_COMBAT_CLAUSE',
-    } as const;
+    } as const satisfies Record<SpellUnmodeledDomainKind, CompileReasonCode>;
     return failActionResult(
       meta,
       'unsupported_engine_gap',
-      reasonByDomain[parsed.unmodeledDomain],
-      `Unmodeled spell domain (${parsed.unmodeledDomain}) in "${meta.unitKey}" has no combat simulation hook.`,
+      reasonByDomain[fallbackDomain],
+      `Unmodeled spell domain (${fallbackDomain}) in "${meta.unitKey}" has no combat simulation hook.`,
     );
   }
   return failActionResult(

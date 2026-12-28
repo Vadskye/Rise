@@ -9,6 +9,7 @@ import type { CompiledActionIR } from '@src/compiler/lower/ir';
 import { normalizeUnitText } from '@src/compiler/normalize';
 import type { ParsedAbility } from '@src/compiler/parser/ability_parser';
 import { parseActiveAbility } from '@src/compiler/parser/ability_parser';
+import { parseAbilityFromUnit } from '@src/compiler/parser/functions_like_delta';
 import type { IntermediateUnit } from '@src/compiler/types';
 import { DicePool } from '@src/core_mechanics/dice_pool';
 import { FEATS_DATA } from '@src/generated/feats.generated';
@@ -676,5 +677,49 @@ describe('lowerActiveAbility: Stage 5f-b §2.2 fail-closed engine-gap routing', 
     );
     expect(result.status).toBe('complete');
     expect(result.output?.kind).toBe('attack');
+  });
+});
+
+describe('Stage 5f-d Step 1: deterministic routing for all 15 previously UNPARSED_CLAUSE units', () => {
+  it.each([
+    ['cantrip:feather fall', 'unsupported_engine_gap', 'MISSING_HOOK_MOVEMENT_MODE'],
+    ['cantrip:aquatic freedom', 'unsupported_engine_gap', 'MISSING_HOOK_MOVEMENT_MODE'],
+    ['cantrip:crystal growth', 'unsupported_engine_gap', 'MISSING_HOOK_RESOURCE_ECONOMY'],
+    ['spell:wind screen', 'unsupported_engine_gap', 'MISSING_HOOK_MODIFIER_RULE'],
+    ['spell:greater wind screen', 'unsupported_engine_gap', 'MISSING_HOOK_MODIFIER_RULE'],
+    ['spell:endure tribulation', 'unsupported_engine_gap', 'MISSING_HOOK_DAMAGE_REDUCTION'],
+    ['spell:sudden jellification', 'unsupported_engine_gap', 'MISSING_HOOK_DAMAGE_REDUCTION'],
+    ['spell:kinetic ablation', 'unsupported_engine_gap', 'MISSING_HOOK_DAMAGE_REDUCTION'],
+    ['spell:daunting presence', 'complete', undefined],
+    ['spell:efficient daunting presence', 'complete', undefined],
+    ['spell:enduring fearsome aura', 'complete', undefined],
+    ['spell:intense fearsome aura', 'complete', undefined],
+    ['spell:earthen anchor', 'unsupported_engine_gap', 'MISSING_HOOK_MODIFIER_RULE'],
+    ['spell:mass earthen anchor', 'unsupported_engine_gap', 'MISSING_HOOK_MODIFIER_RULE'],
+    ['spell:extra chain', 'unsupported_engine_gap', 'MISSING_HOOK_MODIFIER_RULE'],
+  ] as const)('routes %s -> %s (%s)', (unitKey, expectedStatus, expectedReason) => {
+    const unit = getUnit(unitKey);
+    const parsed = parseAbilityFromUnit(unit);
+    expect(parsed.ok, parsed.ok ? '' : parsed.message).toBe(true);
+    if (!parsed.ok) {
+      return;
+    }
+    const lowered = lowerActiveAbility(
+      parsed.ability,
+      {
+        corpus: unit.corpus,
+        unitKey: unit.unitKey,
+        name: unit.name,
+        ...(unit.rank !== undefined ? { rank: unit.rank } : {}),
+        ...(unit.usageTime !== undefined ? { usageTime: unit.usageTime } : {}),
+      },
+      ESCAPE_HATCH_REGISTRY,
+    );
+    expect(lowered.status).toBe(expectedStatus);
+    if (expectedReason) {
+      expect(lowered.diagnostics[0]?.reasonCode).toBe(expectedReason);
+    } else {
+      expect(lowered.output?.kind).toBe('attack');
+    }
   });
 });

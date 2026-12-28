@@ -186,7 +186,7 @@ describe('functions_like_delta', () => {
     expect(mightyFireShield.ability.reactiveAttack?.damageFormula.doubleExtraDamage).toBe(true);
   });
 
-  it('fails closed on unrecognized exceptThat delta prose', () => {
+  it('fails closed on unrecognized exceptThat delta prose and unknown trailing sentences', () => {
     const baseParsed = parseActiveAbility('You are briefly shielded.', 'spell:base');
     expect(baseParsed.ok).toBe(true);
     if (!baseParsed.ok) {
@@ -199,12 +199,177 @@ describe('functions_like_delta', () => {
       callerKey: 'spell:unknown_delta',
     });
     expect(res.ok).toBe(false);
-    if (res.ok) {
+    if (!res.ok) {
+      expect(res.reasonCode).toBe('UNPARSED_CLAUSE');
+      expect(res.sourceKey).toBe('spell:unknown_delta');
+      expect(res.unparsedClauses).toHaveLength(1);
+    }
+
+    const trailingUnknown = applyFunctionsLikeDeltas({
+      base: baseParsed.ability,
+      exceptThatChain: [
+        'the damage increases to 2d6 damage + power. In addition, the target dances a polka.',
+      ],
+      callerKey: 'spell:unknown_trailing',
+    });
+    expect(trailingUnknown.ok).toBe(false);
+    if (!trailingUnknown.ok) {
+      expect(trailingUnknown.reasonCode).toBe('UNPARSED_CLAUSE');
+      expect(trailingUnknown.unparsedClauses).toEqual(['the target dances a polka']);
+    }
+
+    // Bespoke narrative deltas stay fail-closed
+    for (const bespokeName of ['Amnesiac Charm', 'Deep Earthen Anchor']) {
+      const { unit } = extractAbilityUnit('spell', findSpell(bespokeName), combinedIndex);
+      const parsed = parseAbilityFromUnit(unit);
+      expect(parsed.ok, `${bespokeName} should fail closed`).toBe(false);
+      if (!parsed.ok) {
+        expect(parsed.reasonCode).toBe('UNPARSED_CLAUSE');
+      }
+    }
+  });
+
+  it('applies Stage 5f-d multi-sentence spell deltas via applyFunctionsLikeDeltas', () => {
+    const baseParsed = parseActiveAbility(
+      'Make an attack vs. Fortitude against 1 creature within Medium range. The target takes 1d6 damage + power.',
+      'spell:mock_attack_base',
+    );
+    expect(baseParsed.ok).toBe(true);
+    if (!baseParsed.ok) {
       return;
     }
-    expect(res.reasonCode).toBe('UNPARSED_CLAUSE');
-    expect(res.sourceKey).toBe('spell:unknown_delta');
-    expect(res.unparsedClauses).toHaveLength(1);
+
+    // Damage increase + injury-condition rider
+    const light = applyFunctionsLikeDeltas({
+      base: baseParsed.ability,
+      exceptThatChain: [
+        'the damage increases to 2d6 damage + power. On injury, the target also becomes dazzled as a condition.',
+      ],
+      callerKey: 'spell:mighty light of divinity',
+    });
+    expect(light.ok).toBe(true);
+    if (light.ok) {
+      expect(light.ability.damageFormula?.dice).toEqual(DicePool.xdy(2, 6));
+      expect(light.ability.damageFormula?.powerFactor).toBe(1);
+      expect(light.ability.injuryEffects).toContainEqual({
+        effect: 'dazzled',
+        duration: 'condition',
+      });
+    }
+
+    // Push distance increase with crit distance
+    const push = applyFunctionsLikeDeltas({
+      base: baseParsed.ability,
+      exceptThatChain: ['the push distance increases to 30 feet, or 60 feet on a critical hit.'],
+      callerKey: 'spell:intense wind tunnel',
+    });
+    expect(push.ok).toBe(true);
+    if (push.ok) {
+      expect(push.ability.spatialRiders).toContainEqual({
+        kind: 'push_or_pull_feet',
+        direction: 'away',
+        feet: 30,
+      });
+    }
+
+    // Multi-sentence accuracy bonus override + double extra damage
+    const aging = applyFunctionsLikeDeltas({
+      base: baseParsed.ability,
+      exceptThatChain: [
+        'the damage increases to 1d6 damage plus 1d6 per 2 power, and any extra damage is doubled. In addition, the accuracy bonus increases to +4.',
+      ],
+      callerKey: 'spell:mighty unstable aging',
+    });
+    expect(aging.ok).toBe(true);
+    if (aging.ok) {
+      expect(aging.ability.damageFormula?.doubleExtraDamage).toBe(true);
+      expect(aging.ability.clause.kind).toBe('clause_attack');
+      if (aging.ability.clause.kind === 'clause_attack') {
+        expect(aging.ability.clause.options?.accuracyModifier).toBe(4);
+      }
+    }
+
+    // Multi-sentence wall area/range/HP delta
+    const waterWall = applyFunctionsLikeDeltas({
+      base: baseParsed.ability,
+      exceptThatChain: [
+        'the area increases to a Large wall of water within Long range. In addition, the hit points of the wall increase to 3 times your power.',
+      ],
+      callerKey: 'spell:massive wall of water',
+    });
+    expect(waterWall.ok).toBe(true);
+    if (waterWall.ok) {
+      expect(waterWall.ability.areaSpec?.size).toBe('large');
+      expect(waterWall.ability.areaSpec?.range).toBe('long');
+      expect(waterWall.ability.targetRange).toBe('long');
+      expect(waterWall.ability.zoneBarrierSpec?.kind).toBe('wall');
+    }
+
+    // Multi-sentence target-scope / mass area + immunity note
+    const massMind = applyFunctionsLikeDeltas({
+      base: baseParsed.ability,
+      exceptThatChain: [
+        'the attack affects all enemies in a Small within Medium range. If the target would be immune to mind blank, it is also immune to this spell, and vice versa.',
+      ],
+      callerKey: 'spell:mass mind blank',
+    });
+    expect(massMind.ok).toBe(true);
+    if (massMind.ok) {
+      expect(massMind.ability.areaSpec?.selector).toBe('enemies');
+      expect(massMind.ability.areaSpec?.size).toBe('small');
+      expect(massMind.ability.areaSpec?.range).toBe('medium');
+    }
+
+    // Multi-sentence damage + healing increase
+    const lifesteal = applyFunctionsLikeDeltas({
+      base: baseParsed.ability,
+      exceptThatChain: [
+        'the damage increases to 1d6 damage plus 1d6 per 2 power, and any extra damage is doubled. In addition, the healing increases to 6d6 hit points plus 1d6 per power.',
+      ],
+      callerKey: 'spell:mighty lifesteal',
+    });
+    expect(lifesteal.ok).toBe(true);
+    if (lifesteal.ok) {
+      expect(lifesteal.ability.damageFormula?.doubleExtraDamage).toBe(true);
+      expect(lifesteal.ability.healSpec?.dice).toEqual(DicePool.xdy(6, 6));
+      expect(lifesteal.ability.healSpec?.powerMultiplier).toBe(1);
+    }
+  });
+
+  it('parses 20 of the 22 Stage 5f-d spell deltas from the real corpus', () => {
+    const expectedPassing = [
+      'Intense Wind Tunnel',
+      'Massive Wall of Water',
+      'Mighty Light of Divinity',
+      'Mighty Frightening Condemnation',
+      'Mighty Unstable Aging',
+      'Mass Mind Blank',
+      'Mighty Psionic Blast',
+      'Blade Perimeter',
+      'Mystic Bridge',
+      'Massive Mystic Barrier',
+      'Invulnerable Barrier',
+      'Massive Wall of Light',
+      'Inescapable Ignition',
+      'Massive Pyrohemia',
+      'Visions of Omnipresent Doom',
+      'Sturdy Wall of Force',
+      'Massive Wall of Force',
+      'Massive Wall of Stone',
+      'Massive Wall of Thorns',
+      'Mighty Lifesteal',
+    ];
+
+    for (const spellName of expectedPassing) {
+      const { unit, diagnostics } = extractAbilityUnit(
+        'spell',
+        findSpell(spellName),
+        combinedIndex,
+      );
+      expect(diagnostics, `${spellName} extract diagnostics`).toEqual([]);
+      const parsed = parseAbilityFromUnit(unit);
+      expect(parsed.ok, `${spellName} parse result`).toBe(true);
+    }
   });
 
   it('keeps Fire Shield, Arcane Surge, Haste, and Delayed Fireball lowering cleanly', () => {

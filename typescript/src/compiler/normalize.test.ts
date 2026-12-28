@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   KNOWN_LATEX_MACROS,
+  NOOP_LIST_ENVIRONMENTS,
   canonicalizeWord,
   normalizeForClustering,
   normalizeUnitText,
@@ -161,6 +162,33 @@ describe('normalizeUnitText', () => {
     expect(KNOWN_LATEX_MACROS.has('textwidth')).toBe(true);
     expect(KNOWN_LATEX_MACROS.has('columnwidth')).toBe(true);
     expect(KNOWN_LATEX_MACROS.has('lcol')).toBe(true);
+  });
+
+  it('strips NOOP_LIST_ENVIRONMENTS tags while keeping inner content and optional args', () => {
+    expect(NOOP_LIST_ENVIRONMENTS.has('itemize')).toBe(true);
+    expect(NOOP_LIST_ENVIRONMENTS.has('mdframeditemize')).toBe(true);
+    expect(NOOP_LIST_ENVIRONMENTS.has('mdframedraggeditemize')).toBe(true);
+    expect(NOOP_LIST_ENVIRONMENTS.has('raggeditemize')).toBe(false);
+
+    expect(
+      normalizeUnitText('\\begin{itemize}[leftmargin=*]\\item First \\item Second\\end{itemize}'),
+    ).toBe('First Second');
+    expect(
+      normalizeUnitText(
+        '\\begin\n{mdframeditemize}[noitemsep]\\item Alpha \\end\n{mdframeditemize}',
+      ),
+    ).toBe('Alpha');
+    expect(
+      normalizeUnitText('\\begin{mdframedraggeditemize}\\item Beta\\end{mdframedraggeditemize}'),
+    ).toBe('Beta');
+
+    const ragged = normalizeUnitText('\\begin{raggeditemize}\\item Choice\\end{raggeditemize}');
+    expect(ragged).toContain('\\beginraggeditemize');
+    expect(ragged).toContain('\\endraggeditemize');
+
+    const unknown = normalizeUnitText('\\begin{foo}Body\\end{foo}');
+    expect(unknown).toContain('\\beginfoo');
+    expect(unknown).toContain('\\endfoo');
   });
 });
 

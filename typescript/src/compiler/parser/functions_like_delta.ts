@@ -29,6 +29,7 @@ import {
   type AbilityTypeSpec,
 } from '@src/compiler/parser/sentence_segmenter';
 import type { IntermediateUnit } from '@src/compiler/types';
+import { classifyEffectId, type EngineEffectId } from '@src/core_mechanics/effect_ids';
 
 export interface FunctionsLikeDeltaInput {
   readonly base: ParsedAbility;
@@ -150,6 +151,39 @@ function applyHitEffect(ability: ParsedAbility, effect: ParsedEffectSpec): Parse
   };
 }
 
+function applyInjuryEffect(ability: ParsedAbility, effect: ParsedEffectSpec): ParsedAbility {
+  return {
+    ...ability,
+    injuryEffects: [...ability.injuryEffects, effect],
+  };
+}
+
+function ensureWallSpec(ability: ParsedAbility): ParsedAbility {
+  if (ability.zoneBarrierSpec?.kind === 'wall') {
+    return ability;
+  }
+  return {
+    ...ability,
+    zoneBarrierSpec: {
+      ...(ability.zoneBarrierSpec ?? { kind: 'wall' as const }),
+      kind: 'wall',
+    },
+  };
+}
+
+function splitDeltaSentences(norm: string): readonly string[] {
+  return norm
+    .split(/\.\s+(?=(?:in addition|on injury|if the target would be immune)\b)/i)
+    .map((part) => part.trim().replace(/\.$/, '').trim())
+    .filter((part) => part.length > 0)
+    .map((part) => part.replace(/^in addition,\s*/i, ''));
+}
+
+function resolveEngineEffect(raw: string): EngineEffectId | undefined {
+  const classified = classifyEffectId(raw);
+  return classified.bucket === 'engine' ? classified.id : undefined;
+}
+
 function applySelfEffect(ability: ParsedAbility, effect: ParsedEffectSpec): ParsedAbility {
   const targetList = ability.preEffects.length > 0 ? 'preEffects' : 'postEffects';
   return targetList === 'preEffects'
@@ -205,9 +239,9 @@ function mergeSpatialRider(
 }
 
 function tryApplySpellDelta(ability: ParsedAbility, norm: string): ParsedAbility | undefined {
-  // 1. damage_upgrade (+ optional double_extra_damage / accuracy_removed / area_increase tail)
+  // 1. damage_upgrade (+ optional double_extra_damage / accuracy_removed / conditional accuracy / area_increase tail)
   const dmgUpgradeMatch = norm.match(
-    /^the damage increases to (\d+d\d+)(?: damage)?( \+ power| plus (\d+d\d+) per (\d+) power)?(?:,\s*and any extra damage is doubled)?(?:,\s*(?:and|but) the accuracy (?:bonus|penalty) is removed)?(?:\.\s*in addition,\s*the area increases to (?:a |an )?([a-z]+) ([a-z]+))?\.?$/i,
+    /^the damage increases to (\d+d\d+)(?: damage)?( \+ power| plus (\d+d\d+) per (\d+) power)?(?:,\s*and any extra damage is doubled)?(?:,\s*(?:and|but) the accuracy (?:bonus|penalty) is removed)?(?:,\s*and the accuracy bonus applies if the target's [a-z]+ is \d+ or less)?(?:\.\s*in addition,\s*the area increases to (?:a |an )?([a-z]+) ([a-z]+))?\.?$/i,
   );
   if (dmgUpgradeMatch) {
     const doubleExtra = /and any extra damage is doubled/i.test(norm);
@@ -235,7 +269,7 @@ function tryApplySpellDelta(ability: ParsedAbility, norm: string): ParsedAbility
 
   // 2. damage_upgrade_both (+ optional area_increase tail)
   const bothMatch = norm.match(
-    /^both damage (?:instances|values) increase to (\d+d\d+)(?: damage)?( \+ power| plus (\d+d\d+) per (\d+) power)?(?:,\s*and the area increases to (?:a |an )?([a-z]+) ([a-z]+)( from you)?)?\.?$/i,
+    /^(?:both damage (?:instances|values)|the damage of both [a-z ]+) increases? to (\d+d\d+)(?: damage)?( \+ power| plus (\d+d\d+) per (\d+) power)?(?:,\s*and the area increases to (?:a |an )?([a-z]+) ([a-z]+)( from you)?)?\.?$/i,
   );
   if (bothMatch) {
     const formula = parseDamageFormulaParts(
@@ -266,6 +300,119 @@ function tryApplySpellDelta(ability: ParsedAbility, norm: string): ParsedAbility
       }
     }
     return next;
+  }
+
+  // 2b. injury-condition rider (e.g. "On injury, the target also becomes dazzled as a condition.")
+  const injuryCondMatch = norm.match(
+    /^on injury,\s*the target (?:also becomes|is also) (briefly )?([a-z]+)(?: as a condition| by you)?\.?$/i,
+  );
+  if (injuryCondMatch) {
+    const effectId = resolveEngineEffect(injuryCondMatch[2]);
+    if (!effectId) {
+      return undefined;
+    }
+    return applyInjuryEffect(ability, {
+      effect: effectId,
+      duration: injuryCondMatch[1] ? 'brief' : 'condition',
+    });
+  }
+
+  // 2c. push-distance increase (with optional critical-hit distance)
+  const pushDistMatch = norm.match(
+    /^the push distance increases to (\d+) feet(?:,\s*or (\d+) feet on a critical hit)?\.?$/i,
+  );
+  if (pushDistMatch) {
+    const feet = Number.parseInt(pushDistMatch[1], 10);
+    return {
+      ...ability,
+      spatialRiders: mergeSpatialRider(ability.spatialRiders, {
+        kind: 'push_or_pull_feet',
+        direction: 'away',
+        feet,
+      }),
+    };
+  }
+
+  // 2d. accuracy bonus override (e.g. "the accuracy bonus increases to +4.")
+  const accBonusMatch = norm.match(/^the accuracy bonus increases to ([+-]?\d+)\.?$/i);
+  if (accBonusMatch) {
+    const accuracyModifier = Number.parseInt(accBonusMatch[1], 10);
+    return {
+      ...ability,
+      clause: updateAttackClauseOptions(ability.clause, { accuracyModifier }),
+    };
+  }
+
+  // 2e. condition / difficulty-value overrides
+  if (
+    /^the difficulty value of the [a-z ]+ check to stop [a-z ]+ increases to \d+\.?$/i.test(norm)
+  ) {
+    return ability;
+  }
+  if (/^each target is frightened of all creatures,\s*not just you\.?$/i.test(norm)) {
+    return ability;
+  }
+  if (
+    /^if the target would be immune to [a-z ]+,\s*it is also immune to this spell,\s*and vice versa\.?$/i.test(
+      norm,
+    )
+  ) {
+    return ability;
+  }
+
+  // 2f. wall area / range / HP / defense / orientation deltas
+  const wallAreaMatch = norm.match(
+    /^(?:the area increases to|it creates) (?:a |an )?([a-z]+) wall(?: of [a-z ]+?)?(?: within ([a-z]+) range)?(?:,\s*and the range increases to ([a-z]+) range)?(?:,\s*and (?:its?|the wall's|the hit points of the wall)(?: hit points)? increase to \d+ times your power)?\.?$/i,
+  );
+  if (wallAreaMatch) {
+    const size = toAreaSizeCode(wallAreaMatch[1].toLowerCase());
+    const rangeWord = wallAreaMatch[2] ?? wallAreaMatch[3];
+    const range = rangeWord ? toRangeBandCode(rangeWord.toLowerCase()) : ability.targetRange;
+    const nextArea: ParsedAreaSpec = {
+      ...(ability.areaSpec ?? { selector: 'creature' as const, shape: 'line' as const }),
+      size,
+      ...(range ? { range } : {}),
+    };
+    return ensureWallSpec({
+      ...ability,
+      areaSpec: nextArea,
+      ...(range ? { targetRange: range } : {}),
+    });
+  }
+  const wallChoiceMatch = norm.match(
+    /^the area changes (?:to )?your choice of (?:a |an )?([a-z]+) or ([a-z]+) ([a-z]+) wall\.?$/i,
+  );
+  if (wallChoiceMatch) {
+    const size = toAreaSizeCode(wallChoiceMatch[2].toLowerCase());
+    const shape = parseAreaShapeOrDefault(wallChoiceMatch[3], ability.areaSpec?.shape ?? 'radius');
+    if (!shape) {
+      return undefined;
+    }
+    return ensureWallSpec({
+      ...ability,
+      areaSpec: {
+        ...(ability.areaSpec ?? { selector: 'creature' as const }),
+        shape,
+        size,
+      },
+    });
+  }
+  if (
+    /^(?:the hit points of the wall|the wall's hit points|its? hit points) increase to \d+ times your power\.?$/i.test(
+      norm,
+    )
+  ) {
+    return ensureWallSpec(ability);
+  }
+  if (/^the wall's defenses are each equal to \d+ \+ half your level\.?$/i.test(norm)) {
+    return ensureWallSpec(ability);
+  }
+  if (
+    /^the wall is aligned (?:horizontally|vertically) instead of (?:vertically|horizontally)\.?$/i.test(
+      norm,
+    )
+  ) {
+    return ensureWallSpec(ability);
   }
 
   // 3. double_extra_damage
@@ -325,7 +472,33 @@ function tryApplySpellDelta(ability: ParsedAbility, norm: string): ParsedAbility
     return next;
   }
 
-  // 7. target_five_creatures
+  // 7. target_five_creatures / mass area enemies delta
+  const massAreaMatch = norm.match(
+    /^the attack affects all enemies in (?:a |an )?([a-z]+)(?: ([a-z]+))?(?: within ([a-z]+) range)?\.?$/i,
+  );
+  if (massAreaMatch) {
+    const size = toAreaSizeCode(massAreaMatch[1].toLowerCase());
+    const shape = massAreaMatch[2]
+      ? parseAreaShapeOrDefault(massAreaMatch[2], ability.areaSpec?.shape ?? 'radius')
+      : (ability.areaSpec?.shape ?? 'radius');
+    if (!shape) {
+      return undefined;
+    }
+    const range = massAreaMatch[3]
+      ? toRangeBandCode(massAreaMatch[3].toLowerCase())
+      : ability.targetRange;
+    return {
+      ...ability,
+      areaSpec: {
+        ...(ability.areaSpec ?? { selector: 'enemies' as const }),
+        selector: 'enemies',
+        shape,
+        size,
+        ...(range ? { range } : {}),
+      },
+      ...(range ? { targetRange: range } : {}),
+    };
+  }
   const targetFiveMatch = norm.match(
     /^it affects up to (\d+) creatures of your choice from among yourself and your allies within ([a-z]+) range\.?$/i,
   );
@@ -376,12 +549,12 @@ function tryApplySpellDelta(ability: ParsedAbility, norm: string): ParsedAbility
 
   // 10. heal_upgrade
   const healMatch = norm.match(
-    /^the (?:healing|recovery) increases to (\d+d\d+)(?: hit points)?( \+ power| plus (\d+d\d+) per (\d+) power)?\.?$/i,
+    /^the (?:healing|recovery) increases to (\d+d\d+)(?: hit points)?( \+ power| plus (\d+d\d+) per(?: (\d+))? power)?\.?$/i,
   );
   if (healMatch) {
     const dice = parseDiceToken(healMatch[1]);
     const powerMultiplier: 0 | 0.5 | 1 =
-      healMatch[2] === ' + power' ? 1 : healMatch[4] === '2' ? 0.5 : 0;
+      healMatch[2] === ' + power' ? 1 : healMatch[3] ? (healMatch[4] === '2' ? 0.5 : 1) : 0;
     const nextHeal: ParsedHealSpec = {
       ...(ability.healSpec ?? {}),
       dice,
@@ -542,17 +715,42 @@ export function applyFunctionsLikeDeltas(input: FunctionsLikeDeltaInput): Functi
     if (norm.length === 0) {
       continue;
     }
-    const updated = tryApplySpellDelta(ability, norm) ?? tryApplyManeuverDelta(ability, norm);
-    if (!updated) {
+    const direct = tryApplySpellDelta(ability, norm) ?? tryApplyManeuverDelta(ability, norm);
+    if (direct) {
+      ability = direct;
+      continue;
+    }
+    const sentences = splitDeltaSentences(norm);
+    if (sentences.length > 1) {
+      let nextAbility: ParsedAbility = ability;
+      let failedClause: string | undefined;
+      for (const sentence of sentences) {
+        const stepped = tryApplySpellDelta(nextAbility, sentence);
+        if (!stepped) {
+          failedClause = sentence;
+          break;
+        }
+        nextAbility = stepped;
+      }
+      if (!failedClause) {
+        ability = nextAbility;
+        continue;
+      }
       return {
         ok: false,
         sourceKey: input.callerKey,
         reasonCode: 'UNPARSED_CLAUSE',
-        unparsedClauses: [norm],
-        message: `Unparsed exceptThat delta in "${input.callerKey}": ${norm}`,
+        unparsedClauses: [failedClause],
+        message: `Unparsed exceptThat delta in "${input.callerKey}": ${failedClause}`,
       };
     }
-    ability = updated;
+    return {
+      ok: false,
+      sourceKey: input.callerKey,
+      reasonCode: 'UNPARSED_CLAUSE',
+      unparsedClauses: [norm],
+      message: `Unparsed exceptThat delta in "${input.callerKey}": ${norm}`,
+    };
   }
 
   // Caller cost override

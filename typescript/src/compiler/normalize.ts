@@ -190,9 +190,21 @@ const INLINE_NOOP_MACROS: ReadonlySet<string> = new Set(
 /** Zero-argument formatting/layout macros removed cleanly during normalization. */
 export const NOOP_FORMATTING_MACROS: ReadonlySet<string> = new Set([
   ...INLINE_NOOP_MACROS,
-  ...'rankline noindent indent par pari newline hrulefill phantomsection tableheaderrule targetrule item textwidth columnwidth lcol beginmdframedraggeditemize endmdframedraggeditemize beginraggeditemize endraggeditemize'.split(
+  ...'rankline noindent indent par pari newline hrulefill phantomsection tableheaderrule targetrule item textwidth columnwidth lcol beginraggeditemize endraggeditemize'.split(
     ' ',
   ),
+]);
+
+/**
+ * List environments whose `\begin{<env>}` and `\end{<env>}` tags are stripped
+ * while keeping inner content. Intentionally omits `raggeditemize`:
+ * `passive_stat_rules.ts:46` depends on `\beginraggeditemize ... \endraggeditemize`
+ * across 13 archetype choice lists.
+ */
+export const NOOP_LIST_ENVIRONMENTS: ReadonlySet<string> = new Set([
+  'itemize',
+  'mdframeditemize',
+  'mdframedraggeditemize',
 ]);
 
 /** Environment names defined in lib/active_abilities.tex. */
@@ -341,6 +353,14 @@ function expandMacros(text: string): string {
         out.push(SEMANTIC_MACRO_MAP[macroName]);
         i = end;
         continue;
+      }
+      if (macroName === 'begin' || macroName === 'end') {
+        const arg = readBalancedBracedArg(text, skipWhitespaceAndOptionalArg(text, afterStar));
+        if (arg && NOOP_LIST_ENVIRONMENTS.has(arg.content.trim())) {
+          out.push(' ');
+          i = skipWhitespaceAndOptionalArg(text, arg.end);
+          continue;
+        }
       }
       if (NOOP_FORMATTING_MACROS.has(macroName)) {
         if (!INLINE_NOOP_MACROS.has(macroName)) {

@@ -50,12 +50,12 @@ import ts from 'typescript';
  * Monotonic corpus ratchet for the Rise rules compiler.
  * Raise `MIN_COMPILED` and tighten `MAX_ESCAPE_HATCHES` as Stages 5f-5h land.
  */
-const MIN_COMPILED = 1360;
+const MIN_COMPILED = 1414;
 const MIN_MANEUVERS_PARSED = 302;
 const MIN_MANEUVERS_COMPLETE = 301;
 const MAX_MANEUVERS_ENGINE_GAP = 1;
 const MIN_CANTRIPS_PARSED = 11;
-const MIN_SPELLS_PARSED = 308;
+const MIN_SPELLS_PARSED = 384;
 const MIN_MARTIAL_ARCHETYPE_ROWS = 172;
 const MIN_CASTER_ARCHETYPE_ROWS = 194;
 const MIN_SPECIES_ARCHETYPE_ROWS = 90;
@@ -456,9 +456,10 @@ describe('corpus ratchet', () => {
     expect(casterFeatRows).toBeGreaterThanOrEqual(MIN_CASTER_FEAT_ROWS);
     expect(martialFeatRows + casterFeatRows).toBe(337);
 
-    // Stage 5f: cantrip (11/11) & spell parse floor (223/926 combined; 703 spells remain)
+    // Stage 5f: cantrip (11/11) & spell parse floor (384/926 combined; 542 spells remain)
     let cantripsParsed = 0;
     let spellsParsed = 0;
+    const unsupportedParsedSpells: string[] = [];
     for (const unit of report.units) {
       if (
         unit.owner === 'excluded_non_combat' ||
@@ -481,8 +482,13 @@ describe('corpus ratchet', () => {
       });
       if (lowered.status === 'complete') {
         compiledUnitKeys.add(unit.unitKey);
+      } else if (lowered.status === 'unsupported') {
+        unsupportedParsedSpells.push(
+          `${unit.unitKey}: ${lowered.diagnostics.map((d) => `${d.reasonCode}:${d.clauseText}`).join('; ')}`,
+        );
       }
     }
+    expect(unsupportedParsedSpells).toEqual([]);
     expect(cantripsParsed).toBeGreaterThanOrEqual(MIN_CANTRIPS_PARSED);
     expect(spellsParsed).toBeGreaterThanOrEqual(MIN_SPELLS_PARSED);
 
