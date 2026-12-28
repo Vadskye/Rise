@@ -1,9 +1,14 @@
-# Reference Ledger: Stage 5g (Archetypes, Non-Augment `\parhead` Sub-Choices & Feats)
+# Reference Ledger: Stage 5g (Archetypes, `\parhead` Sub-Choices & Feats)
 
-- **Status:** Completed (Stage `5g-1` martial-first slice Done; `5g-2`/`5g-3` deferred)
-- **Plan Date:** 2026-12-27
-- **Baseline `HEAD`:** `Rise` `15dbfe4ae` (`finish maneuver implementation`); clean working tree; `npm.cmd run verify -- --gates eol,feats-lock,typecheck,lint` PASS (`eol` `478` LF files, `feats-lock` `89`/`428`/`32` `sha256=f68c42d9a830`, `typecheck` `0` errors, `lint` `0` errors / `0` warnings).
-- **Summary:** Permanently retained ground-truth ledger for Stage `5g` of the Rise rules-text compiler. Stage `5f` (spells & cantrips) is intentionally skipped while `5g-1` validates end-to-end parsing, rank `1–7` parity, and combat simulation across the 5 core martial classes (`25` archetypes / `172` rows) and `40` martial/non-magical combat-relevant feats (`168` `5g` rows).
+- **Status:** `5g-1` Completed (`bc199ab24`); `5g-2a` / `5g-2b` / `5g-3` Draft (awaiting execution)
+- **Plan Date:** 2026-12-27 (`5g-1` baseline `15dbfe4ae`; `5g-2a/2b/3` baseline `a7fa48dbc`)
+- **Baseline `HEAD` (`5g-2a/2b/3`):** `Rise` `a7fa48dbc` (`minimize module map`); clean working tree prior to updating this ledger and adding the 3 draft plan files; `npm.cmd run verify -- --gates eol,feats-lock,typecheck,lint` PASS (`eol` `518` LF files, `feats-lock` `89`/`428`/`32` `sha256=f68c42d9a830`, `typecheck` `0` errors, `lint` `0` errors / `0` warnings).
+- **Summary:** Permanently retained shared Mode B reference ledger for all four Stage `5g` sub-plans:
+  - `5g-1` (Done): `25` core martial archetypes (`172` rows) + `40` martial/non-magical feats (`168` `5g` rows).
+  - `5g-2a` (Draft): `30` caster/hybrid archetypes (`197` rows) + `8` `\parhead` sub-choice headers (`archetype_subchoice_lower.ts`).
+  - `5g-2b` (Draft): `37` remaining combat-relevant feats (`169` `5g` rows; `COMPILED_FEATS` `43 → 77`).
+  - `5g-3` (Draft): `10` uncommon species archetypes (`90` rows) + Stage `5g` exit ratchet.
+- **Note on `5f`:** `5f-a` (`430fbda75`) and `5f-c` (`30666e2b7`) are committed; `5f-b` (zones/barriers/sustain/attune) is pending. All `53` new embedded ability instances across `5g-2a`/`5g-2b`/`5g-3` are explicitly deferred to a single post-`5f-b` pass (`embedded_action_ref` markers, zero silent drops).
 
 ---
 
@@ -11,51 +16,89 @@
 
 | Topic / Rule | Canonical Source | Current Code | Status |
 | --- | --- | --- | --- |
-| `Battle-Scarred` Con `4/7` `+2` durability | `barbarian.ts` `RankAbility` prose | `barbarian.ts:527–541` omits Con `4/7` rider | **Bug in legacy `*Modifiers()`** (`.tex` wins) |
-| `Savage Precision` `+1` Brawn defense | `barbarian.ts` `RankAbility` prose | `barbarian.ts:631–639` omits `+1` Brawn | **Bug in legacy `*Modifiers()`** (`.tex` wins) |
-| `Armor Expertise` Light/Medium/Heavy tiers | `fighter.ts` `RankAbility` prose | `fighter.ts:573–582` hardcodes Light (`+10` speed) | **Intentional simplification in legacy** (`.tex` wins) |
-| `Battlerager` Rage / size Large assumptions | `barbarian.ts` `RankAbility` prose | `barbarian.ts:627` assumes Rage active & size Large | **Legacy approximation** (`.tex` wins) |
-| Arbitrary choice hardcodes (`Totemist`, `Sentinel`, `Tactician`, `PerfectedForm`, `JackOfAllTrades`) | Archetype prose | Legacy `*Modifiers()` picks Bear / Fortitude / Defense / Strength / Dex+Int | **Legacy approximation** (`pending_choice` in compiler) |
-| `Creature.initiative` | `comprehensive_codex/Combat.tex` | `creature.ts:106,1257` (absent from `CombatantSnapshot`) | **Match** — wire on `CreaturePassiveMod` only |
+| `Battle-Scarred` Con `4/7` `+2` durability (`5g-1`) | `barbarian.ts` `RankAbility` prose | `barbarian.ts:527–541` omits Con `4/7` rider | **Bug in legacy `*Modifiers()`** (`.tex` wins) |
+| `Savage Precision` `+1` Brawn defense (`5g-1`) | `barbarian.ts` `RankAbility` prose | `barbarian.ts:631–639` omits `+1` Brawn | **Bug in legacy `*Modifiers()`** (`.tex` wins) |
+| `Armor Expertise` Light/Medium/Heavy tiers (`5g-1`) | `fighter.ts` `RankAbility` prose | `fighter.ts:573–582` hardcodes Light (`+10` speed) | **Intentional simplification in legacy** (`.tex` wins) |
+| `Battlerager` Rage / size Large assumptions (`5g-1`) | `barbarian.ts` `RankAbility` prose | `barbarian.ts:627` assumes Rage active & size Large | **Legacy approximation** (`.tex` wins) |
+| Arbitrary choice hardcodes (`Totemist`, `Sentinel`, `Tactician`, `PerfectedForm`, `JackOfAllTrades`) (`5g-1`) | Archetype prose | Legacy `*Modifiers()` picks Bear / Fortitude / Defense / Strength / Dex+Int | **Legacy approximation** (`pending_choice` in compiler) |
+| `Creature.initiative` (`5g-1`) | `comprehensive_codex/Combat.tex` | `creature.ts:106,1257` (absent from `CombatantSnapshot`) | **Match** — wire on `CreaturePassiveMod` only |
+| `Mage Armor` free-hand buckler durability (`5c` / `5g-2a`) | `wizard.ts:165–182` / `sorcerer.ts:35–52` prose | `wizard.ts:612–621` & `sorcerer.ts:468–475` grant `+2` durability instead of `+1` | **Bug in legacy `*Modifiers()`** (`.tex` wins; `optional_shield_armor` already models `+1`) |
+| `Draconic Types` table ref (`5g-2a` / `5g-2b`) | `Feats.tex:670` (`DRAGON_TYPES_DATA`, `12` rows) | `DraconicMagic:1:Draconic Bloodline:0`, `Draconic Ancestry:1:0` emit unmapped `\trefnp`, `\columncaption`, `\columnwidth`, `\lcol` plus `\begin{columntable}`/`\begin{dtabularx}` environments (`sorcerer.ts:178,378`, `feats.generated.ts:1020`) | **Code gap** — handle layout macros and strip table blocks in `normalize.ts` |
+| `Wildspell` table layout (`5g-2a`) | `sorcerer.ts` prose | `WildMagic:1:Wildspell:0` emits unmapped `\textwidth` plus table env | **Code gap** — add `\textwidth` to `NOOP_FORMATTING_MACROS` and strip table blocks in `normalize.ts` |
+| `Awareness Specialization` uncompiled fixture (`5g-2b`) | `feats.generated.ts:218–226` | `build_validator.test.ts:215,240,284` currently uses `'Blood Magic'` (compiles in `5g-2b`) | **Fixture swap** — `'Blood Magic'` → `'Awareness Specialization'` (`prerequisitesRaw: 'Awareness as a trained skill.'`) |
 
 ---
 
-## 2. Grounded Codebase Snapshot (`HEAD` `15dbfe4ae`)
+## 2. Grounded Codebase Snapshot (`HEAD` `a7fa48dbc`)
 
 | File | Lines | Key Symbols / Verified Facts |
 | --- | ---: | --- |
-| `typescript/src/compiler/parser/passive_parser.ts` | 850 | Only 3 importers (`archetype_passive_lower.ts`, `archetype_passive_lower.test.ts`, `feat_passive_lower.ts`). Must split before expanding. |
-| `typescript/src/compiler/normalize.ts` | 490 | Missing `\itemhead` (`10×` in `5g-1`) and `\level` (`4×` in `5g-1`). |
-| `typescript/src/compiler/ast.ts` | 324 | `CompilerDerivedStatKey` has 18 keys (missing `'initiative'`); `PassiveModPayload` has 13 variants. |
-| `typescript/src/compiler/lower/archetype_passive_lower.ts` | 202 | `STAGE_5C_ARCHETYPES` (`15`), `ARCHETYPE_EMBEDDED_ABILITIES` (`9` unique slugs / `10` instances). |
-| `typescript/src/compiler/lower/feat_passive_lower.ts` | 261 | `STAGE_5C_FEATS` (`8`, `23` lvl `<= 11` rows), `EXCLUDED_FEAT_FEATURE_KEYS` (`Toughness:6:1` only); `resolveEmbeddedActionUnit` reads only `embeddedAbilities[0]`. |
-| `typescript/src/builds/compiler_adapter.ts` | 787 | `translatePassiveMod` treats `conditional_area_expand`, `pending_choice`, `non_combat_access` as no-ops. |
-| `typescript/src/builds/build_loader.ts` | 388 | Calls `creature.resetActiveAbilities()` at `L265` on both paths, isolating static modifier parity from `addManeuver`/`addSpell` grants. |
-| `typescript/src/builds/build_parity.ts` | 426 | Exports `diffCreatures` and `diffCompiledVsLegacyBuild` (`DERIVED_STAT_READERS` has 18 keys, no `initiative`). |
-| `typescript/src/builds/build_validator.ts` | 664 | `COMPILED_FEATS` (`L69–78`) hardcoded to `8` Stage `5c` feats; emits `UNCOMPILED_FEAT` at `L351–358`. |
-| `typescript/src/builds/static_passives.ts` | 382 | `DERIVED_STAT_TO_SHEET_STAT` (`L15–34`) has 18 keys (missing `initiative`). |
-| `typescript/src/compiler/corpus.test.ts` | 280 | `MIN_COMPILED = 450`, `MIN_MANEUVERS_PARSED = 302`, `MIN_MANEUVERS_COMPLETE = 301`, `MAX_MANEUVERS_ENGINE_GAP = 1`, `MAX_ESCAPE_HATCHES = 2`. |
-| `typescript/src/compiler/skill_map.test.ts` | 44 | Enforces exact `36` non-test `.ts` files under `src/compiler/` against `rules-compiler/SKILL.md`. |
+| `typescript/src/compiler/parser/passive_parser.ts` | 199 | Thin orchestrator (`5g-1` split). |
+| `typescript/src/compiler/parser/passive_embedded.ts` | 140 | `extractEmbeddedAbilities`, `resolveEmbeddedAbilitySlug`, `KNOWN_EMBEDDED_SLUGS` (`9` `5c` slugs). |
+| `typescript/src/compiler/parser/passive_classifiers.ts` | 133 | `detectChoiceContainer`, `detectNonCombatAccess`. |
+| `typescript/src/compiler/parser/passive_stat_rules.ts` | 579 | Declarative archetype passive rule tables (append in place per user decision; no split). |
+| `typescript/src/compiler/parser/passive_feat_rules.ts` | 613 | Declarative feat feature rule tables (append in place per user decision; no split). |
+| `typescript/src/compiler/normalize.ts` | 490 | `UNWRAP_FORMATTING_MACROS`, `NOOP_FORMATTING_MACROS`, `KNOWN_ABILITY_ENVIRONMENTS`. Missing `\lcol`, `\columncaption`, `\columnwidth`, `\trefnp`, `\textwidth`. |
+| `typescript/src/compiler/lower/archetype_passive_lower.ts` | 332 | `STAGE_5C_ARCHETYPES` (`15`), `STAGE_5G1_ARCHETYPES` (`25`), `ARCHETYPE_EMBEDDED_ABILITIES` (`9`), `STAGE_5G1_EMBEDDED_ABILITIES` (`52`). Rejects unlisted embedded slugs at `L254`. |
+| `typescript/src/compiler/lower/feat_passive_lower.ts` | 385 | `STAGE_5C_FEATS` (`8`), `STAGE_5G1_FEATS` (`40`), `EXCLUDED_FEAT_FEATURE_KEYS` (`1`), `EXCLUDED_STAGE_5G1_FEAT_KEYS` (`34`). |
+| `typescript/src/compiler/lower/embedded_action_lower.ts` | 201 | `routeEmbeddedAbility`; `0/56` remaining `5g` embedded blocks compile today. |
+| `typescript/src/compiler/lower/augment_lower.ts` | 281 | Strictly handles the `51` Stage `5d` rank-scaling augments. Kept separate from `archetype_subchoice_lower.ts`. |
+| `typescript/src/compiler/data/combat_relevance_overrides.ts` | 255 | Lists the `8` `5g`-owned `\parhead` sub-choice keys (`owner: '5g'`). |
+| `typescript/src/builds/build_validator.ts` | 699 | `COMPILED_FEATS` (`L69–113`, currently `43` feats). |
+| `typescript/src/builds/martial_parity.test.ts` | 274 | `25 × 7 = 175` martial parity checks (untouched during `5g-2a/2b/3`). |
+| `typescript/src/builds/martial_parity_drift.ts` | 309 | `.tex`-wins drift allowlist for `5g-1` (untouched during `5g-2a/2b/3`). |
+| `typescript/src/compiler/corpus.test.ts` | 383 | `MIN_COMPILED = 869`, `MIN_MARTIAL_ARCHETYPE_ROWS = 172`, `MIN_MARTIAL_FEAT_ROWS = 168`, `MIN_CANTRIPS_PARSED = 11`, `MIN_SPELLS_PARSED = 223`. |
+| `typescript/src/compiler/skill_map.test.ts` | 55 | Enforces exact **`52`** non-test `.ts` files under `src/compiler/` against `rules-compiler/MODULE_MAP.md` (`SKILL.md <= 6,500` bytes). |
+| `typescript/eslint.config.mjs` | 180 | Purity & `JSON.stringify` ban (`L75–148`); no `max-lines` rule. |
 
-### Corpus Partitions (`5g-1` vs. Deferred `5g-2`/`5g-3`)
+### Full Stage `5g` Corpus Partition (Exact Verified Counts)
 
-| Corpus | Total (`audit:rules`) | `5g-1` Scope | Deferred (`5g-2`/`5g-3`) |
-| --- | --- | --- | --- |
-| Archetypes (`RankAbility`) | `65` / `459` rows (`102` embedded) | **`25` / `172` rows** (`72` ok, `100` fail; `52` new + `7` `5c` embedded) | `30` spellcaster/hybrid (`197` rows) + `10` uncommon species (`90` rows) |
-| Non-augment `\parhead` headers | `8` (`5g`-owned) | `0` (all 8 belong to `ArcaneScholar`, `CovenantKeeper`, `Alchemist`) | `8` (`Soulwoven Spell`, `Arcane Tattoo`, `Expanded Sphere Access`, `Sphere Specialization`, `Covenant of Bloodforging/Bloodsharing/Soulcursing`, `Explosive Construction`) |
-| Feats (`5g` features) | `77` feats / `337` `5g` rows (`91` excl.) | **`40` feats / `168` `5g` rows** (`33` ok, `135` fail; `34` excl.; `12` new + `1` `5c` embedded) | `37` feats / `169` `5g` rows (`Casting, Magical`, `Magical, Spell`, `General, Magical`, `Ancestry*`) |
-| `COMPILED_FEATS` | `89` total feats | **`8 → 43`** (`5` overlap `5c`; `35` new) | Remaining `46` feats (`12` excluded-only + `34` deferred magical/ancestry) |
+| Slice | Archetypes / Rows | Ok / Fail (on `a7fa48dbc`) | `\parhead` Sub-Choices | Feats / `5g` Rows | Embedded Blocks (`new` / `5c`) | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `5g-1` | `25` martial / `172` | `172` / `0` | `0` | `40` / `168` | `52` arch + `12` feat (`5c`: `7`+`1`) | Done (`bc199ab24`) |
+| `5g-2a` | `30` caster/hybrid / `197` | `79` / `118` | `8` (`ArcaneScholar` ×4, `CovenantKeeper` ×3, `Alchemist` ×1) | — | `28` new / `3` `5c` (`contingency`, `mage_armor` ×2) | Draft |
+| `5g-2b` | — | `60` / `109` (feats) | — | `37` / `169` | `13` new / `0` `5c` | Draft |
+| `5g-3` | `10` uncommon species / `90` | `28` / `62` | — | — | `12` new / `0` `5c` | Draft |
+| **Total `5g`** | **`65` / `459`** | — | **`8`** | **`77` / `337`** (`+12` excl.-only) | **`117` new arch/feat** (`5g-1`: `64`, `5g-2a/2b/3`: `53`) | — |
 
-### Full `5g-1` Embedded Ability Inventory (`64` New Blocks)
+### `5g-2a`: `30` Caster / Hybrid Archetypes (`197` Rows, `118` Fail, `31` Embedded)
 
-- **Archetypes (`52` new):** `barbarian.ts` (`3`: `Rage`, `Aggravated Violence`, `Feral Frenzy`); `fighter.ts` (`13`: `Cleansing Discipline`, `Sentinel's Challenge`, `Dogpile`, `Duck and Cover`, `Follow My Lead`, `Group Up`, `Hold The Line`, `Keep Moving`, `Lead From the Front`, `Rush`, `Stand Your Ground`, `Coordinated Charge`, `Shifting Stance`); `monk.ts` (`18`: `Death From Above`, `Abandon the Fragile Self`, `Burst of Blinding Speed`, `Calm the Inner Tempest`, `Extend the Flow of Ki`, `Flash Step`, `Flurry of a Thousand Cuts`, `Hear the Rustling Wings`, `Kindle the Living Flame`, `Leap of the Heavens`, `Rest Atop the Precipice`, `Scale the Highest Tower`, `Shelter from Falling Rain`, `Step Between the Mystic Worlds`, `Thread the Eye of the Storm`, `Surpass the Mortal Limits`, `Invested Blow`, `Perfect Blow`); `ranger.ts` (`15`: `Animal Companion`, `Tag-Team Takedown`, `Banestrike`, `Quarry`, `Anchoring`, `Bring Down`, `Coordinated Stealth`, `Decoy`, `Distraction`, `Swarm Hunter`, `Titanslayer`, `Vigilant`, `Wolfpack`, `No Escape`, `Ambush`); `rogue.ts` (`3`: `Assassination`, `Fool Them Once`, `What's That Over There`).
-- **Feats (`12` new):** `Duelist` (`Deliver the Duel`), `Heavenly Warrior` (`Call to Heaven`, `Heavenly Descent`), `Juggernaut` (`Trample`), `Leadership` (`Battle Command`), `Martial Training` (`Versatile Blow`), `Medicine Specialization` (`Healing Touch`), `Null` (`Shred Magic`), `Regenerator` (`Regenerative Recovery`), `Shieldbearer` (`Shield Slam`), `Sniper` (`Aim`), `Whirlwind Warrior` (`Cyclone`).
+| Source File | Count | Archetypes (`*` = in `STAGE_5C_ARCHETYPES`) | Rows | Ok | Fail | Emb |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| `cleric.ts` | 5 | `ClericDivineMagic*`, `DivineSpellMastery*`, `DomainInfluence*`, `Healer`, `Preacher` | 31 | 12 | 19 | 5 |
+| `druid.ts` | 5 | `Elementalist`, `NatureMagic`, `NatureSpellMastery`, `Oakheart`, `Shifter` | 37 | 11 | 26 | 17 |
+| `paladin.ts` | 5 | `DevotedParagon`, `DivineSpellExpertise`, `PaladinDivineMagic`, `StalwartGuardian`, `ZealousWarrior` | 30 | 11 | 19 | 4 |
+| `sorcerer.ts` | 5 | `ArcaneSpellIntuition`, `DraconicMagic`, `InnateArcanist`, `SorcererArcaneMagic`, `WildMagic` | 33 | 14 | 19 | 1 |
+| `votive.ts` | 5 | `CovenantKeeper`, `PactMagic`, `PactSpellMastery`, `PactboundWarrior`, `Soulforged` | 31 | 10 | 21 | 2 |
+| `wizard.ts` | 5 | `Alchemist`, `ArcaneScholar*`, `ArcaneSpellMastery`, `SchoolSpecialist*`, `WizardArcaneMagic*` | 35 | 21 | 14 | 2 |
 
-### Special `feat_feature` Edge Cases Observed on `HEAD`
+### `5g-2a`: `8` Combat-Relevant `\parhead` Sub-Choice Headers (`owner: '5g'`)
 
-- **Orphan `\plus` features (`2`):** `Martial Training:12:0` (`Equipment Training\plus` → base is `Equipment Expertise`), `Swiftrunner:18:1` (`Rapid Movement\plus\plus` → base is `Rapid Movement`).
-- **Repeated same-name feature in `5g-1`:** `Ascetic` has `Sanctified Garb\plus` at both lvl `12` and lvl `18`.
-- **Deferred repeated name (`5g-2`):** `Spellwarped` has `Spell Rank` at lvls `3, 6, 9, 12, 15, 18, 21`.
+1. `augment:ArcaneScholar:Soulwoven Spell` (rank 2 `Scholastic Insight`) — permanent rank 1 Attune spell.
+2. `augment:ArcaneScholar:Arcane Tattoo` (rank 2 `Scholastic Insight`) — `+3` Brawn/Fortitude/Reflex/Mental choice.
+3. `augment:ArcaneScholar:Expanded Sphere Access` (rank 2 `Scholastic Insight`) — additional mystic sphere.
+4. `augment:ArcaneScholar:Sphere Specialization` (rank 2 `Scholastic Insight`) — `+1` accuracy with chosen sphere (trade-off: lose another sphere).
+5. `augment:CovenantKeeper:Covenant of Bloodforging` (rank 7 `Sacrificial Covenant++`) — Armor `+3`, durability `+5`.
+6. `augment:CovenantKeeper:Covenant of Bloodsharing` (rank 7 `Sacrificial Covenant++`) — healing `3d8 + 1d8 per 2 power`.
+7. `augment:CovenantKeeper:Covenant of Soulcursing` (rank 7 `Sacrificial Covenant++`) — removes Curse-effect cap.
+8. `augment:Alchemist:Explosive Construction` (rank 2 `Alchemical Discovery`) — `+2` accuracy with damaging alchemical items, backlash on `1`/`2`.
+
+### `5g-2b`: `37` Remaining Feats (`169` `5g` Rows, `60` Ok, `109` Fail, `13` Embedded)
+
+- **`21` `Sphere Focus:*` feats (`94` rows; `Pyromancy*` already in `5c`):** `Aeromancy` (4), `Aquamancy` (5), `Astromancy` (4), `Channel Divinity` (4), `Chronomancy` (4), `Cryomancy` (4), `Electromancy` (6), `Enchantment` (5), `Fabrication` (5), `Photomancy` (4), `Polymorph` (4), `Prayer` (4), `Pyromancy*` (7), `Revelation` (4), `Telekinesis` (4), `Terramancy` (5), `Thaumaturgy` (4), `Toxicology` (4), `Umbramancy` (4), `Verdamancy` (4), `Vivimancy` (5).
+- **`3` Ancestry feats (`14` rows):** `Barbaric Ancestry` (5), `Celestial Ancestry` (3; `2` excl.), `Draconic Ancestry` (6).
+- **`13` other caster/magical feats (`61` rows; `2` already in `5c`):** `Blood Magic` (4), `Boongiver` (4), `Entropist` (4), `Fateweaver` (4), `Mental Magic` (5), `Mystic Archer` (4), `Mystic Synthesist*` (5), `Prepared Spellcasting*` (6), `Spellsword` (6), `Spellwarped` (8 — repeated `Spell Rank` at lvls `3,6,9,12,15,18,21`), `Telepath` (1; `5` excl.), `Twinhand Spellcaster` (4), `Wardweaver` (6).
+- **`12` excluded-only feats (never enter `COMPILED_FEATS`):** `Awareness Specialization`, `Craft Specialization`, `Creature Handling Specialization`, `Deception Specialization`, `Devices Specialization`, `Disguise Specialization`, `Legacy Item`, `Might Specialization`, `Perform Specialization`, `Persuasion Specialization`, `Sleight of Hand Specialization`, `Social Insight Specialization`.
+
+### `5g-3`: `10` Uncommon Species Archetypes (`90` Rows, `28` Ok, `62` Fail, `12` Embedded)
+
+`automaton.ts` (7, 1 emb), `dragon.ts` (10, 2 emb), `dryad.ts` (8, 1 emb), `harpy.ts` (9, 2 emb), `incarnation.ts` (7, 1 emb), `naiad.ts` (9, 0 emb), `oozeborn.ts` (12, 1 emb), `treant.ts` (8, 1 emb), `troll.ts` (10, 0 emb), `vampire.ts` (10, 3 emb).
+
+### Complete Inventory of `53` Deferred Embedded Instances (`+ 3` `5c` Instances)
+
+- **`5g-2a` (`28` new; `3` `5c` retained):** `exchange_soul_fragment`, `exchange_vitality`, `miracle`, `elemental_infusion`, `elemental_control` (`magicalsustainability`), `divine_aid`, `vital_restoration`, `revivify`, `denounce_the_heathens` (`activeability`), `form_of_the_bear`, `form_of_the_bull`, `form_of_the_constrictor`, `form_of_the_fish`, `form_of_the_hawk`, `form_of_the_hound`, `form_of_the_monkey`, `form_of_the_rat`, `form_of_the_viper`, `form_of_the_wolf`, `myriad_form`, `photosynthesis`, `plantspeaker`, `shift_body` (`magicalattuneability`), `shifting_claw`, `lay_on_hands`, `smite`, `detect_anathema`, `pass_judgment`. _(Already handled in `5c`: `contingency`, `mage_armor` ×2.)_
+- **`5g-2b` (`13` new):** `ancestral_battlecry`, `share_boon` (`magicaltriggeredability`), `celestial_benevolence`, `scouring_light` (`magicalsustainability`), `draconic_breath` (`activeability`), `sudden_entropy`, `fateseal`, `imbue_projectile` (`magicalattuneability`), `spellstrike`, `violent_hand`, `countermagic`, `mindbreak`, `twinspell`.
+- **`5g-3` (`12` new):** `sharpening_slash` (`activeability`), `dragon_breath` (`activeability`), `consume_wealth`, `fey_charm` (`magicalsustainability`), `luring_song`, `siren_song` (`magicalsustainability`), `essence_spike`, `ingest_object` (`activeability`), `animate_plants`, `charming_gaze` (`magicalsustainability`), `creature_of_the_night` (`magicalattuneability`), `dominating_gaze`.
 
 ---
 
@@ -64,47 +107,42 @@
 | Concern / Invariant | Chosen Tier | Why This Tier |
 | --- | --- | --- |
 | `src/compiler/` purity & `JSON.stringify` ban | `ESLint/verify` (`eslint.config.mjs:75–148`) | Blocks Node/combat/builds leaks automatically |
-| Pure module map 1:1 with `SKILL.md` | `Script/verify` (`skill_map.test.ts`) | Fails CI immediately on undocumented files (`36 → 40 → 41`) |
-| `172` martial archetype + `168` feat rows parse/lower | `Script/verify` (`corpus.test.ts`) | Monotonic ratchet prevents silent coverage regression |
-| `.tex`-wins legacy drift allowlist | `Script/verify` (`martial_parity.test.ts`) | Fails on unlisted diffs and stale drift rows |
-| `COMPILED_FEATS` warning suppression | `Script/verify` (`build_validator.test.ts`) | Verified fixture swap `'Arbalist'` → `'Blood Magic'` |
+| Pure module map 1:1 with `MODULE_MAP.md` | `Script/verify` (`skill_map.test.ts`) | Fails CI immediately on undocumented files (`52 → 53`) |
+| `172` martial + `197` caster + `90` species + `8` sub-choice + `337` feat rows | `Script/verify` (`corpus.test.ts`) | Monotonic ratchet prevents silent coverage regression |
+| `.tex`-wins legacy drift allowlists | `Script/verify` (`martial_parity.test.ts`, `caster_parity.test.ts`, `species_parity.test.ts`) | Fails on unlisted diffs and stale drift rows |
+| `COMPILED_FEATS` warning suppression (`43 → 77`) | `Script/verify` (`build_validator.test.ts`) | Fixture swap `'Blood Magic'` → `'Awareness Specialization'` |
 
 ---
 
 ## 4. Replacement Equivalence Matrix
 
-`N/A — no legacy runtime code deleted in 5g-1.` (`*Modifiers()`, `parse_attack_effect.ts`, and `parse_archetype_active_ability.ts` remain as read-only oracle until Stage `5h`.)
+`N/A — no legacy runtime code deleted in Stage 5g.` (`*Modifiers()`, `parse_attack_effect.ts`, and `parse_archetype_active_ability.ts` remain as read-only oracle until Stage `5h`.)
 
 ---
 
 ## 5. Helper-Body & Cross-Ref Spot-Checks
 
-- `build_loader.ts:265`: calls `creature.resetActiveAbilities()` immediately after `applyModifiers()` on both legacy and compiled paths — therefore `addManeuver()` (`primalWarrior`, `martialMastery`, `esotericWarrior`, `wildernessWarrior`, `combatTrickster`, `pactboundWarrior`) and `addSpell()` grants are not active during `diffCreatures()`; `stock_characters/*.ts` active-ability grant parity belongs to `5h`.
-- `build_validator.test.ts:212–225,227–241,280–290`: hardcodes `'Arbalist'` and `COMPILED_FEATS.size === 8`; `'Blood Magic'` (`Casting, Magical`, prerequisites: `Access to a \glossterm{mystic sphere}, Constitution 2, \trait{blooded}.`) is the verified uncompiled replacement fixture.
-- `archetype_passive_lower.test.ts:124` & `feat_passive_lower.test.ts:148`: assert exact equality on `ARCHETYPE_EMBEDDED_ABILITIES` (`9` `5c` slugs) and `EXCLUDED_FEAT_FEATURE_KEYS` (`Toughness:6:1`) — `5g-1` adds separate `STAGE_5G1_EMBEDDED_ABILITIES` and `EXCLUDED_STAGE_5G1_FEAT_KEYS` sets.
-- `passive_parser.ts:43`: `EMBEDDED_BLOCK_RE` matches only `(magical)?(active|attune)ability`, missing `triggeredability`, `magicaltriggeredability`, `sustainability`, and `magicalsustainability` blocks present in `5g-1` (`normalize.ts:199–204` defines all 10 environments).
-- `ir.ts:81,108,128`, `action_lower.ts:44–52`, `action_support_lower.ts:199–203`, `combat_types.ts:378–385`, `compiler_adapter.ts:523–591`: currently reject `sourceKind: 'archetype'` on all 3 variants and `'feat_feature'` on `self_buff`/`heal`, and `compiler_adapter.ts:529,543,573` default non-`'maneuver'` actions to `magicalPower`. (Verified zero exhaustive switches on `BaseActionSpec['sourceKind']`.)
-- `compile_build.ts:62–93`: currently pushes only `CompiledPassiveIR` for archetypes and a single discriminated output for feats; `CompiledFeatureBundle` lets both emit surrounding passive prose **and** compiled embedded actions into `CompiledBuildIR.actions[]`.
-- `types.ts:23–32`: `CompileReasonCode` currently has no `'PENDING_CHOICE'` code (verified zero exhaustive switches across the repo).
-- `starter_builds.test.ts:30`: allows `'UNCOMPILED_FEAT'` in `ALLOWED_OUTLIER_WARNING_CODES` (keep intact until `5g-2`/`5g-3`).
-- `combat_scenario.ts:199`: `CombatScenario.simulate(iterations, verbose, options?: { seed?: number })` runs isolated fight-local state with deterministic RNG.
-- `creature.ts:106,1257`: `initiative` exists on `Creature`, not `CombatantSnapshot` (`combat_types.ts`).
+- `build_loader.ts:265`: calls `creature.resetActiveAbilities()` after `applyModifiers()` on both legacy and compiled paths — `addSpell()`/`addManeuver()` grants are excluded from static parity; `stock_characters/*.ts` active-ability grants are verified in `5h`.
+- `archetype_passive_lower.ts:254`: currently rejects any embedded slug not in `ARCHETYPE_EMBEDDED_ABILITIES` (`9`) or `STAGE_5G1_EMBEDDED_ABILITIES` (`52`); extend by importing the single-source `STAGE_5G2A_DEFERRED_SLUGS` (`28`) from `embedded_action_lower.ts` (and similarly for `5g-3`'s `12` slugs).
+- `skill_map.test.ts`: asserts `actualFiles` under `src/compiler/` matches `MODULE_MAP.md` (currently `52`), **not** `SKILL.md` (`<= 6,500` bytes).
+- `build_validator.test.ts:215,240,284`: asserts `'Blood Magic'` emits `['UNCOMPILED_FEAT', 'FEAT_PREREQUISITE_UNPARSED']` (`COMPILED_FEATS.size` at `L237`); swap to `'Awareness Specialization'` (`Skill`, non-empty `prerequisitesRaw`, excluded-only).
+- Live diagnostics: regenerate failing `archetype`/`feat_feature` rows via a scratch `.ts` script (`npx.cmd tsx --tsconfig tsconfig.json <scratch-path>` from `typescript/`) calling `runRulesAudit({ corpus })` + `compileArchetypePassive` / `compileFeatFeature` (do **not** use `audit:rules -- --corpus <archetype|feat_feature> --unparsed`: `audit_rules_unparsed.ts` ignores non-active-ability corpora and returns `0/0`; do not depend on ephemeral `%TEMP%` files).
+- `frontends.ts:351,414–428`: `extractArchetypeFeatureUnits()` filters `\parhead` headers via `AUGMENT_TITLE_PATTERN = /\b(?:maneuver|spell|cantrip)\b/i` (only `1/8` `5g` headers); extract all `8` via `splitParheadSections()` + `buildAugmentUnitKey()`. Note `wizard.ts:240` includes `\nonsectionlabel{Sphere Specialization}` and a `"Choose a a"` typo.
 
 ---
 
 ## 6. Prior-Art / Cross-Repo Pitfalls
 
-- **`5e-a` `passive_parser.ts` / `clause_patterns.ts` lesson:** Splitting monolithic parsers (`850L` → thin orchestrator + `passive_embedded.ts`, `passive_stat_rules.ts`, `passive_feat_rules.ts`, and shared `passive_classifiers.ts`) *before* adding broad corpus rules keeps every module readable, unlocks parallel `4a`/`4b` rule tracks, and avoids merge/context blowups.
-- **`5d` `skill_map.test.ts` lockstep rule:** Update `SKILL.md` and `skill_map.test.ts` in the exact step adding a new `.ts` file under `src/compiler/` (`36 → 40 → 41`).
-- **Rule-of-Two / real-corpus-only grammar:** Every new `PassiveModPayload` variant matches `>= 1` real `5g-1` unit; do not add speculative spellcaster variants ahead of `5g-2`.
+- **`5g-1` `embedded_action_ref` pattern:** Deferring embedded blocks via explicit `embedded_action_ref` (`status: 'unsupported_engine_gap'`, `reasonCode: 'UNPARSED_CLAUSE'`) keeps surrounding passive prose strictly compiled while guaranteeing zero silent drops until post-`5f-b` revisited compilation.
+- **No pre-split of `passive_stat_rules.ts` / `passive_feat_rules.ts`:** Per user design decision, append declarative lookup tables directly in place to avoid module map churn; keep rules table-driven and readable.
+- **`5d` `skill_map.test.ts` lockstep rule:** Update `MODULE_MAP.md` and `skill_map.test.ts` (`52 → 53`) in the exact step adding `archetype_subchoice_lower.ts`.
 
 ---
 
 ## 7. Key Trade-Offs, Rejected Alternatives & Multi-Part Headroom
 
-- **Martial-first `5g-1` over full `65`-archetype dump:** Aligns with user's explicit decision to skip `5f` and validate martial parsing + combat simulation before investing in spells and caster archetypes.
-- **Route (not force-compile) unsupported embedded blocks:** `64` new embedded blocks include companion AI and formation abilities outside the current combat engine; explicit `unsupported_engine_gap` / `pending_choice` prevents silent drops and scope explosion.
-- **Multi-Part LOC Headroom & Cross-Doc Sync:**
-  - `passive_parser.ts`: `850L` → ~`160L` (plus 3 focused helpers ~`130–260L` each), leaving headroom for `5g-2`/`5g-3`.
-  - `compiler_adapter.ts`: `787L` → ~`812L` (minimal `switch` extension only; parity drift and sim tests live in separate files).
-  - `rules_compiler_plan.md`: §0 tracker synced at `5g-1` exit (noting `5f` skipped and `5g-2`/`5g-3` remaining).
+- **Three sub-plans (`5g-2a`, `5g-2b`, `5g-3`) sharing one ledger:** Keeps each plan `<= 6` steps / `<= ~300` lines and cleanly separates caster+`\parhead` sub-choices, feats (`COMPILED_FEATS` cutover), and uncommon species.
+- **Dedicated `archetype_subchoice_lower.ts` (`compileArchetypeSubChoice()`):** Avoids polluting `augment_lower.ts` (`51` rank-scaling augments) and avoids the misleading "non-augment" label.
+- **Defer all `53` new embedded instances until post-`5f-b`:** Avoids duplicating spell/sustain/attune/zone work while `5f-b` is still unlanded.
+- **Separate parity suites & temporary `STAGE_*` sets:** Keeps `5g-1`'s `martial_parity.test.ts` (`175` checks) and `5c` test assertions untouched; Stage `5h` unifies all `STAGE_*` sets and retires `*Modifiers()`.
+- **Multi-Part Cross-Doc Sync:** `rules_compiler_plan.md` Stage `5g` status syncs at `5g-3` exit (recording `5g` complete minus post-`5f-b` embedded pass).
