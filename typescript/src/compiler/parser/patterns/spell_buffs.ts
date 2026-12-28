@@ -26,6 +26,8 @@ import { ENGINE_EFFECT_IDS } from '@src/core_mechanics/effect_ids';
 export const SPELL_BUFF_PATTERNS: readonly PatternDef<ParsedClauseItem>[] = [
   {
     id: 'damage_dice_plus_power',
+    priorityGroup: 'damage_per_power',
+    priority: 5,
     slots: [
       { kind: 'dice', capture: 'dice' },
       { kind: 'literal', text: 'damage' },
@@ -130,6 +132,8 @@ export const SPELL_BUFF_PATTERNS: readonly PatternDef<ParsedClauseItem>[] = [
   },
   {
     id: 'sustain_self_buff',
+    priorityGroup: 'sustain_self_buff',
+    priority: 0,
     slots: [
       { kind: 'literal', text: 'whenever' },
       { kind: 'literal', text: 'you' },

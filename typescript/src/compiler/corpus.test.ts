@@ -31,7 +31,7 @@ import {
 } from '@src/compiler/lower/feat_passive_lower';
 import { compileMaterial } from '@src/compiler/lower/material_lower';
 import { normalizeUnitText } from '@src/compiler/normalize';
-import { parseActiveAbility } from '@src/compiler/parser/ability_parser';
+import { parseAbilityFromUnit } from '@src/compiler/parser/functions_like_delta';
 import { buildAbilityIndex } from '@src/compiler/resolve_functions_like';
 import type { IntermediateUnit } from '@src/compiler/types';
 import { FEATS_DATA } from '@src/generated/feats.generated';
@@ -43,10 +43,11 @@ import ts from 'typescript';
  * Monotonic corpus ratchet for the Rise rules compiler.
  * Raise `MIN_COMPILED` and tighten `MAX_ESCAPE_HATCHES` as Stages 5f-5h land.
  */
-const MIN_COMPILED = 744;
+const MIN_COMPILED = 853;
 const MIN_MANEUVERS_PARSED = 302;
 const MIN_MANEUVERS_COMPLETE = 301;
 const MAX_MANEUVERS_ENGINE_GAP = 1;
+const MIN_SPELLS_PARSED = 118;
 const MIN_MARTIAL_ARCHETYPE_ROWS = 172;
 const MIN_MARTIAL_FEAT_ROWS = 168;
 const MAX_ESCAPE_HATCHES = 2;
@@ -203,7 +204,7 @@ describe('corpus ratchet', () => {
         unitByKey.set(unit.unitKey, unit);
       }
 
-      const parsed = parseActiveAbility(unit.normalizedText, unit.unitKey);
+      const parsed = parseAbilityFromUnit(unit);
       if (!parsed.ok) {
         parseFailures.push(
           `${unit.unitKey}: ${parsed.reasonCode} (${parsed.unparsedClauses.join('; ')})`,
@@ -293,6 +294,31 @@ describe('corpus ratchet', () => {
     }
     expect(martialFeatRows).toBeGreaterThanOrEqual(MIN_MARTIAL_FEAT_ROWS);
 
+    // Stage 5f-a: spell & cantrip parse floor (all parsed spells/cantrips currently lower complete)
+    let spellsParsed = 0;
+    for (const unit of report.units) {
+      if (
+        unit.owner === 'excluded_non_combat' ||
+        (unit.corpus !== 'spell' && unit.corpus !== 'cantrip')
+      ) {
+        continue;
+      }
+      const parsed = parseAbilityFromUnit(unit);
+      if (!parsed.ok) {
+        continue;
+      }
+      spellsParsed += 1;
+      const lowered = lowerActiveAbility(parsed.ability, {
+        corpus: unit.corpus,
+        unitKey: unit.unitKey,
+        name: unit.name,
+      });
+      if (lowered.status === 'complete') {
+        compiledUnitKeys.add(unit.unitKey);
+      }
+    }
+    expect(spellsParsed).toBeGreaterThanOrEqual(MIN_SPELLS_PARSED);
+
     const compiled = compiledUnitKeys.size;
     const escapeHatchCount = Object.keys(ESCAPE_HATCH_REGISTRY).length;
     const ruleOfTwoCandidates = findRuleOfTwoCandidates(ESCAPE_HATCH_REGISTRY);
@@ -311,7 +337,7 @@ describe('corpus ratchet', () => {
         };
       }
       return parseOnly(unit, (u) => {
-        const result = parseActiveAbility(u.normalizedText, u.unitKey);
+        const result = parseAbilityFromUnit(u);
         if (!result.ok) {
           return {
             corpus: u.corpus,

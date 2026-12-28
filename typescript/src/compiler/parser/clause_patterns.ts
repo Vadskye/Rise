@@ -13,7 +13,9 @@ import { MANEUVER_MOVEMENT_GEOMETRY_PATTERNS } from '@src/compiler/parser/patter
 import { MANEUVER_PARRY_EFFECT_PATTERNS } from '@src/compiler/parser/patterns/maneuver_parries_effects';
 import { MANEUVER_SUPPORT_PATTERNS } from '@src/compiler/parser/patterns/maneuver_support';
 import type { ParsedClauseItem } from '@src/compiler/parser/patterns/shared';
+import { SPELL_ATTACK_DEBUFF_PATTERNS } from '@src/compiler/parser/patterns/spell_attacks_debuffs';
 import { SPELL_BUFF_PATTERNS } from '@src/compiler/parser/patterns/spell_buffs';
+import { SPELL_METADATA_BOON_PATTERNS } from '@src/compiler/parser/patterns/spell_metadata_boons';
 
 export {
   AREA_SHAPE_WORDS,
@@ -50,7 +52,9 @@ export { MANEUVER_MODIFIER_PATTERNS } from '@src/compiler/parser/patterns/maneuv
 export { MANEUVER_MOVEMENT_GEOMETRY_PATTERNS } from '@src/compiler/parser/patterns/maneuver_movement_geometry';
 export { MANEUVER_PARRY_EFFECT_PATTERNS } from '@src/compiler/parser/patterns/maneuver_parries_effects';
 export { MANEUVER_SUPPORT_PATTERNS } from '@src/compiler/parser/patterns/maneuver_support';
+export { SPELL_ATTACK_DEBUFF_PATTERNS } from '@src/compiler/parser/patterns/spell_attacks_debuffs';
 export { SPELL_BUFF_PATTERNS } from '@src/compiler/parser/patterns/spell_buffs';
+export { SPELL_METADATA_BOON_PATTERNS } from '@src/compiler/parser/patterns/spell_metadata_boons';
 
 /** Single load-time-validated registry combining all active-ability clause patterns. */
 export const activeAbilityRegistry: PatternRegistry<ParsedClauseItem> = createPatternRegistry([
@@ -62,5 +66,7 @@ export const activeAbilityRegistry: PatternRegistry<ParsedClauseItem> = createPa
   ...MANEUVER_MOVEMENT_GEOMETRY_PATTERNS,
   ...MANEUVER_PARRY_EFFECT_PATTERNS,
   ...MANEUVER_SUPPORT_PATTERNS,
+  ...SPELL_ATTACK_DEBUFF_PATTERNS,
   ...SPELL_BUFF_PATTERNS,
+  ...SPELL_METADATA_BOON_PATTERNS,
 ]);

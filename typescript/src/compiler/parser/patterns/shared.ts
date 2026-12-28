@@ -161,6 +161,7 @@ export function defenseList(match: PatternMatch): readonly RiseDefense[] {
 /** Parsed damage formula payload before lowering into `CompiledActionIR`. */
 export interface ParsedDamageFormula {
   readonly dice: DicePool;
+  readonly extraDice?: DicePool;
   readonly powerFactor?: 0.5 | 1;
   readonly powerPerDie?: { readonly die: DicePool; readonly powerPer: number };
   readonly doubleExtraDamage?: boolean;
@@ -221,6 +222,7 @@ export type ParsedClauseItem =
       readonly kind: 'attack_single';
       readonly defenses: readonly RiseDefense[];
       readonly range: RangeBandCode;
+      readonly accuracyModifier?: number;
     }
   | {
       readonly kind: 'attack_area';
@@ -454,7 +456,10 @@ export type ParsedClauseItem =
         | 'flash_reveal_note'
         | 'rain_of_arrows_note'
         | 'sustain_followup_note'
-        | 'elite_cleanse_roll';
+        | 'elite_cleanse_roll'
+        | 'once_per_turn_per_target'
+        | 'defense_penalty_vs_tag'
+        | 'conditional_accuracy_bonus';
       readonly value?: number;
       readonly accuracyModifier?: number;
       readonly globalMultiplier?: number;
@@ -462,7 +467,7 @@ export type ParsedClauseItem =
     }
   | {
       readonly kind: 'dot_clause';
-      readonly effect: 'bleed' | 'burn';
+      readonly effect: 'bleed' | 'burn' | 'corrode';
       readonly duration: 'brief' | 'condition';
       readonly formula:
         | { readonly kind: 'power_fraction'; readonly powerFactor: 0.5 | 1 }
@@ -497,7 +502,15 @@ export type ParsedClauseItem =
       readonly targetScope: IrSupportTargetScope;
       readonly effects?: readonly EngineEffectId[];
       readonly duration?: 'brief' | 'condition';
-    };
+    }
+  | {
+      readonly kind: 'casting_meta';
+      readonly noSomatic?: boolean;
+      readonly freeHandRequired?: boolean;
+      readonly shadowedRequired?: boolean;
+      readonly environmentalPrereq?: string;
+    }
+  | { readonly kind: 'generic_sphere_choice' };
 
 /** Builds a normalized `strike` clause outcome from common strike template flags. */
 export function buildStrike(match: PatternMatch, strikeCount: number): ParsedClauseItem {

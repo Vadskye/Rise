@@ -41,7 +41,7 @@ import {
   resolveFunctionsLike,
   type AbilityIndex,
 } from '@src/compiler/resolve_functions_like';
-import type { CorpusKind, IntermediateUnit } from '@src/compiler/types';
+import type { CorpusKind, IntermediateUnit, UnitMetadataValue } from '@src/compiler/types';
 import { PENDING_COMBAT_EFFECTS } from '@src/core_mechanics/effect_ids';
 import { FEATS_DATA } from '@src/generated/feats.generated';
 import {
@@ -87,6 +87,7 @@ export interface ClassifiedUnit {
   readonly rawText: string;
   readonly normalizedText: string;
   readonly sourcePath?: string;
+  readonly metadata?: Readonly<Record<string, UnitMetadataValue>>;
 }
 
 export interface CorpusSummary {
@@ -457,6 +458,7 @@ function classifyAbilityUnit(u: IntermediateUnit, owner: '5e' | '5f'): Classifie
     reason: cls.reason,
     rawText: u.rawText,
     normalizedText: u.normalizedText,
+    ...(u.metadata ? { metadata: u.metadata } : {}),
   };
 }
 

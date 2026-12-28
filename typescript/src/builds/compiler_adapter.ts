@@ -96,8 +96,12 @@ const IR_DURATION_TO_ABILITY_DURATION: Readonly<
   instant: undefined,
   sustain_minor: 'Sustain (minor)',
   sustain_standard: 'Sustain (standard)',
+  sustain_attunable_minor: 'Sustain (attunable, minor)',
+  sustain_attunable_standard: 'Sustain (attunable, standard)',
   attune: 'Attune',
   attune_deep: 'Attune (deep)',
+  attune_target: 'Attune (target)',
+  attune_deep_target: 'Attune (deep, target)',
 };
 
 export interface TranslatedPassiveMods {

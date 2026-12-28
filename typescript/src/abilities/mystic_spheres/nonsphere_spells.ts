@@ -4,7 +4,19 @@ import { ActiveAbilityRank } from '..';
 // This contains spells that are useful for the combat simulator or for writing monsters,
 // but are outside of any defined mystic sphere and not written directly into the book.
 
-const rankWords = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+const rankWords = [
+  'zero',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+];
 
 function createSingleTargetSpell(rank: ActiveAbilityRank, defense: string) {
   // Short range

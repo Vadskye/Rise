@@ -22,8 +22,12 @@ export type IrDurationType =
   | 'instant'
   | 'sustain_minor'
   | 'sustain_standard'
+  | 'sustain_attunable_minor'
+  | 'sustain_attunable_standard'
   | 'attune'
-  | 'attune_deep';
+  | 'attune_deep'
+  | 'attune_target'
+  | 'attune_deep_target';
 
 /** Spatial/control riders carried alongside maneuver or spell actions. */
 export type SpatialControlRider =

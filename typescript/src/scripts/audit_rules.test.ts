@@ -41,8 +41,7 @@ describe('audit_rules', () => {
     expect(auditReport.unclassifiedUnitKeys).toEqual([]);
     expect(auditReport.missingFunctionsLikeBases).toEqual([]);
     expect(auditReport.hasFailures).toBe(false);
-    // Excluded narrative spells referencing cantrips without abilityType: 'cantrip' stay visible.
-    expect(auditReport.excludedFunctionsLikeGaps).toHaveLength(2);
+    expect(auditReport.excludedFunctionsLikeGaps).toHaveLength(0);
   });
 
   it('keeps distinct unitKeys for colliding maneuver and spell names', () => {
@@ -86,8 +85,7 @@ describe('audit_rules', () => {
     const damagerankUndefined = auditReport.unmappedMacros.find(
       (m) => m.macro === 'damagerankundefined',
     );
-    expect(damagerankUndefined).toBeDefined();
-    expect(damagerankUndefined?.count).toBeGreaterThan(0);
+    expect(damagerankUndefined).toBeUndefined();
   });
 
   it('clusters normalized clauses deterministically respecting minCount', () => {

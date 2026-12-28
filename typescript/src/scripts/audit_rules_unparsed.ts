@@ -2,7 +2,7 @@
  * Filtered diagnostics for active ability units that fail `parseActiveAbility`.
  */
 
-import { parseActiveAbility } from '@src/compiler/parser/ability_parser';
+import { parseAbilityFromUnit } from '@src/compiler/parser/functions_like_delta';
 import type { ClassifiedUnit } from '@src/scripts/audit_rules';
 
 export interface UnparsedUnitEntry {
@@ -63,7 +63,7 @@ export function collectUnparsedAbilityUnits(
     }
 
     totalChecked++;
-    const res = parseActiveAbility(unit.normalizedText, unit.unitKey);
+    const res = parseAbilityFromUnit(unit);
     if (res.ok) {
       totalParsed++;
       continue;

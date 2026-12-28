@@ -38,6 +38,7 @@ export const telekinesis: MysticSphere = {
       name: 'Mighty Distant Hand',
 
       functionsLike: {
+        abilityType: 'cantrip',
         name: 'distant hand',
         exceptThat:
           'the \\glossterm{weight limits} of the hand are calculated as if your Strength was equal to 2.',

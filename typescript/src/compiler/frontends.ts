@@ -106,6 +106,21 @@ export function extractAbilityUnit(
       base = resolved.base;
       exceptThatChain = resolved.exceptThatChain;
       metadata.functionsLikeBase = `${resolved.baseKind}:${resolved.base.name}`;
+      const baseSegments: string[] = [];
+      if (resolved.base.cost) {
+        baseSegments.push(`Cost: ${resolved.base.cost}`);
+      }
+      if (resolved.base.type) {
+        baseSegments.push(`Type: ${resolved.base.type}`);
+      }
+      const baseAttackRaw = formatAttackRawText(resolved.base);
+      if (baseAttackRaw) {
+        baseSegments.push(baseAttackRaw);
+      }
+      if (resolved.base.effect) {
+        baseSegments.push(resolved.base.effect);
+      }
+      metadata.baseNormalizedText = normalizeUnitText(baseSegments.join('\n').trim());
       if (resolved.mass) {
         metadata.mass = true;
       }

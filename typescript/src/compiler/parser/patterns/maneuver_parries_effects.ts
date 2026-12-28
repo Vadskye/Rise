@@ -289,7 +289,7 @@ export const MANEUVER_PARRY_EFFECT_PATTERNS: readonly PatternDef<ParsedClauseIte
       effect: effectCapture(m, 'effect'),
       duration: 'brief',
     }),
-    { priorityGroup: 'damage_dice_half_power', priority: 10 },
+    { priorityGroup: 'damage_per_power', priority: 7 },
   ),
   pat(
     'mult_damage_and_becomes_condition',

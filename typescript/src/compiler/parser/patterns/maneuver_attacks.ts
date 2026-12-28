@@ -358,7 +358,7 @@ export const MANEUVER_ATTACK_PATTERNS: readonly PatternDef<ParsedClauseItem>[] =
       kind: 'damage_formula',
       formula: { dice: parseDiceToken(strCapture(match, 'dice')), powerFactor: 0.5 },
     }),
-    { priorityGroup: 'damage_dice_half_power', priority: 0 },
+    { priorityGroup: 'damage_per_power', priority: 6 },
   ),
   pat(
     'line_constraint_away',

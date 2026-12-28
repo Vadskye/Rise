@@ -11,15 +11,33 @@ export type AbilityCostSpec =
   | {
       readonly kind: 'stamina';
       readonly amount: number;
+      readonly fromTarget?: boolean;
+      readonly perTarget?: boolean;
+      readonly onlyIfCreature?: boolean;
       readonly exertionCondition?: 'unless_vital_wound' | 'only_if_hits';
     }
   | { readonly kind: 'no_move_rest_of_turn' }
+  | { readonly kind: 'barrier_cooldown' }
+  | { readonly kind: 'brief_cooldown'; readonly dazed?: boolean }
+  | { readonly kind: 'stamina_dazed_short_rest_cooldown'; readonly amount: number }
+  | {
+      readonly kind: 'ice_crystal';
+      readonly amount: number;
+      readonly optional?: boolean;
+      readonly alsoBarrierCooldown?: boolean;
+    }
+  | { readonly kind: 'optional_stamina_for_minor' }
+  | { readonly kind: 'vital_wound_no_effect' }
   | { readonly kind: 'see_text' };
 
 /** Closed ability duration/type specification parsed from leading `Type:` text. */
 export type AbilityTypeSpec =
-  | { readonly kind: 'sustain'; readonly action: 'standard' | 'minor' | 'move' }
-  | { readonly kind: 'attune' };
+  | {
+      readonly kind: 'sustain';
+      readonly action: 'standard' | 'minor' | 'move';
+      readonly attunable?: boolean;
+    }
+  | { readonly kind: 'attune'; readonly deep?: boolean; readonly target?: boolean };
 
 /** Sentence segment tagged with its active outcome section and optional feat rank level. */
 export interface RawSegment {
@@ -31,14 +49,123 @@ export interface RawSegment {
 const ABBREVIATION_SUFFIXES: ReadonlySet<string> = new Set(['vs', 'ft', 'lb', 'lbs', 'e.g', 'i.e']);
 
 const SECTION_PREFIX_RE = /^(hit|injury|critical hit|miss)\s*:\s*/i;
+const COST_STAMINA_DAZED_SHORT_REST_RE =
+  /^cost\s*:\s*(\d+)\s+stamina,\s*and you are dazed as a condition\.\s*you also cannot cast this spell again until you finish a short rest\.?\s*/i;
 const COST_STAMINA_RE =
-  /^cost\s*:\s*(\d+)\s+stamina(?:\s*,\s*(unless you have a vital wound|only if the strike hits))?\.?\s*/i;
+  /^cost\s*:\s*(\d+)\s+stamina(?:\s+from\s+(the|each)\s+target(\s+if it is a creature)?)?(?:\s*,\s*(unless you have a vital wound|only if the strike hits))?\.?\s*/i;
 const COST_NO_MOVE_RE = /^cost\s*:\s*you can't move for the rest of your turn\.?\s*/i;
+const COST_BARRIER_COOLDOWN_RE =
+  /^cost\s*:\s*you briefly cannot use this ability or any other Barrier ability\.?\s*/i;
+const COST_BRIEF_COOLDOWN_RE =
+  /^cost\s*:\s*(?:you are briefly dazed and can't use this ability again|you briefly can't use this ability again)\.?\s*/i;
+const COST_ICE_CRYSTAL_RE =
+  /^cost\s*:\s*(\d+)\s+(optional\s+)?ice crystal\.{1,2}(?:\s+in addition,\s*you briefly cannot use this ability or any other Barrier ability\.?)?\s*/i;
+const COST_OPTIONAL_STAMINA_FOR_MINOR_RE =
+  /^cost\s*:\s*you can spend \d+ stamina to use this ability as a minor action\.?\s*/i;
+const COST_VITAL_WOUND_NO_EFFECT_RE =
+  /^cost\s*:\s*you gain a vital wound that has no vital wound effect\.?\s*/i;
 const COST_SEE_TEXT_RE = /^cost\s*:\s*see text\.?\s*/i;
-const TYPE_SUSTAIN_RE = /^type\s*:\s*sustain\s*\((standard|minor|move)\)\s*/i;
-const TYPE_ATTUNE_RE = /^type\s*:\s*attune\s*/i;
+const TYPE_SUSTAIN_RE = /^type\s*:\s*sustain\s*\((attunable,\s*)?(standard|minor|move)\)\s*/i;
+const TYPE_ATTUNE_RE = /^type\s*:\s*attune(?:\s*\((deep,\s*target|deep|target)\))?\s*/i;
 const EMBEDDED_TITLE_RE = /^[A-Z][A-Za-z0-9\s'-]+:\s*(?=make\b)/i;
 const PAREN_SEE_RE = /\s*\(see [^)]+\)/gi;
+
+function parseCostPrefix(rest: string): {
+  readonly rest: string;
+  readonly cost?: AbilityCostSpec;
+} {
+  const dazedShortRestMatch = COST_STAMINA_DAZED_SHORT_REST_RE.exec(rest);
+  if (dazedShortRestMatch) {
+    return {
+      cost: {
+        kind: 'stamina_dazed_short_rest_cooldown',
+        amount: Number.parseInt(dazedShortRestMatch[1], 10),
+      },
+      rest: rest.slice(dazedShortRestMatch[0].length),
+    };
+  }
+
+  const staminaMatch = COST_STAMINA_RE.exec(rest);
+  if (staminaMatch) {
+    const scopeRaw = staminaMatch[2]?.toLowerCase();
+    const onlyIfCreature = Boolean(staminaMatch[3]);
+    const condRaw = staminaMatch[4]?.toLowerCase();
+    const exertionCondition =
+      condRaw === 'unless you have a vital wound'
+        ? 'unless_vital_wound'
+        : condRaw === 'only if the strike hits'
+          ? 'only_if_hits'
+          : undefined;
+    return {
+      cost: {
+        kind: 'stamina',
+        amount: Number.parseInt(staminaMatch[1], 10),
+        ...(scopeRaw ? { fromTarget: true } : {}),
+        ...(scopeRaw === 'each' ? { perTarget: true } : {}),
+        ...(onlyIfCreature ? { onlyIfCreature: true } : {}),
+        ...(exertionCondition ? { exertionCondition } : {}),
+      },
+      rest: rest.slice(staminaMatch[0].length),
+    };
+  }
+
+  const noMoveMatch = COST_NO_MOVE_RE.exec(rest);
+  if (noMoveMatch) {
+    return { cost: { kind: 'no_move_rest_of_turn' }, rest: rest.slice(noMoveMatch[0].length) };
+  }
+
+  const barrierMatch = COST_BARRIER_COOLDOWN_RE.exec(rest);
+  if (barrierMatch) {
+    return { cost: { kind: 'barrier_cooldown' }, rest: rest.slice(barrierMatch[0].length) };
+  }
+
+  const briefMatch = COST_BRIEF_COOLDOWN_RE.exec(rest);
+  if (briefMatch) {
+    const dazed = /dazed/i.test(briefMatch[0]);
+    return {
+      cost: { kind: 'brief_cooldown', ...(dazed ? { dazed: true } : {}) },
+      rest: rest.slice(briefMatch[0].length),
+    };
+  }
+
+  const iceCrystalMatch = COST_ICE_CRYSTAL_RE.exec(rest);
+  if (iceCrystalMatch) {
+    const optional = Boolean(iceCrystalMatch[2]);
+    const alsoBarrierCooldown = /Barrier ability/i.test(iceCrystalMatch[0]);
+    return {
+      cost: {
+        kind: 'ice_crystal',
+        amount: Number.parseInt(iceCrystalMatch[1], 10),
+        ...(optional ? { optional: true } : {}),
+        ...(alsoBarrierCooldown ? { alsoBarrierCooldown: true } : {}),
+      },
+      rest: rest.slice(iceCrystalMatch[0].length),
+    };
+  }
+
+  const optMinorMatch = COST_OPTIONAL_STAMINA_FOR_MINOR_RE.exec(rest);
+  if (optMinorMatch) {
+    return {
+      cost: { kind: 'optional_stamina_for_minor' },
+      rest: rest.slice(optMinorMatch[0].length),
+    };
+  }
+
+  const vitalWoundMatch = COST_VITAL_WOUND_NO_EFFECT_RE.exec(rest);
+  if (vitalWoundMatch) {
+    return {
+      cost: { kind: 'vital_wound_no_effect' },
+      rest: rest.slice(vitalWoundMatch[0].length),
+    };
+  }
+
+  const seeMatch = COST_SEE_TEXT_RE.exec(rest);
+  if (seeMatch) {
+    return { cost: { kind: 'see_text' }, rest: rest.slice(seeMatch[0].length) };
+  }
+
+  return { rest };
+}
 
 /**
  * Strips leading `Cost:`, `Type:`, embedded ability titles, and `(see ...)` parentheticals.
@@ -50,54 +177,36 @@ export function stripHeaderMetadata(input: string): {
   readonly cost?: AbilityCostSpec;
   readonly abilityType?: AbilityTypeSpec;
 } {
-  let rest = input
+  const normalized = input
     .replace(/\u2019/g, "'")
     .replace(PAREN_SEE_RE, '')
     .replace(/\s+/g, ' ')
     .trim();
-  let cost: AbilityCostSpec | undefined;
+  const parsedCost = parseCostPrefix(normalized);
+  let rest = parsedCost.rest;
+  const cost = parsedCost.cost;
   let abilityType: AbilityTypeSpec | undefined;
-
-  const staminaMatch = COST_STAMINA_RE.exec(rest);
-  if (staminaMatch) {
-    const condRaw = staminaMatch[2]?.toLowerCase();
-    const exertionCondition =
-      condRaw === 'unless you have a vital wound'
-        ? 'unless_vital_wound'
-        : condRaw === 'only if the strike hits'
-          ? 'only_if_hits'
-          : undefined;
-    cost = {
-      kind: 'stamina',
-      amount: Number.parseInt(staminaMatch[1], 10),
-      ...(exertionCondition ? { exertionCondition } : {}),
-    };
-    rest = rest.slice(staminaMatch[0].length);
-  } else {
-    const noMoveMatch = COST_NO_MOVE_RE.exec(rest);
-    if (noMoveMatch) {
-      cost = { kind: 'no_move_rest_of_turn' };
-      rest = rest.slice(noMoveMatch[0].length);
-    } else {
-      const seeMatch = COST_SEE_TEXT_RE.exec(rest);
-      if (seeMatch) {
-        cost = { kind: 'see_text' };
-        rest = rest.slice(seeMatch[0].length);
-      }
-    }
-  }
 
   const sustainMatch = TYPE_SUSTAIN_RE.exec(rest);
   if (sustainMatch) {
+    const attunable = Boolean(sustainMatch[1]);
     abilityType = {
       kind: 'sustain',
-      action: sustainMatch[1].toLowerCase() as 'standard' | 'minor' | 'move',
+      action: sustainMatch[2].toLowerCase() as 'standard' | 'minor' | 'move',
+      ...(attunable ? { attunable: true } : {}),
     };
     rest = rest.slice(sustainMatch[0].length);
   } else {
     const attuneMatch = TYPE_ATTUNE_RE.exec(rest);
     if (attuneMatch) {
-      abilityType = { kind: 'attune' };
+      const qual = attuneMatch[1]?.toLowerCase().replace(/\s+/g, '');
+      const deep = qual === 'deep' || qual === 'deep,target';
+      const target = qual === 'target' || qual === 'deep,target';
+      abilityType = {
+        kind: 'attune',
+        ...(deep ? { deep: true } : {}),
+        ...(target ? { target: true } : {}),
+      };
       rest = rest.slice(attuneMatch[0].length);
     }
   }

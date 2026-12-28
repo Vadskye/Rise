@@ -54,13 +54,28 @@ export function resolveDurationType(
     return { ok: true };
   }
   if (abilityType.kind === 'attune') {
+    if (abilityType.deep && abilityType.target) {
+      return { ok: true, durationType: 'attune_deep_target' };
+    }
+    if (abilityType.deep) {
+      return { ok: true, durationType: 'attune_deep' };
+    }
+    if (abilityType.target) {
+      return { ok: true, durationType: 'attune_target' };
+    }
     return { ok: true, durationType: 'attune' };
   }
   if (abilityType.action === 'minor') {
-    return { ok: true, durationType: 'sustain_minor' };
+    return {
+      ok: true,
+      durationType: abilityType.attunable ? 'sustain_attunable_minor' : 'sustain_minor',
+    };
   }
   if (abilityType.action === 'standard') {
-    return { ok: true, durationType: 'sustain_standard' };
+    return {
+      ok: true,
+      durationType: abilityType.attunable ? 'sustain_attunable_standard' : 'sustain_standard',
+    };
   }
   return { ok: false, reason: `Unsupported sustain action "${abilityType.action}".` };
 }

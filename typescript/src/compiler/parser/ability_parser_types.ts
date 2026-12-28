@@ -1,0 +1,251 @@
+/**
+ * Pure type contracts and mutable fold accumulator for `ability_parser.ts` (Layer 3, pure).
+ */
+
+import type {
+  AreaShape,
+  AreaSizeCode,
+  AttackClauseOptions,
+  ClauseAst,
+  RangeBandCode,
+} from '@src/compiler/ast';
+import type { BoilerplateConstantKey } from '@src/compiler/constants_match';
+import type { IrSupportTargetScope, SpatialControlRider } from '@src/compiler/lower/ir';
+import type {
+  ExertionConditionKind,
+  ParsedDamageFormula,
+} from '@src/compiler/parser/clause_patterns';
+import type { AbilityCostSpec, AbilityTypeSpec } from '@src/compiler/parser/sentence_segmenter';
+import type { RiseDefense } from '@src/core_mechanics/attributes';
+import type { DicePool } from '@src/core_mechanics/dice_pool';
+import type { EngineEffectId } from '@src/core_mechanics/effect_ids';
+
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
+/** Structured damage-over-time specification extracted from a hit/injury clause. */
+export interface ParsedDotSpec {
+  readonly trigger: 'hit' | 'injury';
+  readonly effect: EngineEffectId;
+  readonly duration: 'brief' | 'condition';
+  readonly formula:
+    | { readonly kind: 'power_fraction'; readonly powerFactor: 0.5 | 1 }
+    | { readonly kind: 'strike_damage' }
+    | { readonly kind: 'dice_plus_power'; readonly damage: ParsedDamageFormula };
+  readonly noDotOnMiss?: boolean;
+}
+
+/** Structured self or target effect specification paired with a timing phase. */
+export interface ParsedEffectSpec {
+  readonly effect: EngineEffectId;
+  readonly duration: 'brief' | 'condition';
+}
+
+/** Structured area targeting metadata preserving Rise size/range codes. */
+export interface ParsedAreaSpec {
+  readonly shape: AreaShape;
+  readonly size: AreaSizeCode;
+  readonly range?: RangeBandCode;
+  readonly selector:
+    | 'everything'
+    | 'creature'
+    | 'enemies'
+    | 'supported_by_surface'
+    | 'creature_or_object';
+  readonly widthFt?: number;
+  readonly lengthFt?: number;
+  readonly maxTargets?: number;
+  readonly from?: 'you' | 'target_corner';
+  readonly adjacentDuringMovement?: boolean;
+  readonly groundedSameSurface?: boolean;
+}
+
+/** Structured range penalty metadata extracted from ranged strike clauses. */
+export interface ParsedRangePenalty {
+  readonly mode: 'weapon_max_and_longshot' | 'adjacent_projectile_penalty' | 'reduce_longshot';
+  readonly amount?: number;
+}
+
+/** Structured direction/adjacency constraint for line attacks (e.g. Lunge). */
+export interface ParsedLineConstraint {
+  readonly directlyAway: boolean;
+  readonly maxAdjacentSpaces?: number;
+}
+
+/** Structured reactive attack payload for counter-attack buffs such as Fire Shield. */
+export interface ParsedReactiveAttack {
+  readonly trigger: 'on_melee_attack_against_self';
+  readonly duration: 'brief';
+  readonly defenses: readonly RiseDefense[];
+  readonly damageFormula: ParsedDamageFormula;
+}
+
+/** Structured retaliate hook specification for parry/counter maneuvers and reactive strikes. */
+export interface ParsedRetaliateSpec {
+  readonly trigger: 'onAttacked' | 'onBeingHit' | 'onMissAgainstSelf';
+  readonly defenses?: readonly RiseDefense[];
+  readonly damageFormula?: ParsedDamageFormula;
+  readonly flat?: number;
+  readonly isMagical: boolean;
+}
+
+/** Structured healing specification for standalone heal actions or attack-attached heal hooks. */
+export interface ParsedHealSpec {
+  readonly trigger?: 'onHit' | 'onInjury' | 'onCrit';
+  readonly dice?: DicePool;
+  readonly flat?: number;
+  readonly powerMultiplier?: 0 | 0.5 | 1;
+  readonly self?: boolean;
+}
+
+/** Structured delayed-detonation hook marker (e.g. `spell:delayed fireball`). */
+export interface DelayedHookSpec {
+  readonly kind: 'delayed_detonation';
+  readonly delayTurns: 1;
+  readonly timing: 'end_of_next_turn';
+  readonly beadSize: 'fine' | AreaSizeCode;
+  readonly range: RangeBandCode;
+  readonly cancelDamageType?: string;
+}
+
+/** Structured bespoke rider marker (e.g. `maneuver:two-weapon rend`). */
+export interface BespokeRiderSpec {
+  readonly kind: 'bleed_equal_to_strike_damage';
+  readonly trigger: 'hit';
+}
+
+/** Structured feat-level rank upgrade attached to embedded active abilities (e.g. Spectral Slice). */
+export interface ParsedRankUpgrade {
+  readonly level: number;
+  readonly kind: 'double_weapon_damage' | 'extra_damage';
+  readonly dice?: DicePool;
+  readonly powerFactor?: 0.5 | 1;
+}
+
+/** Structured casting metadata/prerequisite flags extracted from spell rules text. */
+export interface ParsedCastingMeta {
+  readonly noSomatic?: boolean;
+  readonly freeHandRequired?: boolean;
+  readonly shadowedRequired?: boolean;
+  readonly environmentalPrereqs?: readonly string[];
+}
+
+/** Lossless parsed active ability ready for lowering without re-parsing raw prose. */
+export interface ParsedAbility {
+  readonly sourceKey: string;
+  readonly clause: ClauseAst;
+  readonly cost?: AbilityCostSpec;
+  readonly abilityType?: AbilityTypeSpec;
+  readonly boilerplateConstants: readonly BoilerplateConstantKey[];
+  readonly castingMeta?: ParsedCastingMeta;
+  readonly genericSphereChoice?: boolean;
+  readonly powerBasis?: 'higher_of_mundane_or_magical';
+  readonly defenses?: readonly RiseDefense[];
+  readonly defenseOverride?: { readonly defense: RiseDefense; readonly replaces: RiseDefense };
+  readonly targetRange?: RangeBandCode;
+  readonly areaSpec?: ParsedAreaSpec;
+  readonly damageFormula?: ParsedDamageFormula;
+  readonly dotSpecs: readonly ParsedDotSpec[];
+  readonly preEffects: readonly ParsedEffectSpec[];
+  readonly postEffects: readonly ParsedEffectSpec[];
+  readonly hitEffects: readonly ParsedEffectSpec[];
+  readonly injuryEffects: readonly ParsedEffectSpec[];
+  readonly selfHpLossFraction?: number;
+  readonly requireInjured?: boolean;
+  readonly speedBonus?: { readonly amount: number; readonly bonusType: 'enhancement' };
+  readonly reactiveAttack?: ParsedReactiveAttack;
+  readonly retaliateSpecs?: readonly ParsedRetaliateSpec[];
+  readonly delayedHook?: DelayedHookSpec;
+  readonly bespokeRider?: BespokeRiderSpec;
+  readonly rankUpgrades: readonly ParsedRankUpgrade[];
+  readonly exertionConditions?: readonly ExertionConditionKind[];
+  readonly spatialRiders?: readonly SpatialControlRider[];
+  readonly extraDamagePowerFactor?: 0.5 | 1;
+  readonly weaponRequirement?:
+    | 'natural_punch_kick'
+    | 'heavy'
+    | 'shield'
+    | 'projectile'
+    | 'thrown'
+    | 'two_weapons'
+    | 'grappling_creature';
+  readonly targetStableSurface?: boolean;
+  readonly surfaceExclusive?: boolean;
+  readonly rangePenalties?: readonly ParsedRangePenalty[];
+  readonly lineConstraint?: ParsedLineConstraint;
+  readonly targetScope?: IrSupportTargetScope;
+  readonly healSpec?: ParsedHealSpec;
+  readonly attackHealHooks?: readonly ParsedHealSpec[];
+  readonly removeConditions?: number;
+  readonly conditionalCleanseOnly?: boolean;
+}
+
+/** Parse failure payload for malformed or unrecognized clauses. */
+export interface AbilityParseFailure {
+  readonly ok: false;
+  readonly sourceKey: string;
+  readonly reasonCode: 'UNPARSED_CLAUSE';
+  readonly unparsedClauses: readonly string[];
+  readonly message: string;
+}
+
+/** Discriminated result returned by `parseActiveAbility`. */
+export type AbilityParseResult =
+  | { readonly ok: true; readonly ability: ParsedAbility }
+  | AbilityParseFailure;
+
+/** Mutable fold state accumulated across segmented sentences of one active ability. */
+export interface AbilityAccumulator {
+  boilerplateConstants: BoilerplateConstantKey[];
+  unparsedClauses: string[];
+  castingMeta?: {
+    noSomatic?: boolean;
+    freeHandRequired?: boolean;
+    shadowedRequired?: boolean;
+    environmentalPrereqs?: string[];
+  };
+  genericSphereChoice?: boolean;
+  hasAttack: boolean;
+  attackOpts: Mutable<AttackClauseOptions>;
+  defenses?: readonly RiseDefense[];
+  defenseOverride?: { readonly defense: RiseDefense; readonly replaces: RiseDefense };
+  targetRange?: RangeBandCode;
+  areaSpec?: ParsedAreaSpec;
+  damageFormula?: ParsedDamageFormula;
+  powerBasis?: 'higher_of_mundane_or_magical';
+  selfHpLossFraction?: number;
+  requireInjured: boolean;
+  speedBonus?: { readonly amount: number; readonly bonusType: 'enhancement' };
+  reactiveAttack?: ParsedReactiveAttack;
+  pendingReactiveDefenses?: readonly RiseDefense[];
+  retaliateSpecs: ParsedRetaliateSpec[];
+  beadSize?: 'fine' | AreaSizeCode;
+  beadRange?: RangeBandCode;
+  beadCancelType?: string;
+  hasDelayedExplode: boolean;
+  bespokeRider?: BespokeRiderSpec;
+  dotSpecs: ParsedDotSpec[];
+  preEffects: ParsedEffectSpec[];
+  postEffects: ParsedEffectSpec[];
+  hitEffects: ParsedEffectSpec[];
+  injuryEffects: ParsedEffectSpec[];
+  rankUpgrades: ParsedRankUpgrade[];
+  exertionConditions: ExertionConditionKind[];
+  spatialRiders: SpatialControlRider[];
+  extraDamagePowerFactor?: 0.5 | 1;
+  weaponRequirement?:
+    | 'natural_punch_kick'
+    | 'heavy'
+    | 'shield'
+    | 'projectile'
+    | 'thrown'
+    | 'two_weapons'
+    | 'grappling_creature';
+  targetStableSurface?: boolean;
+  surfaceExclusive?: boolean;
+  rangePenalties: ParsedRangePenalty[];
+  lineConstraint?: ParsedLineConstraint;
+  targetScope?: IrSupportTargetScope;
+  rawHealSpecs: ParsedHealSpec[];
+  removeConditions?: number;
+  conditionalCleanseSeen: boolean;
+}

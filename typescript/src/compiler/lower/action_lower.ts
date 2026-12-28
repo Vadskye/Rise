@@ -26,10 +26,20 @@ import type {
   IrDurationType,
   IrUsageTime,
 } from '@src/compiler/lower/ir';
-import { parseActiveAbility, type ParsedAbility } from '@src/compiler/parser/ability_parser';
+import type { ParsedAbility } from '@src/compiler/parser/ability_parser';
+import { parseAbilityFromUnit } from '@src/compiler/parser/functions_like_delta';
+import type { ParsedDamageFormula } from '@src/compiler/parser/patterns/shared';
 import type { CompileDiagnostic, CorpusKind, IntermediateUnit } from '@src/compiler/types';
 import type { RiseDefense } from '@src/core_mechanics/attributes';
+import type { DicePool } from '@src/core_mechanics/dice_pool';
 import type { EngineEffectId } from '@src/core_mechanics/effect_ids';
+
+function combineDamageDice(formula: ParsedDamageFormula): DicePool {
+  if (!formula.extraDice) {
+    return formula.dice;
+  }
+  return formula.dice.addDice(formula.extraDice.dice).addModifier(formula.extraDice.flatModifier);
+}
 
 /** Explicit metadata required to lower a `ParsedAbility` into `CompiledActionIR`. */
 export interface ActionLowerMeta {
@@ -116,7 +126,7 @@ function extractAttackHooks(
         trigger: dot.trigger === 'injury' ? 'onInjury' : 'onHit',
         kind: 'dot',
         effectId: dot.effect,
-        dice: dot.formula.damage.dice,
+        dice: combineDamageDice(dot.formula.damage),
         powerMultiplier: dot.formula.damage.powerFactor ?? 1,
       });
     }
@@ -131,7 +141,7 @@ function extractAttackHooks(
       delayTurns: parsed.delayedHook.delayTurns,
       isMagical,
       defenses,
-      ...(parsed.damageFormula ? { dice: parsed.damageFormula.dice } : {}),
+      ...(parsed.damageFormula ? { dice: combineDamageDice(parsed.damageFormula) } : {}),
       powerMultiplier,
       ...(parsed.areaSpec ? { areaShape: parsed.areaSpec.shape } : {}),
       ...(parsed.areaSpec ? { areaSize: parsed.areaSpec.size } : {}),
@@ -242,7 +252,7 @@ function lowerAttackAbility(
     rank: meta.rank ?? 1,
     isMagical,
     defenses,
-    ...(parsed.damageFormula ? { damageDice: parsed.damageFormula.dice } : {}),
+    ...(parsed.damageFormula ? { damageDice: combineDamageDice(parsed.damageFormula) } : {}),
     powerMultiplier,
     ...(useHigherPower ? { useHigherPower: true } : {}),
     ...(parsed.areaSpec ? { areaShape: parsed.areaSpec.shape } : {}),
@@ -308,9 +318,15 @@ function lowerSelfBuffAbility(
 
   const durationType: IrDurationType = duration.durationType ?? 'instant';
   const effectDuration: 'fixed' | 'attuned' | 'sustained' =
-    durationType === 'attune' || durationType === 'attune_deep'
+    durationType === 'attune' ||
+    durationType === 'attune_deep' ||
+    durationType === 'attune_target' ||
+    durationType === 'attune_deep_target'
       ? 'attuned'
-      : durationType === 'sustain_minor' || durationType === 'sustain_standard'
+      : durationType === 'sustain_minor' ||
+          durationType === 'sustain_standard' ||
+          durationType === 'sustain_attunable_minor' ||
+          durationType === 'sustain_attunable_standard'
         ? 'sustained'
         : 'fixed';
 
@@ -328,7 +344,7 @@ function lowerSelfBuffAbility(
       kind: 'retaliate',
       isMagical: meta.corpus === 'spell' || meta.corpus === 'cantrip',
       defenses: parsed.reactiveAttack.defenses,
-      dice: parsed.reactiveAttack.damageFormula.dice,
+      dice: combineDamageDice(parsed.reactiveAttack.damageFormula),
       powerMultiplier: parsed.reactiveAttack.damageFormula.powerFactor ?? 1,
     });
   }
@@ -436,7 +452,7 @@ export function compileActiveAbility(
     readonly level?: number;
   },
 ): CompiledActionIR {
-  const parsed = parseActiveAbility(unit.normalizedText, unit.unitKey);
+  const parsed = parseAbilityFromUnit(unit);
   if (!parsed.ok) {
     assertStrictCompileResult(
       failActionResult(

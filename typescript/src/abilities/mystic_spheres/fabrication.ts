@@ -35,6 +35,7 @@ export const fabrication: MysticSphere = {
       name: 'Greater Fabricate Trinket',
 
       functionsLike: {
+        abilityType: 'cantrip',
         name: 'fabricate trinket',
         exceptThat: 'the maximum size of the object increases to Small.',
       },
