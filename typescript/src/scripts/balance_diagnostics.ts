@@ -318,7 +318,9 @@ function runSnapshotCell(params: {
   verbose: boolean;
 }): BalanceCellResult {
   if (params.enemyMembers.length === 0) {
-    throw new Error(`Cannot run ${params.buildName} (${params.encounter}) with an empty enemy team.`);
+    throw new Error(
+      `Cannot run ${params.buildName} (${params.encounter}) with an empty enemy team.`,
+    );
   }
   const scenario = CombatScenario.fromSnapshots([
     { name: params.partyTeamName, members: [...params.partyMembers] },
@@ -370,11 +372,18 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
   const enemyTeamName = 'Enemies';
 
   const sharedOptions = {
-    grimoire, useCompiler, partyTeamName, enemyTeamName, iterations, seed, warnings, verbose, 
+    grimoire,
+    useCompiler,
+    partyTeamName,
+    enemyTeamName,
+    iterations,
+    seed,
+    warnings,
+    verbose,
   };
 
   if (levels) {
-    rawCells = rawCells.concat(runLevelBasedBalanceMatrix({levels, ...sharedOptions}));
+    rawCells = rawCells.concat(runLevelBasedBalanceMatrix({ levels, ...sharedOptions }));
   }
 
   if (options.buildGroups) {
@@ -415,7 +424,17 @@ interface LevelBasedBalanceMatrixOptions extends SharedBalanceMatrixOptions {
   levels: readonly number[];
 }
 
-function runLevelBasedBalanceMatrix({ enemyTeamName, partyTeamName, grimoire, levels, useCompiler, iterations, seed, warnings, verbose }: LevelBasedBalanceMatrixOptions): BalanceCellResult[] {
+function runLevelBasedBalanceMatrix({
+  enemyTeamName,
+  partyTeamName,
+  grimoire,
+  levels,
+  useCompiler,
+  iterations,
+  seed,
+  warnings,
+  verbose,
+}: LevelBasedBalanceMatrixOptions): BalanceCellResult[] {
   const rawCells: BalanceCellResult[] = [];
 
   const stock = getSharedStock();
@@ -516,11 +535,23 @@ interface BuildGroupBalanceMatrixOptions extends SharedBalanceMatrixOptions {
   buildGroup: string;
 }
 
-function runBuildGroupBalanceMatrix({  enemyTeamName, partyTeamName, grimoire, buildGroup, useCompiler, iterations, seed, verbose }: BuildGroupBalanceMatrixOptions): BalanceCellResult[] {
-
+function runBuildGroupBalanceMatrix({
+  enemyTeamName,
+  partyTeamName,
+  grimoire,
+  buildGroup,
+  useCompiler,
+  iterations,
+  seed,
+  verbose,
+}: BuildGroupBalanceMatrixOptions): BalanceCellResult[] {
   const rawCells: BalanceCellResult[] = [];
 
-  const builds = loadBuildsFromBuildGroup(buildGroup, { actionMode: 'fallback', teamName: partyTeamName, useCompiler});
+  const builds = loadBuildsFromBuildGroup(buildGroup, {
+    actionMode: 'fallback',
+    teamName: partyTeamName,
+    useCompiler,
+  });
 
   for (const build of builds) {
     // This is nested deeply enough that it's more convenient to give it a variable
@@ -599,7 +630,11 @@ function runBuildGroupBalanceMatrix({  enemyTeamName, partyTeamName, grimoire, b
 
 function loadBuildsFromBuildGroup(buildGroup: string, options: LoadBuildOptions): LoadedBuild[] {
   const buildGroupDir = path.join(DEFAULT_BUILDS_DIR, buildGroup);
-  const buildFileNames = fs.readdirSync(buildGroupDir, { withFileTypes: true}).filter((d) => d.isFile() && d.name.endsWith('.json')).map((d) => d.name).sort();
+  const buildFileNames = fs
+    .readdirSync(buildGroupDir, { withFileTypes: true })
+    .filter((d) => d.isFile() && d.name.endsWith('.json'))
+    .map((d) => d.name)
+    .sort();
   return buildFileNames.map((fileName) => {
     const entry = readBuildFile(path.join(buildGroup, fileName));
     return loadBuildSpec(entry.spec, options);
@@ -619,7 +654,7 @@ export function buildMarkdownSummary(report: BalanceMatrixReport): string {
     '',
     `- Seed: \`${report.seed}\``,
     `- Iterations: \`${report.iterations}\``,
-    report.buildGroups ? `- Build groups: '${report.buildGroups.join(', ')}'`: '',
+    report.buildGroups ? `- Build groups: '${report.buildGroups.join(', ')}'` : '',
     report.levels ? `- Levels: \`${report.levels.join(', ')}\`` : '',
     `- Pipeline: \`${report.useCompiler ? 'compiler' : 'legacy'}\``,
     `- Thresholds: high DPR >= \`${report.thresholds.highDprRatio}\`, severe DPR >= \`${report.thresholds.severeDprRatio}\`, fast kill <= \`${report.thresholds.fastTtkRatio}\``,

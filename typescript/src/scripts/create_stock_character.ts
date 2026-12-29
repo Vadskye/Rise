@@ -8,20 +8,20 @@ if (require.main === module) {
 
   const archetypes: BuildArchetypeChoice[] = [
     {
-      archetype: "PrimalWarrior",
+      archetype: 'PrimalWarrior',
       rank: 4,
     },
     {
-      archetype: "BattleforgedResilience",
+      archetype: 'BattleforgedResilience',
       rank: 4,
     },
     {
-      archetype: "OutlandSavage",
+      archetype: 'OutlandSavage',
       rank: 3,
     },
   ];
 
-  const buildSpec = stockCharacterToBuildSpec(stock, "Barbarian 11", {archetypes});
+  const buildSpec = stockCharacterToBuildSpec(stock, 'Barbarian 11', { archetypes });
 
   console.log('buildSpec', JSON.stringify(buildSpec));
 }
