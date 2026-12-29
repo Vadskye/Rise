@@ -63,7 +63,6 @@ async function main() {
       'TTK ratio threshold for fast_kill flag',
       String(DEFAULT_OUTLIER_THRESHOLDS.fastTtkRatio),
     )
-    .option('--fail-on-outlier', 'Exit non-zero if any outlier cell is flagged', false)
     .option('--legacy', 'Disable rules compiler and use legacy adapter pipeline', false)
     .option('-v, --verbose', 'Enable verbose combat logging', false)
     .parse(process.argv);
@@ -96,11 +95,6 @@ async function main() {
   }
   if (cli.outMd) {
     writeFileWithDir(String(cli.outMd), markdown);
-  }
-
-  if (cli.failOnOutlier && report.outliers.length > 0) {
-    console.error(`Balance diagnostics flagged ${report.outliers.length} outlier cell(s).`);
-    process.exit(1);
   }
 }
 

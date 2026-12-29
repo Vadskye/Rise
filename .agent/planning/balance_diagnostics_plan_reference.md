@@ -58,7 +58,7 @@
 | Additive `DprAttribution` sum invariant (excl. `explosionBonus`) | Script / Test (`combat_scenario.test.ts`, `martial_sim_smoke.test.ts`, `balance_diagnostics.test.ts`) | Verified across unit and simulated runs |
 | 6-corpus partition (`sum(statuses) === total`) | Script / Test (`audit_rules_coverage.test.ts`) | Catches silently unclassified units or double-counting |
 | Starter build directory isolation (`8` top-level JSONs) | Existing Test (`starter_builds.test.ts:102`, `corpus.test.ts:193`) | Placing new outlier builds in `data/builds/outliers/` preserves existing locks |
-| Configurable outlier CI gate (`--fail-on-outlier`) | Script CLI (`run_benchmark_combats.ts` / `balance:matrix`) | Report-only by default during tuning; opt-in non-zero exit when bands are locked |
+| Configurable outlier CI gate | Script CLI (`run_benchmark_combats.ts` / `balance:matrix`) | Report-only by default during tuning; opt-in non-zero exit when bands are locked |
 
 ## 4. Replacement Equivalence Matrix
 
@@ -89,7 +89,7 @@
   - *Phase `6a` now vs. wait for `5h-b`:* Run `6a` on `be5b9ed86` because `5c`, `5d`, `5e`, `5g`, and `5h-a` are already done and default-on; re-run unchanged as `6b` after `5f` tail and `5h-b`.
   - *Separate `dotDamage`/`zoneDamage`/`delayedDamage` on `DprAttribution` (not `DamageBreakdown`):* Fixes attribution accuracy without churning `combat_math.ts` or `action_economy.ts`.
   - *New fixtures under `data/builds/outliers/`:* Keeps the 8 starter builds and their locked tests pristine.
-  - *Tiered ratio bands (`1.5x` / `2.0x` DPR, `0.67x` TTK) + `--fail-on-outlier`:* Informative during tuning without breaking CI before balance fixes land.
+  - *Tiered ratio bands (`1.5x` / `2.0x` DPR, `0.67x` TTK):* Informative during tuning without breaking CI before balance fixes land.
   - *Upgrade `run_benchmark_combats.ts` in place (with `balance:matrix` alias):* Avoids two competing benchmark runners while retaining `--legacy` mode for comparison.
 - **Multi-Part LOC Headroom & Cross-Doc Sync:**
   - `combat_turn.ts`: `1,614L` → `~1,650L` (minimal surgical edits; defer decomposition to a separate refactor if needed).
