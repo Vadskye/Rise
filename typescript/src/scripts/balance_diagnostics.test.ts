@@ -5,14 +5,12 @@ import {
   BalanceCellResult,
   buildMarkdownSummary,
   classifyOutliers,
-  loadOutlierBuildFiles,
   runBalanceMatrix,
   withUniqueMemberIds,
 } from './balance_diagnostics';
 
 function makeCell(overrides: Partial<BalanceCellResult>): BalanceCellResult {
   return {
-    buildId: 'test_build',
     buildName: 'Test Build',
     kind: 'stock_solo',
     baseClass: 'fighter',
@@ -104,7 +102,6 @@ function sumAdditiveDpr(dpr: DprAttribution): number {
 describe('classifyOutliers', () => {
   it('applies exact DPR ratio boundaries (1.49 none, 1.50 high_dpr, 2.00 severe_dpr only)', () => {
     const baseline = makeCell({
-      buildId: 'stock_fighter_11',
       buildName: 'Fighter 11',
       kind: 'stock_solo',
       baseClass: 'fighter',
@@ -115,38 +112,37 @@ describe('classifyOutliers', () => {
     const cells: BalanceCellResult[] = [
       baseline,
       makeCell({
-        buildId: 'ratio_149',
+        buildName: 'ratio_149',
         kind: 'outlier_solo',
         dpr: { ...emptyDprAttribution(), baseDamage: 149, totalDamage: 149 },
       }),
       makeCell({
-        buildId: 'ratio_150',
+        buildName: 'ratio_150',
         kind: 'outlier_solo',
         dpr: { ...emptyDprAttribution(), baseDamage: 150, totalDamage: 150 },
       }),
       makeCell({
-        buildId: 'ratio_200',
+        buildName: 'ratio_200',
         kind: 'outlier_solo',
         dpr: { ...emptyDprAttribution(), baseDamage: 200, totalDamage: 200 },
       }),
     ];
 
     const classified = classifyOutliers(cells);
-    const byId = new Map(classified.map((c) => [c.buildId, c]));
+    const byName = new Map(classified.map((c) => [c.buildName, c]));
 
-    expect(byId.get('ratio_149')?.dprRatioVsBaseline).toBeCloseTo(1.49, 6);
-    expect(byId.get('ratio_149')?.flags).toEqual([]);
+    expect(byName.get('ratio_149')?.dprRatioVsBaseline).toBeCloseTo(1.49, 6);
+    expect(byName.get('ratio_149')?.flags).toEqual([]);
 
-    expect(byId.get('ratio_150')?.dprRatioVsBaseline).toBeCloseTo(1.5, 6);
-    expect(byId.get('ratio_150')?.flags.map((f) => f.kind)).toEqual(['high_dpr']);
+    expect(byName.get('ratio_150')?.dprRatioVsBaseline).toBeCloseTo(1.5, 6);
+    expect(byName.get('ratio_150')?.flags.map((f) => f.kind)).toEqual(['high_dpr']);
 
-    expect(byId.get('ratio_200')?.dprRatioVsBaseline).toBeCloseTo(2.0, 6);
-    expect(byId.get('ratio_200')?.flags.map((f) => f.kind)).toEqual(['severe_dpr']);
+    expect(byName.get('ratio_200')?.dprRatioVsBaseline).toBeCloseTo(2.0, 6);
+    expect(byName.get('ratio_200')?.flags.map((f) => f.kind)).toEqual(['severe_dpr']);
   });
 
   it('applies exact TTK ratio boundaries (0.67 fast_kill, 0.68 none)', () => {
     const baseline = makeCell({
-      buildId: 'stock_rogue_11',
       buildName: 'Rogue 11',
       kind: 'stock_solo',
       baseClass: 'rogue',
@@ -157,13 +153,13 @@ describe('classifyOutliers', () => {
     const cells: BalanceCellResult[] = [
       baseline,
       makeCell({
-        buildId: 'ttk_067',
+        buildName: 'ttk_067',
         kind: 'outlier_solo',
         baseClass: 'rogue',
         turns: { average: 67, min: 67, median: 67, p90: 67, max: 67 },
       }),
       makeCell({
-        buildId: 'ttk_068',
+        buildName: 'ttk_068',
         kind: 'outlier_solo',
         baseClass: 'rogue',
         turns: { average: 68, min: 68, median: 68, p90: 68, max: 68 },
@@ -171,18 +167,17 @@ describe('classifyOutliers', () => {
     ];
 
     const classified = classifyOutliers(cells);
-    const byId = new Map(classified.map((c) => [c.buildId, c]));
+    const byName = new Map(classified.map((c) => [c.buildName, c]));
 
-    expect(byId.get('ttk_067')?.ttkRatioVsBaseline).toBeCloseTo(0.67, 6);
-    expect(byId.get('ttk_067')?.flags.map((f) => f.kind)).toEqual(['fast_kill']);
+    expect(byName.get('ttk_067')?.ttkRatioVsBaseline).toBeCloseTo(0.67, 6);
+    expect(byName.get('ttk_067')?.flags.map((f) => f.kind)).toEqual(['fast_kill']);
 
-    expect(byId.get('ttk_068')?.ttkRatioVsBaseline).toBeCloseTo(0.68, 6);
-    expect(byId.get('ttk_068')?.flags).toEqual([]);
+    expect(byName.get('ttk_068')?.ttkRatioVsBaseline).toBeCloseTo(0.68, 6);
+    expect(byName.get('ttk_068')?.flags).toEqual([]);
   });
 
   it('skips ratio flags cleanly when baseline DPR or turns are zero', () => {
     const zeroBaseline = makeCell({
-      buildId: 'stock_cleric_11',
       kind: 'stock_solo',
       baseClass: 'cleric',
       dpr: emptyDprAttribution(),
@@ -190,7 +185,6 @@ describe('classifyOutliers', () => {
     });
 
     const outlier = makeCell({
-      buildId: 'outlier_cleric',
       kind: 'outlier_solo',
       baseClass: 'cleric',
       dpr: { ...emptyDprAttribution(), baseDamage: 50, totalDamage: 50 },
@@ -228,14 +222,6 @@ describe('withUniqueMemberIds', () => {
   });
 });
 
-describe('loadOutlierBuildFiles', () => {
-  it('loads all 7 level-11 outlier builds (4 top-level + 3 nested)', () => {
-    const files = loadOutlierBuildFiles();
-    expect(files).toHaveLength(7);
-    expect(files.every((f) => f.spec.identity.level === 11)).toBe(true);
-  });
-});
-
 describe('runBalanceMatrix', () => {
   it('rejects non-positive iterations', () => {
     expect(() => runBalanceMatrix({ seed: 1, iterations: 0, levels: [11] })).toThrow(
@@ -257,7 +243,6 @@ describe('runBalanceMatrix', () => {
     for (let i = 0; i < first.cells.length; i++) {
       const a = first.cells[i];
       const b = second.cells[i];
-      expect(a.buildId).toBe(b.buildId);
       expect(a.encounter).toBe(b.encounter);
       expect(a.winRate).toBe(b.winRate);
       expect(a.turns.average).toBe(b.turns.average);

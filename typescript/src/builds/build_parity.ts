@@ -337,7 +337,7 @@ function applyCompiledSnapshotExtras(
  * Returns structured stat and action-snapshot diffs.
  */
 export function diffCompiledVsLegacyBuild(
-  raw: unknown,
+  raw: CharacterBuildSpec,
   options: Omit<LoadBuildOptions, 'useCompiler'> = {},
 ): BuildParityResult {
   const teamName = options.teamName ?? 'Parity';

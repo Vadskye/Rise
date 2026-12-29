@@ -2,8 +2,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { RiseBaseClass } from '@src/character_sheet/rise_data';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
-import { loadBuildSpec } from '@src/builds/build_loader';
-import type { CharacterBuildSpec } from '@src/builds/build_spec_types';
+import { loadBuildSpec, LoadBuildOptions } from '@src/builds/build_loader';
+import { DEFAULT_BUILDS_DIR, readBuildFile } from '@src/builds/read_build_file';
+import type { LoadedBuild } from '@src/builds/build_spec_types';
 import { stockCharacterToBuildSpec } from '@src/builds/creature_to_build_spec';
 import {
   buildSnapshotForCreature,
@@ -31,7 +32,6 @@ export const DEFAULT_OUTLIER_THRESHOLDS: OutlierThresholds = {
 export const DEFAULT_LEVELS: readonly number[] = [2, 5, 8, 11, 14, 17, 20];
 
 export interface BalanceCellResult {
-  buildId: string;
   buildName: string;
   kind: 'stock_party' | 'stock_solo' | 'outlier_solo';
   baseClass: RiseBaseClass;
@@ -53,40 +53,27 @@ export interface BalanceCellResult {
 }
 
 export interface BalanceMatrixReport {
-  seed: number;
+  buildGroups?: string[];
+  cells: BalanceCellResult[];
+  durationMs: number;
   iterations: number;
-  levels: number[];
+  levels?: readonly number[];
+  outliers: BalanceCellResult[];
+  seed: number;
   thresholds: OutlierThresholds;
   useCompiler: boolean;
-  durationMs: number;
   warnings: string[];
-  cells: BalanceCellResult[];
-  outliers: BalanceCellResult[];
 }
 
 export interface BalanceMatrixOptions {
+  buildGroups?: string[];
   iterations?: number;
-  seed: number;
-  levels?: readonly number[];
-  thresholds?: Partial<OutlierThresholds>;
   legacy?: boolean;
+  levels?: readonly number[];
+  seed: number;
+  thresholds?: Partial<OutlierThresholds>;
   verbose?: boolean;
-  buildsDir?: string;
 }
-
-export interface BuildFileEntry {
-  buildId: string;
-  filePath: string;
-  spec: CharacterBuildSpec;
-}
-
-const DEFAULT_BUILDS_DIR = path.resolve(__dirname, '../../data/builds');
-const STOCK_SOLO_FILES = [
-  'stock_cleric_11.json',
-  'stock_fighter_11.json',
-  'stock_rogue_11.json',
-  'stock_wizard_11.json',
-] as const;
 
 const PARTY_CLASS_NAMES = ['Cleric', 'Fighter', 'Rogue', 'Wizard'] as const;
 
@@ -157,66 +144,6 @@ export function withUniqueMemberIds(
       ...(teamName !== undefined ? { teamName } : {}),
     };
   });
-}
-
-function readBuildJsonFile(filePath: string): BuildFileEntry {
-  const raw = JSON.parse(fs.readFileSync(filePath, 'utf8')) as CharacterBuildSpec;
-  const buildId = path.basename(filePath, '.json');
-  return { buildId, filePath, spec: raw };
-}
-
-/**
- * Loads the 7 level-11 outlier build specs:
- * - top-level `data/builds/outlier_*.json` (4 files)
- * - nested `data/builds/outliers/*.json` (3 files)
- */
-export function loadOutlierBuildFiles(buildsDir: string = DEFAULT_BUILDS_DIR): BuildFileEntry[] {
-  const entries: BuildFileEntry[] = [];
-
-  if (fs.existsSync(buildsDir)) {
-    const topFiles = fs
-      .readdirSync(buildsDir, { withFileTypes: true })
-      .filter((d) => d.isFile() && d.name.startsWith('outlier_') && d.name.endsWith('.json'))
-      .map((d) => d.name)
-      .sort();
-    for (const fileName of topFiles) {
-      entries.push(readBuildJsonFile(path.join(buildsDir, fileName)));
-    }
-  }
-
-  const nestedDir = path.join(buildsDir, 'outliers');
-  if (fs.existsSync(nestedDir)) {
-    const nestedFiles = fs
-      .readdirSync(nestedDir, { withFileTypes: true })
-      .filter((d) => d.isFile() && d.name.endsWith('.json'))
-      .map((d) => d.name)
-      .sort();
-    for (const fileName of nestedFiles) {
-      entries.push(readBuildJsonFile(path.join(nestedDir, fileName)));
-    }
-  }
-
-  return entries;
-}
-
-function loadStockSoloBuildEntries(
-  stock: StockCharacters,
-  buildsDir: string = DEFAULT_BUILDS_DIR,
-): BuildFileEntry[] {
-  const entries: BuildFileEntry[] = [];
-  for (const fileName of STOCK_SOLO_FILES) {
-    const fullPath = path.join(buildsDir, fileName);
-    if (!fs.existsSync(fullPath)) {
-      throw new Error(`Missing required stock solo build file: ${fullPath}`);
-    }
-    entries.push(readBuildJsonFile(fullPath));
-  }
-  entries.push({
-    buildId: 'stock_barbarian_11',
-    filePath: 'stock:Barbarian 11',
-    spec: stockCharacterToBuildSpec(stock, 'Barbarian 11'),
-  });
-  return entries;
 }
 
 function baselineKey(baseClass: RiseBaseClass, level: number, encounter: EncounterKind): string {
@@ -318,7 +245,6 @@ function findLevelMonsters(
 }
 
 function buildCellFromResult(params: {
-  buildId: string;
   buildName: string;
   kind: BalanceCellResult['kind'];
   baseClass: RiseBaseClass;
@@ -351,7 +277,6 @@ function buildCellFromResult(params: {
   };
 
   return {
-    buildId: params.buildId,
     buildName: params.buildName,
     kind: params.kind,
     baseClass: params.baseClass,
@@ -378,7 +303,6 @@ function buildCellFromResult(params: {
 }
 
 function runSnapshotCell(params: {
-  buildId: string;
   buildName: string;
   kind: BalanceCellResult['kind'];
   baseClass: RiseBaseClass;
@@ -394,7 +318,7 @@ function runSnapshotCell(params: {
   verbose: boolean;
 }): BalanceCellResult {
   if (params.enemyMembers.length === 0) {
-    throw new Error(`Cannot run ${params.buildId} (${params.encounter}) with an empty enemy team.`);
+    throw new Error(`Cannot run ${params.buildName} (${params.encounter}) with an empty enemy team.`);
   }
   const scenario = CombatScenario.fromSnapshots([
     { name: params.partyTeamName, members: [...params.partyMembers] },
@@ -405,7 +329,6 @@ function runSnapshotCell(params: {
     verbose: params.verbose,
   });
   return buildCellFromResult({
-    buildId: params.buildId,
     buildName: params.buildName,
     kind: params.kind,
     baseClass: params.baseClass,
@@ -430,23 +353,72 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
   }
 
   const seed = options.seed;
-  const levels = [...(options.levels ?? DEFAULT_LEVELS)];
+  const levels = options.levels;
   const useCompiler = !options.legacy;
   const verbose = options.verbose ?? false;
   const thresholds: OutlierThresholds = {
     ...DEFAULT_OUTLIER_THRESHOLDS,
     ...options.thresholds,
   };
-  const buildsDir = options.buildsDir ?? DEFAULT_BUILDS_DIR;
 
   const startMs = Date.now();
-  const stock = getSharedStock();
   const grimoire = getSharedGrimoire();
 
   const warnings: string[] = [];
-  const rawCells: BalanceCellResult[] = [];
+  let rawCells: BalanceCellResult[] = [];
   const partyTeamName = 'Party';
   const enemyTeamName = 'Enemies';
+
+  const sharedOptions = {
+    grimoire, useCompiler, partyTeamName, enemyTeamName, iterations, seed, warnings, verbose, 
+  };
+
+  if (levels) {
+    rawCells = rawCells.concat(runLevelBasedBalanceMatrix({levels, ...sharedOptions}));
+  }
+
+  if (options.buildGroups) {
+    for (const buildGroup of options.buildGroups) {
+      runBuildGroupBalanceMatrix({ buildGroup, ...sharedOptions });
+    }
+  }
+
+  const cells = classifyOutliers(rawCells, thresholds);
+  const outliers = cells.filter((c) => c.flags.length > 0);
+  const durationMs = Date.now() - startMs;
+
+  return {
+    seed,
+    iterations,
+    levels,
+    thresholds,
+    useCompiler,
+    durationMs,
+    warnings,
+    cells,
+    outliers,
+  };
+}
+
+interface SharedBalanceMatrixOptions {
+  enemyTeamName: string;
+  grimoire: Grimoire;
+  iterations: number;
+  partyTeamName: string;
+  seed: number;
+  useCompiler: boolean;
+  verbose: boolean;
+  warnings: string[];
+}
+
+interface LevelBasedBalanceMatrixOptions extends SharedBalanceMatrixOptions {
+  levels: readonly number[];
+}
+
+function runLevelBasedBalanceMatrix({ enemyTeamName, partyTeamName, grimoire, levels, useCompiler, iterations, seed, warnings, verbose }: LevelBasedBalanceMatrixOptions): BalanceCellResult[] {
+  const rawCells: BalanceCellResult[] = [];
+
+  const stock = getSharedStock();
 
   for (const level of levels) {
     const partySpecs = PARTY_CLASS_NAMES.map((className) =>
@@ -465,7 +437,6 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
     const twinSnapshots = withUniqueMemberIds(partySnapshots, '_twin', enemyTeamName);
     rawCells.push(
       runSnapshotCell({
-        buildId: `stock_party_${level}`,
         buildName: `Standard Party ${level}`,
         kind: 'stock_party',
         baseClass: 'fighter',
@@ -494,7 +465,6 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
       );
       rawCells.push(
         runSnapshotCell({
-          buildId: `stock_party_${level}`,
           buildName: `Standard Party ${level}`,
           kind: 'stock_party',
           baseClass: 'fighter',
@@ -519,7 +489,6 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
       const eliteSnapshot = buildMonsterSnapshot(grimoire, eliteName, enemyTeamName);
       rawCells.push(
         runSnapshotCell({
-          buildId: `stock_party_${level}`,
           buildName: `Standard Party ${level}`,
           kind: 'stock_party',
           baseClass: 'fighter',
@@ -540,186 +509,101 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
     }
   }
 
-  // Level-11 solo baselines (5) and outlier builds (7)
-  if (levels.includes(11)) {
-    const level11Monsters = findLevelMonsters(grimoire, 11);
-    const nonElite11Snapshot = level11Monsters.nonEliteName
-      ? buildMonsterSnapshot(grimoire, level11Monsters.nonEliteName, enemyTeamName)
+  return rawCells;
+}
+
+interface BuildGroupBalanceMatrixOptions extends SharedBalanceMatrixOptions {
+  buildGroup: string;
+}
+
+function runBuildGroupBalanceMatrix({  enemyTeamName, partyTeamName, grimoire, buildGroup, useCompiler, iterations, seed, verbose }: BuildGroupBalanceMatrixOptions): BalanceCellResult[] {
+
+  const rawCells: BalanceCellResult[] = [];
+
+  const builds = loadBuildsFromBuildGroup(buildGroup, { actionMode: 'fallback', teamName: partyTeamName, useCompiler});
+
+  for (const build of builds) {
+    // This is nested deeply enough that it's more convenient to give it a variable
+    const baseClass = build.spec.identity.baseClass;
+
+    const twinEnemy = withUniqueMemberIds([build.snapshot], '_twin', enemyTeamName);
+    rawCells.push(
+      runSnapshotCell({
+        baseClass,
+        buildName: build.spec.name,
+        encounter: 'evil_twins',
+        enemyLabel: `1x ${build.spec.name}`,
+        enemyMembers: twinEnemy,
+        enemyTeamName,
+        iterations,
+        kind: 'stock_solo',
+        level: build.spec.identity.level,
+        partyMembers: [build.snapshot],
+        partyTeamName,
+        seed,
+        verbose,
+      }),
+    );
+
+    const monsters = findLevelMonsters(grimoire, build.spec.identity.level);
+    const nonEliteSnapshot = monsters.nonEliteName
+      ? buildMonsterSnapshot(grimoire, monsters.nonEliteName, enemyTeamName)
       : null;
-    const elite11Snapshot = level11Monsters.eliteName
-      ? buildMonsterSnapshot(grimoire, level11Monsters.eliteName, enemyTeamName)
+    const eliteSnapshot = monsters.eliteName
+      ? buildMonsterSnapshot(grimoire, monsters.eliteName, enemyTeamName)
       : null;
 
-    const stockSoloEntries = loadStockSoloBuildEntries(stock, buildsDir);
-    const stockBaselineByClass = new Map<
-      RiseBaseClass,
-      { name: string; snapshot: CombatantSnapshot }
-    >();
-
-    for (const entry of stockSoloEntries) {
-      const loaded = loadBuildSpec(entry.spec, {
-        teamName: partyTeamName,
-        useCompiler,
-        actionMode: 'fallback',
-      });
-      const baseClass = entry.spec.identity.baseClass;
-      stockBaselineByClass.set(baseClass, { name: entry.spec.name, snapshot: loaded.snapshot });
-
-      const twinEnemy = withUniqueMemberIds([loaded.snapshot], '_twin', enemyTeamName);
+    if (nonEliteSnapshot) {
       rawCells.push(
         runSnapshotCell({
-          buildId: entry.buildId,
-          buildName: entry.spec.name,
-          kind: 'stock_solo',
           baseClass,
-          level: entry.spec.identity.level,
-          encounter: 'evil_twins',
-          enemyLabel: `1x ${entry.spec.name}`,
-          partyTeamName,
+          buildName: build.spec.name,
+          encounter: 'solo_non_elite',
+          enemyLabel: `1x ${monsters.nonEliteName}`,
+          enemyMembers: [nonEliteSnapshot],
           enemyTeamName,
-          partyMembers: [loaded.snapshot],
-          enemyMembers: twinEnemy,
           iterations,
+          kind: 'stock_solo',
+          level: build.spec.identity.level,
+          partyMembers: [build.snapshot],
+          partyTeamName,
           seed,
           verbose,
         }),
       );
-
-      if (nonElite11Snapshot && level11Monsters.nonEliteName) {
-        rawCells.push(
-          runSnapshotCell({
-            buildId: entry.buildId,
-            buildName: entry.spec.name,
-            kind: 'stock_solo',
-            baseClass,
-            level: entry.spec.identity.level,
-            encounter: 'solo_non_elite',
-            enemyLabel: `1x ${level11Monsters.nonEliteName}`,
-            partyTeamName,
-            enemyTeamName,
-            partyMembers: [loaded.snapshot],
-            enemyMembers: [nonElite11Snapshot],
-            iterations,
-            seed,
-            verbose,
-          }),
-        );
-      }
-
-      if (elite11Snapshot && level11Monsters.eliteName) {
-        rawCells.push(
-          runSnapshotCell({
-            buildId: entry.buildId,
-            buildName: entry.spec.name,
-            kind: 'stock_solo',
-            baseClass,
-            level: entry.spec.identity.level,
-            encounter: 'solo_elite',
-            enemyLabel: `1x ${level11Monsters.eliteName}`,
-            partyTeamName,
-            enemyTeamName,
-            partyMembers: [loaded.snapshot],
-            enemyMembers: [elite11Snapshot],
-            iterations,
-            seed,
-            verbose,
-          }),
-        );
-      }
     }
 
-    const outlierEntries = loadOutlierBuildFiles(buildsDir);
-    for (const entry of outlierEntries) {
-      const loaded = loadBuildSpec(entry.spec, {
-        teamName: partyTeamName,
-        useCompiler,
-        actionMode: 'fallback',
-      });
-      const baseClass = entry.spec.identity.baseClass;
-      const baseline = stockBaselineByClass.get(baseClass);
-      const twinEnemy = baseline
-        ? withUniqueMemberIds([baseline.snapshot], '_twin', enemyTeamName)
-        : withUniqueMemberIds([loaded.snapshot], '_twin', enemyTeamName);
-      const twinLabel = baseline ? `1x ${baseline.name}` : `1x ${entry.spec.name}`;
-
+    if (eliteSnapshot) {
       rawCells.push(
         runSnapshotCell({
-          buildId: entry.buildId,
-          buildName: entry.spec.name,
-          kind: 'outlier_solo',
+          buildName: build.spec.name,
+          kind: 'stock_solo',
           baseClass,
-          level: entry.spec.identity.level,
-          encounter: 'evil_twins',
-          enemyLabel: twinLabel,
+          level: build.spec.identity.level,
+          encounter: 'solo_elite',
+          enemyLabel: `1x ${monsters.eliteName}`,
           partyTeamName,
           enemyTeamName,
-          partyMembers: [loaded.snapshot],
-          enemyMembers: twinEnemy,
+          partyMembers: [build.snapshot],
+          enemyMembers: [eliteSnapshot],
           iterations,
           seed,
           verbose,
         }),
       );
-
-      if (nonElite11Snapshot && level11Monsters.nonEliteName) {
-        rawCells.push(
-          runSnapshotCell({
-            buildId: entry.buildId,
-            buildName: entry.spec.name,
-            kind: 'outlier_solo',
-            baseClass,
-            level: entry.spec.identity.level,
-            encounter: 'solo_non_elite',
-            enemyLabel: `1x ${level11Monsters.nonEliteName}`,
-            partyTeamName,
-            enemyTeamName,
-            partyMembers: [loaded.snapshot],
-            enemyMembers: [nonElite11Snapshot],
-            iterations,
-            seed,
-            verbose,
-          }),
-        );
-      }
-
-      if (elite11Snapshot && level11Monsters.eliteName) {
-        rawCells.push(
-          runSnapshotCell({
-            buildId: entry.buildId,
-            buildName: entry.spec.name,
-            kind: 'outlier_solo',
-            baseClass,
-            level: entry.spec.identity.level,
-            encounter: 'solo_elite',
-            enemyLabel: `1x ${level11Monsters.eliteName}`,
-            partyTeamName,
-            enemyTeamName,
-            partyMembers: [loaded.snapshot],
-            enemyMembers: [elite11Snapshot],
-            iterations,
-            seed,
-            verbose,
-          }),
-        );
-      }
     }
   }
 
-  const cells = classifyOutliers(rawCells, thresholds);
-  const outliers = cells.filter((c) => c.flags.length > 0);
-  const durationMs = Date.now() - startMs;
+  return rawCells;
+}
 
-  return {
-    seed,
-    iterations,
-    levels,
-    thresholds,
-    useCompiler,
-    durationMs,
-    warnings,
-    cells,
-    outliers,
-  };
+function loadBuildsFromBuildGroup(buildGroup: string, options: LoadBuildOptions): LoadedBuild[] {
+  const buildGroupDir = path.join(DEFAULT_BUILDS_DIR, buildGroup);
+  const buildFileNames = fs.readdirSync(buildGroupDir, { withFileTypes: true}).filter((d) => d.isFile() && d.name.endsWith('.json')).map((d) => d.name).sort();
+  return buildFileNames.map((fileName) => {
+    const entry = readBuildFile(path.join(buildGroup, fileName));
+    return loadBuildSpec(entry.spec, options);
+  });
 }
 
 function fmtRatio(ratio: number | undefined): string {
@@ -735,13 +619,14 @@ export function buildMarkdownSummary(report: BalanceMatrixReport): string {
     '',
     `- Seed: \`${report.seed}\``,
     `- Iterations: \`${report.iterations}\``,
-    `- Levels: \`${report.levels.join(', ')}\``,
+    report.buildGroups ? `- Build groups: '${report.buildGroups.join(', ')}'`: '',
+    report.levels ? `- Levels: \`${report.levels.join(', ')}\`` : '',
     `- Pipeline: \`${report.useCompiler ? 'compiler' : 'legacy'}\``,
     `- Thresholds: high DPR >= \`${report.thresholds.highDprRatio}\`, severe DPR >= \`${report.thresholds.severeDprRatio}\`, fast kill <= \`${report.thresholds.fastTtkRatio}\``,
     `- Cells: \`${report.cells.length}\` | Flagged outlier cells: \`${report.outliers.length}\``,
     `- Runtime: \`${(report.durationMs / 1000).toFixed(2)}s\``,
     '',
-  ];
+  ].filter(Boolean);
 
   if (report.warnings.length > 0) {
     lines.push('## Warnings', '');

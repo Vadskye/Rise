@@ -8,14 +8,11 @@ import {
 import type { SelfBuffActionSpec } from '@src/combat/combat_types';
 import { StrictCompileError } from '@src/compiler/lower';
 import { loadBuildSpec, withBuiltCreature } from './build_loader';
+import { readBuildFile } from './read_build_file';
 import type { CharacterBuildSpec } from './build_spec_types';
 import { translatePassiveMod } from './compiler_adapter';
 
 const BUILDS_DIR = path.resolve(__dirname, '../../data/builds');
-
-function readBuildJson(filename: string): CharacterBuildSpec {
-  return JSON.parse(fs.readFileSync(path.join(BUILDS_DIR, filename), 'utf8')) as CharacterBuildSpec;
-}
 
 function makeBaseFighterSpec(overrides: Partial<CharacterBuildSpec> = {}): CharacterBuildSpec {
   return {
@@ -214,7 +211,7 @@ describe('loadBuildSpec with useCompiler: true', () => {
   it('leaves zero staging character sheets behind across success and error paths', () => {
     clearAllCharacterSheets();
 
-    const caster = readBuildJson('outlier_buff_stacking_caster.json');
+    const caster = readBuildFile('outliers/buff_stacking_caster.json').spec;
     const loaded = loadBuildSpec(caster, { useCompiler: true, throwOnError: false });
     expect(loaded.snapshot.name).toBe('Outlier Buff Stacking Caster');
 
@@ -243,10 +240,10 @@ describe('loadBuildSpec with useCompiler: true', () => {
     }
   });
 
-  it('preserves Arcane Surge, Haste, and Fire Shield onAttacked retaliation on outlier_buff_stacking_caster', () => {
+  it('preserves Arcane Surge, Haste, and Fire Shield onAttacked retaliation on outliers/buff_stacking_caster', () => {
     clearAllCharacterSheets();
 
-    const casterSpec = readBuildJson('outlier_buff_stacking_caster.json');
+    const casterSpec = readBuildFile('outliers/buff_stacking_caster.json').spec;
     const legacy = loadBuildSpec(casterSpec, { useCompiler: false, throwOnError: false });
     const compiled = loadBuildSpec(casterSpec, { useCompiler: true, throwOnError: false });
 
@@ -286,7 +283,7 @@ describe('loadBuildSpec with useCompiler: true', () => {
   it('scopes Weapon Focus to kama (not battleaxe) and enforces Ghostblade:1:0 optionality (0 HP penalty on Wil 0)', () => {
     clearAllCharacterSheets();
 
-    const strikerSpec = readBuildJson('outlier_crit_explosion_striker.json');
+    const strikerSpec = readBuildFile('outliers/crit_explosion_striker.json').spec;
     const legacy = loadBuildSpec(strikerSpec, { useCompiler: false, throwOnError: false });
     const compiled = loadBuildSpec(strikerSpec, { useCompiler: true, throwOnError: false });
 
@@ -321,7 +318,7 @@ describe('loadBuildSpec with useCompiler: true', () => {
   it('scopes Weapon Focus to smallsword (not morningstar) and applies Armor Expertise medium delta (+2 Armor at Dex 5)', () => {
     clearAllCharacterSheets();
 
-    const stackerSpec = readBuildJson('outlier_dual_strike_stacker.json');
+    const stackerSpec = readBuildFile('outliers/dual_strike_stacker.json').spec;
     const legacy = loadBuildSpec(stackerSpec, { useCompiler: false, throwOnError: false });
     const compiled = loadBuildSpec(stackerSpec, { useCompiler: true, throwOnError: false });
 
@@ -350,10 +347,10 @@ describe('loadBuildSpec with useCompiler: true', () => {
     expect(compiled.snapshot.speed).toBe(legacy.snapshot.speed - 10);
   });
 
-  it('wires Blood Trance self_buff, Battle-Scarred Con >= 4 durability, and Savage Precision Brawn on outlier_stamina_burst', () => {
+  it('wires Blood Trance self_buff, Battle-Scarred Con >= 4 durability, and Savage Precision Brawn on outliers/stamina_burst', () => {
     clearAllCharacterSheets();
 
-    const burstSpec = readBuildJson('outlier_stamina_burst.json');
+    const burstSpec = readBuildFile('outliers/stamina_burst.json').spec;
     const legacy = loadBuildSpec(burstSpec, { useCompiler: false, throwOnError: false });
     const compiled = loadBuildSpec(burstSpec, { useCompiler: true, throwOnError: false });
 
@@ -416,7 +413,7 @@ describe('Stage 5h-a Step 2: default useCompiler: true and fallback diagnostics'
   it('uses the compiler by default when useCompiler is omitted', () => {
     clearAllCharacterSheets();
 
-    const casterSpec = readBuildJson('outlier_buff_stacking_caster.json');
+    const casterSpec = readBuildFile('outliers/buff_stacking_caster.json').spec;
     const loaded = loadBuildSpec(casterSpec, { throwOnError: false });
     expect(loaded.compileSummary).toBeDefined();
 

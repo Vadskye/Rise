@@ -221,9 +221,9 @@ export interface ParityDiffEntry {
 }
 
 export interface LoadedBuild {
-  spec: CharacterBuildSpec;
-  snapshot: CombatantSnapshot;
+  compileSummary?: BuildCompileSummary;
   diagnostics: BuildDiagnostic[];
   parityDiffs: ParityDiffEntry[];
-  compileSummary?: BuildCompileSummary;
+  snapshot: CombatantSnapshot;
+  spec: CharacterBuildSpec;
 }

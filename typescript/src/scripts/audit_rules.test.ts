@@ -169,7 +169,7 @@ describe('audit_rules', () => {
         '--corpus',
         'maneuver',
         '--build',
-        'stock_fighter_11',
+        'stock/fighter_11',
         '--unit',
         'maneuver:heartpiercer',
       ]),
@@ -184,7 +184,7 @@ describe('audit_rules', () => {
       cluster: false,
       limit: 40,
       corpus: 'maneuver',
-      build: 'stock_fighter_11',
+      build: 'stock/fighter_11',
       unit: 'maneuver:heartpiercer',
     });
 
@@ -402,8 +402,8 @@ describe('audit_rules', () => {
     expect(cantrips).toHaveLength(21);
     expect(cantrips.every((u) => u.corpus === 'cantrip')).toBe(true);
 
-    const fighterByName = filterUnits(auditReport.units, { buildName: 'stock_fighter_11' });
-    const fighterByFile = filterUnits(auditReport.units, { buildName: 'stock_fighter_11.json' });
+    const fighterByName = filterUnits(auditReport.units, { buildName: 'stock/fighter_11' });
+    const fighterByFile = filterUnits(auditReport.units, { buildName: 'stock/fighter_11.json' });
     expect(fighterByName.map((u) => u.unitKey)).toEqual(fighterByFile.map((u) => u.unitKey));
     expect(fighterByName.length).toBeGreaterThan(0);
 
@@ -414,7 +414,7 @@ describe('audit_rules', () => {
     expect(fighterKeys.has('maneuver:pure precision')).toBe(true);
     expect(fighterKeys.has('spell:fireball')).toBe(false);
 
-    // Every archetype unit in stock_fighter_11 must be an active build archetype within its rank.
+    // Every archetype unit in stock/fighter_11 must be an active build archetype within its rank.
     const fighterArchUnits = fighterByName.filter((u) => u.corpus === 'archetype');
     expect(fighterArchUnits.length).toBeGreaterThan(0);
     for (const u of fighterArchUnits) {

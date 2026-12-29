@@ -5,6 +5,7 @@ import { loadBuildSpec } from '../builds/build_loader';
 import type {
   BuildCompileSummary,
   BuildDiagnostic,
+  CharacterBuildSpec,
   LoadedBuild,
   ParityDiffEntry,
 } from '../builds/build_spec_types';
@@ -76,7 +77,7 @@ function formatParityDiffs(label: string, parityDiffs: readonly ParityDiffEntry[
 function loadBuildFromFile(filePath: string, teamName: string, legacy: boolean): LoadedBuild {
   const resolvedPath = path.resolve(process.cwd(), filePath);
   const rawText = fs.readFileSync(resolvedPath, 'utf8');
-  const rawJson: unknown = JSON.parse(rawText);
+  const rawJson: CharacterBuildSpec = JSON.parse(rawText);
   return loadBuildSpec(rawJson, {
     teamName,
     throwOnError: false,

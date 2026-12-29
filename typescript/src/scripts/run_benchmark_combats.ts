@@ -45,7 +45,8 @@ async function main() {
   cli
     .option('--iterations <n>', 'Iterations per combat cell', '200')
     .option('--seed <n>', 'Deterministic RNG seed')
-    .option('--levels <csv>', 'Comma-separated party benchmark levels', DEFAULT_LEVELS.join(','))
+    .option('--build_groups <buildGroups>', 'custom, stock, or outliers')
+    .option('--levels <csv>', 'Comma-separated party benchmark levels')
     .option('--out-json <path>', 'Write full JSON matrix report to file')
     .option('--out-md <path>', 'Write Markdown summary report to file')
     .option(
@@ -69,7 +70,7 @@ async function main() {
 
   const iterations = parsePositiveInt(String(cli.iterations), '--iterations');
   const seed = cli.seed ? parsePositiveInt(String(cli.seed), '--seed') : randomSeed();
-  const levels = parseLevelsCsv(String(cli.levels));
+  const levels = cli.levels && parseLevelsCsv(String(cli.levels));
   const highDprRatio = parsePositiveFloat(String(cli.highDprRatio), '--high-dpr-ratio');
   const severeDprRatio = parsePositiveFloat(String(cli.severeDprRatio), '--severe-dpr-ratio');
   const fastTtkRatio = parsePositiveFloat(String(cli.fastTtkRatio), '--fast-ttk-ratio');
@@ -77,6 +78,7 @@ async function main() {
   const report = runBalanceMatrix({
     iterations,
     seed,
+    buildGroups: cli.buildGroups,
     levels,
     thresholds: {
       highDprRatio,

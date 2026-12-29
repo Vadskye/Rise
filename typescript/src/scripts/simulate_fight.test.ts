@@ -104,7 +104,7 @@ describe('resolveSideSnapshot', () => {
   });
 
   it('loads --buildN JSON compiled by default and respects legacy: true', () => {
-    const buildPath = path.join(BUILDS_DIR, 'outlier_buff_stacking_caster.json');
+    const buildPath = path.join(BUILDS_DIR, 'outliers', 'buff_stacking_caster.json');
 
     const compiled = resolveSideSnapshot({
       sideLabel: 'Team 1',

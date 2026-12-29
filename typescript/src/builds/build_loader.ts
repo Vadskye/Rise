@@ -40,6 +40,7 @@ import {
 } from './material_augment_adapter';
 import { applySnapshotPassives, applyStaticPassivesToCreature } from './static_passives';
 
+
 export interface LoadBuildOptions {
   teamName?: string;
   throwOnError?: boolean;
@@ -312,13 +313,13 @@ export function withBuiltCreature<T>(
 /**
  * Normalizes, validates, compiles on an isolated staging CharacterSheet, and snapshots a build spec.
  */
-export function loadBuildSpec(raw: unknown, options: LoadBuildOptions = {}): LoadedBuild {
+export function loadBuildSpec(spec: CharacterBuildSpec, options: LoadBuildOptions = {}): LoadedBuild {
   const teamName = options.teamName ?? 'Party';
   const throwOnError = options.throwOnError ?? true;
   const strict = options.strict ?? false;
 
   return withBuiltCreature(
-    raw,
+    spec,
     { ...options, actionMode: options.actionMode ?? 'fallback' },
     ({ spec, creature, diagnostics, compiled }) => {
       const activeAttunementCost = (spec.equipment.attunements ?? [])
@@ -425,11 +426,11 @@ export function loadBuildSpec(raw: unknown, options: LoadBuildOptions = {}): Loa
       }
 
       return {
-        spec,
-        snapshot,
+        ...(compileSummary ? { compileSummary } : {}),
         diagnostics,
         parityDiffs,
-        ...(compileSummary ? { compileSummary } : {}),
+        snapshot,
+        spec,
       };
     },
   );

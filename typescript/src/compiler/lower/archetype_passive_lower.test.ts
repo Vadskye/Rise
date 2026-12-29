@@ -29,7 +29,7 @@ interface StarterBuildJson {
   readonly archetypes: readonly StarterBuildArchetypeEntry[];
 }
 
-const BUILDS_DIR = path.resolve(__dirname, '../../../data/builds');
+const BUILDS_DIR = path.resolve(__dirname, '../../../data/builds/stock');
 const PASSIVE_PARSER_PATH = path.resolve(__dirname, '../parser/passive_parser.ts');
 const ARCHETYPE_LOWER_PATH = path.resolve(__dirname, './archetype_passive_lower.ts');
 
