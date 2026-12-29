@@ -224,15 +224,15 @@ describe('material & augment outlier build fixtures', () => {
       augmentActions?: string[];
     }> = [
       {
-        filename: 'outlier_diamondsteel_crit_striker.json',
+        filename: 'outliers/diamondsteel_crit_striker.json',
       },
       {
-        filename: 'outlier_augment_dual_stacker.json',
+        filename: 'outliers/augment_dual_stacker.json',
         materialAction: 'Smallsword',
         augmentActions: ['Two-Weapon Rend', 'Twinblade Carver'],
       },
       {
-        filename: 'outlier_stamina_mighty_burst.json',
+        filename: 'outliers/stamina_mighty_burst.json',
         materialAction: 'Greataxe',
         augmentActions: ['Muscle Burst'],
       },

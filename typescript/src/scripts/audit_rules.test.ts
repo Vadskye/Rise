@@ -433,7 +433,7 @@ describe('audit_rules', () => {
 
     // Feat names containing colons (e.g. "Sphere Focus: Pyromancy") stay scoped to level <= 11.
     const casterUnits = filterUnits(auditReport.units, {
-      buildName: 'outlier_buff_stacking_caster',
+      buildName: 'outliers/buff_stacking_caster',
     });
     const pyroFeats = casterUnits.filter(
       (u) => u.corpus === 'feat_feature' && u.unitKey.includes('Sphere Focus: Pyromancy'),

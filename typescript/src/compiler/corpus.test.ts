@@ -179,12 +179,21 @@ function collectAll5dAugmentUnits(): IntermediateUnit[] {
   return units;
 }
 
+const STARTER_BUILD_PATHS = [
+  'outliers/buff_stacking_caster.json',
+  'outliers/crit_explosion_striker.json',
+  'outliers/dual_strike_stacker.json',
+  'outliers/stamina_burst.json',
+  'stock/cleric_11.json',
+  'stock/fighter_11.json',
+  'stock/rogue_11.json',
+  'stock/wizard_11.json',
+] as const;
+
 function loadAllStarterBuilds(): CharacterBuildSpec[] {
-  return fs
-    .readdirSync(BUILDS_DIR)
-    .filter((f) => f.endsWith('.json'))
-    .sort()
-    .map((filename) => JSON.parse(fs.readFileSync(path.join(BUILDS_DIR, filename), 'utf8')));
+  return STARTER_BUILD_PATHS.map((relPath) =>
+    JSON.parse(fs.readFileSync(path.join(BUILDS_DIR, relPath), 'utf8')),
+  );
 }
 
 describe('corpus ratchet', () => {

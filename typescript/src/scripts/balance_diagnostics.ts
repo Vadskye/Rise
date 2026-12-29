@@ -388,7 +388,7 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
 
   if (options.buildGroups) {
     for (const buildGroup of options.buildGroups) {
-      runBuildGroupBalanceMatrix({ buildGroup, ...sharedOptions });
+      rawCells = rawCells.concat(runBuildGroupBalanceMatrix({ buildGroup, ...sharedOptions }));
     }
   }
 
@@ -399,6 +399,7 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
   return {
     seed,
     iterations,
+    buildGroups: options.buildGroups,
     levels,
     thresholds,
     useCompiler,

@@ -228,8 +228,18 @@ describe('runBalanceMatrix', () => {
   });
 
   it('is deterministically repeatable and preserves additive DprAttribution invariant', () => {
-    const first = runBalanceMatrix({ seed: 42, iterations: 2, levels: [11] });
-    const second = runBalanceMatrix({ seed: 42, iterations: 2, levels: [11] });
+    const first = runBalanceMatrix({
+      seed: 42,
+      iterations: 2,
+      levels: [11],
+      buildGroups: ['stock', 'outliers'],
+    });
+    const second = runBalanceMatrix({
+      seed: 42,
+      iterations: 2,
+      levels: [11],
+      buildGroups: ['stock', 'outliers'],
+    });
 
     // At minimum, evil_twins always runs for 1 stock_party + 5 stock_solo + 7 outlier_solo = 13 cells
     // (monster cells may be skipped with warnings when Grimoire lacks a monster at level 11).

@@ -41,20 +41,27 @@ const BUILDS_DIR = path.resolve(__dirname, '../../../data/builds');
 const FEAT_LOWER_PATH = path.resolve(__dirname, './feat_passive_lower.ts');
 const COMPILE_BUILD_PATH = path.resolve(__dirname, '../compile_build.ts');
 
+const STARTER_BUILD_PATHS = [
+  'outliers/buff_stacking_caster.json',
+  'outliers/crit_explosion_striker.json',
+  'outliers/dual_strike_stacker.json',
+  'outliers/stamina_burst.json',
+  'stock/cleric_11.json',
+  'stock/fighter_11.json',
+  'stock/rogue_11.json',
+  'stock/wizard_11.json',
+] as const;
+
 function loadStarterBuilds(): readonly {
   readonly filename: string;
   readonly build: StarterBuildJson;
 }[] {
-  return fs
-    .readdirSync(BUILDS_DIR)
-    .filter((f) => f.endsWith('.json'))
-    .sort()
-    .map((filename) => ({
-      filename,
-      build: JSON.parse(
-        fs.readFileSync(path.join(BUILDS_DIR, filename), 'utf8'),
-      ) as StarterBuildJson,
-    }));
+  return STARTER_BUILD_PATHS.map((filename) => ({
+    filename,
+    build: JSON.parse(
+      fs.readFileSync(path.join(BUILDS_DIR, filename), 'utf8'),
+    ) as StarterBuildJson,
+  }));
 }
 
 function loadActiveFeatUnits(
