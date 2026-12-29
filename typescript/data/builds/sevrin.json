@@ -1,0 +1,295 @@
+{
+  "schemaVersion": 1,
+  "name": "Sevrin",
+  "source": "roll20",
+  "identity": {
+    "baseClass": "ranger",
+    "level": 10,
+    "size": "medium",
+    "species": "human"
+  },
+  "baseAttributes": {
+    "strength": 2,
+    "dexterity": 2,
+    "constitution": 2,
+    "intelligence": 1,
+    "perception": 1,
+    "willpower": 0
+  },
+  "attributeScaling": {
+    "strength": 2,
+    "dexterity": 1,
+    "perception": 1
+  },
+  "archetypes": [],
+  "rawArchetypes": [
+    {
+      "field": "archetype_name_0",
+      "rawValue": "boundary warden",
+      "rank": 3
+    },
+    {
+      "field": "archetype_name_1",
+      "rawValue": "scout",
+      "rank": 3
+    },
+    {
+      "field": "archetype_name_2",
+      "rawValue": "sorc",
+      "rank": 4
+    }
+  ],
+  "feats": [
+    {
+      "name": "weapon focus"
+    },
+    {
+      "name": "mystic archer"
+    },
+    {
+      "name": "legacy item"
+    }
+  ],
+  "equipment": {
+    "weapons": ["dagger", "Titanbow", "broad sword"],
+    "bodyArmor": "brigandine armor of transfusion"
+  },
+  "abilities": {
+    "maneuvers": [],
+    "spells": [],
+    "unmappedRaw": [
+      "strike",
+      "Banestrike",
+      "Ambush",
+      "My Shadow Looms",
+      "Dark Grasp",
+      "Shadowstep slice",
+      "shadowcloak",
+      "healing belt",
+      "Wall of Darkness*****not current",
+      "Imbue projectile",
+      "transfusion armor",
+      "shadowguide"
+    ]
+  },
+  "sheetSnapshot": {
+    "derivedStats": {
+      "hit_points_max": 54,
+      "injury_point": 25,
+      "maximum_stamina": 5,
+      "attunement_points": 3,
+      "armor_defense": 10,
+      "brawn": 13,
+      "fortitude": 10,
+      "reflex": 12,
+      "mental": 8,
+      "accuracy": 6,
+      "brawling_accuracy": 7,
+      "accuracy_with_strikes": 0,
+      "mundane_power": 10,
+      "magical_power": 5,
+      "speed": 40,
+      "vital_rolls": 1,
+      "weapon_dice_increment": 0,
+      "durability": 11
+    },
+    "modifiers": [
+      {
+        "section": "attuned",
+        "rowId": "-oh1-ykc5xrurr3j8ljr",
+        "isActive": false,
+        "name": "conceal (don't have this yet)",
+        "stats": [
+          {
+            "statistic": "stealth",
+            "value": 3
+          }
+        ],
+        "isDeep": false,
+        "effect": "+3 stealth"
+      },
+      {
+        "section": "attuned",
+        "rowId": "-okzntu-ovpzg7e8ukgc",
+        "isActive": false,
+        "name": "healing belt",
+        "stats": [],
+        "isDeep": false,
+        "effect": "2d10  1 fatigue"
+      },
+      {
+        "section": "attuned",
+        "rowId": "-oly2bioqkpzcoxvj3o8",
+        "isActive": false,
+        "name": "Brutish Staff",
+        "stats": [],
+        "isDeep": false,
+        "effect": "+2 to magic damage"
+      },
+      {
+        "section": "attuned",
+        "rowId": "-ot0oqwvysuyyzbv04y1",
+        "isActive": true,
+        "name": "imbue projectile",
+        "stats": [],
+        "isDeep": false,
+        "effect": "my shadow looms"
+      },
+      {
+        "section": "attuned",
+        "rowId": "-ot0pkfnaklmhwywdtn7",
+        "isActive": false,
+        "name": "finesse titanbow",
+        "stats": [],
+        "isDeep": false,
+        "effect": "1 acc"
+      },
+      {
+        "section": "attuned",
+        "rowId": "-oz9gbvfllo7npprhet-",
+        "isActive": false,
+        "name": "imbue projectile",
+        "stats": [],
+        "isDeep": false,
+        "effect": "dark grasp"
+      },
+      {
+        "section": "attuned",
+        "rowId": "-p1xijwuzsuc4glxiaov",
+        "isActive": false,
+        "name": "gravitation boots",
+        "stats": [],
+        "isDeep": false
+      },
+      {
+        "section": "attuned",
+        "rowId": "-p8rbgw5-hszebikirzh",
+        "isActive": true,
+        "name": "brig armor of transfusion",
+        "stats": [],
+        "isDeep": true
+      },
+      {
+        "section": "temporary",
+        "rowId": "-ogtbbahjroa9iceucao",
+        "isActive": false,
+        "name": "shadowcloak",
+        "stats": [
+          {
+            "statistic": "stealth",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "section": "temporary",
+        "rowId": "-p8idai3c8svbynytcqe",
+        "isActive": false,
+        "name": "buckler",
+        "stats": [
+          {
+            "statistic": "armor_defense",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-ogpimtowpneqghmbqm0",
+        "isActive": true,
+        "name": "human",
+        "stats": [
+          {
+            "statistic": "dexterity",
+            "value": 1
+          },
+          {
+            "statistic": "strength",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-ogpug4ka00bm-gskzks",
+        "isActive": true,
+        "name": "boundary warden",
+        "stats": [
+          {
+            "statistic": "insight_points",
+            "value": 2
+          },
+          {
+            "statistic": "nonclass_skill_count",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-ohrgzjuljlvvogzdrqv",
+        "isActive": true,
+        "name": "scout",
+        "stats": [
+          {
+            "statistic": "speed",
+            "value": 10
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-p-hlxftuvk5jahz5sjn",
+        "isActive": true,
+        "name": "weapon focus",
+        "stats": []
+      },
+      {
+        "section": "permanent",
+        "rowId": "-p3udhuhbo0xkadqcc7k",
+        "isActive": true,
+        "name": "Insight points",
+        "stats": [
+          {
+            "statistic": "nonclass_skill_count",
+            "value": 1
+          },
+          {
+            "statistic": "spells_known",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-p3udwe1dm2eheakjnhn",
+        "isActive": true,
+        "name": "Arcane Magic",
+        "stats": [
+          {
+            "statistic": "mystic_spheres_known",
+            "value": 1
+          },
+          {
+            "statistic": "spells_known",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-p8iemkhijep5oszawvv",
+        "isActive": true,
+        "name": "legacy",
+        "stats": [
+          {
+            "statistic": "attunement_points",
+            "value": -1
+          }
+        ]
+      }
+    ],
+    "attackDie": "d10!",
+    "checkDie": "d10"
+  }
+}

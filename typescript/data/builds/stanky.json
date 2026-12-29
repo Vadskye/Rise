@@ -1,0 +1,453 @@
+{
+  "schemaVersion": 1,
+  "name": "Stanky",
+  "source": "roll20",
+  "identity": {
+    "baseClass": "fighter",
+    "level": 10,
+    "size": "medium",
+    "species": "dwarf"
+  },
+  "baseAttributes": {
+    "strength": 3,
+    "dexterity": 3,
+    "constitution": 1,
+    "intelligence": 0,
+    "perception": 1,
+    "willpower": 0
+  },
+  "attributeScaling": {
+    "strength": 2,
+    "dexterity": 2
+  },
+  "archetypes": [],
+  "rawArchetypes": [
+    {
+      "field": "archetype_name_0",
+      "rawValue": "Combat Discipline",
+      "rank": 3
+    },
+    {
+      "field": "archetype_name_1",
+      "rawValue": "Equipment Training",
+      "rank": 4
+    },
+    {
+      "field": "archetype_name_2",
+      "rawValue": "Sentinel",
+      "rank": 3
+    }
+  ],
+  "feats": [
+    {
+      "name": "Barbaric Ancestry"
+    },
+    {
+      "name": "Legacy Item (swap to weapon focus)"
+    },
+    {
+      "name": "Weapon Focus (Rapid Rxn?)"
+    }
+  ],
+  "equipment": {
+    "weapons": ["Lucky Brutish Heavy Pick", "Light Crossbow", "Dwarven Shorthammer"],
+    "bodyArmor": "Fortifying Breastplate",
+    "shield": "Shield"
+  },
+  "abilities": {
+    "maneuvers": [],
+    "spells": [],
+    "unmappedRaw": [
+      "Adaptive Smackdown",
+      "Sentinel’s Challenge",
+      "Disciplined Blow",
+      "Ancestral Battlecry"
+    ]
+  },
+  "sheetSnapshot": {
+    "derivedStats": {
+      "hit_points_max": 66,
+      "injury_point": 25,
+      "maximum_stamina": 7,
+      "attunement_points": 3,
+      "armor_defense": 17,
+      "brawn": 17,
+      "fortitude": 14,
+      "reflex": 13,
+      "mental": 12,
+      "accuracy": 4,
+      "brawling_accuracy": 6,
+      "accuracy_with_strikes": 0,
+      "mundane_power": 5,
+      "magical_power": 6,
+      "speed": 20,
+      "vital_rolls": 1,
+      "weapon_dice_increment": 0,
+      "durability": 14
+    },
+    "modifiers": [
+      {
+        "section": "attuned",
+        "rowId": "-ot-8ap7rgenkg8el-ky",
+        "isActive": false,
+        "name": "Lucky Brutish Heavy Pick",
+        "stats": [],
+        "isDeep": false,
+        "effect": "Explodes on 8 or 9, extra dmg"
+      },
+      {
+        "section": "attuned",
+        "rowId": "-ou3j25ep7va5owpmk2r",
+        "isActive": true,
+        "name": "Fortifying Breastplate",
+        "stats": [
+          {
+            "statistic": "brawn",
+            "value": 2
+          },
+          {
+            "statistic": "fortitude",
+            "value": 2
+          },
+          {
+            "statistic": "mental",
+            "value": 2
+          }
+        ],
+        "isDeep": true
+      },
+      {
+        "section": "attuned",
+        "rowId": "-p1xu2rfb4debasfnfyc",
+        "isActive": false,
+        "name": "Bonded Ring",
+        "stats": [],
+        "isDeep": false,
+        "effect": "Standard, can teleport 60' to bonded person (Loonette)"
+      },
+      {
+        "section": "attuned",
+        "rowId": "-p1xixu-k3aqncpy0sdz",
+        "isActive": false,
+        "name": "Boomerang Dwarven Shorthammer",
+        "stats": [],
+        "isDeep": false
+      },
+      {
+        "section": "attuned",
+        "rowId": "-p3mmxtbetsungwgt4a8",
+        "isActive": false,
+        "name": "Psionic Rapier",
+        "stats": [],
+        "isDeep": false
+      },
+      {
+        "section": "attuned",
+        "rowId": "-p5urpzhxepqheemtmvu",
+        "isActive": true,
+        "name": "Ring of Spell Investment",
+        "stats": [],
+        "isDeep": false,
+        "effect": "Circle of Life R6"
+      },
+      {
+        "section": "temporary",
+        "rowId": "-ok4oohwtwl9g8urlzv8",
+        "isActive": false,
+        "name": "Lvlup Combat Discipline",
+        "stats": [
+          {
+            "statistic": "mental",
+            "value": 2
+          },
+          {
+            "statistic": "fatigue_tolerance",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "section": "temporary",
+        "rowId": "-ok4p0cfmlnlzbkwa8st",
+        "isActive": false,
+        "name": "Lvlup Equipment Training",
+        "stats": [
+          {
+            "statistic": "armor_defense",
+            "value": 0
+          },
+          {
+            "statistic": "brawn",
+            "value": 0
+          },
+          {
+            "statistic": "fortitude",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "section": "temporary",
+        "rowId": "-ok4p1causaq4xwukjug",
+        "isActive": false,
+        "name": "Lvlup Equipment Training cont",
+        "stats": [
+          {
+            "statistic": "accuracy",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "section": "temporary",
+        "rowId": "-ok4rdrizlkna4lunoqn",
+        "isActive": false,
+        "name": "Lvlup Sentinel",
+        "stats": [
+          {
+            "statistic": "all_defenses",
+            "value": 1
+          },
+          {
+            "statistic": "constitution",
+            "value": 1
+          },
+          {
+            "statistic": "armor_defense",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "section": "temporary",
+        "rowId": "-ok4rlrn64snq3rd6lrv",
+        "isActive": false,
+        "name": "Lvlup Sentinel cont",
+        "stats": [
+          {
+            "statistic": "reflex",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "section": "temporary",
+        "rowId": "-okyrks6ribw7lqm8f--",
+        "isActive": false,
+        "name": "Lvlup Stats",
+        "stats": [
+          {
+            "statistic": "strength",
+            "value": 1
+          },
+          {
+            "statistic": "dexterity",
+            "value": 0
+          },
+          {
+            "statistic": "constitution",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "section": "temporary",
+        "rowId": "-okyrqnterhstplk9dbz",
+        "isActive": false,
+        "name": "Lvlup Stats (cont) & armor",
+        "stats": [
+          {
+            "statistic": "willpower",
+            "value": 2
+          },
+          {
+            "statistic": "durability",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "section": "temporary",
+        "rowId": "-ol-h1albfjmezjabzas",
+        "isActive": true,
+        "name": "Equipment Trng Hvy",
+        "stats": [
+          {
+            "statistic": "armor_defense",
+            "value": 1
+          },
+          {
+            "statistic": "brawn",
+            "value": 1
+          },
+          {
+            "statistic": "fortitude",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "section": "temporary",
+        "rowId": "-ol-lgyolnbcsj5xz2up",
+        "isActive": true,
+        "name": "Use Str for Intimidate",
+        "stats": [
+          {
+            "statistic": "intimidate",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "section": "temporary",
+        "rowId": "-ot-7ligrmg62aevcmne",
+        "isActive": true,
+        "name": "Using 2H wpn in 1 hand",
+        "stats": [
+          {
+            "statistic": "accuracy",
+            "value": -1
+          },
+          {
+            "statistic": "mundane_power",
+            "value": -5
+          }
+        ]
+      },
+      {
+        "section": "temporary",
+        "rowId": "-oudzjqpnftmktht9ut1",
+        "isActive": true,
+        "name": "Legacy Item Feat",
+        "stats": [
+          {
+            "statistic": "attunement_points",
+            "value": -1
+          }
+        ]
+      },
+      {
+        "section": "temporary",
+        "rowId": "-p-hqop26vuzylwp0nuv",
+        "isActive": false,
+        "name": "Not fully dazed",
+        "stats": [
+          {
+            "statistic": "all_defenses",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "section": "temporary",
+        "rowId": "-p3mowztrg4ybxddydoi",
+        "isActive": false,
+        "name": "Withered",
+        "stats": [
+          {
+            "statistic": "fortitude",
+            "value": -4
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-ok3ry10uca3gw1ykmzk",
+        "isActive": true,
+        "name": "Dwarf",
+        "stats": [
+          {
+            "statistic": "constitution",
+            "value": 1
+          },
+          {
+            "statistic": "willpower",
+            "value": 1
+          },
+          {
+            "statistic": "dexterity",
+            "value": -1
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-ok3s6w1yflbpz9yjsjs",
+        "isActive": true,
+        "name": "Dwarf, cont",
+        "stats": [
+          {
+            "statistic": "speed",
+            "value": -10
+          },
+          {
+            "statistic": "craft_metal",
+            "value": 2
+          },
+          {
+            "statistic": "craft_stone",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-okyy-klp4zbauo4rofm",
+        "isActive": true,
+        "name": "Sentinel",
+        "stats": [
+          {
+            "statistic": "all_defenses",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-orsqw4iytxkakuy7tvn",
+        "isActive": true,
+        "name": "Combat Discipline",
+        "stats": [
+          {
+            "statistic": "mental",
+            "value": 2
+          },
+          {
+            "statistic": "maximum_stamina",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-oz9jzeanesswnxhbwbf",
+        "isActive": true,
+        "name": "Barbaric Ancestry",
+        "stats": [
+          {
+            "statistic": "vital_rolls",
+            "value": 1
+          },
+          {
+            "statistic": "durability",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-p9qxwzffzbng7stuuu8",
+        "isActive": true,
+        "name": "Equipment Training",
+        "stats": [
+          {
+            "statistic": "armor_defense",
+            "value": 1
+          }
+        ]
+      }
+    ],
+    "attackDie": "d10!",
+    "checkDie": "d10"
+  }
+}

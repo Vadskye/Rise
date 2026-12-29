@@ -1,0 +1,297 @@
+{
+  "schemaVersion": 1,
+  "name": "Loonette",
+  "source": "roll20",
+  "identity": {
+    "baseClass": "harpy",
+    "level": 10,
+    "size": "medium",
+    "species": "harpy"
+  },
+  "baseAttributes": {
+    "strength": 3,
+    "dexterity": 1,
+    "constitution": 0,
+    "intelligence": 2,
+    "perception": 3,
+    "willpower": 0
+  },
+  "attributeScaling": {
+    "strength": 2,
+    "constitution": 1,
+    "perception": 1
+  },
+  "archetypes": [],
+  "rawArchetypes": [
+    {
+      "field": "archetype_name_0",
+      "rawValue": "Harpy",
+      "rank": 3
+    },
+    {
+      "field": "archetype_name_1",
+      "rawValue": "Rage",
+      "rank": 3
+    },
+    {
+      "field": "archetype_name_2",
+      "rawValue": "Primal Warrior",
+      "rank": 3
+    },
+    {
+      "field": "archetype_name_3",
+      "rawValue": "Outland Savage",
+      "rank": 3
+    }
+  ],
+  "feats": [
+    {
+      "name": "Ascetic"
+    },
+    {
+      "name": "Weapon Focus"
+    },
+    {
+      "name": "Blindfighter"
+    }
+  ],
+  "equipment": {
+    "weapons": ["Talons"],
+    "bodyArmor": "Sanctified Garb (barding, x4 attune)"
+  },
+  "abilities": {
+    "maneuvers": [],
+    "spells": [],
+    "unmappedRaw": [
+      "💥 Ground Slam",
+      "👊 Forceful Smash",
+      "💫 Wild Swing",
+      "⚔️ Cascading Crush",
+      "😡💢 Aggravated Violence",
+      "🏃🏿‍♀️ Savage Rush",
+      "💞 Luring Song",
+      "💪 Ostentatious Flex",
+      "🕊️ Soaring Flight",
+      "😡 Rage"
+    ]
+  },
+  "sheetSnapshot": {
+    "derivedStats": {
+      "hit_points_max": 74,
+      "injury_point": 25,
+      "maximum_stamina": 3,
+      "attunement_points": 4,
+      "armor_defense": 9,
+      "brawn": 15,
+      "fortitude": 10,
+      "reflex": 9,
+      "mental": 9,
+      "accuracy": 9,
+      "brawling_accuracy": 10,
+      "accuracy_with_strikes": 0,
+      "mundane_power": 11,
+      "magical_power": 5,
+      "speed": 30,
+      "vital_rolls": -2,
+      "weapon_dice_increment": 0,
+      "durability": 16
+    },
+    "modifiers": [
+      {
+        "section": "attuned",
+        "rowId": "-op0zpfszi3eovzlic6i",
+        "isActive": true,
+        "name": "garb x4",
+        "stats": [
+          {
+            "statistic": "durability",
+            "value": 8
+          }
+        ],
+        "isDeep": false
+      },
+      {
+        "section": "temporary",
+        "rowId": "-op0foay8mzfij4wj0s3",
+        "isActive": true,
+        "name": "Rage",
+        "stats": [
+          {
+            "statistic": "accuracy",
+            "value": 2
+          },
+          {
+            "statistic": "armor_defense",
+            "value": -2
+          },
+          {
+            "statistic": "reflex",
+            "value": -2
+          }
+        ],
+        "attackHeader": "``Enraged``, ``Steeled``"
+      },
+      {
+        "section": "temporary",
+        "rowId": "-orpubvzqh-luhb53kpq",
+        "isActive": false,
+        "name": "Mid-air 1/2",
+        "stats": [
+          {
+            "statistic": "armor_defense",
+            "value": -2
+          },
+          {
+            "statistic": "reflex",
+            "value": -2
+          }
+        ]
+      },
+      {
+        "section": "temporary",
+        "rowId": "-osolxhporoltieahovq",
+        "isActive": false,
+        "name": "Mid-air 2/2",
+        "stats": [
+          {
+            "statistic": "accuracy",
+            "value": -1
+          },
+          {
+            "statistic": "brawn",
+            "value": -2
+          }
+        ]
+      },
+      {
+        "section": "temporary",
+        "rowId": "-p0q-krqjoe9nhdx6yjm",
+        "isActive": false,
+        "name": "Empowered",
+        "stats": [],
+        "attackHeader": "@{empowered_damage} extra damage"
+      },
+      {
+        "section": "permanent",
+        "rowId": "-op0bmdcbkg7uupk1p34",
+        "isActive": true,
+        "name": "Harpy",
+        "stats": [
+          {
+            "statistic": "dexterity",
+            "value": 1
+          },
+          {
+            "statistic": "intelligence",
+            "value": -1
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-op0bvhqdcft65djgwtc",
+        "isActive": true,
+        "name": "Winged Agility",
+        "stats": [
+          {
+            "statistic": "armor_defense",
+            "value": 3
+          },
+          {
+            "statistic": "poise",
+            "value": 8
+          },
+          {
+            "statistic": "horizontal_jump_distance",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-osopgwdmpfnimkdvppf",
+        "isActive": true,
+        "name": "Savage Precision",
+        "stats": [
+          {
+            "statistic": "brawn",
+            "value": 1
+          },
+          {
+            "statistic": "brawling_accuracy",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-p-hff48w3vzeoxczeem",
+        "isActive": true,
+        "name": "Simple Life pt1",
+        "stats": [
+          {
+            "statistic": "brawn",
+            "value": 1
+          },
+          {
+            "statistic": "reflex",
+            "value": 1
+          },
+          {
+            "statistic": "fortitude",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-p-hfkidr3fgqobrn-jb",
+        "isActive": true,
+        "name": "Simple Life pt2",
+        "stats": [
+          {
+            "statistic": "mental",
+            "value": 1
+          },
+          {
+            "statistic": "attunement_points",
+            "value": -1
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-p-qmynmgbqvltw5igi4",
+        "isActive": true,
+        "name": "Open Mind",
+        "stats": [
+          {
+            "statistic": "insight_points",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-p0pwpzdldwgngum7zal",
+        "isActive": true,
+        "name": "Amplified Anger",
+        "stats": [
+          {
+            "statistic": "mundane_power",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "section": "permanent",
+        "rowId": "-p0piiqlzh9slfiouz9g",
+        "isActive": true,
+        "name": "Sharp Talons",
+        "stats": []
+      }
+    ],
+    "attackDie": "d10!",
+    "checkDie": "d10"
+  }
+}
