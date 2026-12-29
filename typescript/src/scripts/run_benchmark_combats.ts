@@ -1,109 +1,110 @@
-import { StockCharacters } from '@src/character_sheet/stock_characters';
-import { Grimoire } from '@src/monsters/grimoire';
-import {
-  CombatScenario,
-  CombatSimulationResult,
-  CombatTeam,
-  createStandardAdventuringParty,
-  createTeam,
-} from '@src/combat/combat_scenario';
-import { Creature } from '@src/character_sheet/creature';
+import * as fs from 'fs';
+import * as path from 'path';
 import cli from 'commander';
+import {
+  buildMarkdownSummary,
+  DEFAULT_LEVELS,
+  DEFAULT_OUTLIER_THRESHOLDS,
+  runBalanceMatrix,
+} from './balance_diagnostics';
 
-async function main({ verbose = false }: { verbose?: boolean } = {}) {
-  const stock = new StockCharacters();
-  stock.addAllCharacters();
-
-  const grimoire = new Grimoire();
-  grimoire.addAllMonsters();
-
-  const levels = [2, 5, 8, 11, 14, 17, 20];
-
-  for (const level of levels) {
-    console.log(`\n=========================================`);
-    console.log(`Level ${level} Benchmark`);
-    console.log(`=========================================`);
-
-    const partyTeam = createStandardAdventuringParty(level);
-
-    // Find Monsters
-    const monsterNames = grimoire.getMonsterNames();
-    let nonEliteMonsterName: string | null = null;
-    let eliteMonsterName: string | null = null;
-
-    for (const name of monsterNames) {
-      const monster = grimoire.getMonster(name);
-      if (!monster) {
-        continue;
-      }
-
-      if (monster.level === level) {
-        if (monster.elite && !eliteMonsterName) {
-          eliteMonsterName = name;
-        } else if (!monster.elite && !nonEliteMonsterName) {
-          nonEliteMonsterName = name;
-        }
-      }
-
-      if (nonEliteMonsterName && eliteMonsterName) {
-        break;
-      }
-    }
-
-    // Run self-combat
-    console.log(`\n--- Group Combat: Party vs Self ---`);
-    const enemyTeam: CombatTeam = {
-      name: 'Evil Twins',
-      members: partyTeam.members.map((m) => m.autoClone()),
-    };
-    const scenario = new CombatScenario([partyTeam, enemyTeam]);
-    const results = scenario.simulate(200, verbose);
-    logResults(results);
-
-    // Run Non-Elite Combat
-    if (nonEliteMonsterName) {
-      console.log(`\n--- Group Combat: Party vs 4x ${nonEliteMonsterName} ---`);
-      const enemies: Creature[] = [];
-      for (let i = 0; i < 4; i++) {
-        enemies.push(grimoire.getMonster(nonEliteMonsterName)!);
-      }
-      const enemyTeam = createTeam('Enemies', enemies);
-      const scenario = new CombatScenario([partyTeam, enemyTeam]);
-      const results = scenario.simulate(200, verbose);
-      logResults(results);
-    } else {
-      console.warn(`Warning: No level ${level} non-elite monster found.`);
-    }
-
-    // Run Elite Combat
-    if (eliteMonsterName) {
-      console.log(`\n--- Elite Combat: Party vs 1x ${eliteMonsterName} ---`);
-      const enemyTeam = createTeam('Elite Enemy', [grimoire.getMonster(eliteMonsterName)!]);
-      const scenario = new CombatScenario([partyTeam, enemyTeam]);
-      const results = scenario.simulate(200, verbose);
-      logResults(results);
-    } else {
-      console.warn(`Warning: No level ${level} elite monster found.`);
-    }
+function parseLevelsCsv(value: string): number[] {
+  const levels = value
+    .split(',')
+    .map((part) => Number(part.trim()))
+    .filter((n) => Number.isInteger(n) && n > 0);
+  if (levels.length === 0) {
+    throw new Error(`Invalid --levels value: "${value}". Expected comma-separated integers.`);
   }
+  return levels;
 }
 
-function logResults(results: CombatSimulationResult) {
-  console.log(`Average Turns: ${results.averageTurns.toFixed(2)}`);
-  for (const teamName in results.winRates) {
-    console.log(
-      `${teamName} Win Rate: ${results.winRates[teamName].toFixed(2)}% | Avg HP Remaining: ${results.averageHpPercentRemaining[teamName].toFixed(2)}%`,
-    );
-    console.log(
-      `  Action Hit Rate: ${results.actionHitRates[teamName].toFixed(2)}% | Target Hit Rate: ${results.targetHitRates[teamName].toFixed(2)}%`,
-    );
+function parsePositiveInt(value: string, flagName: string): number {
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    throw new Error(`Invalid ${flagName} value: "${value}". Expected a positive integer.`);
+  }
+  return parsed;
+}
+
+function parsePositiveFloat(value: string, flagName: string): number {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new Error(`Invalid ${flagName} value: "${value}". Expected a positive number.`);
+  }
+  return parsed;
+}
+
+function writeFileWithDir(filePath: string, content: string): void {
+  fs.mkdirSync(path.dirname(path.resolve(filePath)), { recursive: true });
+  fs.writeFileSync(filePath, content, 'utf8');
+}
+
+async function main() {
+  cli
+    .option('--iterations <n>', 'Iterations per combat cell', '200')
+    .option('--seed <n>', 'Deterministic RNG seed', '1')
+    .option('--levels <csv>', 'Comma-separated party benchmark levels', DEFAULT_LEVELS.join(','))
+    .option('--out-json <path>', 'Write full JSON matrix report to file')
+    .option('--out-md <path>', 'Write Markdown summary report to file')
+    .option(
+      '--high-dpr-ratio <n>',
+      'DPR ratio threshold for high_dpr flag',
+      String(DEFAULT_OUTLIER_THRESHOLDS.highDprRatio),
+    )
+    .option(
+      '--severe-dpr-ratio <n>',
+      'DPR ratio threshold for severe_dpr flag',
+      String(DEFAULT_OUTLIER_THRESHOLDS.severeDprRatio),
+    )
+    .option(
+      '--fast-ttk-ratio <n>',
+      'TTK ratio threshold for fast_kill flag',
+      String(DEFAULT_OUTLIER_THRESHOLDS.fastTtkRatio),
+    )
+    .option('--fail-on-outlier', 'Exit non-zero if any outlier cell is flagged', false)
+    .option('--legacy', 'Disable rules compiler and use legacy adapter pipeline', false)
+    .option('-v, --verbose', 'Enable verbose combat logging', false)
+    .parse(process.argv);
+
+  const iterations = parsePositiveInt(String(cli.iterations), '--iterations');
+  const seed = parsePositiveInt(String(cli.seed), '--seed');
+  const levels = parseLevelsCsv(String(cli.levels));
+  const highDprRatio = parsePositiveFloat(String(cli.highDprRatio), '--high-dpr-ratio');
+  const severeDprRatio = parsePositiveFloat(String(cli.severeDprRatio), '--severe-dpr-ratio');
+  const fastTtkRatio = parsePositiveFloat(String(cli.fastTtkRatio), '--fast-ttk-ratio');
+
+  const report = runBalanceMatrix({
+    iterations,
+    seed,
+    levels,
+    thresholds: {
+      highDprRatio,
+      severeDprRatio,
+      fastTtkRatio,
+    },
+    legacy: Boolean(cli.legacy),
+    verbose: Boolean(cli.verbose),
+  });
+
+  const markdown = buildMarkdownSummary(report);
+  console.log(markdown);
+
+  if (cli.outJson) {
+    writeFileWithDir(String(cli.outJson), JSON.stringify(report, null, 2));
+  }
+  if (cli.outMd) {
+    writeFileWithDir(String(cli.outMd), markdown);
+  }
+
+  if (cli.failOnOutlier && report.outliers.length > 0) {
+    console.error(`Balance diagnostics flagged ${report.outliers.length} outlier cell(s).`);
+    process.exit(1);
   }
 }
 
 if (require.main === module) {
-  cli.option('-v, --verbose', 'Enable verbose combat logging').parse(process.argv);
-
-  main({ verbose: cli.verbose }).catch((err) => {
+  main().catch((err) => {
     console.error(err);
     process.exit(1);
   });

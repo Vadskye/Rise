@@ -26,6 +26,7 @@ import type {
   SeededRng,
   SimHints,
   TeamFightStats,
+  TurnsPercentiles,
 } from '@src/combat/combat_types';
 import { createSeededRng } from '@src/combat/dice';
 import { Grimoire } from '@src/monsters/grimoire';
@@ -35,6 +36,7 @@ export type {
   DprAttribution,
   FightState,
   TeamFightStats,
+  TurnsPercentiles,
 } from '@src/combat/combat_types';
 
 export interface CombatTeam {
@@ -93,7 +95,7 @@ function nextUniqueSuffix(): string {
   return `${nextGeneratedCreatureCounter++}`;
 }
 
-function emptyDprAttribution(): DprAttribution {
+export function emptyDprAttribution(): DprAttribution {
   return {
     baseDamage: 0,
     power: 0,
@@ -108,6 +110,9 @@ function emptyDprAttribution(): DprAttribution {
     augmentBonus: 0,
     buffDebuffDelta: 0,
     halfOnMiss: 0,
+    dotDamage: 0,
+    zoneDamage: 0,
+    delayedDamage: 0,
     totalDamage: 0,
   };
 }
@@ -126,6 +131,9 @@ function addDprAttribution(target: DprAttribution, source: DprAttribution): void
   target.augmentBonus += source.augmentBonus;
   target.buffDebuffDelta += source.buffDebuffDelta;
   target.halfOnMiss += source.halfOnMiss;
+  target.dotDamage += source.dotDamage;
+  target.zoneDamage += source.zoneDamage;
+  target.delayedDamage += source.delayedDamage;
   target.totalDamage += source.totalDamage;
 }
 
@@ -144,7 +152,28 @@ function scaleDprAttribution(source: DprAttribution, divisor: number): DprAttrib
     augmentBonus: source.augmentBonus / divisor,
     buffDebuffDelta: source.buffDebuffDelta / divisor,
     halfOnMiss: source.halfOnMiss / divisor,
+    dotDamage: source.dotDamage / divisor,
+    zoneDamage: source.zoneDamage / divisor,
+    delayedDamage: source.delayedDamage / divisor,
     totalDamage: source.totalDamage / divisor,
+  };
+}
+
+function computeTurnsPercentiles(turns: number[]): TurnsPercentiles {
+  if (turns.length === 0) {
+    return { min: 0, median: 0, p90: 0, max: 0 };
+  }
+  const sorted = [...turns].sort((a, b) => a - b);
+  const n = sorted.length;
+  const percentile = (p: number): number => {
+    const idx = Math.max(0, Math.min(n - 1, Math.ceil((p / 100) * n) - 1));
+    return sorted[idx];
+  };
+  return {
+    min: sorted[0],
+    median: percentile(50),
+    p90: percentile(90),
+    max: sorted[n - 1],
   };
 }
 
@@ -239,6 +268,8 @@ export class CombatScenario {
     const rng = createSeededRng(seed);
 
     let totalTurns = 0;
+    const allTurns: number[] = [];
+    let drawCount = 0;
     const wins: Record<string, number> = {};
     const totalHpPercents: Record<string, number> = {};
     const totalHits: Record<string, number> = {};
@@ -246,6 +277,8 @@ export class CombatScenario {
     const totalTargetAttempts: Record<string, number> = {};
     const totalActionHits: Record<string, number> = {};
     const totalDprByTeam: Record<string, DprAttribution> = {};
+    const totalDprByCombatant: Record<string, Record<string, DprAttribution>> = {};
+    const totalDprByAbility: Record<string, Record<string, DprAttribution>> = {};
     const totalVitalWoundsByTeam: Record<string, number> = {};
 
     for (const t of teams) {
@@ -256,14 +289,19 @@ export class CombatScenario {
       totalTargetAttempts[t.name] = 0;
       totalActionHits[t.name] = 0;
       totalDprByTeam[t.name] = emptyDprAttribution();
+      totalDprByCombatant[t.name] = {};
+      totalDprByAbility[t.name] = {};
       totalVitalWoundsByTeam[t.name] = 0;
     }
 
     for (let i = 0; i < iterations; i++) {
       const result = this.simulateSingleFight(verbose && i === 0, snapshots, rng);
       totalTurns += result.turns;
+      allTurns.push(result.turns);
       if (result.winner) {
         wins[result.winner]++;
+      } else {
+        drawCount++;
       }
       for (const name in result.teamHpPercents) {
         const stats = result.teamStats[name];
@@ -273,6 +311,18 @@ export class CombatScenario {
         totalTargetAttempts[name] += stats.targetAttempts;
         totalActionHits[name] += stats.actionHits;
         addDprAttribution(totalDprByTeam[name], stats.dpr);
+        for (const [combatantId, combatantDpr] of Object.entries(stats.dprByCombatant)) {
+          if (!totalDprByCombatant[name][combatantId]) {
+            totalDprByCombatant[name][combatantId] = emptyDprAttribution();
+          }
+          addDprAttribution(totalDprByCombatant[name][combatantId], combatantDpr);
+        }
+        for (const [abilityName, abilityDpr] of Object.entries(stats.dprByAbility)) {
+          if (!totalDprByAbility[name][abilityName]) {
+            totalDprByAbility[name][abilityName] = emptyDprAttribution();
+          }
+          addDprAttribution(totalDprByAbility[name][abilityName], abilityDpr);
+        }
         totalVitalWoundsByTeam[name] += stats.vitalWoundsTaken;
       }
     }
@@ -283,7 +333,10 @@ export class CombatScenario {
     const actionHitRates: Record<string, number> = {};
     const targetHitRates: Record<string, number> = {};
     const averageDprByTeam: Record<string, DprAttribution> = {};
+    const averageDprByCombatant: Record<string, Record<string, DprAttribution>> = {};
+    const averageDprByAbility: Record<string, Record<string, DprAttribution>> = {};
     const averageVitalWoundsByTeam: Record<string, number> = {};
+    const turnDivisor = Math.max(1, totalTurns);
 
     for (const name in wins) {
       winRates[name] = (wins[name] / iterations) * 100;
@@ -293,18 +346,30 @@ export class CombatScenario {
       targetHitRates[name] =
         totalTargetAttempts[name] > 0 ? (totalHits[name] / totalTargetAttempts[name]) * 100 : 0;
       averageHitRates[name] = targetHitRates[name];
-      averageDprByTeam[name] = scaleDprAttribution(totalDprByTeam[name], Math.max(1, totalTurns));
+      averageDprByTeam[name] = scaleDprAttribution(totalDprByTeam[name], turnDivisor);
+      averageDprByCombatant[name] = {};
+      for (const [combatantId, dpr] of Object.entries(totalDprByCombatant[name])) {
+        averageDprByCombatant[name][combatantId] = scaleDprAttribution(dpr, turnDivisor);
+      }
+      averageDprByAbility[name] = {};
+      for (const [abilityName, dpr] of Object.entries(totalDprByAbility[name])) {
+        averageDprByAbility[name][abilityName] = scaleDprAttribution(dpr, turnDivisor);
+      }
       averageVitalWoundsByTeam[name] = totalVitalWoundsByTeam[name] / iterations;
     }
 
     return {
       averageTurns: totalTurns / iterations,
+      turnsPercentiles: computeTurnsPercentiles(allTurns),
+      drawRate: (drawCount / Math.max(1, iterations)) * 100,
       winRates,
       averageHpPercentRemaining,
       averageHitRates,
       actionHitRates,
       targetHitRates,
       averageDprByTeam,
+      averageDprByCombatant,
+      averageDprByAbility,
       averageVitalWoundsByTeam,
       seed,
     };
@@ -427,6 +492,8 @@ export class CombatScenario {
         targetAttempts: 0,
         actionHits: 0,
         dpr: emptyDprAttribution(),
+        dprByCombatant: {},
+        dprByAbility: {},
         vitalWoundsTaken: 0,
       };
     }

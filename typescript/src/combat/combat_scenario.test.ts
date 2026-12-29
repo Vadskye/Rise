@@ -13,6 +13,30 @@ import {
   CombatScenario,
   CombatSimulationResult,
 } from '@src/combat/combat_scenario';
+import { executeTeamTurn } from '@src/combat/combat_turn';
+import type { DprAttribution } from '@src/combat/combat_types';
+import { applyEffect } from '@src/combat/effects';
+import { DicePool } from '@src/core_mechanics/dice_pool';
+
+function sumAdditiveDpr(dpr: DprAttribution): number {
+  return (
+    dpr.baseDamage +
+    dpr.power +
+    dpr.extraDice +
+    dpr.extraFlat +
+    dpr.damagePenalties +
+    dpr.critBonus +
+    dpr.featBonus +
+    dpr.archetypeBonus +
+    dpr.materialBonus +
+    dpr.augmentBonus +
+    dpr.buffDebuffDelta +
+    dpr.halfOnMiss +
+    dpr.dotDamage +
+    dpr.zoneDamage +
+    dpr.delayedDamage
+  );
+}
 
 function assertExpectedWinRate(result: CombatSimulationResult, teamName: string, expected: number) {
   const actual = result.winRates[teamName];
@@ -331,4 +355,172 @@ it('CombatScenario.fromSnapshots runs deterministic seeded fights and preserves 
   const run2 = scenario.simulate(25, false, { seed: 42 });
   expect(run1).toEqual(run2);
   expect(run1.winRates['Ankheg Team']).toBe(100);
+});
+
+it('records turnsPercentiles, drawRate, and reconciles per-combatant and per-ability DPR to team DPR', () => {
+  const ankheg = cloneMonster('Ankheg');
+  const wasp1 = cloneMonster('Giant Wasp');
+  const wasp2 = cloneMonster('Giant Wasp');
+
+  const scenario = CombatScenario.fromSnapshots([
+    { name: 'Ankheg Team', members: [buildSnapshotForCreature(ankheg, 'Ankheg Team')] },
+    {
+      name: 'Wasp Team',
+      members: [
+        buildSnapshotForCreature(wasp1, 'Wasp Team'),
+        buildSnapshotForCreature(wasp2, 'Wasp Team'),
+      ],
+    },
+  ]);
+
+  const result = scenario.simulate(25, false, { seed: 7 });
+  expect(result.turnsPercentiles).toBeDefined();
+  const p = result.turnsPercentiles!;
+  expect(p.min).toBeGreaterThanOrEqual(1);
+  expect(p.min).toBeLessThanOrEqual(p.median);
+  expect(p.median).toBeLessThanOrEqual(p.p90);
+  expect(p.p90).toBeLessThanOrEqual(p.max);
+  expect(result.drawRate).toBe(0);
+
+  for (const teamName of ['Ankheg Team', 'Wasp Team']) {
+    const teamDpr = result.averageDprByTeam![teamName];
+    expect(teamDpr.totalDamage).toBeCloseTo(sumAdditiveDpr(teamDpr), 6);
+
+    const combatantSum = Object.values(result.averageDprByCombatant![teamName]).reduce(
+      (acc, d) => acc + d.totalDamage,
+      0,
+    );
+    expect(combatantSum).toBeCloseTo(teamDpr.totalDamage, 6);
+
+    const abilitySum = Object.values(result.averageDprByAbility![teamName]).reduce(
+      (acc, d) => acc + d.totalDamage,
+      0,
+    );
+    expect(abilitySum).toBeCloseTo(teamDpr.totalDamage, 6);
+  }
+});
+
+it('separates dotDamage, zoneDamage, delayedDamage from extraFlat and records retaliation DPR', () => {
+  const attacker = cloneMonster('Ankheg');
+  const defender = cloneMonster('Giant Wasp');
+
+  const attackerSnap = {
+    ...buildSnapshotForCreature(attacker, 'Attackers'),
+    maxHp: 500,
+    injuryPoint: 250,
+    actions: [
+      {
+        ...buildSnapshotForCreature(attacker, 'Attackers').actions[0],
+        name: 'Claw',
+        damageDice: DicePool.xdy(1, 4),
+        accuracyModifier: 20,
+      },
+    ],
+  };
+  const defenderSnap = {
+    ...buildSnapshotForCreature(defender, 'Defenders'),
+    maxHp: 500,
+    injuryPoint: 250,
+    hooks: [
+      {
+        trigger: 'onBeingHit' as const,
+        effect: {
+          kind: 'retaliate' as const,
+          damageDice: DicePool.xdy(1, 4),
+          damageFlat: 5,
+        },
+      },
+    ],
+  };
+
+  const scenario = CombatScenario.fromSnapshots([
+    { name: 'Attackers', members: [attackerSnap] },
+    { name: 'Defenders', members: [defenderSnap] },
+  ]);
+  const state = scenario.initializeFightState(false, 99);
+
+  // Seed a delayed effect triggered on attacker's turn end.
+  state.delayedEffects.push({
+    entryId: 'delay-1',
+    sourceId: attackerSnap.id,
+    sourceTeamName: 'Attackers',
+    targetId: defenderSnap.id,
+    turnsRemaining: 1,
+    tickOn: 'source_turn_end',
+    flat: 7,
+    sourceBucket: 'extraFlat',
+  });
+
+  // Seed a zone DoT owned by attacker damaging defender on attacker's turn end.
+  state.zones.push({
+    zoneId: 'zone-1',
+    name: 'Acid Pool',
+    sourceId: attackerSnap.id,
+    teamName: 'Attackers',
+    kind: 'hazard',
+    targetScope: 'all_enemies',
+    sustainedOrAttuned: false,
+    dotFlat: 9,
+    hooks: [],
+  });
+
+  // Seed a burn DoT on defender sourced by attacker (ticks on defender's turn end).
+  applyEffect(state, defenderSnap.id, {
+    instanceId: 'dot-1',
+    effectId: 'burn',
+    sourceKey: 'dot-burn',
+    sourceId: attackerSnap.id,
+    duration: 'fixed',
+    durationRemaining: 2,
+    dotDice: DicePool.flat(11),
+  });
+
+  executeTeamTurn('Attackers', state);
+  executeTeamTurn('Defenders', state);
+
+  const atkStats = state.teamStats['Attackers'];
+  expect(atkStats.dpr.delayedDamage).toBe(7);
+  expect(atkStats.dpr.zoneDamage).toBe(9);
+  expect(atkStats.dpr.dotDamage).toBe(11);
+  expect(atkStats.dpr.extraFlat).toBe(0);
+  expect(atkStats.dpr.totalDamage).toBeCloseTo(sumAdditiveDpr(atkStats.dpr), 6);
+  expect(atkStats.dprByAbility['delayed'].delayedDamage).toBe(7);
+  expect(atkStats.dprByAbility['zone:Acid Pool'].zoneDamage).toBe(9);
+  expect(atkStats.dprByAbility['dot:burn'].dotDamage).toBe(11);
+  expect(atkStats.dprByCombatant[attackerSnap.id].totalDamage).toBeCloseTo(
+    atkStats.dpr.totalDamage,
+    6,
+  );
+
+  // Retaliation DPR should be recorded on Defenders under 'retaliate'.
+  const defStats = state.teamStats['Defenders'];
+  expect(defStats.dprByAbility['retaliate']).toBeDefined();
+  expect(defStats.dprByAbility['retaliate'].totalDamage).toBeGreaterThanOrEqual(0);
+  expect(defStats.dpr.totalDamage).toBeCloseTo(sumAdditiveDpr(defStats.dpr), 6);
+});
+
+it('reports non-zero drawRate when fights hit the 100-round cap', () => {
+  const a = cloneMonster('Ankheg');
+  const b = cloneMonster('Ankheg');
+  const baseA = buildSnapshotForCreature(a, 'Team A');
+  const baseB = buildSnapshotForCreature(b, 'Team B');
+
+  const unkillableA = {
+    ...baseA,
+    maxHp: 100_000,
+    injuryPoint: 50_000,
+  };
+  const unkillableB = {
+    ...baseB,
+    maxHp: 100_000,
+    injuryPoint: 50_000,
+  };
+
+  const scenario = CombatScenario.fromSnapshots([
+    { name: 'Team A', members: [unkillableA] },
+    { name: 'Team B', members: [unkillableB] },
+  ]);
+  const result = scenario.simulate(2, false, { seed: 1 });
+  expect(result.averageTurns).toBe(100);
+  expect(result.drawRate).toBe(100);
 });

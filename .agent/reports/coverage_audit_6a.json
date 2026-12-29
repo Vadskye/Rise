@@ -1,0 +1,509 @@
+{
+  "rows": [
+    {
+      "corpus": "archetype",
+      "total": 456,
+      "combatRelevant": 456,
+      "counts": {
+        "complete": 456,
+        "partial": 0,
+        "unsupported": 0,
+        "unsupported_engine_gap": 0,
+        "excluded_non_combat": 0
+      },
+      "combatCompletePct": 100,
+      "totalCompletePct": 100,
+      "escapeHatchCount": 0,
+      "graduationReadyCount": 0
+    },
+    {
+      "corpus": "augment",
+      "total": 70,
+      "combatRelevant": 59,
+      "counts": {
+        "complete": 59,
+        "partial": 0,
+        "unsupported": 0,
+        "unsupported_engine_gap": 0,
+        "excluded_non_combat": 11
+      },
+      "combatCompletePct": 100,
+      "totalCompletePct": 84.28571428571429,
+      "escapeHatchCount": 0,
+      "graduationReadyCount": 0
+    },
+    {
+      "corpus": "feat_feature",
+      "total": 428,
+      "combatRelevant": 337,
+      "counts": {
+        "complete": 312,
+        "partial": 0,
+        "unsupported": 25,
+        "unsupported_engine_gap": 0,
+        "excluded_non_combat": 91
+      },
+      "combatCompletePct": 92.58160237388724,
+      "totalCompletePct": 72.89719626168224,
+      "escapeHatchCount": 0,
+      "graduationReadyCount": 0
+    },
+    {
+      "corpus": "maneuver",
+      "total": 302,
+      "combatRelevant": 302,
+      "counts": {
+        "complete": 301,
+        "partial": 0,
+        "unsupported": 0,
+        "unsupported_engine_gap": 1,
+        "excluded_non_combat": 0
+      },
+      "combatCompletePct": 99.66887417218543,
+      "totalCompletePct": 99.66887417218543,
+      "escapeHatchCount": 1,
+      "graduationReadyCount": 0
+    },
+    {
+      "corpus": "cantrip",
+      "total": 21,
+      "combatRelevant": 11,
+      "counts": {
+        "complete": 5,
+        "partial": 0,
+        "unsupported": 0,
+        "unsupported_engine_gap": 6,
+        "excluded_non_combat": 10
+      },
+      "combatCompletePct": 45.45454545454545,
+      "totalCompletePct": 23.809523809523807,
+      "escapeHatchCount": 0,
+      "graduationReadyCount": 0
+    },
+    {
+      "corpus": "spell",
+      "total": 957,
+      "combatRelevant": 915,
+      "counts": {
+        "complete": 580,
+        "partial": 0,
+        "unsupported": 2,
+        "unsupported_engine_gap": 333,
+        "excluded_non_combat": 42
+      },
+      "combatCompletePct": 63.387978142076506,
+      "totalCompletePct": 60.60606060606061,
+      "escapeHatchCount": 1,
+      "graduationReadyCount": 0
+    },
+    {
+      "corpus": "ritual",
+      "total": 169,
+      "combatRelevant": 0,
+      "counts": {
+        "complete": 0,
+        "partial": 0,
+        "unsupported": 0,
+        "unsupported_engine_gap": 0,
+        "excluded_non_combat": 169
+      },
+      "combatCompletePct": 0,
+      "totalCompletePct": 0,
+      "escapeHatchCount": 0,
+      "graduationReadyCount": 0
+    },
+    {
+      "corpus": "material",
+      "total": 15,
+      "combatRelevant": 15,
+      "counts": {
+        "complete": 15,
+        "partial": 0,
+        "unsupported": 0,
+        "unsupported_engine_gap": 0,
+        "excluded_non_combat": 0
+      },
+      "combatCompletePct": 100,
+      "totalCompletePct": 100,
+      "escapeHatchCount": 0,
+      "graduationReadyCount": 0
+    }
+  ],
+  "totals": {
+    "total": 2418,
+    "combatRelevant": 2095,
+    "counts": {
+      "complete": 1728,
+      "partial": 0,
+      "unsupported": 27,
+      "unsupported_engine_gap": 340,
+      "excluded_non_combat": 323
+    },
+    "combatCompletePct": 82.48210023866348,
+    "totalCompletePct": 71.46401985111662,
+    "escapeHatchCount": 2,
+    "graduationReadyCount": 0
+  },
+  "topBlockers": [
+    {
+      "corpus": "cantrip",
+      "reasonCode": "MISSING_HOOK_MOVEMENT_MODE",
+      "clauseText": "unmodeled spell domain (movement_mode) in \"cantrip:aquatic freedom\" has no combat simulation hook.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "cantrip:aquatic freedom"
+      ]
+    },
+    {
+      "corpus": "cantrip",
+      "reasonCode": "MISSING_HOOK_MOVEMENT_MODE",
+      "clauseText": "unmodeled spell domain (movement_mode) in \"cantrip:feather fall\" has no combat simulation hook.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "cantrip:feather fall"
+      ]
+    },
+    {
+      "corpus": "cantrip",
+      "reasonCode": "MISSING_HOOK_POLYMORPH",
+      "clauseText": "unmodeled spell domain (natural_weapon_form) in \"cantrip:natural weapon\" has no combat simulation hook.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "cantrip:natural weapon"
+      ]
+    },
+    {
+      "corpus": "cantrip",
+      "reasonCode": "MISSING_HOOK_RESOURCE_ECONOMY",
+      "clauseText": "unmodeled spell domain (resource_economy) in \"cantrip:crystal growth\" has no combat simulation hook.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "cantrip:crystal growth"
+      ]
+    },
+    {
+      "corpus": "cantrip",
+      "reasonCode": "MISSING_HOOK_RETALIATION",
+      "clauseText": "unmodeled trigger reroll/retaliation in \"cantrip:instant reversal -- attack\" has no combat simulation hook.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "cantrip:instant reversal -- attack"
+      ]
+    },
+    {
+      "corpus": "cantrip",
+      "reasonCode": "MISSING_HOOK_ZONE_BARRIER",
+      "clauseText": "zone/barrier mechanic (undergrowth) in \"cantrip:bramblepatch\" has no combat simulation hook.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "cantrip:bramblepatch"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:barbaric ancestry:<n>:<n>\": ancestral battlecry: cost: you can spend <n> stamina to use this ability as a minor action. | <n> ghostly spirits of your ancestors appear around you. | they cannot be attacked or interacted with. | whenever you make a melee strike, each spirit mimics you. | for each spirit that mimics you, the strike can affect an additional secondary target of your choice within <n> foot range of you, even if you are not adjacent to it. | at the end of each of your subsequent turns after you use this ability, <n> of the spirits disappears. | when all of the spirits have disappeared, this effect ends.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Barbaric Ancestry:1:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:boongiver:<n>:<n>\": share boon: you can use this ability when you cast a spell with the attune tag that is not a deep attunement. | the spell's attune tag changes to attune (target). | choose <n> ally within medium range. | that ally is the target of the spell, and the spell affects that creature as if it were you instead of affecting you. | if the spell would normally grant you special actions, the target uses its own statistics to determine the results of those actions rather than your statistics. | for example, it would use its own accuracy and magical power to attack if you cast the eyes of flame spell on it. | this ability has a limit of <n> spell.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Boongiver:1:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:celestial ancestry:<n>:<n>\": celestial benevolence: choose an ally within short range. | while the target is within short range of you, it takes half damage from all damaging effects (minimum <n>). | whenever it takes damage that is reduced in this way, you take the other half of the damage. | for example, if it would be dealt <n> damage, it would instead take <n> damage and you would take <n> damage. | this does not cause you to suffer any other non-damaging effects of the attack. | this ability lasts until you dismiss it or until you use it again. | a creature that sees an attack against an ally redirected in this way can observe that you are the cause of the redirection with a difficulty value <n> awareness check. | while this ability is active, you cannot be affected by other creatures using this ability on you.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Celestial Ancestry:1:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:draconic ancestry:<n>:<n>\": draconic breath: cost: you briefly can't use this ability again. | this ability gains your dragon type's tag (see dragon types). | if your dragon's source is magical, this ability is also magical, which means you use your magical power for damage instead of your mundane power. | make an attack vs. reflex and <n> other defense against everything in the area defined by your dragon type. | the additional defense depends on your dragon type. | hit: <dice> damage + power. | miss: half damage. | <n> the damage increases to <dice> damage + power. | <n> the area increases. | a line breath weapon becomes a large, <n> ft. wide line. | a cone breath weapon becomes a medium cone. | <n> the damage increases to <dice> damage plus <dice> per <n> power. | <n> the damage increases to <dice> damage plus <dice> per <n> power. | <n> the damage increases to <dice> damage plus <dice> per <n> power. | <n> the damage increases to <dice> damage plus <dice> per <n> power, and the area increases. | a line breath weapon becomes a gargantuan, <n> ft. wide line. | a cone breath weapon becomes a large cone. | <n> the damage increases to <dice> damage plus <dice> per power.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Draconic Ancestry:1:1"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:duelist:<n>:<n>\": deliver the duel: make a melee strike. | this strike only targets a single creature, even if your weapon would normally have the sweeping tag. | if you are the creature's only enemy adjacent to it, you deal <dice> extra damage. | if that creature is not adjacent to any of its allies, you deal <dice> extra damage. | this extra damage stacks if both circumstances apply. | <n> the strike deals double weapon damage. | <n> the extra damage from both circumstances increases to <dice>. | <n> the extra damage from both circumstances increases to <dice>. | <n> the extra damage from both circumstances increases to <dice>.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Duelist:6:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:entropist:<n>:<n>\": sudden entropy: make an attack vs. fortitude against <n> creature or object within short range. | if the target is vulnerable to any ability tags, there is a <n>",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Entropist:1:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:fateweaver:<n>:<n>\": fateseal: make an attack vs. mental against <n> creature within medium range. | hit: the target is fatesealed as a condition. | whenever a creature makes an attack roll against it, their minimum attack result is equal to <n> + their accuracy with the attack, as if they had rolled a <n> on the die. | critical hit: the minimum attack result increases to <n> + accuracy. | you gain a +<n> accuracy bonus for every <n> levels beyond <n>.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Fateweaver:6:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:ghostblade:<n>:<n>\": spectral slice: make a melee strike. | the attack is made against the target's reflex defense instead of its armor defense. | you use the higher of your magical power and your mundane power to determine your damage with this ability (see power). | hit: if your attack also hits the target's fortitude defense, it is briefly slowed. | injury: if your attack also hits the target's fortitude defense, it is slowed as a condition. | <n> the strike deals double weapon damage. | <n> the strike deals extra damage equal to half your power. | <n> the extra damage increases to <dice> + half your power. | <n> the extra damage increases to <dice> + your power.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Ghostblade:6:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:heavenly warrior:<n>:<n>\": call to heaven: tags: brawling (see text), physical make a brawling attack vs. brawn against <n> creature or object adjacent to you. | if you hit, and you are strong enough to carry the target, you fling it up to <n> feet directly upwards. | this leaves it midair, which normally makes it unsteady. | you can then jump up to their height, assuming it is within your maximum jump height. | this jump does not reduce your available movement. | whether you hit or missed with the first attack, you can then make a melee strike against the target. | the flinging attack has the brawling tag, but the strike does not. | after you finish using this ability, if you hit with either attack, you and the target immediately fall up to <n> feet until you hit the ground. | this typically causes the target to take falling damage (see falling damage). | <n> the maximum fling distance increases to <n> feet. | <n> the strike deals double damage. | <n> the maximum fling distance increases to <n> feet. | <n> the strike deals triple damage, and the maximum fling distance increases to <n> feet.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Heavenly Warrior:6:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:heavenly warrior:<n>:<n>\": heavenly descent: once per turn, when you land from an intentional jump, you can make an attack vs. fortitude against each enemy adjacent to you that is shorter than the apex of that jump. | hit: the target is briefly dazed.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Heavenly Warrior:18:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:juggernaut:<n>:<n>\": trample: tags: brawling, physical, size-based move up to your speed in a straight line. | then, make a brawling attack vs. brawn against each creature whose space you moved through in this way. | hit: <dice> damage + power. | miss: half damage. | <n> the damage increases to <dice> damage + power. | <n> the damage increases to <dice> damage plus <dice> per <n> power. | <n> the damage increases to <dice> damage plus <dice> per <n> power. | <n> the damage increases to <dice> damage plus <dice> per <n> power.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Juggernaut:6:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:leadership:<n>:<n>\": battle command: tags: auditory choose an ally within medium range. | the target becomes focused and gains a +<n> accuracy bonus until your next turn. | <n> the accuracy bonus increases to +<n>. | <n> the accuracy bonus increases to +<n>.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Leadership:1:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:martial training:<n>:<n>\": versatile blow: make a strike and choose either precision or power. | if you choose precision, you gain a +<n> accuracy bonus. | if you choose power, the strike deals extra damage equal to half your power. | <n> +<n> accuracy, or <dice> + half power extra damage. | <n> +<n> accuracy, or <dice> + power extra damage <n> +<n> accuracy, or <dice> + power extra damage. | <n> +<n> accuracy, or <dice> + <dice> per <n> power extra damage.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Martial Training:6:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:medicine specialization:<n>:<n>\": healing touch: cost: <n> stamina from the target. | choose yourself or a living ally you touch. | the target regains <dice> hit points. | in addition, make a medicine check. | for each poison on the target, if your check result beats a difficulty value equal to <n> + twice its rank, the effect is removed. | <n> the healing increases to <dice> hit points. | <n> the healing increases to <dice> hit points. | <n> the healing increases to <dice> hit points. | <n> the healing increases to <dice> hit points.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Medicine Specialization:6:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:mystic archer:<n>:<n>\": imbue projectile: tags: attune choose a spell you know that does not have the attune or sustain tags. | the spell's power is imbued in up to <n> projectiles you hold. | unlike most attune abilities, you can attune to this ability any number of times, choosing a different spell and up to <n> projectiles each time. | an individual projectile can only be imbued with this ability once, even if multiple creatures use this ability on the same projectile. | when you make a strike with that projectile, the spell takes effect on <n> primary target of the strike. | area spells use the corner of the target's square that is closest to you as their point of origin. | if the spell has a direction, such as a cone or line, it faces directly away from you. | the spell takes effect even if the strike misses. | any attacks you make for the spell are reactive attacks, and are rolled separately from your attack roll with the strike. | after the spell takes effect, you briefly can't trigger any more spells with the imbue projectile ability. | if you fire multiple projectiles imbued with this ability at once, <n> of the spells takes effect and the others do not.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Mystic Archer:1:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:null:<n>:<n>\": shred magic: make a strike that deals extra damage equal to half your power. | you gain a +<n> accuracy bonus with the strike for each of the following conditions that is true: the target has any magical abilities. | the target is attuned to any magical items. | the target is currently sustaining any magical effects. | the target used a magical ability as a standard action or elite action during its last turn. | <n> the extra damage increases to <dice> + half your power. | <n> the extra damage is reduced to <dice>, but the strike deals double damage. | <n> the extra damage increases to <dice>. | <n> the strike deals triple damage.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Null:6:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:regenerator:<n>:<n>\": regenerative recovery: cost: <n> stamina. | you regain <dice> hit points. | if you gained any vital wounds since your last turn, your healing with this ability is doubled. | if this would heal you above your maximum hit points, any excess healing applies at the end of your next turn. | any excess healing at that point is lost. | <n> the healing increases to <dice> hit points. | <n> the healing increases to <dice> hit points. | <n> the healing increases to <dice> hit points. | <n> the healing increases to <dice> hit points. | <n> the healing increases to <dice> hit points. | <n> the healing increases to <dice> hit points.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Regenerator:1:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:shieldbearer:<n>:<n>\": shield slam: make a strike using a shield. | if your armor defense is higher than the target's armor defense against this attack, the strike deals double damage. | <n> you gain a +<n> accuracy bonus with the strike. | <n> the strike deals double weapon damage. | <n> the accuracy bonus increases to +<n>. | <n> if your armor defense is higher than the target's armor defense, the strike deals triple damage.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Shieldbearer:6:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:sniper:<n>:<n>\": aim: tags: subtle, sustain (minor) you are briefly focused. | in addition, choose a creature or object you can see. | you gain a +<n> accuracy bonus against the target as long as you sustain this ability. | at the end of your turn, if you never saw the target that turn, this effect ends.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Sniper:1:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:spellsword:<n>:<n>\": spellstrike: cost: you briefly can't use this ability again. | you cast a spell and make a mundane melee strike, in either order. | the spell and the strike must affect completely different targets, with no overlap between their targets or areas (if any). | you cannot cast a spell that would cause you to make a strike. | <n> the strike deals double weapon damage. | <n> the strike deals extra damage equal to half your mundane power. | <n> the strike deals triple weapon damage. | <n> the extra damage increases to <dice> + your mundane power.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Spellsword:6:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:sphere focus: telekinesis:<n>:<n>\": violent hand: choose a weapon you are proficient with and currently controlling using the distant hand cantrip. | make a melee strike using that weapon that deals double weapon damage. | the strike comes from the weapon's location, not your location. | because this is a magical ability, you use your magical power to determine your damage instead of your mundane power (see power). | <n> the strike deals triple weapon damage. | <n> the strike deals extra damage equal to half your magical power. | <n> the strike deals <n> times weapon damage. | <n> the strike deals <n> times weapon damage.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Sphere Focus: Telekinesis:6:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:sphere focus: thaumaturgy:<n>:<n>\": countermagic: tags: subtle cost: you briefly can't use this ability again. | choose a creature within medium range of you. | until your next turn, if the target uses a magical ability as a standard action or elite action, that ability has no effect. | when you negate an ability in this way, if that ability's rank was higher than your character rank, you reduce your stamina by <n>. | if a creature is capable of using multiple abilities during a single turn, only the first ability it uses can be countered. | this is common for elite monsters.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Sphere Focus: Thaumaturgy:12:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:telepath:<n>:<n>\": mindbreak: cost: you briefly lose your telepathy, and you briefly can't use this ability again. | tags: compulsion, subdual make an attack vs. mental against <n> creature within half the maximum range of your telepathy. | you gain an accuracy bonus with this attack equal to half the sum of your intelligence and willpower. | hit: <dice> damage + half power. | injury: the target becomes dazed as a condition. | <n> the damage increases to <dice> damage + power. | <n> the damage increases to <dice> damage + power. | <n> the damage increases to <dice> damage plus <dice> per <n> power. | <n> the damage increases to <dice> damage plus <dice> per <n> power. | <n> the damage increases to <dice> damage plus <dice> per <n> power, and the target becomes confused instead of dazed.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Telepath:6:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:twinhand spellcaster:<n>:<n>\": twinspell: cost: <n> stamina, and you briefly can't use this ability again. | you can only use this ability if you have <n> free hands and are not using a magic implement. | choose <n> different spells that you know. | you cast both spells simultaneously, <n> with each hand. | this gives the spells somatic components, regardless of any other effects which would would normally prevent you from requiring somatic components. | both spells must affect completely different targets, with no overlap between their targets or areas (if any). | you cannot use the desperate exertion ability to affect either spell.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Twinhand Spellcaster:6:0"
+      ]
+    },
+    {
+      "corpus": "feat_feature",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "unparsed passive clause(s) in \"feat_feature:whirlwind warrior:<n>:<n>\": cyclone: tags: sustain (standard) whenever you use or sustain this ability, make a melee strike that deals <dice> extra damage. | the strike targets all enemies that you can reach with your weapon. | when you sustain this ability, your speed is halved for the turn, which also reduces the available movement you gain at the start of your turn. | in exchange, you gain a +<n> accuracy bonus with this ability. | <n> the extra damage increases to be equal to half your power. | <n> the strike deals double weapon damage. | <n> the strike deals quadruple weapon damage. | <n> the strike deals <n> times weapon damage, and the extra damage increases to be equal to your power.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "feat_feature:Whirlwind Warrior:6:0"
+      ]
+    },
+    {
+      "corpus": "maneuver",
+      "reasonCode": "UNPARSED_CLAUSE",
+      "clauseText": "rolled conditional cleanse in \"maneuver:elite cleanse\" has no combathookeffect target.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "maneuver:elite cleanse"
+      ]
+    },
+    {
+      "corpus": "spell",
+      "reasonCode": "MISSING_HOOK_DAMAGE_REDUCTION",
+      "clauseText": "unmodeled spell domain (damage_reduction) in \"spell:accelerated evasion\" has no combat simulation hook.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "spell:accelerated evasion"
+      ]
+    },
+    {
+      "corpus": "spell",
+      "reasonCode": "MISSING_HOOK_DAMAGE_REDUCTION",
+      "clauseText": "unmodeled spell domain (damage_reduction) in \"spell:barkskin\" has no combat simulation hook.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "spell:barkskin"
+      ]
+    },
+    {
+      "corpus": "spell",
+      "reasonCode": "MISSING_HOOK_DAMAGE_REDUCTION",
+      "clauseText": "unmodeled spell domain (damage_reduction) in \"spell:blink\" has no combat simulation hook.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "spell:blink"
+      ]
+    },
+    {
+      "corpus": "spell",
+      "reasonCode": "MISSING_HOOK_DAMAGE_REDUCTION",
+      "clauseText": "unmodeled spell domain (damage_reduction) in \"spell:blur\" has no combat simulation hook.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "spell:blur"
+      ]
+    },
+    {
+      "corpus": "spell",
+      "reasonCode": "MISSING_HOOK_DAMAGE_REDUCTION",
+      "clauseText": "unmodeled spell domain (damage_reduction) in \"spell:endure tribulation\" has no combat simulation hook.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "spell:endure tribulation"
+      ]
+    },
+    {
+      "corpus": "spell",
+      "reasonCode": "MISSING_HOOK_DAMAGE_REDUCTION",
+      "clauseText": "unmodeled spell domain (damage_reduction) in \"spell:greater accelerated evasion\" has no combat simulation hook.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "spell:greater accelerated evasion"
+      ]
+    },
+    {
+      "corpus": "spell",
+      "reasonCode": "MISSING_HOOK_DAMAGE_REDUCTION",
+      "clauseText": "unmodeled spell domain (damage_reduction) in \"spell:greater fungal armor\" has no combat simulation hook.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "spell:greater fungal armor"
+      ]
+    },
+    {
+      "corpus": "spell",
+      "reasonCode": "MISSING_HOOK_DAMAGE_REDUCTION",
+      "clauseText": "unmodeled spell domain (damage_reduction) in \"spell:kinetic ablation\" has no combat simulation hook.",
+      "count": 1,
+      "exampleUnitKeys": [
+        "spell:kinetic ablation"
+      ]
+    }
+  ]
+}

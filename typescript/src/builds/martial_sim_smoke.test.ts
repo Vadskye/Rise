@@ -22,7 +22,10 @@ function sumDprComponents(dpr: DprAttribution): number {
     dpr.materialBonus +
     dpr.augmentBonus +
     dpr.buffDebuffDelta +
-    dpr.halfOnMiss
+    dpr.halfOnMiss +
+    dpr.dotDamage +
+    dpr.zoneDamage +
+    dpr.delayedDamage
   );
 }
 

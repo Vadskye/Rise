@@ -1,0 +1,1570 @@
+{
+  "seed": 42,
+  "iterations": 200,
+  "levels": [
+    2,
+    5,
+    8,
+    11,
+    14,
+    17,
+    20
+  ],
+  "thresholds": {
+    "highDprRatio": 1.5,
+    "severeDprRatio": 2,
+    "fastTtkRatio": 0.67
+  },
+  "useCompiler": true,
+  "durationMs": 8159,
+  "warnings": [
+    "Warning: No level 2 elite monster found; skipping solo elite.",
+    "Warning: No level 8 non-elite monster found; skipping swarm.",
+    "Warning: No level 11 non-elite monster found; skipping swarm.",
+    "Warning: No level 11 elite monster found; skipping solo elite.",
+    "Warning: No level 14 non-elite monster found; skipping swarm.",
+    "Warning: No level 14 elite monster found; skipping solo elite.",
+    "Warning: No level 17 non-elite monster found; skipping swarm.",
+    "Warning: No level 17 elite monster found; skipping solo elite.",
+    "Warning: No level 20 non-elite monster found; skipping swarm.",
+    "Warning: No level 20 elite monster found; skipping solo elite."
+  ],
+  "cells": [
+    {
+      "buildId": "stock_party_2",
+      "buildName": "Standard Party 2",
+      "kind": "stock_party",
+      "baseClass": "fighter",
+      "level": 2,
+      "encounter": "evil_twins",
+      "enemyLabel": "Evil Twins (L2)",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 50.5,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 8.915254237288144,
+      "avgVitalWounds": 11.26,
+      "turns": {
+        "average": 5.735,
+        "min": 3,
+        "median": 6,
+        "p90": 8,
+        "max": 12
+      },
+      "dpr": {
+        "baseDamage": 13.232781168265038,
+        "power": 1.6233653007846556,
+        "extraDice": 0,
+        "extraFlat": 0,
+        "damagePenalties": 0,
+        "critBonus": 2.945945945945946,
+        "explosionBonus": 1.080209241499564,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 0.7785527462946817,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 18.580645161290324
+      },
+      "topAbilities": [
+        {
+          "ability": "Reflex Cone Rank 1",
+          "dpr": 8.98256320836966,
+          "sharePct": 48.34365615615615
+        },
+        {
+          "ability": "Desperate Pierce",
+          "dpr": 3.7602441150828247,
+          "sharePct": 20.237424924924923
+        },
+        {
+          "ability": "Steady Slam",
+          "dpr": 2.208369659982563,
+          "sharePct": 11.885322822822822
+        },
+        {
+          "ability": "Eye Poke",
+          "dpr": 1.878814298169137,
+          "sharePct": 10.111674174174173
+        },
+        {
+          "ability": "Crush the Fallen",
+          "dpr": 1.096774193548387,
+          "sharePct": 5.902777777777777
+        }
+      ],
+      "flags": []
+    },
+    {
+      "buildId": "stock_party_2",
+      "buildName": "Standard Party 2",
+      "kind": "stock_party",
+      "baseClass": "fighter",
+      "level": 2,
+      "encounter": "non_elite_swarm",
+      "enemyLabel": "4x Warg",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 98,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 56.11864406779656,
+      "avgVitalWounds": 5.07,
+      "turns": {
+        "average": 3.095,
+        "min": 2,
+        "median": 3,
+        "p90": 5,
+        "max": 11
+      },
+      "dpr": {
+        "baseDamage": 11.820678513731826,
+        "power": 1.4151857835218093,
+        "extraDice": 0,
+        "extraFlat": 0,
+        "damagePenalties": 0,
+        "critBonus": 2.2164781906300486,
+        "explosionBonus": 1.2294022617124394,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 1.81421647819063,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 17.266558966074314
+      },
+      "topAbilities": [
+        {
+          "ability": "Reflex Cone Rank 1",
+          "dpr": 8.525040387722132,
+          "sharePct": 49.37312874251497
+        },
+        {
+          "ability": "Desperate Pierce",
+          "dpr": 3.332794830371567,
+          "sharePct": 19.302020958083833
+        },
+        {
+          "ability": "Steady Slam",
+          "dpr": 1.667205169628433,
+          "sharePct": 9.655688622754491
+        },
+        {
+          "ability": "Eye Poke",
+          "dpr": 1.605815831987076,
+          "sharePct": 9.300149700598801
+        },
+        {
+          "ability": "Fortitude Bolt Rank 1",
+          "dpr": 1.4523424878836833,
+          "sharePct": 8.41130239520958
+        }
+      ],
+      "flags": []
+    },
+    {
+      "buildId": "stock_party_5",
+      "buildName": "Standard Party 5",
+      "kind": "stock_party",
+      "baseClass": "fighter",
+      "level": 5,
+      "encounter": "evil_twins",
+      "enemyLabel": "Evil Twins (L5)",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 47.5,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 10.213541666666668,
+      "avgVitalWounds": 11.44,
+      "turns": {
+        "average": 6.91,
+        "min": 3,
+        "median": 7,
+        "p90": 10,
+        "max": 12
+      },
+      "dpr": {
+        "baseDamage": 14.020984081041968,
+        "power": 3.0701881331403764,
+        "extraDice": 0,
+        "extraFlat": 2.2735166425470332,
+        "damagePenalties": 0,
+        "critBonus": 5.16931982633864,
+        "explosionBonus": 1.568740955137482,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 0.6085383502170767,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 25.142547033285094
+      },
+      "topAbilities": [
+        {
+          "ability": "Reflex Cone Rank 2",
+          "dpr": 9.866136034732271,
+          "sharePct": 39.24079776671367
+        },
+        {
+          "ability": "Desperate Pierce",
+          "dpr": 7.842257597684515,
+          "sharePct": 31.191181972544392
+        },
+        {
+          "ability": "Eye Poke",
+          "dpr": 2.798118668596237,
+          "sharePct": 11.129018332517916
+        },
+        {
+          "ability": "Steady Slam",
+          "dpr": 2.5390738060781475,
+          "sharePct": 10.098713558005008
+        },
+        {
+          "ability": "Crush the Fallen",
+          "dpr": 1.8068017366136035,
+          "sharePct": 7.186231904912654
+        }
+      ],
+      "flags": []
+    },
+    {
+      "buildId": "stock_party_5",
+      "buildName": "Standard Party 5",
+      "kind": "stock_party",
+      "baseClass": "fighter",
+      "level": 5,
+      "encounter": "non_elite_swarm",
+      "enemyLabel": "4x Stygian Leech",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 99,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 50.16666666666665,
+      "avgVitalWounds": 5.65,
+      "turns": {
+        "average": 5.02,
+        "min": 3,
+        "median": 4,
+        "p90": 8,
+        "max": 11
+      },
+      "dpr": {
+        "baseDamage": 19.91832669322709,
+        "power": 3.633466135458167,
+        "extraDice": 0,
+        "extraFlat": 2.7948207171314743,
+        "damagePenalties": 0,
+        "critBonus": 6.000996015936255,
+        "explosionBonus": 1.801792828685259,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 0.5587649402390438,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 32.90637450199203
+      },
+      "topAbilities": [
+        {
+          "ability": "Reflex Cone Rank 2",
+          "dpr": 13.467131474103585,
+          "sharePct": 40.92560082329438
+        },
+        {
+          "ability": "Desperate Pierce",
+          "dpr": 7.924302788844622,
+          "sharePct": 24.081360857194746
+        },
+        {
+          "ability": "Eye Poke",
+          "dpr": 4.118525896414343,
+          "sharePct": 12.515890792420848
+        },
+        {
+          "ability": "Steady Slam",
+          "dpr": 3.747011952191235,
+          "sharePct": 11.386887826139596
+        },
+        {
+          "ability": "Crush the Fallen",
+          "dpr": 2.401394422310757,
+          "sharePct": 7.297657243174525
+        }
+      ],
+      "flags": []
+    },
+    {
+      "buildId": "stock_party_5",
+      "buildName": "Standard Party 5",
+      "kind": "stock_party",
+      "baseClass": "fighter",
+      "level": 5,
+      "encounter": "solo_elite",
+      "enemyLabel": "1x Gelatinous Cube",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 100,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 48.47395833333336,
+      "avgVitalWounds": 3.44,
+      "turns": {
+        "average": 3.415,
+        "min": 2,
+        "median": 3,
+        "p90": 4,
+        "max": 6
+      },
+      "dpr": {
+        "baseDamage": 23.40117130307467,
+        "power": 3.651537335285505,
+        "extraDice": 0,
+        "extraFlat": 2.617862371888726,
+        "damagePenalties": 0,
+        "critBonus": 11.248901903367496,
+        "explosionBonus": 0.9882869692532943,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 0,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 40.919472913616396
+      },
+      "topAbilities": [
+        {
+          "ability": "Armor Bolt Rank 2",
+          "dpr": 18.988286969253295,
+          "sharePct": 46.40403606698154
+        },
+        {
+          "ability": "Desperate Pierce",
+          "dpr": 10.699853587115665,
+          "sharePct": 26.14856161442679
+        },
+        {
+          "ability": "Crush the Fallen",
+          "dpr": 4.374816983894583,
+          "sharePct": 10.691283812795191
+        },
+        {
+          "ability": "Eye Poke",
+          "dpr": 4.035139092240117,
+          "sharePct": 9.861170745670531
+        },
+        {
+          "ability": "Steady Slam",
+          "dpr": 2.821376281112738,
+          "sharePct": 6.894947760125948
+        }
+      ],
+      "flags": []
+    },
+    {
+      "buildId": "stock_party_8",
+      "buildName": "Standard Party 8",
+      "kind": "stock_party",
+      "baseClass": "fighter",
+      "level": 8,
+      "encounter": "evil_twins",
+      "enemyLabel": "Evil Twins (L8)",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 50,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 9.375000000000002,
+      "avgVitalWounds": 11.525,
+      "turns": {
+        "average": 7.7,
+        "min": 4,
+        "median": 8,
+        "p90": 10,
+        "max": 13
+      },
+      "dpr": {
+        "baseDamage": 17.895454545454545,
+        "power": 4.6922077922077925,
+        "extraDice": 0,
+        "extraFlat": 3.581818181818182,
+        "damagePenalties": 0,
+        "critBonus": 6.0123376623376625,
+        "explosionBonus": 1.9415584415584415,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 1.596103896103896,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 33.77792207792208
+      },
+      "topAbilities": [
+        {
+          "ability": "Reflex Cone Rank 3",
+          "dpr": 14.496103896103897,
+          "sharePct": 42.915913722173094
+        },
+        {
+          "ability": "Desperate Pierce",
+          "dpr": 11.864285714285714,
+          "sharePct": 35.124380022299974
+        },
+        {
+          "ability": "Crush the Fallen",
+          "dpr": 4.44025974025974,
+          "sharePct": 13.145449652043522
+        },
+        {
+          "ability": "Steady Slam",
+          "dpr": 2.5077922077922077,
+          "sharePct": 7.424353108539352
+        },
+        {
+          "ability": "Fortitude Bolt Rank 3",
+          "dpr": 0.4694805194805195,
+          "sharePct": 1.3899034949440578
+        }
+      ],
+      "flags": []
+    },
+    {
+      "buildId": "stock_party_8",
+      "buildName": "Standard Party 8",
+      "kind": "stock_party",
+      "baseClass": "fighter",
+      "level": 8,
+      "encounter": "solo_elite",
+      "enemyLabel": "1x Corpsetree",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 87.5,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 17.86824324324324,
+      "avgVitalWounds": 8.86,
+      "turns": {
+        "average": 4.685,
+        "min": 2,
+        "median": 4,
+        "p90": 7,
+        "max": 9
+      },
+      "dpr": {
+        "baseDamage": 18.16008537886873,
+        "power": 4.866595517609392,
+        "extraDice": 0,
+        "extraFlat": 3.713980789754536,
+        "damagePenalties": 0,
+        "critBonus": 7.649946638207044,
+        "explosionBonus": 2.3799359658484525,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 0,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 34.390608324439704
+      },
+      "topAbilities": [
+        {
+          "ability": "Desperate Pierce",
+          "dpr": 13.665955176093917,
+          "sharePct": 39.73746276067527
+        },
+        {
+          "ability": "Armor Bolt Rank 3",
+          "dpr": 13.606189967982925,
+          "sharePct": 39.56367924528302
+        },
+        {
+          "ability": "Crush the Fallen",
+          "dpr": 4.493062966915688,
+          "sharePct": 13.064796425024824
+        },
+        {
+          "ability": "Steady Slam",
+          "dpr": 2.625400213447172,
+          "sharePct": 7.634061569016881
+        }
+      ],
+      "flags": []
+    },
+    {
+      "buildId": "stock_party_11",
+      "buildName": "Standard Party 11",
+      "kind": "stock_party",
+      "baseClass": "fighter",
+      "level": 11,
+      "encounter": "evil_twins",
+      "enemyLabel": "Evil Twins (L11)",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 50.5,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 9.03409090909091,
+      "avgVitalWounds": 11.075,
+      "turns": {
+        "average": 7.565,
+        "min": 4,
+        "median": 7,
+        "p90": 10,
+        "max": 14
+      },
+      "dpr": {
+        "baseDamage": 26.584930601454065,
+        "power": 5.729676140118969,
+        "extraDice": 0,
+        "extraFlat": 5.524124256444151,
+        "damagePenalties": 0,
+        "critBonus": 10.027098479841374,
+        "explosionBonus": 3.1031064111037674,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 2.0112359550561796,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 49.87706543291474
+      },
+      "topAbilities": [
+        {
+          "ability": "Reflex Cone Rank 4",
+          "dpr": 24.402511566424323,
+          "sharePct": 48.92531538216898
+        },
+        {
+          "ability": "Desperate Pierce",
+          "dpr": 20.240581625908792,
+          "sharePct": 40.5809392558041
+        },
+        {
+          "ability": "Crush the Fallen",
+          "dpr": 4.666886979510905,
+          "sharePct": 9.356779391497932
+        },
+        {
+          "ability": "Steady Slam",
+          "dpr": 0.3668208856576338,
+          "sharePct": 0.735450015901622
+        },
+        {
+          "ability": "Fortitude Bolt Rank 4",
+          "dpr": 0.2002643754130866,
+          "sharePct": 0.401515954627372
+        }
+      ],
+      "flags": []
+    },
+    {
+      "buildId": "stock_party_14",
+      "buildName": "Standard Party 14",
+      "kind": "stock_party",
+      "baseClass": "fighter",
+      "level": 14,
+      "encounter": "evil_twins",
+      "enemyLabel": "Evil Twins (L14)",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 44,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 6.745901639344265,
+      "avgVitalWounds": 11.63,
+      "turns": {
+        "average": 7.86,
+        "min": 4,
+        "median": 8,
+        "p90": 10,
+        "max": 12
+      },
+      "dpr": {
+        "baseDamage": 32.05661577608142,
+        "power": 7.219465648854962,
+        "extraDice": 0,
+        "extraFlat": 0,
+        "damagePenalties": 0,
+        "critBonus": 27.111323155216287,
+        "explosionBonus": 3.678117048346056,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 2.4580152671755724,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 68.84541984732824
+      },
+      "topAbilities": [
+        {
+          "ability": "Heartpiercer+",
+          "dpr": 32.31615776081425,
+          "sharePct": 46.94017094017094
+        },
+        {
+          "ability": "Reflex Cone Rank 5",
+          "dpr": 30.30852417302799,
+          "sharePct": 44.02402402402402
+        },
+        {
+          "ability": "Crush the Fallen",
+          "dpr": 5.010814249363868,
+          "sharePct": 7.27835527835528
+        },
+        {
+          "ability": "Fortitude Bolt Rank 5",
+          "dpr": 1.2099236641221374,
+          "sharePct": 1.7574497574497572
+        }
+      ],
+      "flags": []
+    },
+    {
+      "buildId": "stock_party_17",
+      "buildName": "Standard Party 17",
+      "kind": "stock_party",
+      "baseClass": "fighter",
+      "level": 17,
+      "encounter": "evil_twins",
+      "enemyLabel": "Evil Twins (L17)",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 48,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 10.149271844660195,
+      "avgVitalWounds": 11.22,
+      "turns": {
+        "average": 6.855,
+        "min": 4,
+        "median": 7,
+        "p90": 9,
+        "max": 11
+      },
+      "dpr": {
+        "baseDamage": 55.14077315827863,
+        "power": 8.684172137126184,
+        "extraDice": 0,
+        "extraFlat": 4.008752735229759,
+        "damagePenalties": 0,
+        "critBonus": 40.77024070021882,
+        "explosionBonus": 3.4179431072210065,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 2.528811086797958,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 111.13274981765134
+      },
+      "topAbilities": [
+        {
+          "ability": "Heartpiercer+",
+          "dpr": 44.08169219547776,
+          "sharePct": 39.66579812684182
+        },
+        {
+          "ability": "Reflex Cone Rank 6",
+          "dpr": 43.01531728665208,
+          "sharePct": 38.70624757979299
+        },
+        {
+          "ability": "Smallswords",
+          "dpr": 21.86943836615609,
+          "sharePct": 19.678662142383647
+        },
+        {
+          "ability": "Fortitude Bolt Rank 6",
+          "dpr": 2.166301969365427,
+          "sharePct": 1.9492921509815377
+        }
+      ],
+      "flags": []
+    },
+    {
+      "buildId": "stock_party_20",
+      "buildName": "Standard Party 20",
+      "kind": "stock_party",
+      "baseClass": "fighter",
+      "level": 20,
+      "encounter": "evil_twins",
+      "enemyLabel": "Evil Twins (L20)",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 52,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 10.227358490566038,
+      "avgVitalWounds": 10.89,
+      "turns": {
+        "average": 6.785,
+        "min": 3,
+        "median": 7,
+        "p90": 9,
+        "max": 11
+      },
+      "dpr": {
+        "baseDamage": 70.87840825350037,
+        "power": 10.04274134119381,
+        "extraDice": 0,
+        "extraFlat": 8.978629329403095,
+        "damagePenalties": 0,
+        "critBonus": 49.25276344878408,
+        "explosionBonus": 6.539425202652911,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 3.991156963890936,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 143.1436993367723
+      },
+      "topAbilities": [
+        {
+          "ability": "Reflex Cone Rank 7",
+          "dpr": 59.454679439941046,
+          "sharePct": 41.53496082287408
+        },
+        {
+          "ability": "Heartpiercer+",
+          "dpr": 53.11790714812086,
+          "sharePct": 37.10810003809602
+        },
+        {
+          "ability": "Smallswords",
+          "dpr": 27.931466470154753,
+          "sharePct": 19.51288572222851
+        },
+        {
+          "ability": "Fortitude Bolt Rank 7",
+          "dpr": 2.6396462785556376,
+          "sharePct": 1.8440534168013758
+        }
+      ],
+      "flags": []
+    },
+    {
+      "buildId": "stock_cleric_11",
+      "buildName": "Cleric 11",
+      "kind": "stock_solo",
+      "baseClass": "cleric",
+      "level": 11,
+      "encounter": "evil_twins",
+      "enemyLabel": "1x Cleric 11",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 48.5,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 2.1296296296296298,
+      "avgVitalWounds": 2.5,
+      "turns": {
+        "average": 4.185,
+        "min": 2,
+        "median": 4,
+        "p90": 5,
+        "max": 7
+      },
+      "dpr": {
+        "baseDamage": 20.408602150537636,
+        "power": 0,
+        "extraDice": 0,
+        "extraFlat": 0,
+        "damagePenalties": 0,
+        "critBonus": 1.917562724014337,
+        "explosionBonus": 1.8888888888888888,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 0,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 22.32616487455197
+      },
+      "topAbilities": [
+        {
+          "ability": "Fortitude Bolt Rank 4",
+          "dpr": 22.284348864994026,
+          "sharePct": 99.81270401883663
+        },
+        {
+          "ability": "Reflex Cone Rank 4",
+          "dpr": 0.04181600955794504,
+          "sharePct": 0.18729598116337562
+        }
+      ],
+      "flags": []
+    },
+    {
+      "buildId": "stock_fighter_11",
+      "buildName": "Fighter 11",
+      "kind": "stock_solo",
+      "baseClass": "fighter",
+      "level": 11,
+      "encounter": "evil_twins",
+      "enemyLabel": "1x Fighter 11",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 53.5,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 0.33108108108108114,
+      "avgVitalWounds": 2.87,
+      "turns": {
+        "average": 7.36,
+        "min": 5,
+        "median": 7,
+        "p90": 9,
+        "max": 11
+      },
+      "dpr": {
+        "baseDamage": 3.307744565217391,
+        "power": 4.796195652173913,
+        "extraDice": 0,
+        "extraFlat": 5.755434782608695,
+        "damagePenalties": 0,
+        "critBonus": 1.658288043478261,
+        "explosionBonus": 0.20516304347826086,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 0,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 15.517663043478262
+      },
+      "topAbilities": [
+        {
+          "ability": "Desperate Pierce",
+          "dpr": 15.492527173913043,
+          "sharePct": 99.83801768671744
+        },
+        {
+          "ability": "Steady Slam",
+          "dpr": 0.025135869565217392,
+          "sharePct": 0.16198231328254967
+        }
+      ],
+      "flags": []
+    },
+    {
+      "buildId": "stock_rogue_11",
+      "buildName": "Rogue 11",
+      "kind": "stock_solo",
+      "baseClass": "rogue",
+      "level": 11,
+      "encounter": "evil_twins",
+      "enemyLabel": "1x Rogue 11",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 49,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 4.33695652173913,
+      "avgVitalWounds": 1.68,
+      "turns": {
+        "average": 9.21,
+        "min": 4,
+        "median": 9,
+        "p90": 12,
+        "max": 16
+      },
+      "dpr": {
+        "baseDamage": 3.8604777415852336,
+        "power": 1.5450597176981542,
+        "extraDice": 0,
+        "extraFlat": 0,
+        "damagePenalties": 0,
+        "critBonus": 0.6574375678610206,
+        "explosionBonus": 0.6574375678610206,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 0,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 6.062975027144408
+      },
+      "topAbilities": [
+        {
+          "ability": "Crush the Fallen",
+          "dpr": 6.062975027144408,
+          "sharePct": 100
+        }
+      ],
+      "flags": []
+    },
+    {
+      "buildId": "stock_wizard_11",
+      "buildName": "Wizard 11",
+      "kind": "stock_solo",
+      "baseClass": "wizard",
+      "level": 11,
+      "encounter": "evil_twins",
+      "enemyLabel": "1x Wizard 11",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 46.5,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 2.4021739130434785,
+      "avgVitalWounds": 2.01,
+      "turns": {
+        "average": 4.6,
+        "min": 2,
+        "median": 5,
+        "p90": 6,
+        "max": 7
+      },
+      "dpr": {
+        "baseDamage": 12.933695652173913,
+        "power": 0,
+        "extraDice": 0,
+        "extraFlat": 0,
+        "damagePenalties": 0,
+        "critBonus": 1.6815217391304347,
+        "explosionBonus": 0.2956521739130435,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 0,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 14.615217391304348
+      },
+      "topAbilities": [
+        {
+          "ability": "Armor Bolt Rank 4",
+          "dpr": 14.552173913043479,
+          "sharePct": 99.56864495017106
+        },
+        {
+          "ability": "Reflex Cone Rank 4",
+          "dpr": 0.05217391304347826,
+          "sharePct": 0.35698348951361
+        },
+        {
+          "ability": "Fortitude Bolt Rank 4",
+          "dpr": 0.010869565217391304,
+          "sharePct": 0.07437156031533541
+        }
+      ],
+      "flags": []
+    },
+    {
+      "buildId": "stock_barbarian_11",
+      "buildName": "Barbarian 11",
+      "kind": "stock_solo",
+      "baseClass": "barbarian",
+      "level": 11,
+      "encounter": "evil_twins",
+      "enemyLabel": "1x Barbarian 11",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 52.5,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 4.22872340425532,
+      "avgVitalWounds": 2.355,
+      "turns": {
+        "average": 5.56,
+        "min": 3,
+        "median": 5,
+        "p90": 8,
+        "max": 10
+      },
+      "dpr": {
+        "baseDamage": 6.724820143884892,
+        "power": 14.87410071942446,
+        "extraDice": 0,
+        "extraFlat": 2.9892086330935252,
+        "damagePenalties": 0,
+        "critBonus": 2.7176258992805757,
+        "explosionBonus": 2.545863309352518,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 0,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 27.305755395683452
+      },
+      "topAbilities": [
+        {
+          "ability": "Desperate Smash",
+          "dpr": 27.22841726618705,
+          "sharePct": 99.71676985904361
+        },
+        {
+          "ability": "Steady Slam",
+          "dpr": 0.07733812949640288,
+          "sharePct": 0.28323014095639576
+        }
+      ],
+      "flags": []
+    },
+    {
+      "buildId": "outlier_buff_stacking_caster",
+      "buildName": "Outlier Buff Stacking Caster",
+      "kind": "outlier_solo",
+      "baseClass": "wizard",
+      "level": 11,
+      "encounter": "evil_twins",
+      "enemyLabel": "1x Wizard 11",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 53,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 1.184782608695652,
+      "avgVitalWounds": 1.975,
+      "turns": {
+        "average": 4.505,
+        "min": 3,
+        "median": 5,
+        "p90": 6,
+        "max": 7
+      },
+      "dpr": {
+        "baseDamage": 6.793562708102109,
+        "power": 0,
+        "extraDice": 0,
+        "extraFlat": 0,
+        "damagePenalties": 0,
+        "critBonus": 0.6337402885682575,
+        "explosionBonus": 0.6237513873473918,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 0,
+        "dotDamage": 8.065482796892342,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 15.492785793562708
+      },
+      "topAbilities": [
+        {
+          "ability": "dot:burn",
+          "dpr": 8.065482796892342,
+          "sharePct": 52.05960312343291
+        },
+        {
+          "ability": "Mighty Fan of Flames",
+          "dpr": 7.427302996670366,
+          "sharePct": 47.940396876567085
+        }
+      ],
+      "flags": [],
+      "dprRatioVsBaseline": 1.0600448408506389,
+      "ttkRatioVsBaseline": 0.9793478260869566
+    },
+    {
+      "buildId": "outlier_crit_explosion_striker",
+      "buildName": "Outlier Crit Explosion Striker",
+      "kind": "outlier_solo",
+      "baseClass": "rogue",
+      "level": 11,
+      "encounter": "evil_twins",
+      "enemyLabel": "1x Rogue 11",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 100,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 66.29,
+      "avgVitalWounds": 0.005,
+      "turns": {
+        "average": 3.26,
+        "min": 1,
+        "median": 3,
+        "p90": 4,
+        "max": 6
+      },
+      "dpr": {
+        "baseDamage": 6.958588957055214,
+        "power": 3,
+        "extraDice": 0,
+        "extraFlat": 6,
+        "damagePenalties": 0,
+        "critBonus": 14.434049079754601,
+        "explosionBonus": 1.2392638036809815,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 0,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 30.392638036809817
+      },
+      "topAbilities": [
+        {
+          "ability": "Desperate Pierce",
+          "dpr": 30.392638036809817,
+          "sharePct": 100
+        }
+      ],
+      "flags": [
+        {
+          "kind": "severe_dpr",
+          "detail": "DPR ratio 5.01x >= 2.00x vs Rogue 11"
+        },
+        {
+          "kind": "fast_kill",
+          "detail": "TTK ratio 0.35x <= 0.67x vs Rogue 11"
+        }
+      ],
+      "dprRatioVsBaseline": 5.012825865311934,
+      "ttkRatioVsBaseline": 0.35396308360477735
+    },
+    {
+      "buildId": "outlier_dual_strike_stacker",
+      "buildName": "Outlier Dual Strike Stacker",
+      "kind": "outlier_solo",
+      "baseClass": "fighter",
+      "level": 11,
+      "encounter": "evil_twins",
+      "enemyLabel": "1x Fighter 11",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 1.5,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 0,
+      "avgVitalWounds": 3.605,
+      "turns": {
+        "average": 5.795,
+        "min": 3,
+        "median": 6,
+        "p90": 7,
+        "max": 11
+      },
+      "dpr": {
+        "baseDamage": 2.3830888697152717,
+        "power": 0.8498705780845557,
+        "extraDice": 0,
+        "extraFlat": 0.5073339085418465,
+        "damagePenalties": 0,
+        "critBonus": 0.4314063848144953,
+        "explosionBonus": 0.4314063848144953,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 5.0258843830888695,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 9.197584124245038
+      },
+      "topAbilities": [
+        {
+          "ability": "Smallsword",
+          "dpr": 5.100086281276963,
+          "sharePct": 55.45028142589118
+        },
+        {
+          "ability": "Twinblade Exposure",
+          "dpr": 4.0974978429680755,
+          "sharePct": 44.549718574108816
+        }
+      ],
+      "flags": [],
+      "dprRatioVsBaseline": 0.5927170926752778,
+      "ttkRatioVsBaseline": 0.7873641304347826
+    },
+    {
+      "buildId": "outlier_stamina_burst",
+      "buildName": "Outlier Stamina Burst",
+      "kind": "outlier_solo",
+      "baseClass": "barbarian",
+      "level": 11,
+      "encounter": "evil_twins",
+      "enemyLabel": "1x Barbarian 11",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 64.5,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 3.5409090909090923,
+      "avgVitalWounds": 1.84,
+      "turns": {
+        "average": 5.135,
+        "min": 2,
+        "median": 5,
+        "p90": 6,
+        "max": 9
+      },
+      "dpr": {
+        "baseDamage": 15.677702044790653,
+        "power": 10.421616358325219,
+        "extraDice": 0,
+        "extraFlat": 0,
+        "damagePenalties": 0,
+        "critBonus": 7.531645569620253,
+        "explosionBonus": 0.7945472249269717,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 0,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 33.630963972736126
+      },
+      "topAbilities": [
+        {
+          "ability": "Greataxe",
+          "dpr": 33.630963972736126,
+          "sharePct": 100
+        }
+      ],
+      "flags": [],
+      "dprRatioVsBaseline": 1.2316437866447956,
+      "ttkRatioVsBaseline": 0.9235611510791367
+    },
+    {
+      "buildId": "outlier_augment_dual_stacker",
+      "buildName": "Outlier Augment Dual Stacker",
+      "kind": "outlier_solo",
+      "baseClass": "fighter",
+      "level": 11,
+      "encounter": "evil_twins",
+      "enemyLabel": "1x Fighter 11",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 4,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 0.3796296296296296,
+      "avgVitalWounds": 3.705,
+      "turns": {
+        "average": 5.7,
+        "min": 2,
+        "median": 6,
+        "p90": 7,
+        "max": 9
+      },
+      "dpr": {
+        "baseDamage": 2.33859649122807,
+        "power": 0.9122807017543859,
+        "extraDice": 0.33245614035087717,
+        "extraFlat": 0.631578947368421,
+        "damagePenalties": 0,
+        "critBonus": 1.2096491228070176,
+        "explosionBonus": 1.2201754385964911,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 5.313157894736842,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 10.737719298245613
+      },
+      "topAbilities": [
+        {
+          "ability": "Smallsword",
+          "dpr": 6.126315789473685,
+          "sharePct": 57.054162241646935
+        },
+        {
+          "ability": "Twinblade Exposure",
+          "dpr": 4.61140350877193,
+          "sharePct": 42.94583775835308
+        }
+      ],
+      "flags": [],
+      "dprRatioVsBaseline": 0.6919675513097602,
+      "ttkRatioVsBaseline": 0.7744565217391304
+    },
+    {
+      "buildId": "outlier_diamondsteel_crit_striker",
+      "buildName": "Outlier Diamondsteel Crit Striker",
+      "kind": "outlier_solo",
+      "baseClass": "rogue",
+      "level": 11,
+      "encounter": "evil_twins",
+      "enemyLabel": "1x Rogue 11",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 100,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 69.88,
+      "avgVitalWounds": 0,
+      "turns": {
+        "average": 3,
+        "min": 2,
+        "median": 3,
+        "p90": 4,
+        "max": 5
+      },
+      "dpr": {
+        "baseDamage": 7.006666666666667,
+        "power": 3,
+        "extraDice": 0,
+        "extraFlat": 5.98,
+        "damagePenalties": 0,
+        "critBonus": 17.691666666666666,
+        "explosionBonus": 1.6616666666666666,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 0,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 33.678333333333335
+      },
+      "topAbilities": [
+        {
+          "ability": "Desperate Pierce",
+          "dpr": 33.56666666666667,
+          "sharePct": 99.66843173157818
+        },
+        {
+          "ability": "Kama",
+          "dpr": 0.11166666666666666,
+          "sharePct": 0.331568268421834
+        }
+      ],
+      "flags": [
+        {
+          "kind": "severe_dpr",
+          "detail": "DPR ratio 5.55x >= 2.00x vs Rogue 11"
+        },
+        {
+          "kind": "fast_kill",
+          "detail": "TTK ratio 0.33x <= 0.67x vs Rogue 11"
+        }
+      ],
+      "dprRatioVsBaseline": 5.554753760744986,
+      "ttkRatioVsBaseline": 0.3257328990228013
+    },
+    {
+      "buildId": "outlier_stamina_mighty_burst",
+      "buildName": "Outlier Stamina Mighty Burst",
+      "kind": "outlier_solo",
+      "baseClass": "barbarian",
+      "level": 11,
+      "encounter": "evil_twins",
+      "enemyLabel": "1x Barbarian 11",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 68,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 3.872727272727272,
+      "avgVitalWounds": 1.815,
+      "turns": {
+        "average": 5.125,
+        "min": 2,
+        "median": 5,
+        "p90": 7,
+        "max": 9
+      },
+      "dpr": {
+        "baseDamage": 14.670243902439024,
+        "power": 11.23609756097561,
+        "extraDice": 2.970731707317073,
+        "extraFlat": 0,
+        "damagePenalties": 0,
+        "critBonus": 6.208780487804878,
+        "explosionBonus": 0.7395121951219512,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 0,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 35.085853658536585
+      },
+      "topAbilities": [
+        {
+          "ability": "Greataxe",
+          "dpr": 31.85951219512195,
+          "sharePct": 90.80443789450268
+        },
+        {
+          "ability": "Double Damage",
+          "dpr": 3.2263414634146343,
+          "sharePct": 9.195562105497316
+        }
+      ],
+      "flags": [],
+      "dprRatioVsBaseline": 1.284925216318426,
+      "ttkRatioVsBaseline": 0.9217625899280576
+    }
+  ],
+  "outliers": [
+    {
+      "buildId": "outlier_crit_explosion_striker",
+      "buildName": "Outlier Crit Explosion Striker",
+      "kind": "outlier_solo",
+      "baseClass": "rogue",
+      "level": 11,
+      "encounter": "evil_twins",
+      "enemyLabel": "1x Rogue 11",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 100,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 66.29,
+      "avgVitalWounds": 0.005,
+      "turns": {
+        "average": 3.26,
+        "min": 1,
+        "median": 3,
+        "p90": 4,
+        "max": 6
+      },
+      "dpr": {
+        "baseDamage": 6.958588957055214,
+        "power": 3,
+        "extraDice": 0,
+        "extraFlat": 6,
+        "damagePenalties": 0,
+        "critBonus": 14.434049079754601,
+        "explosionBonus": 1.2392638036809815,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 0,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 30.392638036809817
+      },
+      "topAbilities": [
+        {
+          "ability": "Desperate Pierce",
+          "dpr": 30.392638036809817,
+          "sharePct": 100
+        }
+      ],
+      "flags": [
+        {
+          "kind": "severe_dpr",
+          "detail": "DPR ratio 5.01x >= 2.00x vs Rogue 11"
+        },
+        {
+          "kind": "fast_kill",
+          "detail": "TTK ratio 0.35x <= 0.67x vs Rogue 11"
+        }
+      ],
+      "dprRatioVsBaseline": 5.012825865311934,
+      "ttkRatioVsBaseline": 0.35396308360477735
+    },
+    {
+      "buildId": "outlier_diamondsteel_crit_striker",
+      "buildName": "Outlier Diamondsteel Crit Striker",
+      "kind": "outlier_solo",
+      "baseClass": "rogue",
+      "level": 11,
+      "encounter": "evil_twins",
+      "enemyLabel": "1x Rogue 11",
+      "iterations": 200,
+      "seed": 42,
+      "winRate": 100,
+      "drawRate": 0,
+      "avgHpPercentRemaining": 69.88,
+      "avgVitalWounds": 0,
+      "turns": {
+        "average": 3,
+        "min": 2,
+        "median": 3,
+        "p90": 4,
+        "max": 5
+      },
+      "dpr": {
+        "baseDamage": 7.006666666666667,
+        "power": 3,
+        "extraDice": 0,
+        "extraFlat": 5.98,
+        "damagePenalties": 0,
+        "critBonus": 17.691666666666666,
+        "explosionBonus": 1.6616666666666666,
+        "featBonus": 0,
+        "archetypeBonus": 0,
+        "materialBonus": 0,
+        "augmentBonus": 0,
+        "buffDebuffDelta": 0,
+        "halfOnMiss": 0,
+        "dotDamage": 0,
+        "zoneDamage": 0,
+        "delayedDamage": 0,
+        "totalDamage": 33.678333333333335
+      },
+      "topAbilities": [
+        {
+          "ability": "Desperate Pierce",
+          "dpr": 33.56666666666667,
+          "sharePct": 99.66843173157818
+        },
+        {
+          "ability": "Kama",
+          "dpr": 0.11166666666666666,
+          "sharePct": 0.331568268421834
+        }
+      ],
+      "flags": [
+        {
+          "kind": "severe_dpr",
+          "detail": "DPR ratio 5.55x >= 2.00x vs Rogue 11"
+        },
+        {
+          "kind": "fast_kill",
+          "detail": "TTK ratio 0.33x <= 0.67x vs Rogue 11"
+        }
+      ],
+      "dprRatioVsBaseline": 5.554753760744986,
+      "ttkRatioVsBaseline": 0.3257328990228013
+    }
+  ]
+}

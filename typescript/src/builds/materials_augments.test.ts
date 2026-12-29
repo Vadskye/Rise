@@ -44,8 +44,13 @@ function makeEmptyTeamStats(initialTotalHp: number): TeamFightStats {
       augmentBonus: 0,
       buffDebuffDelta: 0,
       halfOnMiss: 0,
+      dotDamage: 0,
+      zoneDamage: 0,
+      delayedDamage: 0,
       totalDamage: 0,
     },
+    dprByCombatant: {},
+    dprByAbility: {},
     vitalWoundsTaken: 0,
   };
 }

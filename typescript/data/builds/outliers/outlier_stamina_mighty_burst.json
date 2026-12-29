@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "name": "Outlier Stamina Mighty Burst",
+  "source": "authored",
+  "identity": {
+    "baseClass": "barbarian",
+    "level": 11,
+    "size": "medium",
+    "alignment": "chaotic neutral",
+    "origin": "natural",
+    "creatureTypes": [
+      "humanoid"
+    ],
+    "elite": false
+  },
+  "baseAttributes": {
+    "strength": 3,
+    "dexterity": 1,
+    "constitution": 3,
+    "intelligence": 0,
+    "perception": 1,
+    "willpower": 0
+  },
+  "attributeScaling": {
+    "strength": 2,
+    "constitution": 2
+  },
+  "archetypes": [
+    {
+      "archetype": "PrimalWarrior",
+      "rank": 4
+    },
+    {
+      "archetype": "BattleforgedResilience",
+      "rank": 4
+    },
+    {
+      "archetype": "OutlandSavage",
+      "rank": 3
+    }
+  ],
+  "feats": [
+    {
+      "name": "Greatweapon Warrior"
+    },
+    {
+      "name": "Toughness"
+    },
+    {
+      "name": "Weapon Focus",
+      "subChoice": "greataxe"
+    }
+  ],
+  "equipment": {
+    "bodyArmor": "scale",
+    "weapons": [
+      "greataxe"
+    ],
+    "weaponMults": [
+      "greataxe"
+    ],
+    "specialMaterials": [
+      {
+        "weaponIndex": 0,
+        "material": "Pure Starmetal"
+      }
+    ]
+  },
+  "abilities": {
+    "maneuvers": [
+      "Muscle Burst",
+      "Double Damage",
+      "Desperate Double Flurry",
+      "Building Frenzy",
+      "Blood Trance"
+    ],
+    "spells": [],
+    "augments": [
+      {
+        "augment": "Mighty Maneuver",
+        "targetAbility": "Muscle Burst",
+        "archetype": "PrimalWarrior",
+        "excessRank": 1
+      }
+    ]
+  },
+  "simHints": {
+    "staminaPolicy": "burnNegative",
+    "allowDesperateExertion": true
+  }
+}

@@ -116,11 +116,32 @@ function rollD10WithMode(
   return second.total < first.total ? second : first;
 }
 
-function recordDpr(
-  teamStats: FightState['teamStats'][string],
+function makeEmptyDpr(): FightState['teamStats'][string]['dpr'] {
+  return {
+    baseDamage: 0,
+    power: 0,
+    extraDice: 0,
+    extraFlat: 0,
+    damagePenalties: 0,
+    critBonus: 0,
+    explosionBonus: 0,
+    featBonus: 0,
+    archetypeBonus: 0,
+    materialBonus: 0,
+    augmentBonus: 0,
+    buffDebuffDelta: 0,
+    halfOnMiss: 0,
+    dotDamage: 0,
+    zoneDamage: 0,
+    delayedDamage: 0,
+    totalDamage: 0,
+  };
+}
+
+function applyBreakdownToDpr(
+  dpr: FightState['teamStats'][string]['dpr'],
   bd: DamageBreakdownResult['breakdown'],
 ): void {
-  const dpr = teamStats.dpr;
   dpr.baseDamage += bd.baseDamage;
   dpr.power += bd.power;
   dpr.extraDice += bd.extraDice;
@@ -135,6 +156,28 @@ function recordDpr(
   dpr.buffDebuffDelta += bd.buffDebuffDelta;
   dpr.halfOnMiss += bd.halfOnMiss;
   dpr.totalDamage += bd.finalDamage;
+}
+
+function recordSourceDpr(
+  state: FightState,
+  teamName: string,
+  combatantId: string,
+  abilityName: string,
+  applyFn: (dpr: FightState['teamStats'][string]['dpr']) => void,
+): void {
+  const teamStats = state.teamStats[teamName];
+  if (!teamStats) {
+    return;
+  }
+  applyFn(teamStats.dpr);
+  if (!teamStats.dprByCombatant[combatantId]) {
+    teamStats.dprByCombatant[combatantId] = makeEmptyDpr();
+  }
+  applyFn(teamStats.dprByCombatant[combatantId]);
+  if (!teamStats.dprByAbility[abilityName]) {
+    teamStats.dprByAbility[abilityName] = makeEmptyDpr();
+  }
+  applyFn(teamStats.dprByAbility[abilityName]);
 }
 
 const CONDITIONAL_MISS_PENALTY_PREFIX = 'conditional_miss_penalty:';
@@ -662,6 +705,12 @@ function executeRetaliations(
       retaliateAction,
       { isReactive: true, depth: 1 },
     );
+    const res = reactiveResult.resolutions[ret.targetId];
+    if (!reactiveResult.blockedByChaining && res) {
+      recordSourceDpr(state, actorSnapshot.teamName, ret.actorId, 'retaliate', (dpr) =>
+        applyBreakdownToDpr(dpr, res.breakdown),
+      );
+    }
     for (const defeatedId of reactiveResult.defeatedIds) {
       handleCreatureDeath(defeatedId, state);
     }
@@ -1009,7 +1058,9 @@ export function resolveAttack(
       }
 
       const bd = damageResult.breakdown;
-      recordDpr(teamStats, bd);
+      recordSourceDpr(state, teamName, attackerId, action.name, (dpr) =>
+        applyBreakdownToDpr(dpr, bd),
+      );
 
       const barrierResult = absorbDamageWithBarriers(
         state,
@@ -1458,11 +1509,10 @@ export function handleEndOfTurn(attackerId: string, state: FightState): void {
       if (woundsTaken > 0 && state.teamStats[targetSnapshot.teamName]) {
         state.teamStats[targetSnapshot.teamName].vitalWoundsTaken += woundsTaken;
       }
-      if (state.teamStats[entry.sourceTeamName]) {
-        const dpr = state.teamStats[entry.sourceTeamName].dpr;
-        dpr.extraFlat += dmg;
+      recordSourceDpr(state, entry.sourceTeamName, entry.sourceId, 'delayed', (dpr) => {
+        dpr.delayedDamage += dmg;
         dpr.totalDamage += dmg;
-      }
+      });
     }
     if (!targetState.defeated && entry.effectsToApply) {
       for (const eff of entry.effectsToApply) {
@@ -1510,11 +1560,10 @@ export function handleEndOfTurn(attackerId: string, state: FightState): void {
           if (woundsTaken > 0 && state.teamStats[targetSnapshot.teamName]) {
             state.teamStats[targetSnapshot.teamName].vitalWoundsTaken += woundsTaken;
           }
-          if (state.teamStats[zone.teamName]) {
-            const dpr = state.teamStats[zone.teamName].dpr;
-            dpr.extraFlat += dmg;
+          recordSourceDpr(state, zone.teamName, zone.sourceId, `zone:${zone.name}`, (dpr) => {
+            dpr.zoneDamage += dmg;
             dpr.totalDamage += dmg;
-          }
+          });
         }
       }
       if (!targetState.defeated && zone.effectsToApply) {
@@ -1545,9 +1594,16 @@ export function handleEndOfTurn(attackerId: string, state: FightState): void {
       }
       const sourceSnapshot = event.sourceId ? state.snapshots[event.sourceId] : undefined;
       if (sourceSnapshot && state.teamStats[sourceSnapshot.teamName]) {
-        const dpr = state.teamStats[sourceSnapshot.teamName].dpr;
-        dpr.extraFlat += dmg;
-        dpr.totalDamage += dmg;
+        recordSourceDpr(
+          state,
+          sourceSnapshot.teamName,
+          event.sourceId!,
+          `dot:${event.effectId}`,
+          (dpr) => {
+            dpr.dotDamage += dmg;
+            dpr.totalDamage += dmg;
+          },
+        );
       }
     }
   }

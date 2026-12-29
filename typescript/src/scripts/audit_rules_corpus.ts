@@ -1,6 +1,6 @@
 /**
  * Thin CLI entrypoint for the Rise rules corpus audit.
- * Usage: npm.cmd run audit:rules -- [--corpus <kind>] [--build <name>] [--unit <unitKey>] [--stats | --summary | --unparsed] [--filter <regex> | --terms <csv> | --names <csv>] [--cluster] [--limit <n>] [--cluster-unparsed] [--min-count <n>] [--out <path>] [--json]
+ * Usage: npm.cmd run audit:rules -- [--corpus <kind>] [--build <name>] [--unit <unitKey>] [--coverage | --stats | --summary | --unparsed] [--filter <regex> | --terms <csv> | --names <csv>] [--cluster] [--limit <n>] [--cluster-unparsed] [--min-count <n>] [--out <path>] [--json]
  */
 
 import fs from 'node:fs';
@@ -11,6 +11,10 @@ import {
   parseAuditCliArgs,
   runRulesAudit,
 } from '@src/scripts/audit_rules';
+import {
+  collectSixCorpusCoverage,
+  formatSixCorpusCoverage,
+} from '@src/scripts/audit_rules_coverage';
 import {
   collectActiveAbilityStats,
   formatActiveAbilityStats,
@@ -29,7 +33,12 @@ function main(): void {
   });
 
   let output: string;
-  if (args.stats) {
+  if (args.coverage) {
+    const coverage = collectSixCorpusCoverage(report.units, {
+      limit: args.limit,
+    });
+    output = args.json ? JSON.stringify(coverage, null, 2) : formatSixCorpusCoverage(coverage);
+  } else if (args.stats) {
     const stats = collectActiveAbilityStats(report.units);
     output = args.json ? JSON.stringify(stats, null, 2) : formatActiveAbilityStats(stats);
   } else if (args.summary) {

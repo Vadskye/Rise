@@ -156,6 +156,7 @@ describe('audit_rules', () => {
       unparsed: false,
       stats: false,
       summary: false,
+      coverage: false,
       cluster: false,
       limit: 40,
     });
@@ -179,6 +180,7 @@ describe('audit_rules', () => {
       unparsed: false,
       stats: false,
       summary: false,
+      coverage: false,
       cluster: false,
       limit: 40,
       corpus: 'maneuver',
@@ -193,6 +195,7 @@ describe('audit_rules', () => {
       unparsed: true,
       stats: false,
       summary: false,
+      coverage: false,
       cluster: false,
       limit: 40,
     });
@@ -203,6 +206,7 @@ describe('audit_rules', () => {
       unparsed: false,
       stats: true,
       summary: false,
+      coverage: false,
       cluster: false,
       limit: 40,
     });
@@ -213,8 +217,31 @@ describe('audit_rules', () => {
       unparsed: false,
       stats: false,
       summary: true,
+      coverage: false,
       cluster: false,
       limit: 40,
+    });
+    expect(parseAuditCliArgs(['--coverage'])).toEqual({
+      clusterUnparsed: false,
+      minCount: 2,
+      json: false,
+      unparsed: false,
+      stats: false,
+      summary: false,
+      coverage: true,
+      cluster: false,
+      limit: 40,
+    });
+    expect(parseAuditCliArgs(['--coverage', '--limit', '10'])).toEqual({
+      clusterUnparsed: false,
+      minCount: 2,
+      json: false,
+      unparsed: false,
+      stats: false,
+      summary: false,
+      coverage: true,
+      cluster: false,
+      limit: 10,
     });
     expect(parseAuditCliArgs(['--filter', 'foo', '--unparsed', '--limit', '15'])).toEqual({
       clusterUnparsed: false,
@@ -223,6 +250,7 @@ describe('audit_rules', () => {
       unparsed: true,
       stats: false,
       summary: false,
+      coverage: false,
       cluster: false,
       filter: 'foo',
       limit: 15,
@@ -245,6 +273,7 @@ describe('audit_rules', () => {
       unparsed: true,
       stats: false,
       summary: false,
+      coverage: false,
       cluster: true,
       terms: ['wall', 'barrier'],
       out: 'tmp/audit.json',
@@ -257,6 +286,7 @@ describe('audit_rules', () => {
       unparsed: true,
       stats: false,
       summary: false,
+      coverage: false,
       cluster: false,
       names: ['foo', 'spell:bar'],
       limit: 40,
@@ -268,6 +298,7 @@ describe('audit_rules', () => {
       unparsed: false,
       stats: false,
       summary: false,
+      coverage: false,
       cluster: false,
       out: 'tmp/default.txt',
       limit: 40,
@@ -338,6 +369,15 @@ describe('audit_rules', () => {
     );
     expect(() => parseAuditCliArgs(['--summary', '--unparsed'])).toThrow(
       /--summary and --unparsed are mutually exclusive/,
+    );
+    expect(() => parseAuditCliArgs(['--coverage', '--stats'])).toThrow(
+      /--coverage and --stats are mutually exclusive/,
+    );
+    expect(() => parseAuditCliArgs(['--coverage', '--summary'])).toThrow(
+      /--coverage and --summary are mutually exclusive/,
+    );
+    expect(() => parseAuditCliArgs(['--coverage', '--unparsed'])).toThrow(
+      /--coverage and --unparsed are mutually exclusive/,
     );
     expect(() => parseAuditCliArgs(['--names', 'foo'])).toThrow(/--names requires --unparsed\./);
     expect(() => parseAuditCliArgs(['--unparsed', '--names', 'foo', '--filter', 'bar'])).toThrow(

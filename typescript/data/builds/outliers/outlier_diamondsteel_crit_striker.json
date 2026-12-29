@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "name": "Outlier Diamondsteel Crit Striker",
+  "source": "authored",
+  "identity": {
+    "baseClass": "rogue",
+    "level": 11,
+    "size": "medium",
+    "alignment": "chaotic neutral",
+    "origin": "natural",
+    "creatureTypes": [
+      "humanoid"
+    ],
+    "elite": false
+  },
+  "baseAttributes": {
+    "strength": 1,
+    "dexterity": 3,
+    "constitution": 2,
+    "intelligence": 0,
+    "perception": 2,
+    "willpower": 0
+  },
+  "attributeScaling": {
+    "dexterity": 2,
+    "perception": 2
+  },
+  "archetypes": [
+    {
+      "archetype": "Assassin",
+      "rank": 4
+    },
+    {
+      "archetype": "CombatTrickster",
+      "rank": 4
+    },
+    {
+      "archetype": "JackOfAllTrades",
+      "rank": 3
+    }
+  ],
+  "feats": [
+    {
+      "name": "Weapon Focus",
+      "subChoice": "kama"
+    },
+    {
+      "name": "Ghostblade"
+    }
+  ],
+  "equipment": {
+    "bodyArmor": "buff leather",
+    "weapons": [
+      "kama",
+      "battleaxe"
+    ],
+    "weaponMults": [
+      "kama"
+    ],
+    "specialMaterials": [
+      {
+        "weaponIndex": 0,
+        "material": "Pure Diamondsteel"
+      },
+      {
+        "weaponIndex": 1,
+        "material": "Adamantine"
+      }
+    ]
+  },
+  "abilities": {
+    "maneuvers": [
+      "Heartpiercer",
+      "Desperate Pierce",
+      "Bloodletter",
+      "Sneak Attack 4"
+    ],
+    "spells": [],
+    "augments": [
+      {
+        "augment": "Finishing Maneuver",
+        "targetAbility": "Heartpiercer",
+        "archetype": "Assassin",
+        "excessRank": 3
+      }
+    ]
+  },
+  "simHints": {
+    "staminaPolicy": "burnNegative",
+    "allowDesperateExertion": true
+  }
+}

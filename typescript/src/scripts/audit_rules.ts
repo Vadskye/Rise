@@ -154,6 +154,7 @@ export interface AuditCliArgs {
   readonly unparsed: boolean;
   readonly stats: boolean;
   readonly summary: boolean;
+  readonly coverage: boolean;
   readonly filter?: string;
   readonly terms?: readonly string[];
   readonly names?: readonly string[];
@@ -219,6 +220,7 @@ export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
   let unparsed = false;
   let stats = false;
   let summary = false;
+  let coverage = false;
   let filter: string | undefined;
   let terms: readonly string[] | undefined;
   let names: readonly string[] | undefined;
@@ -242,6 +244,8 @@ export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
       stats = true;
     } else if (arg === '--summary') {
       summary = true;
+    } else if (arg === '--coverage') {
+      coverage = true;
     } else if (arg === '--cluster') {
       cluster = true;
     } else if (arg === '--filter') {
@@ -349,10 +353,22 @@ export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
   if (summary && unparsed) {
     throw new Error('--summary and --unparsed are mutually exclusive.');
   }
+  if (coverage && stats) {
+    throw new Error('--coverage and --stats are mutually exclusive.');
+  }
+  if (coverage && summary) {
+    throw new Error('--coverage and --summary are mutually exclusive.');
+  }
+  if (coverage && unparsed) {
+    throw new Error('--coverage and --unparsed are mutually exclusive.');
+  }
   if (!unparsed && names !== undefined) {
     throw new Error('--names requires --unparsed.');
   }
-  if (!unparsed && (filter !== undefined || terms !== undefined || limitSet || cluster)) {
+  if (!unparsed && (filter !== undefined || terms !== undefined || cluster)) {
+    throw new Error('--filter, --terms, --limit, and --cluster require --unparsed.');
+  }
+  if (!unparsed && !coverage && limitSet) {
     throw new Error('--filter, --terms, --limit, and --cluster require --unparsed.');
   }
   if (filter !== undefined && terms !== undefined) {
@@ -369,6 +385,7 @@ export function parseAuditCliArgs(argv: readonly string[]): AuditCliArgs {
     unparsed,
     stats,
     summary,
+    coverage,
     cluster,
     limit,
     ...(filter !== undefined ? { filter } : {}),

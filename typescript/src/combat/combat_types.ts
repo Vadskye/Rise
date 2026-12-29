@@ -167,7 +167,17 @@ export interface DprAttribution {
   augmentBonus: number;
   buffDebuffDelta: number;
   halfOnMiss: number;
+  dotDamage: number;
+  zoneDamage: number;
+  delayedDamage: number;
   totalDamage: number;
+}
+
+export interface TurnsPercentiles {
+  min: number;
+  median: number;
+  p90: number;
+  max: number;
 }
 
 export interface TeamFightStats {
@@ -177,18 +187,24 @@ export interface TeamFightStats {
   targetAttempts: number;
   actionHits: number;
   dpr: DprAttribution;
+  dprByCombatant: Record<string, DprAttribution>;
+  dprByAbility: Record<string, DprAttribution>;
   vitalWoundsTaken: number;
 }
 
 /** Backward-compatible extension of existing CombatSimulationResult (re-exported by combat_scenario.ts). */
 export interface CombatSimulationResult {
   averageTurns: number;
+  turnsPercentiles?: TurnsPercentiles;
+  drawRate?: number;
   winRates: Record<string, number>;
   averageHpPercentRemaining: Record<string, number>;
   averageHitRates: Record<string, number>;
   actionHitRates: Record<string, number>;
   targetHitRates: Record<string, number>;
   averageDprByTeam?: Record<string, DprAttribution>;
+  averageDprByCombatant?: Record<string, Record<string, DprAttribution>>;
+  averageDprByAbility?: Record<string, Record<string, DprAttribution>>;
   averageVitalWoundsByTeam?: Record<string, number>;
   seed?: number;
 }
