@@ -343,8 +343,8 @@ describe('martial_sim_smoke (Stage 5g-1 + 5e maneuvers + 5d materials/augments)'
         { name: 'Sparring Team', members: [loadedB.snapshot] },
       ]);
 
-      const run1 = scenario.simulate(20, false, { seed: 42 });
-      const run2 = scenario.simulate(20, false, { seed: 42 });
+      const run1 = scenario.simulate(20, { seed: 42 });
+      const run2 = scenario.simulate(20, { seed: 42 });
       const elapsedMs = Date.now() - startMs;
 
       expect(run1).toEqual(run2);

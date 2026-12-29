@@ -7,6 +7,7 @@ import {
   DEFAULT_OUTLIER_THRESHOLDS,
   runBalanceMatrix,
 } from './balance_diagnostics';
+import { randomSeed } from '@src/combat/random_seed';
 
 function parseLevelsCsv(value: string): number[] {
   const levels = value
@@ -43,7 +44,7 @@ function writeFileWithDir(filePath: string, content: string): void {
 async function main() {
   cli
     .option('--iterations <n>', 'Iterations per combat cell', '200')
-    .option('--seed <n>', 'Deterministic RNG seed', '1')
+    .option('--seed <n>', 'Deterministic RNG seed')
     .option('--levels <csv>', 'Comma-separated party benchmark levels', DEFAULT_LEVELS.join(','))
     .option('--out-json <path>', 'Write full JSON matrix report to file')
     .option('--out-md <path>', 'Write Markdown summary report to file')
@@ -68,7 +69,7 @@ async function main() {
     .parse(process.argv);
 
   const iterations = parsePositiveInt(String(cli.iterations), '--iterations');
-  const seed = parsePositiveInt(String(cli.seed), '--seed');
+  const seed = cli.seed ? parsePositiveInt(String(cli.seed), '--seed') : randomSeed();
   const levels = parseLevelsCsv(String(cli.levels));
   const highDprRatio = parsePositiveFloat(String(cli.highDprRatio), '--high-dpr-ratio');
   const severeDprRatio = parsePositiveFloat(String(cli.severeDprRatio), '--severe-dpr-ratio');

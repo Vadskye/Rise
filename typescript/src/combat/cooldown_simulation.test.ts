@@ -71,7 +71,7 @@ it('Cooldown Tracking in Simulation', () => {
   // Weak Poke (1 base -> 3 on x3 crit, 4+ on exploding d10). Because Target has no monster
   // base_class, it survives HP = 0 and absorbs Vital Wounds until knocked unconscious/dead.
   // Turn 1-7 bring Target below 0 HP; Vital Wounds extend the average fight to ~9 turns.
-  const result = scenario.simulate(100, false, { seed: 1 });
+  const result = scenario.simulate(100, { seed: 1 });
 
   expect(
     result.averageTurns,

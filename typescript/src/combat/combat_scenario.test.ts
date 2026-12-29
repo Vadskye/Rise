@@ -81,7 +81,7 @@ it('CombatScenario can simulate a fight and report statistics', () => {
   const team2 = createTeam('Ankheg Team', [ankheg]);
 
   const scenario = createScenario([team1, team2]);
-  const result = scenario.simulate(50);
+  const result = scenario.simulate(50, { seed: 1 });
 
   assertExpectedTurnsCount(result, 1.5);
   assertExpectedWinRate(result, 'Ankheg Team', 100);
@@ -100,7 +100,7 @@ it('CombatScenario can simulate 1 Ankheg vs 10 Carrion Crows', () => {
   const ankhegTeam = createTeam('Ankheg', [ankheg]);
 
   const scenario = createScenario([crowTeam, ankhegTeam]);
-  const result = scenario.simulate(50);
+  const result = scenario.simulate(50, { seed: 1 });
 
   assertExpectedTurnsCount(result, 2);
   assertExpectedWinRate(result, 'Ankheg', 5);
@@ -119,7 +119,7 @@ it('CombatScenario can simulate 1 Ankheg vs 1 Ankheg', () => {
   const ankhegTeam2 = createTeam('Ankheg Team 2', [ankheg]);
 
   const scenario = createScenario([ankhegTeam, ankhegTeam2]);
-  const result = scenario.simulate(50);
+  const result = scenario.simulate(50, { seed: 1 });
 
   // Canonical Phase 2 baseline: mutual Grappling Bite inflicts grappled (-2 Armor/Reflex),
   // accelerating Spew Acid and follow-up bites from ~4.28 to ~2.75 turns.
@@ -144,7 +144,7 @@ it('CombatScenario can simulate 5 Carrion Crows vs 10 Giant Wasps', () => {
   const waspTeam = createTeam('Wasps', wasps);
 
   const scenario = createScenario([crowTeam, waspTeam]);
-  const result = scenario.simulate(50);
+  const result = scenario.simulate(50, { seed: 1 });
 
   assertExpectedTurnsCount(result, 4.1);
   assertExpectedWinRate(result, 'Crows', 0);
@@ -178,7 +178,7 @@ it('CombatScenario can simulate teams of multiple monsters', () => {
   const teamB = createTeam('B-Team', teamB_members);
 
   const scenario = createScenario([teamA, teamB]);
-  const result = scenario.simulate(50);
+  const result = scenario.simulate(50, { seed: 1 });
 
   assertExpectedTurnsCount(result, 2.1);
   assertExpectedWinRate(result, 'A-Team', 0);
@@ -231,7 +231,7 @@ it('Elite monsters hit multiple targets with area attack', () => {
 
   // If no area attack, it takes 3 turns to kill 3 targets (1 target/turn).
   // With area attack, it kills them all in one turn.
-  const result = scenario.simulate(1);
+  const result = scenario.simulate(1, { seed: 1 });
   assertExpectedTurnsCount(result, 1.0);
   assertExpectedWinRate(result, 'Elite Team', 100);
 });
@@ -254,7 +254,7 @@ it('One elite Ankheg is equivalent to four non-elite Ankhegs', () => {
 
   const scenario = createScenario([eliteTeam, normalTeam]);
   // This scenario is particularly flaky due to its complexity
-  const result = scenario.simulate(100);
+  const result = scenario.simulate(100, { seed: 1 });
 
   assertExpectedTurnsCount(result, 2.85);
   assertExpectedWinRate(result, 'Elite Ankheg', 60);
@@ -277,7 +277,7 @@ it('One elite frostweb spider is equivalent to four non-elite frostweb spiders',
   const normalTeam = createTeam('Normal Frostweb Spiders', normalSpiders);
 
   const scenario = createScenario([eliteTeam, normalTeam]);
-  const result = scenario.simulate(50);
+  const result = scenario.simulate(50, { seed: 1 });
 
   assertExpectedTurnsCount(result, 5);
   assertExpectedWinRate(result, 'Elite Frostweb Spider', 62);
@@ -292,7 +292,7 @@ it('Characters with equipped weapons use weapon stats for accuracy and damage', 
   const team2 = createTeam('Target Team', [target]);
 
   const scenario = createScenario([team1, team2]);
-  const result = scenario.simulate(50);
+  const result = scenario.simulate(50, { seed: 1 });
 
   // Barbarian has 1 accuracy vs defense 1, which is 100% hit and 10% crit
   expect(result.averageHitRates['Barbarian Team'], 'Barbarian should hit 100% of the time').toBe(
@@ -312,7 +312,7 @@ it('High level characters use correct multipliers for maneuvers', () => {
   const team2 = createTeam('Target Team', [target]);
 
   const scenario = createScenario([team1, team2]);
-  const result = scenario.simulate(50);
+  const result = scenario.simulate(50, { seed: 1 });
 
   expect(result.averageHitRates['Barbarian Team'], 'Barbarian should hit 100% of the time').toBe(
     100,
@@ -351,8 +351,8 @@ it('CombatScenario.fromSnapshots runs deterministic seeded fights and preserves 
     staminaPolicy: 'spendNone',
   });
 
-  const run1 = scenario.simulate(25, false, { seed: 42 });
-  const run2 = scenario.simulate(25, false, { seed: 42 });
+  const run1 = scenario.simulate(25, { seed: 42 });
+  const run2 = scenario.simulate(25, { seed: 42 });
   expect(run1).toEqual(run2);
   expect(run1.winRates['Ankheg Team']).toBe(100);
 });
@@ -373,7 +373,7 @@ it('records turnsPercentiles, drawRate, and reconciles per-combatant and per-abi
     },
   ]);
 
-  const result = scenario.simulate(25, false, { seed: 7 });
+  const result = scenario.simulate(25, { seed: 7 });
   expect(result.turnsPercentiles).toBeDefined();
   const p = result.turnsPercentiles!;
   expect(p.min).toBeGreaterThanOrEqual(1);
@@ -520,7 +520,7 @@ it('reports non-zero drawRate when fights hit the 100-round cap', () => {
     { name: 'Team A', members: [unkillableA] },
     { name: 'Team B', members: [unkillableB] },
   ]);
-  const result = scenario.simulate(2, false, { seed: 1 });
+  const result = scenario.simulate(2, { seed: 1 });
   expect(result.averageTurns).toBe(100);
   expect(result.drawRate).toBe(100);
 });

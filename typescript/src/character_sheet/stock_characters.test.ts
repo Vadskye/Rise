@@ -89,7 +89,7 @@ describe('StockCharacters', () => {
 
         const scenario = createScenario([charTeam, opponentTeam]);
         // Just 10 iterations for a smoke test
-        const result = scenario.simulate(10);
+        const result = scenario.simulate(10, { seed: 1 });
 
         expect(result.averageTurns > 0, 'Simulation should complete some turns').toBeTruthy();
         expect(

@@ -85,10 +85,10 @@ export interface Debuff {
 export type DebuffDuration = 'fixed' | 'condition' | 'poison' | 'circumstance';
 
 export interface CombatSimulationOptions {
-  seed?: number;
+  seed: number;
+  verbose?: boolean;
 }
 
-const DEFAULT_SIMULATION_SEED = 1;
 let nextGeneratedCreatureCounter = 1;
 
 function nextUniqueSuffix(): string {
@@ -227,18 +227,17 @@ export class CombatScenario {
    */
   public simulate(
     iterations: number = 200,
-    verbose: boolean = false,
-    options?: CombatSimulationOptions,
+    options: CombatSimulationOptions,
   ): CombatSimulationResult {
     const teams = this.getNormalizedTeams();
     if (teams.length < 2) {
       throw new Error('Combat requires at least two teams.');
     }
 
-    const seed = options?.seed ?? DEFAULT_SIMULATION_SEED;
-    const stats = this.runSimulationIterations(iterations, verbose, seed);
+    const seed = options.seed;
+    const stats = this.runSimulationIterations(iterations, options);
 
-    if (verbose) {
+    if (options.verbose) {
       this.logSimulationResults(stats);
     }
 
@@ -260,8 +259,7 @@ export class CombatScenario {
 
   private runSimulationIterations(
     iterations: number,
-    verbose: boolean,
-    seed: number,
+    { seed, verbose }: CombatSimulationOptions,
   ): CombatSimulationResult {
     const snapshots = this.buildSnapshots();
     const teams = this.getNormalizedTeams();
@@ -295,7 +293,7 @@ export class CombatScenario {
     }
 
     for (let i = 0; i < iterations; i++) {
-      const result = this.simulateSingleFight(verbose && i === 0, snapshots, rng);
+      const result = this.simulateSingleFight(Boolean(verbose) && i === 0, snapshots, rng);
       totalTurns += result.turns;
       allTurns.push(result.turns);
       if (result.winner) {
@@ -430,10 +428,7 @@ export class CombatScenario {
     };
   }
 
-  public initializeFightState(
-    verbose: boolean = false,
-    seed: number = DEFAULT_SIMULATION_SEED,
-  ): FightState {
+  public initializeFightState(verbose: boolean = false, seed: number): FightState {
     const snapshots = this.buildSnapshots();
     const rng = createSeededRng(seed);
     return this.initializeFightStateWithSnapshots(verbose, snapshots, rng);

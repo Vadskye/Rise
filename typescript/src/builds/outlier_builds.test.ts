@@ -267,7 +267,7 @@ describe('material & augment outlier build fixtures', () => {
         { name: 'Sparring', members: [sparring.snapshot] },
       ]);
 
-      const result = scenario.simulate(20, false, { seed: 42 });
+      const result = scenario.simulate(20, { seed: 42 });
       const dpr = result.averageDprByTeam?.[testCase.filename];
       expect(dpr, `${testCase.filename} averageDprByTeam`).toBeDefined();
       expect(Number.isFinite(dpr!.totalDamage)).toBe(true);

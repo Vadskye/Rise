@@ -21,7 +21,7 @@ it('Target Selection: Ordered', () => {
   const selected = selectTarget(
     attacker.id,
     [target1.id, target2.id],
-    scenario.initializeFightState(),
+    scenario.initializeFightState(false, 1),
   );
 
   expect(selected, 'Should select the first target in the list').toBe(target1.id);
@@ -44,7 +44,7 @@ it('Target Selection: Vulnerable (Defense)', () => {
   const selected = selectTarget(
     attacker.id,
     [tank.id, squishy.id],
-    scenario.initializeFightState(),
+    scenario.initializeFightState(false, 1),
   );
 
   expect(selected, 'Should select the target with the lowest defense').toBe(squishy.id);
@@ -64,7 +64,7 @@ it('Target Selection: Vulnerable (HP Tie-break)', () => {
     createTeam('Ally', [attacker]),
     createTeam('Enemy', [target1, target2]),
   ]);
-  const state = scenario.initializeFightState();
+  const state = scenario.initializeFightState(false, 1);
   state.combatants[target1.id].hp = 100;
   state.combatants[target2.id].hp = 50;
 

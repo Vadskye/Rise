@@ -66,7 +66,7 @@ export interface BalanceMatrixReport {
 
 export interface BalanceMatrixOptions {
   iterations?: number;
-  seed?: number;
+  seed: number;
   levels?: readonly number[];
   thresholds?: Partial<OutlierThresholds>;
   legacy?: boolean;
@@ -400,7 +400,10 @@ function runSnapshotCell(params: {
     { name: params.partyTeamName, members: [...params.partyMembers] },
     { name: params.enemyTeamName, members: [...params.enemyMembers] },
   ]);
-  const result = scenario.simulate(params.iterations, params.verbose, { seed: params.seed });
+  const result = scenario.simulate(params.iterations, {
+    seed: params.seed,
+    verbose: params.verbose,
+  });
   return buildCellFromResult({
     buildId: params.buildId,
     buildName: params.buildName,
@@ -420,13 +423,13 @@ function runSnapshotCell(params: {
  * Runs the balance benchmark matrix across stock parties and (when level 11 is included)
  * the 5 stock_solo baselines and 7 outlier_solo builds.
  */
-export function runBalanceMatrix(options: BalanceMatrixOptions = {}): BalanceMatrixReport {
+export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixReport {
   const iterations = options.iterations ?? 200;
   if (!Number.isInteger(iterations) || iterations <= 0) {
     throw new Error(`iterations must be a positive integer (received ${iterations}).`);
   }
 
-  const seed = options.seed ?? 1;
+  const seed = options.seed;
   const levels = [...(options.levels ?? DEFAULT_LEVELS)];
   const useCompiler = !options.legacy;
   const verbose = options.verbose ?? false;

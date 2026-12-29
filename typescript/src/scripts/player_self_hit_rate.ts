@@ -1,6 +1,7 @@
 import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { Creature } from '@src/character_sheet/creature';
 import { createTeam, createScenario } from '@src/combat/combat_scenario';
+import { randomSeed } from '@src/combat/random_seed';
 import cli from 'commander';
 
 interface BucketData {
@@ -96,7 +97,7 @@ export async function main(options: RunOptions = {}) {
     const teamB = createTeam('Team B', [c2]);
 
     const scenario = createScenario([teamA, teamB]);
-    const stats = scenario.simulate(iterations);
+    const stats = scenario.simulate(iterations, { seed: randomSeed() });
 
     const hitRateA = stats.averageHitRates['Team A'] ?? 0;
     const hitRateB = stats.averageHitRates['Team B'] ?? 0;

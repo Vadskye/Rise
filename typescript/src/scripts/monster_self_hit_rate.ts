@@ -1,6 +1,7 @@
 import { Grimoire } from '@src/monsters/grimoire';
 import { Creature } from '@src/character_sheet/creature';
 import { createTeam, createScenario } from '@src/combat/combat_scenario';
+import { randomSeed } from '@src/combat/random_seed';
 
 /**
  * Calculates the average hit rate and self-kill time of monsters against themselves.
@@ -70,7 +71,7 @@ async function main() {
     // Simulate with fewer iterations for speed if there are many monsters,
     // but 100 is standard in combat_scenario.ts
     const iterations = 50;
-    const stats = scenario.simulate(iterations);
+    const stats = scenario.simulate(iterations, { seed: randomSeed() });
 
     // Aggregate hit rates and average kill times (turns)
     const hitRateA = stats.averageHitRates['Team A'];

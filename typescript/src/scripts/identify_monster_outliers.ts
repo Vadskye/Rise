@@ -1,6 +1,7 @@
 import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { Grimoire } from '@src/monsters/grimoire';
 import { CombatScenario, createTeam } from '@src/combat/combat_scenario';
+import { randomSeed } from '@src/combat/random_seed';
 import { Creature } from '@src/character_sheet/creature';
 import cli from 'commander';
 import * as fs from 'fs';
@@ -31,6 +32,7 @@ interface OutlierOptions {
   minWinRate: number;
   maxWinRate: number;
   output?: string;
+  seed: number;
   verbose: boolean;
 }
 
@@ -42,6 +44,7 @@ async function main(options: OutlierOptions) {
     minWinRate,
     maxWinRate,
     output,
+    seed,
     verbose,
   } = options;
 
@@ -155,7 +158,7 @@ async function main(options: OutlierOptions) {
 
       const enemyTeam = createTeam(enemyTeamName, enemies);
       const scenario = new CombatScenario([partyTeam, enemyTeam]);
-      const sim = scenario.simulate(iterations, verbose);
+      const sim = scenario.simulate(iterations, { seed, verbose });
 
       const partyWinRate = sim.winRates['Standard Adventuring Party'] || 0;
       const partyAvgHpRemaining = sim.averageHpPercentRemaining['Standard Adventuring Party'] || 0;
@@ -373,6 +376,8 @@ if (require.main === module) {
     )
     .option('-l, --level <number>', 'Filter by monster level', (val) => parseInt(val, 10))
     .option('-m, --monster <string>', 'Filter by monster name or source (substring)')
+
+    .option('-s, --seed <number>', 'Seed for random number generator', (val) => parseInt(val, 10))
     .option(
       '--min-win-rate <number>',
       'Threshold below which monster is too dangerous (default 60%)',
@@ -396,6 +401,7 @@ if (require.main === module) {
     minWinRate: cli.minWinRate,
     maxWinRate: cli.maxWinRate,
     output: cli.output,
+    seed: cli.seed ?? randomSeed(),
     verbose: Boolean(cli.verbose),
   }).catch((err) => {
     console.error(err);

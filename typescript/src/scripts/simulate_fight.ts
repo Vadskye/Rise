@@ -27,7 +27,7 @@ interface SimulateFightOptions {
   build2?: string;
   iterations: number;
   verbose: boolean;
-  seed?: number;
+  seed: number;
   strict: boolean;
   legacy: boolean;
 }
@@ -222,11 +222,7 @@ async function main({
       { name: 'Team 2', members: [side2.snapshot] },
     ]);
 
-    const result = scenario.simulate(
-      iterations,
-      verbose,
-      seed !== undefined ? { seed } : undefined,
-    );
+    const result = scenario.simulate(iterations, { seed });
     printResults(result);
     return;
   }
@@ -245,7 +241,7 @@ async function main({
     { name: 'Team 2', members: [c2] },
   ]);
 
-  const result = scenario.simulate(iterations, verbose, seed !== undefined ? { seed } : undefined);
+  const result = scenario.simulate(iterations, { seed });
   printResults(result);
 }
 

@@ -238,7 +238,9 @@ describe('loadOutlierBuildFiles', () => {
 
 describe('runBalanceMatrix', () => {
   it('rejects non-positive iterations', () => {
-    expect(() => runBalanceMatrix({ iterations: 0, levels: [11] })).toThrow(/iterations/i);
+    expect(() => runBalanceMatrix({ seed: 1, iterations: 0, levels: [11] })).toThrow(
+      /iterations/i,
+    );
   });
 
   it('is deterministically repeatable and preserves additive DprAttribution invariant', () => {
