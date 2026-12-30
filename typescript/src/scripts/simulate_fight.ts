@@ -219,7 +219,7 @@ async function main({
       { name: 'Team 2', members: [side2.snapshot] },
     ]);
 
-    const result = scenario.simulate(iterations, { seed });
+    const result = scenario.simulate(iterations, { seed, verbose });
     printResults(result);
     return;
   }
@@ -238,7 +238,7 @@ async function main({
     { name: 'Team 2', members: [c2] },
   ]);
 
-  const result = scenario.simulate(iterations, { seed });
+  const result = scenario.simulate(iterations, { seed, verbose });
   printResults(result);
 }
 

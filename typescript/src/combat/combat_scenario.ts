@@ -234,7 +234,6 @@ export class CombatScenario {
       throw new Error('Combat requires at least two teams.');
     }
 
-    const seed = options.seed;
     const stats = this.runSimulationIterations(iterations, options);
 
     if (options.verbose) {

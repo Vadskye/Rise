@@ -1,19 +1,9 @@
 # Split Monolithic Codex `.tex` Chapters into Subfolders
 
-> Companion evidence & grounding ledger: [`split_tex_monoliths_reference.md`](split_tex_monoliths_reference.md) *(do not pass to execution workers unless debugging a contract)*.
+> Companion evidence & grounding ledger: [`split_tex_monoliths_reference.md`](split_tex_monoliths_reference.md) _(do not pass to execution workers unless debugging a contract)_.
 
 ## §0 Baseline, Session Protocol & Execution Plan
 
-- **Baseline `HEAD`:** `ee1b793318632445e5b2392450671710366ac9a9` (`build architecture cleanup`).
-- **Pre-existing dirty files (leave untouched):**
-  - `typescript/data/builds/custom/loonette.json`
-  - `typescript/data/builds/custom/sevrin.json`
-  - `typescript/src/scripts/run_benchmark_combats.ts`
-- **Baseline verification (`Set-Location typescript; npm.cmd run verify -- --gates eol,feats-lock,typecheck,lint`):**
-  - `feats-lock`: PASS (`89 feats, 428 features, 32 embedded abilities, sha256=f68c42d9a830`)
-  - `typecheck`: PASS (`0 errors` across `tsconfig.json` & `tsconfig.test.json`)
-  - `eol`: FAIL (pre-existing CRLF in `typescript/src/combat/random_seed.ts`)
-  - `lint`: FAIL (pre-existing 4 errors in `combat_scenario.ts:237`, `random_seed.ts:2`, `run_benchmark_combats.ts:6`, `simulate_fight.ts:162`)
 - **LaTeX toolchain note:** `latexrun`, `pdflatex`, `xelatex`, and `make4ht` are not on `PATH` in Windows PowerShell; run PDF/HTML compilation in the user's fish/WSL environment (`bin/cccompile`, `bin/omnicompile`) during exit verification.
 - **Worker Handoff & Token-Hygiene Rules:**
   - Omit `split_tex_monoliths_reference.md` from execution worker prompts by default.
@@ -30,12 +20,12 @@ Follow the **Mode** column strictly when invoked with `"Implement split_tex_mono
 - **`inline`:** Execute directly in this session; run the listed gate before advancing.
 - **`parallel`:** This session is the **Coordinator** — dispatch each step via `invoke_subagent` with only its checklist, `§2` rules, and Worker Gate. Wait for all 6 workers, then run Wave 1's shared follow-up in Wave 2. Workers return `<= 15` lines and never start another step.
 
-| Wave | Step(s) | Mode | Depends On | Disjoint? | Model | Gate |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | Steps 1, 2, 3, 4, 5, 6 | `parallel` | — | Yes (0 overlap) | `flash` | workers: `lint:latex` on own chapter + subfiles |
-| 2 | Step 7 | `inline` | Wave 1 | — | `inherit` | `lint:latex` on touched `html_book/` wrappers |
-| 2 | Step 8 | `inline` | Step 7 | — | `inherit` | `extract:*`, 0-diff `*.generated.ts`, targeted vitest + `typecheck` |
-| 3 | Step 9 | `inline` | Step 8 | — | `inherit` | `git status` + `git diff --stat` + manual `cccompile`/`omnicompile` note |
+| Wave | Step(s)                | Mode       | Depends On | Disjoint?       | Model     | Gate                                                                     |
+| ---- | ---------------------- | ---------- | ---------- | --------------- | --------- | ------------------------------------------------------------------------ |
+| 1    | Steps 1, 2, 3, 4, 5, 6 | `parallel` | —          | Yes (0 overlap) | `flash`   | workers: `lint:latex` on own chapter + subfiles                          |
+| 2    | Step 7                 | `inline`   | Wave 1     | —               | `inherit` | `lint:latex` on touched `html_book/` wrappers                            |
+| 2    | Step 8                 | `inline`   | Step 7     | —               | `inherit` | `extract:*`, 0-diff `*.generated.ts`, targeted vitest + `typecheck`      |
+| 3    | Step 9                 | `inline`   | Step 8     | —               | `inherit` | `git status` + `git diff --stat` + manual `cccompile`/`omnicompile` note |
 
 ---
 
@@ -44,6 +34,7 @@ Follow the **Mode** column strictly when invoked with `"Implement split_tex_mono
 **Goal:** Split the 6 handwritten `comprehensive_codex/*.tex` monoliths that are `>= 700` lines (`Feats.tex`, `Combat.tex`, `Equipment.tex`, `Skills.tex`, `UncommonSpecies.tex`, `OptionalRules.tex`) into subfolder subfiles matching the exact pattern of `comprehensive_codex/Characters.tex` and `comprehensive_codex/Adventuring.tex`, plus matching `html_book/<Chapter>.tex` wrappers.
 
 **Acceptance Criteria:**
+
 1. All 6 `comprehensive_codex/<Chapter>.tex` files become thin `\chapter{...}` + `\input{<subfolder>/<subfile>.tex}` manifests (`<= 45` lines each).
 2. All 6 `html_book/<Chapter>.tex` wrappers exist with `% Keep in sync with comprehensive_codex/<Chapter>.tex` and `../comprehensive_codex/<subfolder>/<subfile>.tex` paths, and `html_book/Omnibook.tex` + `html_book/rise.tex` point to `\input{<Chapter>}`.
 3. Concatenating each chapter's intro + subfiles (in `\input` order) is **content-identical** to pre-split `HEAD` (zero dropped/duplicated lines, zero prose edits).
@@ -51,6 +42,7 @@ Follow the **Mode** column strictly when invoked with `"Implement split_tex_mono
 5. `lint:latex` introduces 0 new errors across all created/edited `.tex` files.
 
 **Non-Goals:**
+
 - Do **not** split `core_book/*.tex` files (`Glossary.tex`, `ShipCombat.tex`, `Reference.tex`, `TheUniverse.tex`, etc.) or `comprehensive_codex/generated/*.tex`.
 - Do **not** switch to the LaTeX `import` package (`\subimport`); keep the established `html_book/` wrapper convention.
 - Do **not** fix pre-existing CRLF/ESLint issues in `typescript/src/combat/` or `typescript/src/scripts/run_benchmark_combats.ts`.
@@ -65,14 +57,18 @@ Follow the **Mode** column strictly when invoked with `"Implement split_tex_mono
 ## §2 Concrete Contracts
 
 ### §2.1 Subfile & Wrapper Layout Convention
+
 Mirror `comprehensive_codex/Characters.tex` + `html_book/Characters.tex`:
+
 - **Codex chapter manifest (`comprehensive_codex/<Chapter>.tex`):** Keep `\chapter{...}\label{...}` and any chapter-intro lines before the first section, followed by blank-line-separated `\input{<subfolder>/<name>.tex}` lines.
 - **HTML/Omnibook wrapper (`html_book/<Chapter>.tex`):** Exact copy of the Codex manifest with line 1 `% Keep in sync with comprehensive_codex/<Chapter>.tex` and every `\input{<subfolder>/...}` prefixed with `../comprehensive_codex/`.
 - **Subfile rules:** Lowercase `snake_case.tex`, LF line endings, no extra `\chapter` or `\input` directives inside subfiles, preserve exact indentation and trailing comments verbatim.
 - **Forbidden edits in Wave 1:** Do **not** edit `html_book/Omnibook.tex`, `html_book/rise.tex`, or any file under `typescript/` or `.agent/`.
 
 ### §2.2 `typescript/src/scripts/extract_feats.ts` Contract
+
 Replace single-file `featsTexPath` with an ordered subfile list:
+
 ```ts
 export interface ExtractPaths {
   featsTexPaths: readonly string[];
@@ -82,39 +78,86 @@ export interface ExtractPaths {
 
 export const DEFAULT_PATHS: ExtractPaths = {
   featsTexPaths: [
-    path.join(REPO_ROOT, 'comprehensive_codex', 'feats', 'descriptions_a_d.tex'),
-    path.join(REPO_ROOT, 'comprehensive_codex', 'feats', 'descriptions_e_m.tex'),
-    path.join(REPO_ROOT, 'comprehensive_codex', 'feats', 'descriptions_n_s.tex'),
-    path.join(REPO_ROOT, 'comprehensive_codex', 'feats', 'descriptions_sphere_focus.tex'),
-    path.join(REPO_ROOT, 'comprehensive_codex', 'feats', 'descriptions_st_w.tex'),
+    path.join(
+      REPO_ROOT,
+      "comprehensive_codex",
+      "feats",
+      "descriptions_a_d.tex",
+    ),
+    path.join(
+      REPO_ROOT,
+      "comprehensive_codex",
+      "feats",
+      "descriptions_e_m.tex",
+    ),
+    path.join(
+      REPO_ROOT,
+      "comprehensive_codex",
+      "feats",
+      "descriptions_n_s.tex",
+    ),
+    path.join(
+      REPO_ROOT,
+      "comprehensive_codex",
+      "feats",
+      "descriptions_sphere_focus.tex",
+    ),
+    path.join(
+      REPO_ROOT,
+      "comprehensive_codex",
+      "feats",
+      "descriptions_st_w.tex",
+    ),
   ],
-  generatedTsPath: path.join(TS_ROOT, 'src', 'generated', 'feats.generated.ts'),
-  lockJsonPath: path.join(TS_ROOT, 'src', 'generated', 'feats.lock.json'),
+  generatedTsPath: path.join(TS_ROOT, "src", "generated", "feats.generated.ts"),
+  lockJsonPath: path.join(TS_ROOT, "src", "generated", "feats.lock.json"),
 };
 
 export function readFeatsSource(paths: ExtractPaths): string {
   return paths.featsTexPaths
-    .map((filePath) => normalizeLineEndings(fs.readFileSync(filePath, 'utf8')))
-    .join('\n');
+    .map((filePath) => normalizeLineEndings(fs.readFileSync(filePath, "utf8")))
+    .join("\n");
 }
 ```
+
 Update `checkFeatsLock` and `writeExtractedFeats` to call `readFeatsSource(paths)` instead of `fs.readFileSync(paths.featsTexPath, 'utf8')`. Update `extract_feats.test.ts` lines 247, 267, 294 to use `featsTexPaths: [...]` and `readFeatsSource(DEFAULT_PATHS)`.
 
 ### §2.3 `typescript/src/scripts/extract_materials.ts` Contract
+
 Keep `ExtractMaterialsPaths` unchanged; update `DEFAULT_MATERIALS_PATHS`:
+
 ```ts
 export const DEFAULT_MATERIALS_PATHS: ExtractMaterialsPaths = {
-  equipmentTexPath: path.join(REPO_ROOT, 'comprehensive_codex', 'equipment', 'weapon_special_materials.tex'),
-  featsTexPath: path.join(REPO_ROOT, 'comprehensive_codex', 'feats', 'descriptions_a_d.tex'),
-  generatedTsPath: path.join(TS_ROOT, 'src', 'generated', 'materials.generated.ts'),
-  lockJsonPath: path.join(TS_ROOT, 'src', 'generated', 'materials.lock.json'),
+  equipmentTexPath: path.join(
+    REPO_ROOT,
+    "comprehensive_codex",
+    "equipment",
+    "weapon_special_materials.tex",
+  ),
+  featsTexPath: path.join(
+    REPO_ROOT,
+    "comprehensive_codex",
+    "feats",
+    "descriptions_a_d.tex",
+  ),
+  generatedTsPath: path.join(
+    TS_ROOT,
+    "src",
+    "generated",
+    "materials.generated.ts",
+  ),
+  lockJsonPath: path.join(TS_ROOT, "src", "generated", "materials.lock.json"),
 };
 ```
+
 In `parseMaterialsTex(equipmentContent: string)`, handle the standalone subfile (no trailing `\sectiongraphic*{Armor}`):
+
 ```ts
 const startIdx = stripped.indexOf(startMarker);
 if (startIdx < 0) {
-  throw new Error('Could not locate Weapon Special Materials section in Equipment.tex.');
+  throw new Error(
+    "Could not locate Weapon Special Materials section in Equipment.tex.",
+  );
 }
 const armorIdx = stripped.indexOf(endMarker, startIdx);
 const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
@@ -125,6 +168,7 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
 ## §3 Ordered Steps
 
 ### Step 1: Split `Equipment.tex` into `equipment/`
+
 - **Contracts:** `§2.1`
 - **Files:**
   - `comprehensive_codex/Equipment.tex` (1,230 lines → thin manifest)
@@ -146,6 +190,7 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
 - [ ] Run Worker Gate.
 
 ### Step 2: Split `Combat.tex` into `combat/`
+
 - **Contracts:** `§2.1`
 - **Files:**
   - `comprehensive_codex/Combat.tex` (1,344 lines → thin manifest)
@@ -173,6 +218,7 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
 - [ ] Run Worker Gate.
 
 ### Step 3: Split `Skills.tex` into `skills/`
+
 - **Contracts:** `§2.1`
 - **Files:**
   - `comprehensive_codex/Skills.tex` (1,177 lines → thin manifest)
@@ -192,6 +238,7 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
 - [ ] Run Worker Gate.
 
 ### Step 4: Split `Feats.tex` into `feats/`
+
 - **Contracts:** `§2.1`
 - **Files:**
   - `comprehensive_codex/Feats.tex` (2,535 lines → thin manifest)
@@ -214,6 +261,7 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
 - [ ] Run Worker Gate.
 
 ### Step 5: Split `UncommonSpecies.tex` into `uncommon_species/`
+
 - **Contracts:** `§2.1`
 - **Files:**
   - `comprehensive_codex/UncommonSpecies.tex` (804 lines → thin manifest)
@@ -232,6 +280,7 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
 - [ ] Run Worker Gate.
 
 ### Step 6: Split `OptionalRules.tex` into `optional_rules/`
+
 - **Contracts:** `§2.1`
 - **Files:**
   - `comprehensive_codex/OptionalRules.tex` (718 lines → thin manifest)
@@ -250,6 +299,7 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
 - [ ] Run Worker Gate.
 
 ### Step 7: Wire `html_book/` Entrypoints to New Wrappers
+
 - **Contracts:** `§2.1`
 - **Files:**
   - `html_book/Omnibook.tex`
@@ -260,10 +310,11 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
 
 - [ ] In both `html_book/Omnibook.tex` and `html_book/rise.tex`, replace `\input{../comprehensive_codex/<Chapter>}` with `\input{<Chapter>}` for all 6 chapters: `Combat`, `Skills`, `Equipment`, `Feats`, `OptionalRules`, `UncommonSpecies`.
 - [ ] Confirm negative `rg` gate returns 0 matches:
-  `rg -n '\.\./comprehensive_codex/(Combat|Skills|Equipment|Feats|OptionalRules|UncommonSpecies)\}' html_book/Omnibook.tex html_book/rise.tex`
+      `rg -n '\.\./comprehensive_codex/(Combat|Skills|Equipment|Feats|OptionalRules|UncommonSpecies)\}' html_book/Omnibook.tex html_book/rise.tex`
 - [ ] Run Worker Gate.
 
 ### Step 8: Update Extractors, Regenerate Lockfiles & Verify Zero Drift
+
 - **Contracts:** `§2.2, §2.3`
 - **Files:**
   - `typescript/src/scripts/extract_feats.ts`
@@ -282,6 +333,7 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
 - [ ] Run Worker Gate and confirm `feats.generated.ts` and `materials.generated.ts` are byte-identical to `HEAD`.
 
 ### Step 9: Sync Agent Rule Pointers & Close Plan
+
 - **Contracts:** None
 - **Files:**
   - `.agent/rules/feats.md`

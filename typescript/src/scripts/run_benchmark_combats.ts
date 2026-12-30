@@ -3,7 +3,6 @@ import * as path from 'path';
 import cli from 'commander';
 import {
   buildMarkdownSummary,
-  DEFAULT_LEVELS,
   DEFAULT_OUTLIER_THRESHOLDS,
   runBalanceMatrix,
 } from './balance_diagnostics';
