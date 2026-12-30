@@ -5,6 +5,7 @@ import {
   BalanceCellResult,
   buildMarkdownSummary,
   classifyOutliers,
+  parseMonsterRoles,
   runBalanceMatrix,
   withUniqueMemberIds,
 } from './balance_diagnostics';
@@ -196,6 +197,54 @@ describe('classifyOutliers', () => {
     expect(classifiedOutlier.ttkRatioVsBaseline).toBeUndefined();
     expect(classifiedOutlier.flags).toEqual([]);
   });
+
+  it('keeps monsterRole baselines isolated for the same baseClass, level, and encounter', () => {
+    const bruteBaseline = makeCell({
+      buildName: 'Fighter 11',
+      kind: 'stock_solo',
+      baseClass: 'fighter',
+      monsterRole: 'brute',
+      dpr: { ...emptyDprAttribution(), baseDamage: 100, totalDamage: 100 },
+      turns: { average: 10, min: 10, median: 10, p90: 10, max: 10 },
+    });
+    const warriorBaseline = makeCell({
+      buildName: 'Fighter 11',
+      kind: 'stock_solo',
+      baseClass: 'fighter',
+      monsterRole: 'warrior',
+      dpr: { ...emptyDprAttribution(), baseDamage: 50, totalDamage: 50 },
+      turns: { average: 20, min: 20, median: 20, p90: 20, max: 20 },
+    });
+    const bruteOutlier = makeCell({
+      buildName: 'Outlier Brute',
+      kind: 'outlier_solo',
+      baseClass: 'fighter',
+      monsterRole: 'brute',
+      dpr: { ...emptyDprAttribution(), baseDamage: 150, totalDamage: 150 },
+      turns: { average: 10, min: 10, median: 10, p90: 10, max: 10 },
+    });
+    const warriorOutlier = makeCell({
+      buildName: 'Outlier Warrior',
+      kind: 'outlier_solo',
+      baseClass: 'fighter',
+      monsterRole: 'warrior',
+      dpr: { ...emptyDprAttribution(), baseDamage: 100, totalDamage: 100 },
+      turns: { average: 20, min: 20, median: 20, p90: 20, max: 20 },
+    });
+
+    const classified = classifyOutliers([
+      bruteBaseline,
+      warriorBaseline,
+      bruteOutlier,
+      warriorOutlier,
+    ]);
+    const byName = new Map(classified.map((c) => [c.buildName, c]));
+
+    expect(byName.get('Outlier Brute')?.dprRatioVsBaseline).toBeCloseTo(1.5, 6);
+    expect(byName.get('Outlier Brute')?.flags.map((f) => f.kind)).toEqual(['high_dpr']);
+    expect(byName.get('Outlier Warrior')?.dprRatioVsBaseline).toBeCloseTo(2.0, 6);
+    expect(byName.get('Outlier Warrior')?.flags.map((f) => f.kind)).toEqual(['severe_dpr']);
+  });
 });
 
 describe('withUniqueMemberIds', () => {
@@ -222,9 +271,36 @@ describe('withUniqueMemberIds', () => {
   });
 });
 
+describe('parseMonsterRoles', () => {
+  it('accepts all and valid single roles case-insensitively, rejecting invalid names', () => {
+    expect(parseMonsterRoles('all')).toEqual([
+      'brute',
+      'leader',
+      'skirmisher',
+      'sniper',
+      'warrior',
+    ]);
+    expect(parseMonsterRoles('  Brute ')).toEqual(['brute']);
+    expect(() => parseMonsterRoles('boss')).toThrow(
+      /all, brute, leader, skirmisher, sniper, warrior/i,
+    );
+  });
+});
+
 describe('runBalanceMatrix', () => {
   it('rejects non-positive iterations', () => {
     expect(() => runBalanceMatrix({ seed: 1, iterations: 0, levels: [11] })).toThrow(/iterations/i);
+  });
+
+  it('defaults monsterRoles to all 5 roles with zero warnings', () => {
+    const report = runBalanceMatrix({
+      seed: 7,
+      iterations: 1,
+      levels: [11],
+    });
+    expect(report.warnings).toEqual([]);
+    expect(report.monsterRoles).toEqual(['brute', 'leader', 'skirmisher', 'sniper', 'warrior']);
+    expect(report.cells.filter((c) => c.kind === 'stock_party')).toHaveLength(11);
   });
 
   it('is deterministically repeatable and preserves additive DprAttribution invariant', () => {
@@ -233,16 +309,18 @@ describe('runBalanceMatrix', () => {
       iterations: 2,
       levels: [11],
       buildGroups: ['stock', 'outliers'],
+      monsterRoles: ['brute'],
     });
     const second = runBalanceMatrix({
       seed: 42,
       iterations: 2,
       levels: [11],
       buildGroups: ['stock', 'outliers'],
+      monsterRoles: ['brute'],
     });
 
-    // At minimum, evil_twins always runs for 1 stock_party + 5 stock_solo + 7 outlier_solo = 13 cells
-    // (monster cells may be skipped with warnings when Grimoire lacks a monster at level 11).
+    // At minimum, evil_twins always runs for 1 stock_party + 5 stock_solo + 7 outlier_solo = 13 cells;
+    // with monsterRoles: ['brute'], StockMonsters supplies both normal and elite level 11 monsters.
     expect(first.cells.length).toBeGreaterThanOrEqual(13);
     expect(second.cells.length).toBe(first.cells.length);
     const evilTwinCells = first.cells.filter((c) => c.encounter === 'evil_twins');

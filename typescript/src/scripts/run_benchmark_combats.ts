@@ -4,6 +4,7 @@ import cli from 'commander';
 import {
   buildMarkdownSummary,
   DEFAULT_OUTLIER_THRESHOLDS,
+  parseMonsterRoles,
   runBalanceMatrix,
 } from './balance_diagnostics';
 import { randomSeed } from '@src/combat/random_seed';
@@ -46,6 +47,11 @@ async function main() {
     .option('--seed <n>', 'Deterministic RNG seed')
     .option('--build-groups <buildGroups>', 'custom, stock, or outliers')
     .option('--levels <csv>', 'Comma-separated party benchmark levels')
+    .option(
+      '--monster-role <role>',
+      'Stock monster role (brute, leader, skirmisher, sniper, warrior, or all)',
+      'all',
+    )
     .option('--out-json <path>', 'Write full JSON matrix report to file')
     .option('--out-md <path>', 'Write Markdown summary report to file')
     .option(
@@ -70,6 +76,7 @@ async function main() {
   const iterations = parsePositiveInt(String(cli.iterations), '--iterations');
   const seed = cli.seed ? parsePositiveInt(String(cli.seed), '--seed') : randomSeed();
   const levels = cli.levels && parseLevelsCsv(String(cli.levels));
+  const monsterRoles = parseMonsterRoles(String(cli.monsterRole));
   const highDprRatio = parsePositiveFloat(String(cli.highDprRatio), '--high-dpr-ratio');
   const severeDprRatio = parsePositiveFloat(String(cli.severeDprRatio), '--severe-dpr-ratio');
   const fastTtkRatio = parsePositiveFloat(String(cli.fastTtkRatio), '--fast-ttk-ratio');
@@ -77,8 +84,11 @@ async function main() {
   const report = runBalanceMatrix({
     iterations,
     seed,
-    buildGroups: cli.buildGroups.split(',').map((g: string) => g.trim()),
+    buildGroups: cli.buildGroups
+      ? cli.buildGroups.split(',').map((g: string) => g.trim())
+      : undefined,
     levels,
+    monsterRoles,
     thresholds: {
       highDprRatio,
       severeDprRatio,

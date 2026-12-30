@@ -1,4 +1,4 @@
-import type { RiseBaseClass } from '@src/character_sheet/rise_data';
+import type { RiseBaseClass, RiseMonsterRole } from '@src/character_sheet/rise_data';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { loadBuildSpec, loadRawBuild, LoadBuildOptions } from '@src/builds/build_loader';
 import { readBuildGroup } from '@src/builds/read_build_file';
@@ -11,7 +11,11 @@ import {
   emptyDprAttribution,
 } from '@src/combat/combat_scenario';
 import type { CombatantSnapshot, DprAttribution, TurnsPercentiles } from '@src/combat/combat_types';
-import { Grimoire } from '@src/monsters/grimoire';
+import {
+  formatStockMonsterName,
+  STOCK_MONSTER_ROLES,
+  StockMonsters,
+} from '@src/monsters/stock_monsters';
 
 export type EncounterKind = 'evil_twins' | 'non_elite_swarm' | 'solo_non_elite' | 'solo_elite';
 
@@ -35,6 +39,7 @@ export interface BalanceCellResult {
   baseClass: RiseBaseClass;
   level: number;
   encounter: EncounterKind;
+  monsterRole?: RiseMonsterRole;
   enemyLabel: string;
   iterations: number;
   seed: number;
@@ -56,6 +61,7 @@ export interface BalanceMatrixReport {
   durationMs: number;
   iterations: number;
   levels?: readonly number[];
+  monsterRoles?: readonly RiseMonsterRole[];
   outliers: BalanceCellResult[];
   seed: number;
   thresholds: OutlierThresholds;
@@ -68,15 +74,30 @@ export interface BalanceMatrixOptions {
   iterations?: number;
   legacy?: boolean;
   levels?: readonly number[];
+  monsterRoles?: readonly RiseMonsterRole[];
   seed: number;
   thresholds?: Partial<OutlierThresholds>;
   verbose?: boolean;
 }
 
+export function parseMonsterRoles(value: string): RiseMonsterRole[] {
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'all') {
+    return [...STOCK_MONSTER_ROLES];
+  }
+  const match = STOCK_MONSTER_ROLES.find((role) => role === normalized);
+  if (match) {
+    return [match];
+  }
+  throw new Error(
+    `Invalid --monster-role value: "${value}". Expected one of: all, ${STOCK_MONSTER_ROLES.join(', ')}.`,
+  );
+}
+
 const PARTY_CLASS_NAMES = ['Cleric', 'Fighter', 'Rogue', 'Wizard'] as const;
 
 let sharedStock: StockCharacters | null = null;
-let sharedGrimoire: Grimoire | null = null;
+let sharedStockMonsters: StockMonsters | null = null;
 
 function getSharedStock(): StockCharacters {
   if (!sharedStock) {
@@ -86,12 +107,12 @@ function getSharedStock(): StockCharacters {
   return sharedStock;
 }
 
-function getSharedGrimoire(): Grimoire {
-  if (!sharedGrimoire) {
-    sharedGrimoire = new Grimoire();
-    sharedGrimoire.addAllMonsters();
+function getSharedStockMonsters(): StockMonsters {
+  if (!sharedStockMonsters) {
+    sharedStockMonsters = new StockMonsters();
+    sharedStockMonsters.addAllMonsters();
   }
-  return sharedGrimoire;
+  return sharedStockMonsters;
 }
 
 function slugifyId(name: string): string {
@@ -101,16 +122,25 @@ function slugifyId(name: string): string {
     .replace(/^_+|_+$/g, '');
 }
 
-function buildMonsterSnapshot(
-  grimoire: Grimoire,
-  monsterName: string,
+function buildStockMonsterSnapshot(
+  stockMonsters: StockMonsters,
+  role: RiseMonsterRole,
+  level: number,
+  elite: boolean,
   teamName: string,
-): CombatantSnapshot {
-  const monster = grimoire.getMonster(monsterName)!;
+): { name: string; snapshot: CombatantSnapshot } | null {
+  const name = formatStockMonsterName(role, level, elite);
+  const monster = stockMonsters.getMonster(name);
+  if (!monster) {
+    return null;
+  }
   const snapshot = buildSnapshotForCreature(monster, teamName);
   return {
-    ...snapshot,
-    id: `monster_${slugifyId(monsterName)}`,
+    name,
+    snapshot: {
+      ...snapshot,
+      id: `monster_${slugifyId(name)}`,
+    },
   };
 }
 
@@ -144,8 +174,15 @@ export function withUniqueMemberIds(
   });
 }
 
-function baselineKey(baseClass: RiseBaseClass, level: number, encounter: EncounterKind): string {
-  return `${baseClass}::${level}::${encounter}`;
+function baselineKey(
+  baseClass: RiseBaseClass,
+  level: number,
+  encounter: EncounterKind,
+  monsterRole?: RiseMonsterRole,
+): string {
+  // Include monsterRole so multi-role stock_solo baselines for the same
+  // (baseClass, level, encounter) never collide and overwrite each other.
+  return `${baseClass}::${level}::${encounter}::${monsterRole ?? ''}`;
 }
 
 /**
@@ -164,7 +201,10 @@ export function classifyOutliers(
   const baselineByKey = new Map<string, BalanceCellResult>();
   for (const cell of cells) {
     if (cell.kind === 'stock_solo') {
-      baselineByKey.set(baselineKey(cell.baseClass, cell.level, cell.encounter), cell);
+      baselineByKey.set(
+        baselineKey(cell.baseClass, cell.level, cell.encounter, cell.monsterRole),
+        cell,
+      );
     }
   }
 
@@ -176,7 +216,9 @@ export function classifyOutliers(
       };
     }
 
-    const baseline = baselineByKey.get(baselineKey(cell.baseClass, cell.level, cell.encounter));
+    const baseline = baselineByKey.get(
+      baselineKey(cell.baseClass, cell.level, cell.encounter, cell.monsterRole),
+    );
     const flags: BalanceCellResult['flags'] = [];
     let dprRatioVsBaseline: number | undefined;
     let ttkRatioVsBaseline: number | undefined;
@@ -217,37 +259,13 @@ export function classifyOutliers(
   });
 }
 
-function findLevelMonsters(
-  grimoire: Grimoire,
-  level: number,
-): { nonEliteName: string | null; eliteName: string | null } {
-  let nonEliteName: string | null = null;
-  let eliteName: string | null = null;
-
-  for (const name of grimoire.getMonsterNames()) {
-    const monster = grimoire.getMonster(name);
-    if (!monster || monster.level !== level) {
-      continue;
-    }
-    if (monster.elite && !eliteName) {
-      eliteName = name;
-    } else if (!monster.elite && !nonEliteName) {
-      nonEliteName = name;
-    }
-    if (nonEliteName && eliteName) {
-      break;
-    }
-  }
-
-  return { nonEliteName, eliteName };
-}
-
 function buildCellFromResult(params: {
   buildName: string;
   kind: BalanceCellResult['kind'];
   baseClass: RiseBaseClass;
   level: number;
   encounter: EncounterKind;
+  monsterRole?: RiseMonsterRole;
   enemyLabel: string;
   teamName: string;
   iterations: number;
@@ -280,6 +298,7 @@ function buildCellFromResult(params: {
     baseClass: params.baseClass,
     level: params.level,
     encounter: params.encounter,
+    ...(params.monsterRole !== undefined ? { monsterRole: params.monsterRole } : {}),
     enemyLabel: params.enemyLabel,
     iterations: params.iterations,
     seed: params.seed,
@@ -306,6 +325,7 @@ function runSnapshotCell(params: {
   baseClass: RiseBaseClass;
   level: number;
   encounter: EncounterKind;
+  monsterRole?: RiseMonsterRole;
   enemyLabel: string;
   partyTeamName: string;
   enemyTeamName: string;
@@ -334,6 +354,7 @@ function runSnapshotCell(params: {
     baseClass: params.baseClass,
     level: params.level,
     encounter: params.encounter,
+    monsterRole: params.monsterRole,
     enemyLabel: params.enemyLabel,
     teamName: params.partyTeamName,
     iterations: params.iterations,
@@ -343,8 +364,8 @@ function runSnapshotCell(params: {
 }
 
 /**
- * Runs the balance benchmark matrix across stock parties and (when level 11 is included)
- * the 5 stock_solo baselines and 7 outlier_solo builds.
+ * Runs the balance benchmark matrix against StockMonsters across requested levels
+ * (evil twins + per-role swarm and solo elite) and/or build groups.
  */
 export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixReport {
   const iterations = options.iterations ?? 200;
@@ -354,6 +375,7 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
 
   const seed = options.seed;
   const levels = options.levels;
+  const monsterRoles = options.monsterRoles ?? STOCK_MONSTER_ROLES;
   const useCompiler = !options.legacy;
   const verbose = options.verbose ?? false;
   const thresholds: OutlierThresholds = {
@@ -362,7 +384,7 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
   };
 
   const startMs = Date.now();
-  const grimoire = getSharedGrimoire();
+  const stockMonsters = getSharedStockMonsters();
 
   const warnings: string[] = [];
   let rawCells: BalanceCellResult[] = [];
@@ -370,7 +392,8 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
   const enemyTeamName = 'Enemies';
 
   const sharedOptions = {
-    grimoire,
+    stockMonsters,
+    monsterRoles,
     useCompiler,
     partyTeamName,
     enemyTeamName,
@@ -399,6 +422,7 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
     iterations,
     buildGroups: options.buildGroups,
     levels,
+    monsterRoles,
     thresholds,
     useCompiler,
     durationMs,
@@ -410,7 +434,8 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
 
 interface SharedBalanceMatrixOptions {
   enemyTeamName: string;
-  grimoire: Grimoire;
+  monsterRoles: readonly RiseMonsterRole[];
+  stockMonsters: StockMonsters;
   iterations: number;
   partyTeamName: string;
   seed: number;
@@ -426,7 +451,8 @@ interface LevelBasedBalanceMatrixOptions extends SharedBalanceMatrixOptions {
 function runLevelBasedBalanceMatrix({
   enemyTeamName,
   partyTeamName,
-  grimoire,
+  stockMonsters,
+  monsterRoles,
   levels,
   useCompiler,
   iterations,
@@ -471,59 +497,65 @@ function runLevelBasedBalanceMatrix({
       }),
     );
 
-    const { nonEliteName, eliteName } = findLevelMonsters(grimoire, level);
-
-    // 2. Party vs 4x Non-Elite Swarm
-    if (nonEliteName) {
-      const baseSnapshot = buildMonsterSnapshot(grimoire, nonEliteName, enemyTeamName);
-      const swarmSnapshots = withUniqueMemberIds(
-        [baseSnapshot, baseSnapshot, baseSnapshot, baseSnapshot],
-        '_',
-        enemyTeamName,
-      );
-      rawCells.push(
-        runSnapshotCell({
-          buildName: `Standard Party ${level}`,
-          kind: 'stock_party',
-          baseClass: 'fighter',
-          level,
-          encounter: 'non_elite_swarm',
-          enemyLabel: `4x ${nonEliteName}`,
-          partyTeamName,
+    for (const role of monsterRoles) {
+      // 2. Party vs 4x Non-Elite Swarm
+      const nonElite = buildStockMonsterSnapshot(stockMonsters, role, level, false, enemyTeamName);
+      if (nonElite) {
+        const swarmSnapshots = withUniqueMemberIds(
+          [nonElite.snapshot, nonElite.snapshot, nonElite.snapshot, nonElite.snapshot],
+          '_',
           enemyTeamName,
-          partyMembers: partySnapshots,
-          enemyMembers: swarmSnapshots,
-          iterations,
-          seed,
-          verbose,
-        }),
-      );
-    } else {
-      warnings.push(`Warning: No level ${level} non-elite monster found; skipping swarm.`);
-    }
+        );
+        rawCells.push(
+          runSnapshotCell({
+            buildName: `Standard Party ${level}`,
+            kind: 'stock_party',
+            baseClass: 'fighter',
+            level,
+            encounter: 'non_elite_swarm',
+            monsterRole: role,
+            enemyLabel: `4x ${nonElite.name}`,
+            partyTeamName,
+            enemyTeamName,
+            partyMembers: partySnapshots,
+            enemyMembers: swarmSnapshots,
+            iterations,
+            seed,
+            verbose,
+          }),
+        );
+      } else {
+        warnings.push(
+          `Warning: Missing stock monster ${formatStockMonsterName(role, level, false)}; skipping swarm.`,
+        );
+      }
 
-    // 3. Party vs 1x Solo Elite
-    if (eliteName) {
-      const eliteSnapshot = buildMonsterSnapshot(grimoire, eliteName, enemyTeamName);
-      rawCells.push(
-        runSnapshotCell({
-          buildName: `Standard Party ${level}`,
-          kind: 'stock_party',
-          baseClass: 'fighter',
-          level,
-          encounter: 'solo_elite',
-          enemyLabel: `1x ${eliteName}`,
-          partyTeamName,
-          enemyTeamName,
-          partyMembers: partySnapshots,
-          enemyMembers: [eliteSnapshot],
-          iterations,
-          seed,
-          verbose,
-        }),
-      );
-    } else {
-      warnings.push(`Warning: No level ${level} elite monster found; skipping solo elite.`);
+      // 3. Party vs 1x Solo Elite
+      const elite = buildStockMonsterSnapshot(stockMonsters, role, level, true, enemyTeamName);
+      if (elite) {
+        rawCells.push(
+          runSnapshotCell({
+            buildName: `Standard Party ${level}`,
+            kind: 'stock_party',
+            baseClass: 'fighter',
+            level,
+            encounter: 'solo_elite',
+            monsterRole: role,
+            enemyLabel: `1x ${elite.name}`,
+            partyTeamName,
+            enemyTeamName,
+            partyMembers: partySnapshots,
+            enemyMembers: [elite.snapshot],
+            iterations,
+            seed,
+            verbose,
+          }),
+        );
+      } else {
+        warnings.push(
+          `Warning: Missing stock monster ${formatStockMonsterName(role, level, true)}; skipping solo elite.`,
+        );
+      }
     }
   }
 
@@ -537,7 +569,8 @@ interface BuildGroupBalanceMatrixOptions extends SharedBalanceMatrixOptions {
 function runBuildGroupBalanceMatrix({
   enemyTeamName,
   partyTeamName,
-  grimoire,
+  stockMonsters,
+  monsterRoles,
   buildGroup,
   useCompiler,
   iterations,
@@ -575,52 +608,62 @@ function runBuildGroupBalanceMatrix({
       }),
     );
 
-    const monsters = findLevelMonsters(grimoire, build.spec.identity.level);
-    const nonEliteSnapshot = monsters.nonEliteName
-      ? buildMonsterSnapshot(grimoire, monsters.nonEliteName, enemyTeamName)
-      : null;
-    const eliteSnapshot = monsters.eliteName
-      ? buildMonsterSnapshot(grimoire, monsters.eliteName, enemyTeamName)
-      : null;
-
-    if (nonEliteSnapshot) {
-      rawCells.push(
-        runSnapshotCell({
-          baseClass,
-          buildName: build.spec.name,
-          encounter: 'solo_non_elite',
-          enemyLabel: `1x ${monsters.nonEliteName}`,
-          enemyMembers: [nonEliteSnapshot],
-          enemyTeamName,
-          iterations,
-          kind: 'stock_solo',
-          level: build.spec.identity.level,
-          partyMembers: [build.snapshot],
-          partyTeamName,
-          seed,
-          verbose,
-        }),
+    for (const role of monsterRoles) {
+      const nonElite = buildStockMonsterSnapshot(
+        stockMonsters,
+        role,
+        build.spec.identity.level,
+        false,
+        enemyTeamName,
       );
-    }
+      if (nonElite) {
+        rawCells.push(
+          runSnapshotCell({
+            baseClass,
+            buildName: build.spec.name,
+            encounter: 'solo_non_elite',
+            monsterRole: role,
+            enemyLabel: `1x ${nonElite.name}`,
+            enemyMembers: [nonElite.snapshot],
+            enemyTeamName,
+            iterations,
+            kind: 'stock_solo',
+            level: build.spec.identity.level,
+            partyMembers: [build.snapshot],
+            partyTeamName,
+            seed,
+            verbose,
+          }),
+        );
+      }
 
-    if (eliteSnapshot) {
-      rawCells.push(
-        runSnapshotCell({
-          buildName: build.spec.name,
-          kind: 'stock_solo',
-          baseClass,
-          level: build.spec.identity.level,
-          encounter: 'solo_elite',
-          enemyLabel: `1x ${monsters.eliteName}`,
-          partyTeamName,
-          enemyTeamName,
-          partyMembers: [build.snapshot],
-          enemyMembers: [eliteSnapshot],
-          iterations,
-          seed,
-          verbose,
-        }),
+      const elite = buildStockMonsterSnapshot(
+        stockMonsters,
+        role,
+        build.spec.identity.level,
+        true,
+        enemyTeamName,
       );
+      if (elite) {
+        rawCells.push(
+          runSnapshotCell({
+            buildName: build.spec.name,
+            kind: 'stock_solo',
+            baseClass,
+            level: build.spec.identity.level,
+            encounter: 'solo_elite',
+            monsterRole: role,
+            enemyLabel: `1x ${elite.name}`,
+            partyTeamName,
+            enemyTeamName,
+            partyMembers: [build.snapshot],
+            enemyMembers: [elite.snapshot],
+            iterations,
+            seed,
+            verbose,
+          }),
+        );
+      }
     }
   }
 
@@ -672,6 +715,7 @@ export function buildMarkdownSummary(report: BalanceMatrixReport): string {
     `- Iterations: \`${report.iterations}\``,
     report.buildGroups ? `- Build groups: '${report.buildGroups.join(', ')}'` : '',
     report.levels ? `- Levels: \`${report.levels.join(', ')}\`` : '',
+    report.monsterRoles ? `- Monster roles: \`${report.monsterRoles.join(', ')}\`` : '',
     `- Pipeline: \`${report.useCompiler ? 'compiler' : 'legacy'}\``,
     `- Thresholds: high DPR >= \`${report.thresholds.highDprRatio}\`, severe DPR >= \`${report.thresholds.severeDprRatio}\`, fast kill <= \`${report.thresholds.fastTtkRatio}\``,
     `- Cells: \`${report.cells.length}\` | Flagged outlier cells: \`${report.outliers.length}\``,
