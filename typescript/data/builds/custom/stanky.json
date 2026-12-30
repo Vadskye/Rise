@@ -43,14 +43,18 @@
       "name": "Barbaric Ancestry"
     },
     {
-      "name": "Legacy Item (swap to weapon focus)"
+      "name": "Rapid Reaction"
     },
     {
-      "name": "Weapon Focus (Rapid Rxn?)"
+      "name": "Weapon Focus"
     }
   ],
   "equipment": {
-    "weapons": ["Lucky Brutish Heavy Pick", "Light Crossbow", "Dwarven Shorthammer"],
+    "weapons": [
+      "Lucky Brutish Heavy Pick",
+      "Light Crossbow",
+      "Dwarven Shorthammer"
+    ],
     "bodyArmor": "Fortifying Breastplate",
     "shield": "Shield"
   },

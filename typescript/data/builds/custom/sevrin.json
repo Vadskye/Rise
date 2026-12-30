@@ -47,11 +47,15 @@
       "name": "mystic archer"
     },
     {
-      "name": "legacy item"
+      "name": "sniper"
     }
   ],
   "equipment": {
-    "weapons": ["dagger", "Titanbow", "broadsword"],
+    "weapons": [
+      "dagger",
+      "Titanbow",
+      "broadsword"
+    ],
     "bodyArmor": "brigandine armor of transfusion"
   },
   "abilities": {
