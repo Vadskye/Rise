@@ -51,7 +51,7 @@
     }
   ],
   "equipment": {
-    "weapons": ["dagger", "Titanbow", "broad sword"],
+    "weapons": ["dagger", "Titanbow", "broadsword"],
     "bodyArmor": "brigandine armor of transfusion"
   },
   "abilities": {

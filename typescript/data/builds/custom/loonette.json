@@ -56,8 +56,7 @@
     }
   ],
   "equipment": {
-    "weapons": ["Talons"],
-    "bodyArmor": "Sanctified Garb (barding, x4 attune)"
+    "weapons": ["Talons"]
   },
   "abilities": {
     "maneuvers": [],

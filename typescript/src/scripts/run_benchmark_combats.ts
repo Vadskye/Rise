@@ -45,7 +45,7 @@ async function main() {
   cli
     .option('--iterations <n>', 'Iterations per combat cell', '200')
     .option('--seed <n>', 'Deterministic RNG seed')
-    .option('--build_groups <buildGroups>', 'custom, stock, or outliers')
+    .option('--build-groups <buildGroups>', 'custom, stock, or outliers')
     .option('--levels <csv>', 'Comma-separated party benchmark levels')
     .option('--out-json <path>', 'Write full JSON matrix report to file')
     .option('--out-md <path>', 'Write Markdown summary report to file')
@@ -78,7 +78,7 @@ async function main() {
   const report = runBalanceMatrix({
     iterations,
     seed,
-    buildGroups: cli.buildGroups,
+    buildGroups: cli.buildGroups.split(',').map((g: string) => g.trim()),
     levels,
     thresholds: {
       highDprRatio,
