@@ -41,6 +41,7 @@ export const DEFAULT_GATES: readonly GateName[] = [
   'test',
   'validate:stamina',
   'validate:monsters',
+  'lint:latex',
 ];
 
 export interface NegativeGrepSpec {
@@ -225,7 +226,7 @@ export function formatUsage(): string {
     '  -h, --help                  Show this help message',
     '',
     `Default gates: ${DEFAULT_GATES.join(', ')}`,
-    'Opt-in gates:  lint:latex, negative-grep (via --negative-grep)',
+    'Opt-in gates:  negative-grep (via --negative-grep)',
   ].join('\n');
 }
 

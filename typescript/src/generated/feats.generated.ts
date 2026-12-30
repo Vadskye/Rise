@@ -1085,7 +1085,7 @@ export const FEATS_DATA: readonly FeatRecord[] = [
         occurrenceIndex: 0,
         isMagical: false,
         descriptionRaw:
-          'Once per turn as a \\glossterm{free action}, you may focus on a creature you can see. If you do, you take a -2 penalty to all defenses against everything other than that creature. In exchange, you gain a +2 bonus to your accuracy against that creature while you are adjacent to it. These effects last until your next turn.',
+          'Once per turn as a \\glossterm{free action}, you may focus on a creature you can see. If you do, you take a \\minus2 penalty to all defenses against everything other than that creature. In exchange, you gain a \\plus2 bonus to your accuracy against that creature while you are adjacent to it. These effects last until your next turn.',
         embeddedAbilities: [],
       },
       {
@@ -1094,14 +1094,14 @@ export const FEATS_DATA: readonly FeatRecord[] = [
         occurrenceIndex: 0,
         isMagical: false,
         descriptionRaw:
-          "\\begin{activeability}{Deliver the Duel}{Standard action}\n  \\rankline\n  Make a melee \\glossterm{strike}.\n  This strike only targets a single creature, even if your weapon would normally have the Sweeping tag.\n  If you are the creature's only \\glossterm{enemy} adjacent to it, you deal 1d6 \\glossterm{extra damage}.\n  If that creature is not adjacent to any of its \\glossterm{allies}, you deal 1d6 \\glossterm{extra damage}.\n  This extra damage stacks if both circumstances apply.\n\n  \\rankline\n  \\featlevel{9} The strike deals double \\glossterm{weapon damage}.\n  \\featlevel{12} The extra damage from both circumstances increases to 2d6.\n  \\featlevel{15} The extra damage from both circumstances increases to 4d6.\n  \\featlevel{18} The extra damage from both circumstances increases to 4d10.\n\\end{activeability}",
+          "\\begin{activeability}{Deliver the Duel}{Standard action}\n  \\rankline\n  Make a melee \\glossterm{strike}.\n  This strike only targets a single creature, even if your weapon would normally have the Sweeping tag.\n  If you are the creature's only \\glossterm{enemy} adjacent to it, you deal 1d6 \\glossterm{extra damage}.\n  If that creature is not adjacent to any of its \\glossterm{allies}, you deal 1d6 extra damage.\n  This extra damage stacks if both circumstances apply.\n\n  \\rankline\n  \\featlevel{9} The strike deals double \\glossterm{weapon damage}.\n  \\featlevel{12} The extra damage from both circumstances increases to 2d6.\n  \\featlevel{15} The extra damage from both circumstances increases to 4d6.\n  \\featlevel{18} The extra damage from both circumstances increases to 4d10.\n\\end{activeability}",
         embeddedAbilities: [
           {
             env: 'activeability',
             name: 'Deliver the Duel',
             actionTypeRaw: 'Standard action',
             rawText:
-              "\\rankline\nMake a melee \\glossterm{strike}.\nThis strike only targets a single creature, even if your weapon would normally have the Sweeping tag.\nIf you are the creature's only \\glossterm{enemy} adjacent to it, you deal 1d6 \\glossterm{extra damage}.\nIf that creature is not adjacent to any of its \\glossterm{allies}, you deal 1d6 \\glossterm{extra damage}.\nThis extra damage stacks if both circumstances apply.\n\n\\rankline\n\\featlevel{9} The strike deals double \\glossterm{weapon damage}.\n\\featlevel{12} The extra damage from both circumstances increases to 2d6.\n\\featlevel{15} The extra damage from both circumstances increases to 4d6.\n\\featlevel{18} The extra damage from both circumstances increases to 4d10.",
+              "\\rankline\nMake a melee \\glossterm{strike}.\nThis strike only targets a single creature, even if your weapon would normally have the Sweeping tag.\nIf you are the creature's only \\glossterm{enemy} adjacent to it, you deal 1d6 \\glossterm{extra damage}.\nIf that creature is not adjacent to any of its \\glossterm{allies}, you deal 1d6 extra damage.\nThis extra damage stacks if both circumstances apply.\n\n\\rankline\n\\featlevel{9} The strike deals double \\glossterm{weapon damage}.\n\\featlevel{12} The extra damage from both circumstances increases to 2d6.\n\\featlevel{15} The extra damage from both circumstances increases to 4d6.\n\\featlevel{18} The extra damage from both circumstances increases to 4d10.",
           },
         ],
       },
@@ -1506,14 +1506,14 @@ export const FEATS_DATA: readonly FeatRecord[] = [
         occurrenceIndex: 0,
         isMagical: true,
         descriptionRaw:
-          "\\begin{magicalactiveability}{Spectral Slice}{Standard action}\n  \\rankline\n  Make a melee \\glossterm{strike}.\n  The attack is made against the target's Reflex defense instead of its Armor defense.\n  You use the higher of your \\glossterm{magical power} and your \\glossterm{mundane power} to determine your damage with this ability (see \\pcref{Power}).\n  \\hit If your attack also hits the target's Fortitude defense, it is \\briefly \\slowed.\n  \\injury If your attack also hits the target's Fortitude defense, it is \\slowed as a \\glossterm{condition}.\n\n  \\rankline\n  \\featlevel{9} The strike deals double \\glossterm{weapon damage}.\n  \\featlevel{12} The strike deals \\glossterm{extra damage} equal to half your \\glossterm{power}.\n  \\featlevel{15} The extra damage increases to 2d6 \\add half your \\glossterm{power}.\n  \\featlevel{18} The extra damage increases to 4d6 \\add your \\glossterm{power}.\n\\end{magicalactiveability}",
+          "\\begin{magicalactiveability}{Spectral Slice}{Standard action}\n  \\rankline\n  Make a melee \\glossterm{strike}.\n  The attack is made against the target's Reflex defense instead of its Armor defense.\n  You use the higher of your \\glossterm{magical power} and your \\glossterm{mundane power} to determine your damage with this ability (see \\pcref{Power}).\n  \\hit If your attack also hits the target's Fortitude defense, it is \\briefly \\slowed.\n  \\injury If your attack also hits the target's Fortitude defense, it is \\slowed as a \\glossterm{condition}.\n\n  \\rankline\n  \\featlevel{9} The strike deals double \\glossterm{weapon damage}.\n  \\featlevel{12} The strike deals \\glossterm{extra damage} equal to half your \\glossterm{power}.\n  \\featlevel{15} The extra damage increases to 2d6 \\add half your power.\n  \\featlevel{18} The extra damage increases to 4d6 \\add your power.\n\\end{magicalactiveability}",
         embeddedAbilities: [
           {
             env: 'magicalactiveability',
             name: 'Spectral Slice',
             actionTypeRaw: 'Standard action',
             rawText:
-              "\\rankline\nMake a melee \\glossterm{strike}.\nThe attack is made against the target's Reflex defense instead of its Armor defense.\nYou use the higher of your \\glossterm{magical power} and your \\glossterm{mundane power} to determine your damage with this ability (see \\pcref{Power}).\n\\hit If your attack also hits the target's Fortitude defense, it is \\briefly \\slowed.\n\\injury If your attack also hits the target's Fortitude defense, it is \\slowed as a \\glossterm{condition}.\n\n\\rankline\n\\featlevel{9} The strike deals double \\glossterm{weapon damage}.\n\\featlevel{12} The strike deals \\glossterm{extra damage} equal to half your \\glossterm{power}.\n\\featlevel{15} The extra damage increases to 2d6 \\add half your \\glossterm{power}.\n\\featlevel{18} The extra damage increases to 4d6 \\add your \\glossterm{power}.",
+              "\\rankline\nMake a melee \\glossterm{strike}.\nThe attack is made against the target's Reflex defense instead of its Armor defense.\nYou use the higher of your \\glossterm{magical power} and your \\glossterm{mundane power} to determine your damage with this ability (see \\pcref{Power}).\n\\hit If your attack also hits the target's Fortitude defense, it is \\briefly \\slowed.\n\\injury If your attack also hits the target's Fortitude defense, it is \\slowed as a \\glossterm{condition}.\n\n\\rankline\n\\featlevel{9} The strike deals double \\glossterm{weapon damage}.\n\\featlevel{12} The strike deals \\glossterm{extra damage} equal to half your \\glossterm{power}.\n\\featlevel{15} The extra damage increases to 2d6 \\add half your power.\n\\featlevel{18} The extra damage increases to 4d6 \\add your power.",
           },
         ],
       },
@@ -3025,14 +3025,14 @@ export const FEATS_DATA: readonly FeatRecord[] = [
         occurrenceIndex: 0,
         isMagical: true,
         descriptionRaw:
-          "\\begin{magicalactiveability}{Spellstrike}{Standard action}\n  \\abilitycost You \\briefly can't use this ability again.\n  \\rankline\n  You cast a spell and make a \\glossterm{mundane} melee \\glossterm{strike}, in either order.\n  The spell and the strike must affect completely different targets, with no overlap between their targets or areas (if any).\n  You cannot cast a spell that would cause you to make a strike.\n\n  \\rankline\n  \\featlevel{9} The strike deals double \\glossterm{weapon damage}.\n  \\featlevel{12} The strike deals \\glossterm{extra damage} equal to half your \\glossterm{mundane power}.\n  \\featlevel{15} The strike deals triple \\glossterm{weapon damage}.\n  \\featlevel{18} The extra damage increases to 1d6 \\add your \\glossterm{mundane power}.\n\\end{magicalactiveability}",
+          "\\begin{magicalactiveability}{Spellstrike}{Standard action}\n  \\abilitycost You \\briefly can't use this ability again.\n  \\rankline\n  You cast a spell and make a \\glossterm{mundane} melee \\glossterm{strike}, in either order.\n  The spell and the strike must affect completely different targets, with no overlap between their targets or areas (if any).\n  You cannot cast a spell that would cause you to make a strike.\n\n  \\rankline\n  \\featlevel{9} The strike deals double \\glossterm{weapon damage}.\n  \\featlevel{12} The strike deals \\glossterm{extra damage} equal to half your \\glossterm{mundane power}.\n  \\featlevel{15} The strike deals triple weapon damage.\n  \\featlevel{18} The extra damage increases to 1d6 \\add your mundane power.\n\\end{magicalactiveability}",
         embeddedAbilities: [
           {
             env: 'magicalactiveability',
             name: 'Spellstrike',
             actionTypeRaw: 'Standard action',
             rawText:
-              "\\abilitycost You \\briefly can't use this ability again.\n\\rankline\nYou cast a spell and make a \\glossterm{mundane} melee \\glossterm{strike}, in either order.\nThe spell and the strike must affect completely different targets, with no overlap between their targets or areas (if any).\nYou cannot cast a spell that would cause you to make a strike.\n\n\\rankline\n\\featlevel{9} The strike deals double \\glossterm{weapon damage}.\n\\featlevel{12} The strike deals \\glossterm{extra damage} equal to half your \\glossterm{mundane power}.\n\\featlevel{15} The strike deals triple \\glossterm{weapon damage}.\n\\featlevel{18} The extra damage increases to 1d6 \\add your \\glossterm{mundane power}.",
+              "\\abilitycost You \\briefly can't use this ability again.\n\\rankline\nYou cast a spell and make a \\glossterm{mundane} melee \\glossterm{strike}, in either order.\nThe spell and the strike must affect completely different targets, with no overlap between their targets or areas (if any).\nYou cannot cast a spell that would cause you to make a strike.\n\n\\rankline\n\\featlevel{9} The strike deals double \\glossterm{weapon damage}.\n\\featlevel{12} The strike deals \\glossterm{extra damage} equal to half your \\glossterm{mundane power}.\n\\featlevel{15} The strike deals triple weapon damage.\n\\featlevel{18} The extra damage increases to 1d6 \\add your mundane power.",
           },
         ],
       },
@@ -3076,7 +3076,7 @@ export const FEATS_DATA: readonly FeatRecord[] = [
         occurrenceIndex: 0,
         isMagical: true,
         descriptionRaw:
-          'You gain the ability to use arcane magic.\nYou gain access to one arcane \\glossterm{mystic sphere}, plus the \\sphere{universal} mystic sphere (see \\pcref{Arcane Mystic Spheres}).\nEach \\glossterm{mystic sphere} has a set of \\glossterm{spells} associated with it.\nYou automatically learn all \\glossterm{cantrips} from the mystic sphere you have access to.\n\nYou require both \\glossterm{verbal components} and \\glossterm{somatic components} to cast spells from your chosen sphere.\nFor details about mystic spheres and casting spells, see \\pcref{Spell and Ritual Mechanics}.',
+          'You gain the ability to use arcane magic.\nYou gain access to one arcane \\glossterm{mystic sphere}, plus the \\sphere{universal} mystic sphere (see \\pcref{Arcane Mystic Spheres}).\nEach mystic sphere has a set of \\glossterm{spells} associated with it.\nYou automatically learn all \\glossterm{cantrips} from the mystic sphere you have access to.\n\nYou require both \\glossterm{verbal components} and \\glossterm{somatic components} to cast spells from your chosen sphere.\nFor details about mystic spheres and casting spells, see \\pcref{Spell and Ritual Mechanics}.',
         embeddedAbilities: [],
       },
       {
@@ -4315,14 +4315,14 @@ export const FEATS_DATA: readonly FeatRecord[] = [
         occurrenceIndex: 0,
         isMagical: true,
         descriptionRaw:
-          "\\begin{magicalactiveability}{Mindbreak}{Standard action}\n  \\abilitycost You \\briefly lose your \\glossterm{telepathy}, and you \\briefly can't use this ability again.\n  \\abilitytags \\abilitytag{Compulsion}, \\abilitytag{Subdual}\n  \\rankline\n  Make an attack vs. Mental against one creature within half the maximum range of your \\glossterm{telepathy}.\n  You gain an accuracy bonus with this attack equal to half the sum of your Intelligence and Willpower.\n  \\hit \\damageranktwo.\n  \\injury The target becomes \\dazed as a \\glossterm{condition}.\n\n  \\rankline\n  \\featlevel{9} The damage increases to \\damagerankthree.\n  \\featlevel{12} The damage increases to \\damagerankfour.\n  \\featlevel{15} The damage increases to \\damagerankfive.\n  \\featlevel{18} The damage increases to \\damageranksix.\n  \\featlevel{21} The damage increases to \\damagerankseven, and the target becomes \\confused instead of dazed.\n\\end{magicalactiveability}",
+          "\\begin{magicalactiveability}{Mindbreak}{Standard action}\n  \\abilitycost You \\briefly lose your \\glossterm{telepathy}, and you \\briefly can't use this ability again.\n  \\abilitytags \\abilitytag{Compulsion}, \\abilitytag{Subdual}\n  \\rankline\n  Make an attack vs. Mental against one creature within half the maximum range of your telepathy.\n  You gain an accuracy bonus with this attack equal to half the sum of your Intelligence and Willpower.\n  \\hit \\damageranktwo.\n  \\injury The target becomes \\dazed as a \\glossterm{condition}.\n\n  \\rankline\n  \\featlevel{9} The damage increases to \\damagerankthree.\n  \\featlevel{12} The damage increases to \\damagerankfour.\n  \\featlevel{15} The damage increases to \\damagerankfive.\n  \\featlevel{18} The damage increases to \\damageranksix.\n  \\featlevel{21} The damage increases to \\damagerankseven, and the target becomes \\confused instead of dazed.\n\\end{magicalactiveability}",
         embeddedAbilities: [
           {
             env: 'magicalactiveability',
             name: 'Mindbreak',
             actionTypeRaw: 'Standard action',
             rawText:
-              "\\abilitycost You \\briefly lose your \\glossterm{telepathy}, and you \\briefly can't use this ability again.\n\\abilitytags \\abilitytag{Compulsion}, \\abilitytag{Subdual}\n\\rankline\nMake an attack vs. Mental against one creature within half the maximum range of your \\glossterm{telepathy}.\nYou gain an accuracy bonus with this attack equal to half the sum of your Intelligence and Willpower.\n\\hit \\damageranktwo.\n\\injury The target becomes \\dazed as a \\glossterm{condition}.\n\n\\rankline\n\\featlevel{9} The damage increases to \\damagerankthree.\n\\featlevel{12} The damage increases to \\damagerankfour.\n\\featlevel{15} The damage increases to \\damagerankfive.\n\\featlevel{18} The damage increases to \\damageranksix.\n\\featlevel{21} The damage increases to \\damagerankseven, and the target becomes \\confused instead of dazed.",
+              "\\abilitycost You \\briefly lose your \\glossterm{telepathy}, and you \\briefly can't use this ability again.\n\\abilitytags \\abilitytag{Compulsion}, \\abilitytag{Subdual}\n\\rankline\nMake an attack vs. Mental against one creature within half the maximum range of your telepathy.\nYou gain an accuracy bonus with this attack equal to half the sum of your Intelligence and Willpower.\n\\hit \\damageranktwo.\n\\injury The target becomes \\dazed as a \\glossterm{condition}.\n\n\\rankline\n\\featlevel{9} The damage increases to \\damagerankthree.\n\\featlevel{12} The damage increases to \\damagerankfour.\n\\featlevel{15} The damage increases to \\damagerankfive.\n\\featlevel{18} The damage increases to \\damageranksix.\n\\featlevel{21} The damage increases to \\damagerankseven, and the target becomes \\confused instead of dazed.",
           },
         ],
       },
@@ -4476,7 +4476,7 @@ export const FEATS_DATA: readonly FeatRecord[] = [
         occurrenceIndex: 0,
         isMagical: true,
         descriptionRaw:
-          'You can always choose to use \\glossterm{somatic components} to cast your spells (see \\pcref{Ability Usage Components}).\nAs long as you have two \\glossterm{free hands} and are not using a magic implement, you gain a \\plus1 \\glossterm{accuracy} bonus with spells that you cast using \\glossterm{somatic components}.',
+          'You can always choose to use \\glossterm{somatic components} to cast your spells (see \\pcref{Ability Usage Components}).\nAs long as you have two \\glossterm{free hands} and are not using a magic implement, you gain a \\plus1 \\glossterm{accuracy} bonus with spells that you cast using somatic components.',
         embeddedAbilities: [],
       },
       {
@@ -4545,7 +4545,7 @@ export const FEATS_DATA: readonly FeatRecord[] = [
         occurrenceIndex: 0,
         isMagical: true,
         descriptionRaw:
-          'If you are twin-wielding with one \\magical weapon and one \\glossterm{mundane} weapon that is not made of a special property, you can attune to the magical weapon multiple times.\nFor each additional time you attune to the magical weapon, you can copy one of its magical properties that does not require a \\glossterm{deep attunement} to your \\glossterm{mundane} weapon.\nNormally, weapons can only have one magical property, but this can allow you to copy multiple properties from a \\magicitem{composite} weapon.',
+          'If you are twin-wielding with one \\magical weapon and one \\glossterm{mundane} weapon that is not made of a special property, you can attune to the magical weapon multiple times.\nFor each additional time you attune to the magical weapon, you can copy one of its magical properties that does not require a \\glossterm{deep attunement} to your mundane weapon.\nNormally, weapons can only have one magical property, but this can allow you to copy multiple properties from a \\magicitem{composite} weapon.',
         embeddedAbilities: [],
       },
       {

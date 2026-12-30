@@ -40,7 +40,7 @@ describe('verify', () => {
       expect(withGates.gates).toEqual(['eol', 'typecheck']);
     });
 
-    it('parses --gates, deduplicates, accepts opt-in lint:latex, and rejects unknown gates', () => {
+    it('parses --gates, deduplicates, accepts lint:latex, and rejects unknown gates', () => {
       const parsed = parseVerifyArgs([
         '--gates',
         'eol,typecheck,eol,validate:stamina,validate:monsters,lint:latex',

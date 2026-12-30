@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
-interface LatexIssue {
+export interface LatexIssue {
   file: string;
   line: number;
   rule: string;
@@ -47,7 +47,48 @@ const BLOCK_RESET_ENVS = new Set([
   'enumerate',
 ]);
 
-function loadBuffMacroNames(): Set<string> {
+const BLOCK_RESET_CMDS = [
+  'parhead\\*?',
+  'subparhead',
+  'subcf',
+  'subsk',
+  'par(?![a-zA-Z])',
+  'itemhead\\*?',
+  'magicalitemhead\\*?',
+  'item(?![a-zA-Z])',
+  'chapter\\*?',
+  'section\\*?',
+  'subsection\\*?',
+  'subsubsection\\*?',
+  'buffdef',
+  'debuffdef',
+  'glossdef',
+  'glosssynonym',
+  'weapontagdef',
+  'abilitytagdef',
+  'traitdef',
+  'sensedef',
+  'spheredef',
+  'archetypedef',
+  'creaturetypedef',
+  'creaturesubtypedef',
+  'creatureorigindef',
+  'ff',
+  'magicalff',
+  'epicfate',
+  'magicalepicfate',
+  'skill',
+  'cf',
+  'magicalcf',
+] as const;
+
+const BLOCK_TOKEN_RE_SOURCE =
+  `\\\\(begin|end)\\{([^}]+)\\}` +
+  `|\\\\(${BLOCK_RESET_CMDS.join('|')})(?:\\{|\\[|\\s|$)` +
+  `|\\\\glossterm\\{([^}]+)\\}` +
+  `|\\\\ability\\{([^}]+)\\}`;
+
+export function loadBuffMacroNames(): Set<string> {
   const names = new Set<string>();
   if (!fs.existsSync(BUFFS_FILE)) {
     return names;
@@ -61,7 +102,7 @@ function loadBuffMacroNames(): Set<string> {
   return names;
 }
 
-function stripLatexComments(line: string): string {
+export function stripLatexComments(line: string): string {
   for (let i = 0; i < line.length; i++) {
     if (line[i] === '%') {
       let backslashes = 0;
@@ -111,7 +152,7 @@ function collectTexFiles(targets: string[]): string[] {
   return files;
 }
 
-function lintTexFile(filePath: string, buffMacros: Set<string>): LatexIssue[] {
+export function lintTexFile(filePath: string, buffMacros: Set<string>): LatexIssue[] {
   const issues: LatexIssue[] = [];
   const rel = path.relative(REPO_ROOT, filePath).replace(/\\/g, '/');
   const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/);
@@ -128,25 +169,29 @@ function lintTexFile(filePath: string, buffMacros: Set<string>): LatexIssue[] {
   for (let idx = 0; idx < lines.length; idx++) {
     const rawLine = lines[idx];
     const lineNum = idx + 1;
+    const line = stripLatexComments(rawLine);
+
+    if (!rawLine.trim()) {
+      resetBlock();
+      continue;
+    }
+    if (!line.trim()) {
+      continue;
+    }
 
     // Flag likely accidental unescaped percentage (digit followed directly by % with no backslash)
-    if (!/^\s*%/.test(rawLine)) {
-      const unescapedPct = /(?<!\\)\b\d+%/.exec(rawLine);
-      if (unescapedPct) {
+    // Only inspect up to the first unescaped % so inline comments like "foo % 50%" do not false-positive.
+    if (line.length < rawLine.length) {
+      const pctMatch = /(?<!\\)\b\d+$/.exec(line);
+      if (pctMatch) {
         issues.push({
           file: rel,
           line: lineNum,
           rule: 'unescaped-percent',
-          message: `Unescaped "%" after number ("${unescapedPct[0]}"); use "\\%"`,
+          message: `Unescaped "%" after number ("${pctMatch[0]}%"); use "\\%"`,
           snippet: rawLine.trim(),
         });
       }
-    }
-
-    const line = stripLatexComments(rawLine);
-    if (!line.trim()) {
-      resetBlock();
-      continue;
     }
 
     // Track environments (handle multiple \begin / \end tokens on one line)
@@ -157,16 +202,10 @@ function lintTexFile(filePath: string, buffMacros: Set<string>): LatexIssue[] {
       const name = envMatch[2];
       if (kind === 'begin') {
         envStack.push(name);
-        if (BLOCK_RESET_ENVS.has(name)) {
-          resetBlock();
-        }
       } else {
         const idxEnv = envStack.lastIndexOf(name);
         if (idxEnv !== -1) {
           envStack.splice(idxEnv, 1);
-        }
-        if (BLOCK_RESET_ENVS.has(name)) {
-          resetBlock();
         }
       }
     }
@@ -187,9 +226,9 @@ function lintTexFile(filePath: string, buffMacros: Set<string>): LatexIssue[] {
 
     // Raw +N / -N modifier phrasing instead of \plusN / \minusN
     const rawModRe =
-      /(?:^|[\s(])([+-]\d+)\s+(bonus|penalty|accuracy|damage|defense|defenses|modifier|check|checks|armor|brawn|reflex|fortitude|mental|power|speed)\b/i;
-    const rawModMatch = rawModRe.exec(line);
-    if (rawModMatch) {
+      /(?:^|[\s(])([+-]\d+)\s+(bonus|penalty|accuracy|damage|defense|defenses|modifier|check|checks|armor|brawn|reflex|fortitude|mental|power|speed)\b/gi;
+    let rawModMatch: RegExpExecArray | null;
+    while ((rawModMatch = rawModRe.exec(line)) !== null) {
       const token = rawModMatch[1];
       const suggestion = token.startsWith('+')
         ? `\\plus${token.slice(1)}`
@@ -203,50 +242,64 @@ function lintTexFile(filePath: string, buffMacros: Set<string>): LatexIssue[] {
       });
     }
 
-    // \glossterm{<buff>} where a dedicated macro exists in lib/buffs_and_debuffs.tex
-    const glossRe = /\\glossterm\{([^}]+)\}/g;
-    let glossMatch: RegExpExecArray | null;
-    while ((glossMatch = glossRe.exec(line)) !== null) {
-      const term = glossMatch[1].trim().toLowerCase();
-      const normalized = term.replace(/\s+/g, '');
-      if (buffMacros.has(normalized)) {
-        issues.push({
-          file: rel,
-          line: lineNum,
-          rule: 'buff-as-glossterm',
-          message: `Use \\${normalized} instead of \\glossterm{${glossMatch[1]}}`,
-          snippet: rawLine.trim(),
-        });
-      }
-      if (seenGlossary.has(term)) {
-        issues.push({
-          file: rel,
-          line: lineNum,
-          rule: 'duplicate-glossterm',
-          message: `Duplicate \\glossterm{${glossMatch[1]}} in block (first seen line ${seenGlossary.get(term)})`,
-          snippet: rawLine.trim(),
-        });
-      } else {
-        seenGlossary.set(term, lineNum);
+    // Block resets, \glossterm{...}, and \ability{...} in left-to-right token order
+    const blockTokenRe = new RegExp(BLOCK_TOKEN_RE_SOURCE, 'g');
+    let tokenMatch: RegExpExecArray | null;
+    while ((tokenMatch = blockTokenRe.exec(line)) !== null) {
+      if (tokenMatch[1]) {
+        if (BLOCK_RESET_ENVS.has(tokenMatch[2])) {
+          resetBlock();
+        }
+      } else if (tokenMatch[3]) {
+        resetBlock();
+      } else if (tokenMatch[4]) {
+        const rawTerm = tokenMatch[4];
+        const term = rawTerm.trim().toLowerCase();
+        const normalized = term.replace(/\s+/g, '');
+        if (buffMacros.has(normalized)) {
+          issues.push({
+            file: rel,
+            line: lineNum,
+            rule: 'buff-as-glossterm',
+            message: `Use \\${normalized} instead of \\glossterm{${rawTerm}}`,
+            snippet: rawLine.trim(),
+          });
+        }
+        if (seenGlossary.has(term)) {
+          issues.push({
+            file: rel,
+            line: lineNum,
+            rule: 'duplicate-glossterm',
+            message: `Duplicate \\glossterm{${rawTerm}} in block (first seen line ${seenGlossary.get(term)})`,
+            snippet: rawLine.trim(),
+          });
+        } else {
+          seenGlossary.set(term, lineNum);
+        }
+      } else if (tokenMatch[5]) {
+        const rawTerm = tokenMatch[5];
+        const term = rawTerm.trim().toLowerCase();
+        if (seenAbility.has(term)) {
+          issues.push({
+            file: rel,
+            line: lineNum,
+            rule: 'duplicate-ability',
+            message: `Duplicate \\ability{${rawTerm}} in block (first seen line ${seenAbility.get(term)})`,
+            snippet: rawLine.trim(),
+          });
+        } else {
+          seenAbility.set(term, lineNum);
+        }
       }
     }
 
-    // Duplicate \ability{...} in same block
-    const abilRe = /\\ability\{([^}]+)\}/g;
-    let abilMatch: RegExpExecArray | null;
-    while ((abilMatch = abilRe.exec(line)) !== null) {
-      const term = abilMatch[1].trim().toLowerCase();
-      if (seenAbility.has(term)) {
-        issues.push({
-          file: rel,
-          line: lineNum,
-          rule: 'duplicate-ability',
-          message: `Duplicate \\ability{${abilMatch[1]}} in block (first seen line ${seenAbility.get(term)})`,
-          snippet: rawLine.trim(),
-        });
-      } else {
-        seenAbility.set(term, lineNum);
-      }
+    if (
+      inTable &&
+      /\\\\(?:\s*\[[^\]]*\])?(?:\s*\\(?:hline|toprule|midrule|bottomrule|tableheaderrule))?\s*$/.test(
+        line.trim(),
+      )
+    ) {
+      resetBlock();
     }
   }
 
@@ -319,4 +372,8 @@ function main(): void {
   }
 }
 
-main();
+const invokedBase =
+  typeof process !== 'undefined' && process.argv[1] ? path.basename(process.argv[1]) : '';
+if (require.main === module || invokedBase === 'lint_latex.ts' || invokedBase === 'lint_latex.js') {
+  main();
+}
