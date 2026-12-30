@@ -34,6 +34,7 @@ const SHIELD_EXACT_ALIASES: Record<string, string> = {
 export function sanitizeRawName(raw: string): string {
   return raw
     .replace(
+      // eslint-disable-next-line no-misleading-character-class
       /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\u200D\uFE0E\uFE0F]/gu,
       '',
     )
@@ -171,13 +172,13 @@ export function normalizeBuildSpec(raw: unknown): unknown {
     const nextAbilities: Record<string, unknown> = { ...raw.abilities };
     const maneuvers = Array.isArray(raw.abilities.maneuvers)
       ? raw.abilities.maneuvers.map((m) =>
-          typeof m === 'string' ? (lookupManeuverCanonicalName(sanitizeRawName(m)) ?? m) : m,
-        )
+        typeof m === 'string' ? (lookupManeuverCanonicalName(sanitizeRawName(m)) ?? m) : m,
+      )
       : raw.abilities.maneuvers;
     const spells = Array.isArray(raw.abilities.spells)
       ? raw.abilities.spells.map((s) =>
-          typeof s === 'string' ? (lookupSpellCanonicalName(sanitizeRawName(s)) ?? s) : s,
-        )
+        typeof s === 'string' ? (lookupSpellCanonicalName(sanitizeRawName(s)) ?? s) : s,
+      )
       : raw.abilities.spells;
 
     if (Array.isArray(raw.abilities.unmappedRaw)) {
