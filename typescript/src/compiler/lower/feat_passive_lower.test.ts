@@ -58,9 +58,7 @@ function loadStarterBuilds(): readonly {
 }[] {
   return STARTER_BUILD_PATHS.map((filename) => ({
     filename,
-    build: JSON.parse(
-      fs.readFileSync(path.join(BUILDS_DIR, filename), 'utf8'),
-    ) as StarterBuildJson,
+    build: JSON.parse(fs.readFileSync(path.join(BUILDS_DIR, filename), 'utf8')) as StarterBuildJson,
   }));
 }
 
