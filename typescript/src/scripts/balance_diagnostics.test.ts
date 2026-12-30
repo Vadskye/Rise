@@ -263,3 +263,58 @@ describe('runBalanceMatrix', () => {
     expect(md).toContain('Standard Party 11');
   }, 15_000);
 });
+
+describe('buildMarkdownSummary', () => {
+  it('aligns table columns and pipe delimiters visually', () => {
+    const md = buildMarkdownSummary({
+      seed: 1,
+      iterations: 200,
+      useCompiler: true,
+      thresholds: { highDprRatio: 1.5, severeDprRatio: 2.0, fastTtkRatio: 0.5 },
+      durationMs: 1230,
+      warnings: [],
+      outliers: [],
+      cells: [
+        makeCell({
+          buildName: 'Loonette',
+          level: 10,
+          encounter: 'evil_twins',
+          enemyLabel: '1x Loonette',
+          winRate: 46,
+          turns: { average: 2.92, min: 1, median: 3, p90: 4, max: 5 },
+          dpr: { ...emptyDprAttribution(), baseDamage: 20.95, totalDamage: 20.95 },
+        }),
+        makeCell({
+          buildName: 'Stanky',
+          level: 10,
+          encounter: 'evil_twins',
+          enemyLabel: '1x Stanky',
+          winRate: 44.5,
+          turns: { average: 57.16, min: 1, median: 50, p90: 70, max: 90 },
+          dpr: { ...emptyDprAttribution(), baseDamage: 1.7, totalDamage: 1.7 },
+        }),
+      ],
+    });
+
+    const tableLines = md.split('\n').filter((line) => line.startsWith('|'));
+    expect(tableLines).toHaveLength(4);
+    const pipePositions = (line: string) =>
+      [...line].flatMap((ch, idx) => (ch === '|' ? [idx] : []));
+    const expectedPipes = pipePositions(tableLines[0]);
+    for (const line of tableLines) {
+      expect(pipePositions(line)).toEqual(expectedPipes);
+    }
+    expect(tableLines[0]).toBe(
+      '| Build    | Kind       | Lvl | Encounter  | Enemy       |  Win% | Avg Turns |   DPR | DPR Ratio | TTK Ratio | Flags |',
+    );
+    expect(tableLines[1]).toBe(
+      '| :------- | :--------- | --: | :--------- | :---------- | ----: | --------: | ----: | --------: | --------: | :---- |',
+    );
+    expect(tableLines[2]).toBe(
+      '| Loonette | stock_solo |  10 | evil_twins | 1x Loonette | 46.0% |      2.92 | 20.95 |         - |         - | -     |',
+    );
+    expect(tableLines[3]).toBe(
+      '| Stanky   | stock_solo |  10 | evil_twins | 1x Stanky   | 44.5% |     57.16 |  1.70 |         - |         - | -     |',
+    );
+  });
+});

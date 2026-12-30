@@ -637,6 +637,30 @@ function fmtRatio(ratio: number | undefined): string {
   return ratio === undefined ? '-' : `${ratio.toFixed(2)}x`;
 }
 
+type TableColumnAlign = 'left' | 'right';
+
+interface TableColumnSpec {
+  header: string;
+  align: TableColumnAlign;
+}
+
+function formatAlignedMarkdownTable(columns: TableColumnSpec[], rows: string[][]): string[] {
+  const widths = columns.map((col, idx) =>
+    Math.max(3, col.header.length, ...rows.map((row) => row[idx].length)),
+  );
+  const padCell = (value: string, width: number, align: TableColumnAlign) =>
+    align === 'right' ? value.padStart(width) : value.padEnd(width);
+  const formatRow = (cells: string[]) =>
+    `| ${cells.map((cell, idx) => padCell(cell, widths[idx], columns[idx].align)).join(' | ')} |`;
+  const separator = `| ${widths
+    .map((width, idx) =>
+      columns[idx].align === 'right' ? `${'-'.repeat(width - 1)}:` : `:${'-'.repeat(width - 1)}`,
+    )
+    .join(' | ')} |`;
+
+  return [formatRow(columns.map((col) => col.header)), separator, ...rows.map(formatRow)];
+}
+
 /**
  * Renders a concise markdown summary of the balance matrix and flagged outliers.
  */
@@ -663,19 +687,38 @@ export function buildMarkdownSummary(report: BalanceMatrixReport): string {
     lines.push('');
   }
 
-  lines.push(
-    '## Matrix Results',
-    '',
-    '| Build | Kind | Lvl | Encounter | Enemy | Win% | Avg Turns | DPR | DPR Ratio | TTK Ratio | Flags |',
-    '| :--- | :--- | ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | :--- |',
-  );
+  const columns: TableColumnSpec[] = [
+    { header: 'Build', align: 'left' },
+    { header: 'Kind', align: 'left' },
+    { header: 'Lvl', align: 'right' },
+    { header: 'Encounter', align: 'left' },
+    { header: 'Enemy', align: 'left' },
+    { header: 'Win%', align: 'right' },
+    { header: 'Avg Turns', align: 'right' },
+    { header: 'DPR', align: 'right' },
+    { header: 'DPR Ratio', align: 'right' },
+    { header: 'TTK Ratio', align: 'right' },
+    { header: 'Flags', align: 'left' },
+  ];
 
-  for (const cell of report.cells) {
+  const rows = report.cells.map((cell) => {
     const flagText = cell.flags.length > 0 ? cell.flags.map((f) => f.kind).join(', ') : '-';
-    lines.push(
-      `| ${cell.buildName} | ${cell.kind} | ${cell.level} | ${cell.encounter} | ${cell.enemyLabel} | ${cell.winRate.toFixed(1)}% | ${cell.turns.average.toFixed(2)} | ${cell.dpr.totalDamage.toFixed(2)} | ${fmtRatio(cell.dprRatioVsBaseline)} | ${fmtRatio(cell.ttkRatioVsBaseline)} | ${flagText} |`,
-    );
-  }
+    return [
+      cell.buildName,
+      cell.kind,
+      String(cell.level),
+      cell.encounter,
+      cell.enemyLabel,
+      `${cell.winRate.toFixed(1)}%`,
+      cell.turns.average.toFixed(2),
+      cell.dpr.totalDamage.toFixed(2),
+      fmtRatio(cell.dprRatioVsBaseline),
+      fmtRatio(cell.ttkRatioVsBaseline),
+      flagText,
+    ];
+  });
+
+  lines.push('## Matrix Results', '', ...formatAlignedMarkdownTable(columns, rows));
 
   lines.push('');
   if (report.outliers.length > 0) {
