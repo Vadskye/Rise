@@ -4,8 +4,6 @@
  * snapshot modifiers, embedded actions, and `onAttackRoll` attribution hooks.
  */
 
-import { allCombatStyles } from '@src/abilities/combat_styles';
-import { allMysticSpheres } from '@src/abilities/mystic_spheres';
 import type {
   AttackActionSpec,
   CombatActionSpec,
@@ -21,6 +19,7 @@ import {
 } from '@src/compiler/lower/augment_lower';
 import type { CompiledAugmentIR, CompiledMaterialIR } from '@src/compiler/lower/ir';
 import type { IntermediateUnit } from '@src/compiler/types';
+import { lookupManeuver } from './ability_index';
 import { ARCHETYPE_REGISTRY } from './archetype_registry';
 import type { BuildAugmentEntry, CharacterBuildSpec, SnapshotPassiveMod } from './build_spec_types';
 import { lookupDragonType, lookupMaterial } from './material_augment_validator';
@@ -59,47 +58,6 @@ const DEFERRED_CONDITIONS = new Set([
   'not_attacked_since_start_of_last_turn',
   'grounded_caster',
 ]);
-
-let abilityRankCache: {
-  maneuvers: Map<string, number>;
-  spells: Map<string, number>;
-} | null = null;
-
-function ensureAbilityRankCache(): {
-  maneuvers: Map<string, number>;
-  spells: Map<string, number>;
-} {
-  if (!abilityRankCache) {
-    const maneuvers = new Map<string, number>();
-    for (const style of allCombatStyles) {
-      for (const m of style.maneuvers) {
-        const key = m.name.toLowerCase();
-        if (!maneuvers.has(key)) {
-          maneuvers.set(key, m.rank);
-        }
-      }
-    }
-    const spells = new Map<string, number>();
-    for (const sphere of allMysticSpheres) {
-      for (const s of sphere.spells) {
-        const key = s.name.toLowerCase();
-        if (!spells.has(key)) {
-          spells.set(key, s.rank);
-        }
-      }
-      if (sphere.cantrips) {
-        for (const c of sphere.cantrips) {
-          const key = c.name.toLowerCase();
-          if (!spells.has(key)) {
-            spells.set(key, 0);
-          }
-        }
-      }
-    }
-    abilityRankCache = { maneuvers, spells };
-  }
-  return abilityRankCache;
-}
 
 /**
  * Resolves `spec.equipment.specialMaterials` entries against locked
@@ -538,7 +496,6 @@ export function applyCompiledAugmentsToSnapshot(
     return { snapshot, metadata: [] };
   }
 
-  const ranks = ensureAbilityRankCache();
   const actions: CombatActionSpec[] = snapshot.actions.map((action) => ({ ...action }));
   const metadata: AugmentRuntimeMetadata[] = [];
 
@@ -552,7 +509,7 @@ export function applyCompiledAugmentsToSnapshot(
     const archetypeRank = getArchetypeRank(spec, entry, ir);
 
     if (ir.targetKind === 'maneuver') {
-      const abilityRank = ranks.maneuvers.get(targetLower) ?? 0;
+      const abilityRank = lookupManeuver(targetLower)?.rank ?? 0;
       const excessRank = entry.excessRank ?? Math.max(0, archetypeRank - abilityRank);
       const delta = resolveManeuverAugmentDelta(ir, excessRank);
       const deferred = isDeferredManeuverAugment(ir);

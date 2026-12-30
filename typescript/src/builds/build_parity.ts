@@ -337,7 +337,7 @@ function applyCompiledSnapshotExtras(
  * Returns structured stat and action-snapshot diffs.
  */
 export function diffCompiledVsLegacyBuild(
-  raw: CharacterBuildSpec,
+  spec: CharacterBuildSpec,
   options: Omit<LoadBuildOptions, 'useCompiler'> = {},
 ): BuildParityResult {
   const teamName = options.teamName ?? 'Parity';
@@ -346,8 +346,8 @@ export function diffCompiledVsLegacyBuild(
     throwOnError: options.throwOnError ?? false,
   };
 
-  return withBuiltCreature(raw, { ...baseOptions, useCompiler: false }, (legacyCtx) => {
-    return withBuiltCreature(raw, { ...baseOptions, useCompiler: true }, (compiledCtx) => {
+  return withBuiltCreature(spec, { ...baseOptions, useCompiler: false }, (legacyCtx) => {
+    return withBuiltCreature(spec, { ...baseOptions, useCompiler: true }, (compiledCtx) => {
       if (!compiledCtx.compiled) {
         throw new Error('Compiled build context is missing CompiledBuildIR.');
       }

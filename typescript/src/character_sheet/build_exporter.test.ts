@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { CharacterBuildSpec } from '@src/builds/build_spec_types';
+import type { RawBuildDraft } from '@src/builds/build_spec_types';
 import {
   clearAllCharacterSheets,
   createCharacterSheet,
@@ -9,11 +9,11 @@ beforeEach(() => {
   clearAllCharacterSheets();
 });
 
-function exportSpec(sheet: ReturnType<typeof createCharacterSheet>): CharacterBuildSpec {
+function exportSpec(sheet: ReturnType<typeof createCharacterSheet>): RawBuildDraft {
   sheet.clickButton('export_build');
   const rawJson = sheet.getPropertyValue('build_spec_json');
   expect(typeof rawJson).toBe('string');
-  return JSON.parse(String(rawJson)) as CharacterBuildSpec;
+  return JSON.parse(String(rawJson)) as RawBuildDraft;
 }
 
 describe('handleBuildExport (clicked:export_build)', () => {

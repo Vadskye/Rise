@@ -1,9 +1,7 @@
-import * as fs from 'fs';
-import * as path from 'path';
 import type { RiseBaseClass } from '@src/character_sheet/rise_data';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
-import { loadBuildSpec, LoadBuildOptions } from '@src/builds/build_loader';
-import { DEFAULT_BUILDS_DIR, readBuildFile } from '@src/builds/read_build_file';
+import { loadBuildSpec, loadRawBuild, LoadBuildOptions } from '@src/builds/build_loader';
+import { readBuildGroup } from '@src/builds/read_build_file';
 import type { LoadedBuild } from '@src/builds/build_spec_types';
 import { stockCharacterToBuildSpec } from '@src/builds/creature_to_build_spec';
 import {
@@ -446,7 +444,7 @@ function runLevelBasedBalanceMatrix({
     );
     const partySnapshots = partySpecs.map(
       (spec) =>
-        loadBuildSpec(spec, {
+        loadRawBuild(spec, {
           teamName: partyTeamName,
           useCompiler,
           actionMode: 'fallback',
@@ -630,16 +628,9 @@ function runBuildGroupBalanceMatrix({
 }
 
 function loadBuildsFromBuildGroup(buildGroup: string, options: LoadBuildOptions): LoadedBuild[] {
-  const buildGroupDir = path.join(DEFAULT_BUILDS_DIR, buildGroup);
-  const buildFileNames = fs
-    .readdirSync(buildGroupDir, { withFileTypes: true })
-    .filter((d) => d.isFile() && d.name.endsWith('.json'))
-    .map((d) => d.name)
-    .sort();
-  return buildFileNames.map((fileName) => {
-    const entry = readBuildFile(path.join(buildGroup, fileName));
-    return loadBuildSpec(entry.spec, options);
-  });
+  return readBuildGroup(buildGroup, { throwOnError: true }).map((entry) =>
+    loadBuildSpec(entry.spec!, { ...options, initialDiagnostics: entry.diagnostics }),
+  );
 }
 
 function fmtRatio(ratio: number | undefined): string {

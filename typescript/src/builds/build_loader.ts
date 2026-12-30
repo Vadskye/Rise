@@ -8,12 +8,8 @@ import { buildSnapshotForCreature } from '@src/combat/combat_scenario';
 import { compileBuildUnits } from '@src/compiler/compile_build';
 import type { CompiledBuildIR } from '@src/compiler/lower/ir';
 import type { MonsterWeapon } from '@src/monsters/weapons';
+import { lookupManeuverCanonicalName, lookupSpellCanonicalName } from './ability_index';
 import { ARCHETYPE_REGISTRY } from './archetype_registry';
-import {
-  lookupManeuverCanonicalName,
-  lookupSpellCanonicalName,
-  normalizeBuildSpec,
-} from './build_normalizer';
 import { diffSheetSnapshot } from './build_parity';
 import type {
   BuildCompileSummary,
@@ -23,7 +19,7 @@ import type {
   LoadedBuild,
   SnapshotPassiveMod,
 } from './build_spec_types';
-import { assertValidBuildSpec, validateBuildSpec } from './build_validator';
+import { assertValidBuildSpec, parseBuildSpec } from './build_validator';
 import {
   extractBuildCompileInput,
   mergeCompiledActions,
@@ -48,6 +44,7 @@ export interface LoadBuildOptions {
   actionMode?: 'strict' | 'fallback';
   creaturePassives?: readonly CreaturePassiveMod[];
   snapshotPassives?: readonly SnapshotPassiveMod[];
+  initialDiagnostics?: readonly BuildDiagnostic[];
 }
 
 export interface BuiltCreatureContext {
@@ -156,60 +153,45 @@ function collectCompiledSnapshotPassives(
 }
 
 /**
- * Normalizes, validates, and constructs a staging `Creature` on an isolated CharacterSheet,
- * invoking `fn` and guaranteeing sheet cleanup in a `finally` block.
+ * Constructs a staging `Creature` from an already-validated `CharacterBuildSpec` on an isolated
+ * CharacterSheet, invoking `fn` and guaranteeing sheet cleanup in a `finally` block.
  * Shared with parity checks so staging setup is never duplicated.
  */
 export function withBuiltCreature<T>(
-  raw: unknown,
+  spec: CharacterBuildSpec,
   options: LoadBuildOptions,
   fn: (ctx: BuiltCreatureContext) => T,
 ): T {
-  const throwOnError = options.throwOnError ?? true;
-  const strict = options.strict ?? false;
   const useCompiler = options.useCompiler ?? true;
   const actionMode = options.actionMode ?? 'strict';
-
-  const normalized = normalizeBuildSpec(raw);
-  const { spec, diagnostics } = validateBuildSpec(normalized);
-
-  if (!spec) {
-    assertValidBuildSpec(diagnostics, strict);
-    throw new Error('Invalid build spec: validation returned no compiled spec.');
-  }
-
-  if (throwOnError) {
-    assertValidBuildSpec(diagnostics, strict);
-  }
-
-  const typedSpec = spec as CharacterBuildSpec;
+  const diagnostics: BuildDiagnostic[] = [...(options.initialDiagnostics ?? [])];
   const stagingId = nextStagingSheetId();
   try {
     const sheet = createCharacterSheet(stagingId);
     const creature = new Creature(sheet);
-    creature.setProperties({ name: typedSpec.name });
+    creature.setProperties({ name: spec.name });
 
     creature.setRequiredProperties({
-      alignment: typedSpec.identity.alignment ?? 'neutral',
-      base_class: typedSpec.identity.baseClass,
-      elite: Boolean(typedSpec.identity.elite),
-      creature_origin: typedSpec.identity.origin ?? 'natural',
-      creature_types: typedSpec.identity.creatureTypes ?? ['humanoid'],
-      level: typedSpec.identity.level,
-      size: typedSpec.identity.size,
+      alignment: spec.identity.alignment ?? 'neutral',
+      base_class: spec.identity.baseClass,
+      elite: Boolean(spec.identity.elite),
+      creature_origin: spec.identity.origin ?? 'natural',
+      creature_types: spec.identity.creatureTypes ?? ['humanoid'],
+      level: spec.identity.level,
+      size: spec.identity.size,
     });
 
     creature.setBaseAttributes([
-      typedSpec.baseAttributes.strength,
-      typedSpec.baseAttributes.dexterity,
-      typedSpec.baseAttributes.constitution,
-      typedSpec.baseAttributes.intelligence,
-      typedSpec.baseAttributes.perception,
-      typedSpec.baseAttributes.willpower,
+      spec.baseAttributes.strength,
+      spec.baseAttributes.dexterity,
+      spec.baseAttributes.constitution,
+      spec.baseAttributes.intelligence,
+      spec.baseAttributes.perception,
+      spec.baseAttributes.willpower,
     ]);
 
     const scalingProps: Record<string, number> = {};
-    for (const [attr, value] of Object.entries(typedSpec.attributeScaling)) {
+    for (const [attr, value] of Object.entries(spec.attributeScaling)) {
       if (value !== undefined) {
         scalingProps[`${attr}_level_scaling`] = value;
       }
@@ -218,23 +200,23 @@ export function withBuiltCreature<T>(
       creature.setProperties(scalingProps);
     }
 
-    if (typedSpec.equipment.bodyArmor || typedSpec.equipment.shield) {
+    if (spec.equipment.bodyArmor || spec.equipment.shield) {
       const armorOpts = {
-        bodyArmor: typedSpec.equipment.bodyArmor,
-        shield: typedSpec.equipment.shield,
+        bodyArmor: spec.equipment.bodyArmor,
+        shield: spec.equipment.shield,
       };
       creature.setEquippedArmorName(armorOpts);
       creature.setEquippedArmorEffects(armorOpts);
     }
 
     const addedWeapons = new Set<string>();
-    for (const weapon of typedSpec.equipment.weapons) {
+    for (const weapon of spec.equipment.weapons) {
       creature.addWeapon(weapon as MonsterWeapon);
       addedWeapons.add(weapon.toLowerCase());
     }
     // Keep weaponMult weapons visible to buildWeaponSnapshots() when equipment.weapons is non-empty.
-    if (typedSpec.equipment.weapons.length > 0 && typedSpec.equipment.weaponMults) {
-      for (const weapon of typedSpec.equipment.weaponMults) {
+    if (spec.equipment.weapons.length > 0 && spec.equipment.weaponMults) {
+      for (const weapon of spec.equipment.weaponMults) {
         if (!addedWeapons.has(weapon.toLowerCase())) {
           creature.addWeapon(weapon as MonsterWeapon);
           addedWeapons.add(weapon.toLowerCase());
@@ -242,7 +224,7 @@ export function withBuiltCreature<T>(
       }
     }
 
-    const activeArchetypes = typedSpec.archetypes.filter(
+    const activeArchetypes = spec.archetypes.filter(
       (
         choice,
       ): choice is {
@@ -253,8 +235,8 @@ export function withBuiltCreature<T>(
 
     let compiled: CompiledBuildIR | undefined;
     if (useCompiler) {
-      compiled = compileBuildUnits({ ...extractBuildCompileInput(typedSpec), actionMode });
-      const preMods = collectPreRecalcCompiledPassives(typedSpec, compiled);
+      compiled = compileBuildUnits({ ...extractBuildCompileInput(spec), actionMode });
+      const preMods = collectPreRecalcCompiledPassives(spec, compiled);
       if (preMods.length > 0) {
         applyStaticPassivesToCreature(creature, preMods);
       }
@@ -275,17 +257,17 @@ export function withBuiltCreature<T>(
       );
     }
 
-    if (typedSpec.identity.elite === true) {
+    if (spec.identity.elite === true) {
       creature.addManeuver('Elite Cleanse');
     }
 
-    for (const weapon of typedSpec.equipment.weaponMults ?? []) {
+    for (const weapon of spec.equipment.weaponMults ?? []) {
       creature.addWeaponMult(weapon as MonsterWeapon);
     }
-    for (const maneuver of typedSpec.abilities.maneuvers) {
+    for (const maneuver of spec.abilities.maneuvers) {
       creature.addManeuver(lookupManeuverCanonicalName(maneuver) ?? maneuver);
     }
-    for (const spell of typedSpec.abilities.spells) {
+    for (const spell of spec.abilities.spells) {
       creature.addSpell(lookupSpellCanonicalName(spell) ?? spell);
     }
 
@@ -296,21 +278,21 @@ export function withBuiltCreature<T>(
     sheet.triggerRecalculation();
 
     if (compiled) {
-      const postMods = collectPostRecalcCompiledPassives(typedSpec, creature, compiled);
+      const postMods = collectPostRecalcCompiledPassives(spec, creature, compiled);
       if (postMods.length > 0) {
         applyStaticPassivesToCreature(creature, postMods);
         sheet.triggerRecalculation();
       }
     }
 
-    return fn({ spec: typedSpec, creature, diagnostics, compiled });
+    return fn({ spec, creature, diagnostics, compiled });
   } finally {
     deleteCharacterSheet(stagingId);
   }
 }
 
 /**
- * Normalizes, validates, compiles on an isolated staging CharacterSheet, and snapshots a build spec.
+ * Compiles a validated build spec on an isolated staging CharacterSheet and snapshots it.
  */
 export function loadBuildSpec(
   spec: CharacterBuildSpec,
@@ -436,4 +418,24 @@ export function loadBuildSpec(
       };
     },
   );
+}
+
+/**
+ * Normalizes and validates an untrusted build payload once, then delegates to `loadBuildSpec`.
+ */
+export function loadRawBuild(raw: unknown, options: LoadBuildOptions = {}): LoadedBuild {
+  const throwOnError = options.throwOnError ?? true;
+  const strict = options.strict ?? false;
+  const { spec, diagnostics } = parseBuildSpec(raw);
+
+  if (!spec) {
+    assertValidBuildSpec(diagnostics, strict);
+    throw new Error('Invalid build spec: validation returned no compiled spec.');
+  }
+
+  if (throwOnError) {
+    assertValidBuildSpec(diagnostics, strict);
+  }
+
+  return loadBuildSpec(spec, { ...options, initialDiagnostics: diagnostics });
 }

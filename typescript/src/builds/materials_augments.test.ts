@@ -16,7 +16,7 @@ import {
   extractAugmentUnits,
 } from '@src/builds/material_augment_adapter';
 import { translateActionIr } from '@src/builds/compiler_adapter';
-import { loadBuildSpec } from '@src/builds/build_loader';
+import { loadBuildSpec, loadRawBuild } from '@src/builds/build_loader';
 import type { CharacterBuildSpec } from '@src/builds/build_spec_types';
 import type { CompiledAugmentIR } from '@src/compiler/lower/ir';
 import { compileAugment, resolveManeuverAugmentDelta } from '@src/compiler/lower/augment_lower';
@@ -383,7 +383,7 @@ describe('materials & augments end-to-end integration', () => {
         specialMaterials: [{ weaponIndex: 0, material: 'Voidstone' }],
       },
     });
-    const voidstoneLowStr = loadBuildSpec(voidstoneSpec, { useCompiler: true });
+    const voidstoneLowStr = loadRawBuild(voidstoneSpec, { useCompiler: true });
     expect(
       voidstoneLowStr.diagnostics.some(
         (d) => d.code === 'MATERIAL_STRENGTH_WARNING' && d.severity === 'warning',

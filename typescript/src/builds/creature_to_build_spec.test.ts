@@ -5,9 +5,10 @@ import {
 } from '@src/character_sheet/current_character_sheet';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { buildSnapshotForCreature } from '@src/combat/combat_scenario';
-import { loadBuildSpec } from './build_loader';
-import type { BuildDiagnostic, CharacterBuildSpec } from './build_spec_types';
-import { validateBuildSpec } from './build_validator';
+import { loadBuildSpec, loadRawBuild } from './build_loader';
+import { normalizeBuildSpec } from './build_normalizer';
+import type { BuildDiagnostic, CharacterBuildSpec, NormalizedBuildDraft } from './build_spec_types';
+import { parseBuildSpec } from './build_validator';
 import { stockCharacterToBuildSpec } from './creature_to_build_spec';
 
 const ALLOWED_COMPILED_STOCK_WARNINGS = new Set<BuildDiagnostic['code']>([
@@ -55,7 +56,7 @@ describe('stockCharacterToBuildSpec round-trip parity', () => {
         includeSheetSnapshot: true,
       });
 
-      const validation = validateBuildSpec(spec);
+      const validation = parseBuildSpec(spec);
       expect(validation.diagnostics).toEqual([]);
       expect(validation.spec).not.toBeNull();
 
@@ -144,17 +145,23 @@ describe('Roll20 export -> Node loader round-trip', () => {
     expect(typeof rawJson).toBe('string');
     const exported = JSON.parse(String(rawJson)) as CharacterBuildSpec;
 
-    const loaded = loadBuildSpec(exported, { throwOnError: false });
+    const normalized = normalizeBuildSpec(exported) as NormalizedBuildDraft;
+    const loaded = loadRawBuild(exported, { throwOnError: false });
 
     // 'Martial Mastery' resolves to canonical key; 'Divine Magic' is ambiguous for fighter -> unmapped.
     expect(loaded.spec.archetypes).toEqual([{ archetype: 'MartialMastery', rank: 2 }]);
-    expect(loaded.spec.unmappedEntries).toEqual([
+    expect(normalized.unmappedEntries).toEqual([
       { field: 'archetype_name_1', rawValue: 'Divine Magic' },
     ]);
 
-    // Known ability auto-resolved into maneuvers; unknown free-text stays in unmappedRaw.
+    // Known ability auto-resolved into maneuvers; unknown free-text stays in draft unmappedRaw.
     expect(loaded.spec.abilities.maneuvers).toEqual(['Steady Slam']);
-    expect(loaded.spec.abilities.unmappedRaw).toEqual(['Custom House Rule']);
+    expect(normalized.abilities.unmappedRaw).toEqual(['Custom House Rule']);
+
+    // Canonical spec returned by loader strips draft-only fields.
+    expect('unmappedEntries' in loaded.spec).toBe(false);
+    expect('rawArchetypes' in loaded.spec).toBe(false);
+    expect('unmappedRaw' in loaded.spec.abilities).toBe(false);
 
     const unmappedWarnings = loaded.diagnostics.filter((d) => d.code === 'UNMAPPED_ROLL20_ENTRY');
     const unmappedAbilityWarnings = unmappedWarnings.filter((d) =>

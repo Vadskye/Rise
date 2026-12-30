@@ -1,66 +1,7 @@
-import { allCombatStyles } from '@src/abilities/combat_styles';
-import { allMysticSpheres } from '@src/abilities/mystic_spheres';
 import type { RiseBaseClass } from '@src/character_sheet/rise_data';
+import { lookupManeuverCanonicalName, lookupSpellCanonicalName } from './ability_index';
 import { resolveArchetypeKey } from './archetype_registry';
-
-let maneuverNameByLower: Map<string, string> | null = null;
-let spellNameByLower: Map<string, string> | null = null;
-
-function ensureManeuverIndex(): Map<string, string> {
-  if (!maneuverNameByLower) {
-    maneuverNameByLower = new Map();
-    for (const combatStyle of allCombatStyles) {
-      for (const maneuver of combatStyle.maneuvers) {
-        const lower = maneuver.name.toLowerCase();
-        if (!maneuverNameByLower.has(lower)) {
-          maneuverNameByLower.set(lower, maneuver.name);
-        }
-      }
-    }
-  }
-  return maneuverNameByLower;
-}
-
-function ensureSpellIndex(): Map<string, string> {
-  if (!spellNameByLower) {
-    spellNameByLower = new Map();
-    for (const mysticSphere of allMysticSpheres) {
-      for (const spell of mysticSphere.spells) {
-        const lower = spell.name.toLowerCase();
-        if (!spellNameByLower.has(lower)) {
-          spellNameByLower.set(lower, spell.name);
-        }
-      }
-      if (mysticSphere.cantrips) {
-        for (const cantrip of mysticSphere.cantrips) {
-          const lower = cantrip.name.toLowerCase();
-          if (!spellNameByLower.has(lower)) {
-            spellNameByLower.set(lower, cantrip.name);
-          }
-        }
-      }
-    }
-  }
-  return spellNameByLower;
-}
-
-export function lookupManeuverCanonicalName(name: string): string | null {
-  return ensureManeuverIndex().get(name.toLowerCase()) ?? null;
-}
-
-export function lookupSpellCanonicalName(name: string): string | null {
-  return ensureSpellIndex().get(name.toLowerCase()) ?? null;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function pushUniqueString(target: string[], value: string): void {
-  if (!target.includes(value)) {
-    target.push(value);
-  }
-}
+import { isPlainObject, pushUniqueString } from './build_validation_utils';
 
 export function normalizeBuildSpec(raw: unknown): unknown {
   if (!isPlainObject(raw)) {

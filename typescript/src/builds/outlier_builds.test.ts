@@ -1,5 +1,3 @@
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { allCombatStyles } from '@src/abilities/combat_styles';
 import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
@@ -13,13 +11,8 @@ import type {
   FightState,
   TeamFightStats,
 } from '@src/combat/combat_types';
-import { CharacterBuildSpec } from '@src/builds/build_spec_types';
 import { createSeededRng } from '@src/combat/dice';
-import { loadBuildSpec } from './build_loader';
-import { readBuildFile } from '@src/builds/read_build_file';
-
-const OUTLIERS_DIR = path.resolve(__dirname, '../../data/builds/outliers');
-const BUILDS_DIR = path.resolve(__dirname, '../../data/builds');
+import { loadBuildFile } from '@src/builds/read_build_file';
 
 const OUTLIER_FILES = [
   'outliers/diamondsteel_crit_striker.json',
@@ -159,8 +152,7 @@ describe('material & augment outlier build fixtures', () => {
 
   for (const filename of OUTLIER_FILES) {
     it(`${filename} loads cleanly with 0 errors and legal maneuver/augment ranks`, () => {
-      const raw = readBuildFile(filename).spec;
-      const loaded = loadBuildSpec(raw, {
+      const loaded = loadBuildFile(filename, {
         useCompiler: true,
         actionMode: 'fallback',
         throwOnError: false,
@@ -192,16 +184,18 @@ describe('material & augment outlier build fixtures', () => {
   }
 
   it('Pure Diamondsteel increases critAccuracyBonus on outlier_diamondsteel_crit_striker', () => {
-    const baseLoaded = loadBuildSpec(readBuildFile('outliers/crit_explosion_striker.json').spec, {
+    const baseLoaded = loadBuildFile('outliers/crit_explosion_striker.json', {
       useCompiler: true,
       actionMode: 'fallback',
       throwOnError: false,
       teamName: 'Base',
     });
-    const diamondLoaded = loadBuildSpec(
-      readBuildFile('outliers/diamondsteel_crit_striker.json').spec,
-      { useCompiler: true, actionMode: 'fallback', throwOnError: false, teamName: 'Diamond' },
-    );
+    const diamondLoaded = loadBuildFile('outliers/diamondsteel_crit_striker.json', {
+      useCompiler: true,
+      actionMode: 'fallback',
+      throwOnError: false,
+      teamName: 'Diamond',
+    });
 
     const baseKama = baseLoaded.snapshot.weapons.find((w) => w.name.toLowerCase() === 'kama')!;
     const diamondKama = diamondLoaded.snapshot.weapons.find(
@@ -211,7 +205,7 @@ describe('material & augment outlier build fixtures', () => {
   });
 
   it('verifies additive DprAttribution invariants and material/augment bonuses in 20-fight seeded sims', () => {
-    const sparring = loadBuildSpec(readBuildFile('stock/fighter_11.json').spec, {
+    const sparring = loadBuildFile('stock/fighter_11.json', {
       useCompiler: true,
       actionMode: 'fallback',
       throwOnError: false,
@@ -253,7 +247,7 @@ describe('material & augment outlier build fixtures', () => {
     };
 
     for (const testCase of cases) {
-      const outlier = loadBuildSpec(readBuildFile(testCase.filename).spec, {
+      const outlier = loadBuildFile(testCase.filename, {
         useCompiler: true,
         actionMode: 'fallback',
         throwOnError: false,

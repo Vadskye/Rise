@@ -1,5 +1,4 @@
-import { allCombatStyles } from '@src/abilities/combat_styles';
-import { allMysticSpheres } from '@src/abilities/mystic_spheres';
+import { splitParheadSections } from '@src/compiler/frontends';
 import { MANEUVER_AUGMENT_TITLES, SPELL_AUGMENT_TITLES } from '@src/compiler/parser/augment_parser';
 import {
   DRAGON_TYPES_DATA,
@@ -8,47 +7,21 @@ import {
   type MaterialRecord,
 } from '@src/generated/materials.generated';
 import { isHeavyWeapon } from '@src/monsters/weapons';
+import { lookupManeuver, lookupSpell } from './ability_index';
 import { ARCHETYPE_REGISTRY } from './archetype_registry';
 import type { BuildDiagnostic } from './build_spec_types';
-
-interface AbilityRankRecord {
-  name: string;
-  rank: number;
-}
+import {
+  addBuildError,
+  addBuildWarning,
+  isFiniteNumber,
+  isPlainObject,
+} from './build_validation_utils';
 
 let materialByLower: Map<string, MaterialRecord> | null = null;
 let dragonTypeByLower: Map<string, DragonTypeRecord> | null = null;
 let maneuverAugmentByLower: Map<string, string> | null = null;
 let spellAugmentByLower: Map<string, string> | null = null;
-let maneuverRankByLower: Map<string, AbilityRankRecord> | null = null;
-let spellRankByLower: Map<string, AbilityRankRecord> | null = null;
 let archetypeAugmentNamesByKey: Map<string, Set<string>> | null = null;
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value);
-}
-
-function addError(
-  diagnostics: BuildDiagnostic[],
-  code: BuildDiagnostic['code'],
-  path: string,
-  message: string,
-): void {
-  diagnostics.push({ severity: 'error', code, path, message });
-}
-
-function addWarning(
-  diagnostics: BuildDiagnostic[],
-  code: BuildDiagnostic['code'],
-  path: string,
-  message: string,
-): void {
-  diagnostics.push({ severity: 'warning', code, path, message });
-}
 
 function ensureMaterialMap(): Map<string, MaterialRecord> {
   if (!materialByLower) {
@@ -89,44 +62,6 @@ function ensureAugmentMaps(): {
   return { maneuvers: maneuverAugmentByLower, spells: spellAugmentByLower };
 }
 
-function ensureAbilityRankMaps(): {
-  maneuvers: Map<string, AbilityRankRecord>;
-  spells: Map<string, AbilityRankRecord>;
-} {
-  if (!maneuverRankByLower || !spellRankByLower) {
-    maneuverRankByLower = new Map();
-    for (const style of allCombatStyles) {
-      for (const maneuver of style.maneuvers) {
-        const lower = maneuver.name.toLowerCase();
-        if (!maneuverRankByLower.has(lower)) {
-          maneuverRankByLower.set(lower, { name: maneuver.name, rank: maneuver.rank });
-        }
-      }
-    }
-
-    spellRankByLower = new Map();
-    for (const sphere of allMysticSpheres) {
-      for (const spell of sphere.spells) {
-        const lower = spell.name.toLowerCase();
-        if (!spellRankByLower.has(lower)) {
-          spellRankByLower.set(lower, { name: spell.name, rank: spell.rank });
-        }
-      }
-      if (sphere.cantrips) {
-        for (const cantrip of sphere.cantrips) {
-          const lower = cantrip.name.toLowerCase();
-          if (!spellRankByLower.has(lower)) {
-            spellRankByLower.set(lower, { name: cantrip.name, rank: 0 });
-          }
-        }
-      }
-    }
-  }
-  return { maneuvers: maneuverRankByLower, spells: spellRankByLower };
-}
-
-const PARHEAD_RE = /\\parhead\{([^}]+)\}/g;
-
 function ensureArchetypeAugmentNames(): Map<string, Set<string>> {
   if (!archetypeAugmentNamesByKey) {
     archetypeAugmentNamesByKey = new Map();
@@ -134,11 +69,8 @@ function ensureArchetypeAugmentNames(): Map<string, Set<string>> {
       const names = new Set<string>();
       for (const ability of entry.getRankAbilities()) {
         names.add(ability.name.toLowerCase());
-        PARHEAD_RE.lastIndex = 0;
-        let match = PARHEAD_RE.exec(ability.description);
-        while (match !== null) {
-          names.add(match[1].trim().toLowerCase());
-          match = PARHEAD_RE.exec(ability.description);
+        for (const section of splitParheadSections(ability.description)) {
+          names.add(section.title.toLowerCase());
         }
       }
       archetypeAugmentNamesByKey.set(key, names);
@@ -202,7 +134,7 @@ export function validateSpecialMaterials(
 
     const record = lookupMaterial(material);
     if (!record) {
-      addError(
+      addBuildError(
         diagnostics,
         'UNKNOWN_MATERIAL',
         `${entryPath}.material`,
@@ -214,14 +146,14 @@ export function validateSpecialMaterials(
     const hasDragonType = typeof dragonType === 'string' && dragonType.trim().length > 0;
     if (record.requiresDragonType) {
       if (dragonType === undefined) {
-        addError(
+        addBuildError(
           diagnostics,
           'INVALID_DRAGON_TYPE',
           `${entryPath}.dragonType`,
           `Material '${record.name}' requires a dragonType.`,
         );
       } else if (hasDragonType && !lookupDragonType(dragonType)) {
-        addError(
+        addBuildError(
           diagnostics,
           'INVALID_DRAGON_TYPE',
           `${entryPath}.dragonType`,
@@ -229,7 +161,7 @@ export function validateSpecialMaterials(
         );
       }
     } else if (hasDragonType) {
-      addWarning(
+      addBuildWarning(
         diagnostics,
         'INVALID_DRAGON_TYPE',
         `${entryPath}.dragonType`,
@@ -249,7 +181,7 @@ export function validateSpecialMaterials(
         const heavy = isHeavyWeapon(weaponName);
         const minStr = heavy ? record.minStrHeavy : record.minStrNormal;
         if (minStr !== undefined && characterStrength < minStr) {
-          addWarning(
+          addBuildWarning(
             diagnostics,
             'MATERIAL_STRENGTH_WARNING',
             `${entryPath}.material`,
@@ -273,7 +205,7 @@ export function validateAugments(
     return;
   }
   if (!Array.isArray(augments)) {
-    addError(
+    addBuildError(
       diagnostics,
       'SCHEMA_ERROR',
       'abilities.augments',
@@ -283,7 +215,6 @@ export function validateAugments(
   }
 
   const augmentMaps = ensureAugmentMaps();
-  const rankMaps = ensureAbilityRankMaps();
   const archetypeAugments = ensureArchetypeAugmentNames();
 
   const maneuverTargetsLower = new Set<string>();
@@ -327,14 +258,14 @@ export function validateAugments(
     const entry = augments[i];
     const entryPath = `abilities.augments[${i}]`;
     if (!isPlainObject(entry)) {
-      addError(diagnostics, 'SCHEMA_ERROR', entryPath, 'Augment entry must be an object.');
+      addBuildError(diagnostics, 'SCHEMA_ERROR', entryPath, 'Augment entry must be an object.');
       continue;
     }
 
     const { augment, targetAbility, archetype, excessRank } = entry;
     let validShape = true;
     if (typeof augment !== 'string' || augment.trim().length === 0) {
-      addError(
+      addBuildError(
         diagnostics,
         'SCHEMA_ERROR',
         `${entryPath}.augment`,
@@ -343,7 +274,7 @@ export function validateAugments(
       validShape = false;
     }
     if (typeof targetAbility !== 'string' || targetAbility.trim().length === 0) {
-      addError(
+      addBuildError(
         diagnostics,
         'SCHEMA_ERROR',
         `${entryPath}.targetAbility`,
@@ -368,7 +299,7 @@ export function validateAugments(
     const canonicalAugment = maneuverCanonical ?? spellCanonical ?? (augment as string).trim();
 
     if (!augmentKind) {
-      addError(
+      addBuildError(
         diagnostics,
         'UNKNOWN_AUGMENT',
         `${entryPath}.augment`,
@@ -378,7 +309,7 @@ export function validateAugments(
 
     if (archetype !== undefined) {
       if (typeof archetype !== 'string' || !(archetype in ARCHETYPE_REGISTRY)) {
-        addError(
+        addBuildError(
           diagnostics,
           'UNKNOWN_ARCHETYPE',
           `${entryPath}.archetype`,
@@ -390,21 +321,21 @@ export function validateAugments(
     const inManeuvers = maneuverTargetsLower.has(targetLower);
     const inSpells = spellTargetsLower.has(targetLower);
     if (!inManeuvers && !inSpells) {
-      addError(
+      addBuildError(
         diagnostics,
         'UNKNOWN_ABILITY',
         `${entryPath}.targetAbility`,
         `Augment '${canonicalAugment}' targets '${targetAbility as string}', which is not listed in abilities.maneuvers or abilities.spells.`,
       );
     } else if (augmentKind === 'maneuver' && !inManeuvers && inSpells) {
-      addError(
+      addBuildError(
         diagnostics,
         'UNKNOWN_AUGMENT',
         `${entryPath}.targetAbility`,
         `Maneuver augment '${canonicalAugment}' cannot target spell '${targetAbility as string}'.`,
       );
     } else if (augmentKind === 'spell' && !inSpells && inManeuvers) {
-      addError(
+      addBuildError(
         diagnostics,
         'UNKNOWN_AUGMENT',
         `${entryPath}.targetAbility`,
@@ -414,7 +345,7 @@ export function validateAugments(
 
     const dupKey = `${canonicalAugment.toLowerCase()}::${targetLower}`;
     if (seenTargets.has(dupKey)) {
-      addError(
+      addBuildError(
         diagnostics,
         'UNKNOWN_AUGMENT',
         entryPath,
@@ -426,7 +357,7 @@ export function validateAugments(
 
     if (excessRank !== undefined) {
       if (typeof excessRank !== 'number' || !Number.isInteger(excessRank) || excessRank < 0) {
-        addError(
+        addBuildError(
           diagnostics,
           'SCHEMA_ERROR',
           `${entryPath}.excessRank`,
@@ -436,8 +367,8 @@ export function validateAugments(
     } else if (augmentKind && (inManeuvers || inSpells)) {
       const abilityRank =
         augmentKind === 'maneuver'
-          ? rankMaps.maneuvers.get(targetLower)?.rank
-          : rankMaps.spells.get(targetLower)?.rank;
+          ? lookupManeuver(targetLower)?.rank
+          : lookupSpell(targetLower)?.rank;
 
       let archetypeRank: number | undefined;
       if (typeof archetype === 'string' && archetype in ARCHETYPE_REGISTRY) {
@@ -455,7 +386,7 @@ export function validateAugments(
       if (archetypeRank !== undefined && abilityRank !== undefined) {
         const derivedExcess = archetypeRank - abilityRank;
         if (derivedExcess < 0) {
-          addError(
+          addBuildError(
             diagnostics,
             'UNKNOWN_AUGMENT',
             `${entryPath}.excessRank`,

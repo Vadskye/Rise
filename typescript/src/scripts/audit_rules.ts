@@ -9,6 +9,7 @@ import path from 'node:path';
 import ts from 'typescript';
 import { allCombatStyles } from '@src/abilities/combat_styles';
 import { allMysticSpheres, rituals } from '@src/abilities/mystic_spheres';
+import { readRawBuildJson, resolveBuildFilePath } from '@src/builds/build_file_paths';
 import {
   COMBAT_RELEVANCE_OVERRIDES,
   type RelevanceOwner,
@@ -405,30 +406,14 @@ interface MinimalBuildSpec {
   readonly abilities?: {
     readonly maneuvers?: readonly string[];
     readonly spells?: readonly string[];
-    readonly cantrips?: readonly string[];
   };
 }
 
-function resolveBuildFilePath(buildArg: string, repoRoot: string): string {
-  const withExt = buildArg.endsWith('.json') ? buildArg : `${buildArg}.json`;
-  const candidates = path.isAbsolute(withExt)
-    ? [withExt]
-    : [
-        path.join(repoRoot, 'typescript/data/builds', withExt),
-        path.resolve(repoRoot, 'typescript', withExt),
-        path.resolve(withExt),
-      ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) {
-      return candidate;
-    }
-  }
-  throw new Error(`Build file not found for "${buildArg}". Tried: ${candidates.join(', ')}`);
-}
-
 function loadMinimalBuildSpec(buildArg: string, repoRoot: string): MinimalBuildSpec {
-  const filePath = resolveBuildFilePath(buildArg, repoRoot);
-  const parsed: unknown = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+  const filePath = resolveBuildFilePath(buildArg, {
+    baseDirs: [path.join(repoRoot, 'typescript/data/builds'), path.resolve(repoRoot, 'typescript')],
+  });
+  const parsed: unknown = readRawBuildJson(filePath);
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error(`Invalid build JSON in ${filePath}: expected an object.`);
   }
@@ -442,7 +427,6 @@ function matchesBuildSpec(
   featNames: ReadonlySet<string>,
   maneuverNames: ReadonlySet<string>,
   spellNames: ReadonlySet<string>,
-  cantripNames: ReadonlySet<string>,
   existingSpellKeys: ReadonlySet<string>,
 ): boolean {
   const buildLevel = spec.identity?.level ?? Number.POSITIVE_INFINITY;
@@ -474,8 +458,7 @@ function matchesBuildSpec(
   }
   if (unit.corpus === 'cantrip') {
     return (
-      cantripNames.has(lowerName) ||
-      (spellNames.has(lowerName) && !existingSpellKeys.has(buildAbilityUnitKey('spell', unit.name)))
+      spellNames.has(lowerName) && !existingSpellKeys.has(buildAbilityUnitKey('spell', unit.name))
     );
   }
   return false;
@@ -510,9 +493,6 @@ export function filterUnits(
       (spec.abilities?.maneuvers ?? []).map((n) => n.trim().toLowerCase()),
     );
     const spellNames = new Set((spec.abilities?.spells ?? []).map((n) => n.trim().toLowerCase()));
-    const cantripNames = new Set(
-      (spec.abilities?.cantrips ?? []).map((n) => n.trim().toLowerCase()),
-    );
     const existingSpellKeys = new Set(
       units.filter((u) => u.corpus === 'spell').map((u) => u.unitKey),
     );
@@ -524,7 +504,6 @@ export function filterUnits(
         featNames,
         maneuverNames,
         spellNames,
-        cantripNames,
         existingSpellKeys,
       ),
     );

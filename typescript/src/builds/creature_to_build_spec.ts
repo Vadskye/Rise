@@ -6,15 +6,16 @@ import type { ClassArchetype } from '@src/classes/types';
 import { parseArchetypeActiveAbility } from '@src/combat/parse_archetype_active_ability';
 import * as format from '@src/latex/format';
 import type { BodyArmor, Shield } from '@src/monsters/equipment';
+import { lookupManeuverCanonicalName, lookupSpellCanonicalName } from './ability_index';
 import { ARCHETYPE_REGISTRY } from './archetype_registry';
-import { lookupManeuverCanonicalName, lookupSpellCanonicalName } from './build_normalizer';
 import type {
-  BuildAbilities,
   BuildArchetypeChoice,
   BuildEquipment,
-  CharacterBuildSpec,
+  NormalizedBuildDraft,
+  RawBuildAbilities,
   SheetSnapshot,
 } from './build_spec_types';
+import { pushUniqueString } from './build_validation_utils';
 
 export const STOCK_CLASS_ARCHETYPES: Record<
   string,
@@ -51,12 +52,6 @@ export interface CreatureToBuildSpecOptions {
   source?: 'stock' | 'roll20' | 'authored';
   archetypes?: BuildArchetypeChoice[];
   includeSheetSnapshot?: boolean;
-}
-
-function pushUnique(target: string[], value: string): void {
-  if (!target.includes(value)) {
-    target.push(value);
-  }
 }
 
 function resolveDefaultArchetypes(baseClass: string, level: number): BuildArchetypeChoice[] {
@@ -122,12 +117,12 @@ function readSheetSnapshot(creature: Creature): SheetSnapshot {
 }
 
 /**
- * Converts a populated `Creature` (typically a stock character) into a `CharacterBuildSpec`.
+ * Converts a populated `Creature` (typically a stock character) into a `NormalizedBuildDraft`.
  */
 export function creatureToBuildSpec(
   creature: Creature,
   options: CreatureToBuildSpecOptions = {},
-): CharacterBuildSpec {
+): NormalizedBuildDraft {
   const baseClass = creature.base_class;
   const level = creature.level;
   const archetypes = options.archetypes ?? resolveDefaultArchetypes(baseClass, level);
@@ -160,7 +155,7 @@ export function creatureToBuildSpec(
 
   for (const ability of creature.getActiveAbilities()) {
     if (ability.weapon && ability.name === format.titleCase(ability.weapon)) {
-      pushUnique(weaponMults, ability.weapon);
+      pushUniqueString(weaponMults, ability.weapon);
       continue;
     }
     if (ability.name === 'Elite Cleanse') {
@@ -173,24 +168,24 @@ export function creatureToBuildSpec(
     if (ability.kind === 'spell') {
       const canonicalSpell = lookupSpellCanonicalName(ability.name);
       if (canonicalSpell) {
-        pushUnique(spells, canonicalSpell);
+        pushUniqueString(spells, canonicalSpell);
       } else {
-        pushUnique(unmappedRaw, ability.name);
+        pushUniqueString(unmappedRaw, ability.name);
       }
       continue;
     }
 
     const canonicalManeuver = lookupManeuverCanonicalName(ability.name);
     if (canonicalManeuver) {
-      pushUnique(maneuvers, canonicalManeuver);
+      pushUniqueString(maneuvers, canonicalManeuver);
       continue;
     }
 
     const canonicalSpell = lookupSpellCanonicalName(ability.name);
     if (canonicalSpell) {
-      pushUnique(spells, canonicalSpell);
+      pushUniqueString(spells, canonicalSpell);
     } else {
-      pushUnique(unmappedRaw, ability.name);
+      pushUniqueString(unmappedRaw, ability.name);
     }
   }
 
@@ -207,7 +202,7 @@ export function creatureToBuildSpec(
     equipment.weaponMults = weaponMults;
   }
 
-  const abilities: BuildAbilities = {
+  const abilities: RawBuildAbilities = {
     maneuvers,
     spells,
   };
@@ -216,7 +211,7 @@ export function creatureToBuildSpec(
   }
 
   const creatureTypes = creature.creature_types;
-  const spec: CharacterBuildSpec = {
+  const spec: NormalizedBuildDraft = {
     schemaVersion: 1,
     name: options.name ?? (creature.name || baseClass),
     identity: {
@@ -254,13 +249,13 @@ export function creatureToBuildSpec(
 }
 
 /**
- * Looks up a named character in `StockCharacters` and converts it to a `CharacterBuildSpec`.
+ * Looks up a named character in `StockCharacters` and converts it to a `NormalizedBuildDraft`.
  */
 export function stockCharacterToBuildSpec(
   stock: StockCharacters,
   name: string,
   options: CreatureToBuildSpecOptions = {},
-): CharacterBuildSpec {
+): NormalizedBuildDraft {
   const creature = stock.getCharacter(name);
   if (!creature) {
     throw new Error(`Stock character '${name}' not found.`);

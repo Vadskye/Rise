@@ -97,6 +97,9 @@ export interface BuildAbilities {
   maneuvers: string[];
   spells: string[]; // Includes cantrips
   augments?: BuildAugmentEntry[];
+}
+
+export interface RawBuildAbilities extends BuildAbilities {
   unmappedRaw?: string[]; // Draft free-text ability rows exported from Roll20
 }
 
@@ -167,12 +170,24 @@ export interface CharacterBuildSpec {
   equipment: BuildEquipment;
   abilities: BuildAbilities;
   simHints?: SimHints;
-  /** Roll20 draft archetype slots resolved by `normalizeBuildSpec()` before validation. */
-  rawArchetypes?: RawArchetypeEntry[];
-  /** Unmapped Roll20 draft strings that could not be resolved to canonical IDs. */
-  unmappedEntries?: Array<{ field: string; rawValue: string }>;
   /** Optional Roll20 computed snapshot for parity diffing only. */
   sheetSnapshot?: SheetSnapshot;
+}
+
+export interface NormalizedBuildDraft extends Omit<CharacterBuildSpec, 'abilities'> {
+  abilities: RawBuildAbilities;
+  /** Unmapped Roll20 draft strings that could not be resolved to canonical IDs. */
+  unmappedEntries?: Array<{ field: string; rawValue: string }>;
+}
+
+export interface RawBuildDraft extends NormalizedBuildDraft {
+  /** Roll20 draft archetype slots resolved by `normalizeBuildSpec()` before validation. */
+  rawArchetypes?: RawArchetypeEntry[];
+}
+
+export interface ParseBuildResult {
+  spec: CharacterBuildSpec | null;
+  diagnostics: BuildDiagnostic[];
 }
 
 export type BuildDiagnosticSeverity = 'error' | 'warning';

@@ -181,6 +181,13 @@ export const EXCLUDED_STAGE_5G2B_FEAT_KEYS: ReadonlySet<string> = new Set([
   'feat_feature:Telepath:18:1',
 ]);
 
+/** Canonical set of all compiled feats across Stage 5c, 5g-1, and 5g-2b. */
+export const COMPILED_FEATS: ReadonlySet<string> = new Set([
+  ...STAGE_5C_FEATS,
+  ...STAGE_5G1_FEATS,
+  ...STAGE_5G2B_FEATS,
+]);
+
 /** Discriminated output produced when compiling a single `feat_feature` unit. */
 export type FeatFeatureCompileOutput =
   | { readonly kind: 'bundle'; readonly bundle: CompiledFeatureBundle }

@@ -1,15 +1,14 @@
-import * as fs from 'node:fs';
 import * as path from 'node:path';
 import cli from 'commander';
-import { loadBuildSpec } from '../builds/build_loader';
+import { loadRawBuild } from '../builds/build_loader';
 import type {
   BuildCompileSummary,
   BuildDiagnostic,
-  CharacterBuildSpec,
   LoadedBuild,
   ParityDiffEntry,
 } from '../builds/build_spec_types';
 import { stockCharacterToBuildSpec } from '../builds/creature_to_build_spec';
+import { loadBuildFile } from '../builds/read_build_file';
 import { Creature } from '../character_sheet/creature';
 import { StockCharacters } from '../character_sheet/stock_characters';
 import {
@@ -75,10 +74,7 @@ function formatParityDiffs(label: string, parityDiffs: readonly ParityDiffEntry[
 }
 
 function loadBuildFromFile(filePath: string, teamName: string, legacy: boolean): LoadedBuild {
-  const resolvedPath = path.resolve(process.cwd(), filePath);
-  const rawText = fs.readFileSync(resolvedPath, 'utf8');
-  const rawJson: CharacterBuildSpec = JSON.parse(rawText);
-  return loadBuildSpec(rawJson, {
+  return loadBuildFile(path.resolve(process.cwd(), filePath), {
     teamName,
     throwOnError: false,
     strict: false,
@@ -106,7 +102,7 @@ export function resolveSideSnapshot(params: {
 
   if (!legacy && stock?.hasCharacter(teamName)) {
     const spec = stockCharacterToBuildSpec(stock, teamName);
-    const loaded = loadBuildSpec(spec, {
+    const loaded = loadRawBuild(spec, {
       teamName: sideLabel,
       throwOnError: false,
       strict: false,

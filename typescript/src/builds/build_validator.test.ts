@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { COMPILED_FEATS } from '@src/compiler/lower/feat_passive_lower';
 import { ARCHETYPE_REGISTRY, resolveArchetypeKey } from './archetype_registry';
 import { normalizeBuildSpec } from './build_normalizer';
-import type { CharacterBuildSpec } from './build_spec_types';
-import { assertValidBuildSpec, COMPILED_FEATS, validateBuildSpec } from './build_validator';
+import type { CharacterBuildSpec, NormalizedBuildDraft, RawBuildDraft } from './build_spec_types';
+import { assertValidBuildSpec, parseBuildSpec } from './build_validator';
 
 function makeMinimalSpec(overrides: Partial<CharacterBuildSpec> = {}): CharacterBuildSpec {
   return {
@@ -79,23 +80,23 @@ describe('normalizeBuildSpec', () => {
   });
 
   it('resolves rawArchetypes and known unmappedRaw abilities without mutating input', () => {
-    const raw = {
+    const raw: RawBuildDraft = {
       ...makeMinimalSpec({
         identity: { baseClass: 'cleric', level: 3, size: 'medium' },
         archetypes: [],
-        abilities: {
-          maneuvers: ['Wild Swing'],
-          spells: [],
-          unmappedRaw: ['wild swing', 'feather fall', 'Unknown Homebrew Thing'],
-        },
       }),
+      abilities: {
+        maneuvers: ['Wild Swing'],
+        spells: [],
+        unmappedRaw: ['wild swing', 'feather fall', 'Unknown Homebrew Thing'],
+      },
       rawArchetypes: [
         { field: 'archetype_name_0', rawValue: 'Divine Magic', rank: 1 },
         { field: 'archetype_name_1', rawValue: 'Mystery Archetype', rank: 1 },
       ],
     };
 
-    const normalized = normalizeBuildSpec(raw) as CharacterBuildSpec;
+    const normalized = normalizeBuildSpec(raw) as NormalizedBuildDraft;
 
     // Input is untouched
     expect(raw.archetypes).toEqual([]);
@@ -103,7 +104,7 @@ describe('normalizeBuildSpec', () => {
     expect(raw.abilities.unmappedRaw).toHaveLength(3);
 
     // Output is normalized
-    expect(normalized.rawArchetypes).toBeUndefined();
+    expect((normalized as RawBuildDraft).rawArchetypes).toBeUndefined();
     expect(normalized.archetypes).toEqual([{ archetype: 'ClericDivineMagic', rank: 1 }]);
     expect(normalized.unmappedEntries).toEqual([
       { field: 'archetype_name_1', rawValue: 'Mystery Archetype' },
@@ -114,17 +115,17 @@ describe('normalizeBuildSpec', () => {
   });
 });
 
-describe('validateBuildSpec', () => {
+describe('parseBuildSpec', () => {
   it('accepts a valid minimal spec with zero diagnostics', () => {
-    const result = validateBuildSpec(makeMinimalSpec());
+    const result = parseBuildSpec(makeMinimalSpec());
     expect(result.spec).not.toBeNull();
     expect(result.diagnostics).toEqual([]);
   });
 
   it('reports SCHEMA_ERROR for non-object root, bad version, missing fields, bad level, and non-finite numbers', () => {
-    expect(validateBuildSpec(null).diagnostics.map((d) => d.code)).toEqual(['SCHEMA_ERROR']);
+    expect(parseBuildSpec(null).diagnostics.map((d) => d.code)).toEqual(['SCHEMA_ERROR']);
 
-    const bad = validateBuildSpec({
+    const bad = parseBuildSpec({
       schemaVersion: 2,
       name: '',
       identity: { baseClass: 'fighter', level: 22, size: '' },
@@ -149,7 +150,7 @@ describe('validateBuildSpec', () => {
   });
 
   it('reports UNKNOWN_CLASS, UNKNOWN_ARCHETYPE, UNKNOWN_ARMOR, UNKNOWN_SHIELD, UNKNOWN_WEAPON, and UNKNOWN_ABILITY', () => {
-    const result = validateBuildSpec({
+    const result = parseBuildSpec({
       ...makeMinimalSpec(),
       identity: {
         baseClass: 'time_lord',
@@ -180,7 +181,7 @@ describe('validateBuildSpec', () => {
   });
 
   it('suggests canonical casing on UNKNOWN_FEAT', () => {
-    const result = validateBuildSpec(
+    const result = parseBuildSpec(
       makeMinimalSpec({
         feats: [{ name: 'arbalist' }],
       }),
@@ -193,7 +194,7 @@ describe('validateBuildSpec', () => {
   });
 
   it('enforces archetype rank rules and skips Blank cleanly', () => {
-    const result = validateBuildSpec(
+    const result = parseBuildSpec(
       makeMinimalSpec({
         identity: { baseClass: 'fighter', level: 3, size: 'medium' },
         archetypes: [
@@ -210,7 +211,7 @@ describe('validateBuildSpec', () => {
   });
 
   it('emits UNCOMPILED_FEAT and FEAT_PREREQUISITE_UNPARSED warnings for valid feats', () => {
-    const result = validateBuildSpec(
+    const result = parseBuildSpec(
       makeMinimalSpec({
         feats: [{ name: 'Awareness Specialization' }],
       }),
@@ -225,7 +226,7 @@ describe('validateBuildSpec', () => {
   });
 
   it('suppresses UNCOMPILED_FEAT for compiled Stage 5c + 5g-1 + 5g-2b feats while preserving FEAT_PREREQUISITE_UNPARSED', () => {
-    const result = validateBuildSpec(
+    const result = parseBuildSpec(
       makeMinimalSpec({
         feats: [{ name: 'Toughness' }],
       }),
@@ -242,7 +243,7 @@ describe('validateBuildSpec', () => {
   });
 
   it('emits ABILITY_CASING_MISMATCH warnings for case-insensitive maneuver/spell matches', () => {
-    const result = validateBuildSpec(
+    const result = parseBuildSpec(
       makeMinimalSpec({
         abilities: {
           maneuvers: ['wild swing'],
@@ -258,29 +259,31 @@ describe('validateBuildSpec', () => {
     ]);
   });
 
-  it('emits UNMAPPED_ROLL20_ENTRY warnings for remaining unmapped items', () => {
-    const result = validateBuildSpec({
-      ...makeMinimalSpec({
-        abilities: {
-          maneuvers: ['Wild Swing'],
-          spells: [],
-          unmappedRaw: ['Mystery Ability'],
-        },
-      }),
+  it('emits UNMAPPED_ROLL20_ENTRY warnings for remaining unmapped items and strips draft-only keys', () => {
+    const result = parseBuildSpec({
+      ...makeMinimalSpec(),
+      abilities: {
+        maneuvers: ['Wild Swing'],
+        spells: [],
+        unmappedRaw: ['Mystery Ability'],
+      },
       rawArchetypes: [{ field: 'archetype_name_0', rawValue: 'Divine Magic', rank: 1 }],
-    });
+    } satisfies RawBuildDraft);
 
     expect(result.spec).not.toBeNull();
     expect(result.diagnostics.map((d) => d.code)).toEqual([
       'UNMAPPED_ROLL20_ENTRY',
       'UNMAPPED_ROLL20_ENTRY',
     ]);
+    expect('rawArchetypes' in result.spec!).toBe(false);
+    expect('unmappedEntries' in result.spec!).toBe(false);
+    expect('unmappedRaw' in result.spec!.abilities).toBe(false);
   });
 });
 
 describe('assertValidBuildSpec', () => {
   it('allows warnings when strict is false and throws on warnings when strict is true', () => {
-    const { diagnostics } = validateBuildSpec(
+    const { diagnostics } = parseBuildSpec(
       makeMinimalSpec({
         feats: [{ name: 'Awareness Specialization' }],
       }),
@@ -291,7 +294,7 @@ describe('assertValidBuildSpec', () => {
   });
 
   it('always throws on errors even when strict is false', () => {
-    const { diagnostics } = validateBuildSpec(
+    const { diagnostics } = parseBuildSpec(
       makeMinimalSpec({
         feats: [{ name: 'Totally Fake Feat' }],
       }),
@@ -303,7 +306,7 @@ describe('assertValidBuildSpec', () => {
 
 describe('specialMaterials validation', () => {
   it('accepts dual-wielded identical weapons with distinct materials and preserves dragonType', () => {
-    const result = validateBuildSpec(
+    const result = parseBuildSpec(
       makeMinimalSpec({
         equipment: {
           bodyArmor: 'mail shirt',
@@ -325,7 +328,7 @@ describe('specialMaterials validation', () => {
   });
 
   it('rejects non-array specialMaterials', () => {
-    const result = validateBuildSpec(
+    const result = parseBuildSpec(
       makeMinimalSpec({
         equipment: {
           weapons: ['greatsword'],
@@ -346,7 +349,7 @@ describe('specialMaterials validation', () => {
   });
 
   it('rejects duplicate, out-of-bounds, and non-integer weaponIndex entries', () => {
-    const result = validateBuildSpec(
+    const result = parseBuildSpec(
       makeMinimalSpec({
         equipment: {
           weapons: ['smallsword', 'smallsword'],
@@ -368,7 +371,7 @@ describe('specialMaterials validation', () => {
   });
 
   it('rejects empty material and empty dragonType strings', () => {
-    const result = validateBuildSpec(
+    const result = parseBuildSpec(
       makeMinimalSpec({
         equipment: {
           weapons: ['smallsword', 'smallsword'],
@@ -389,7 +392,7 @@ describe('specialMaterials validation', () => {
   });
 
   it('rejects UNKNOWN_MATERIAL for unrecognized material IDs', () => {
-    const result = validateBuildSpec(
+    const result = parseBuildSpec(
       makeMinimalSpec({
         equipment: {
           weapons: ['greatsword'],
@@ -409,7 +412,7 @@ describe('specialMaterials validation', () => {
   });
 
   it('enforces INVALID_DRAGON_TYPE errors for missing/unknown Dragonfang types and warns on non-Dragonfang', () => {
-    const missingAndInvalid = validateBuildSpec(
+    const missingAndInvalid = parseBuildSpec(
       makeMinimalSpec({
         equipment: {
           weapons: ['smallsword', 'smallsword'],
@@ -433,7 +436,7 @@ describe('specialMaterials validation', () => {
       }),
     ]);
 
-    const extraOnNonDragonfang = validateBuildSpec(
+    const extraOnNonDragonfang = parseBuildSpec(
       makeMinimalSpec({
         equipment: {
           weapons: ['greatsword'],
@@ -453,7 +456,7 @@ describe('specialMaterials validation', () => {
   });
 
   it('emits MATERIAL_STRENGTH_WARNING when character Strength is below material requirement', () => {
-    const result = validateBuildSpec(
+    const result = parseBuildSpec(
       makeMinimalSpec({
         baseAttributes: {
           strength: 1,
@@ -484,7 +487,7 @@ describe('specialMaterials validation', () => {
 
 describe('abilities.augments validation', () => {
   it('accepts valid maneuver and spell augments with explicit or derived excessRank', () => {
-    const result = validateBuildSpec(
+    const result = parseBuildSpec(
       makeMinimalSpec({
         abilities: {
           maneuvers: ['Wild Swing'],
@@ -502,7 +505,7 @@ describe('abilities.augments validation', () => {
   });
 
   it('rejects UNKNOWN_AUGMENT, missing targetAbility, and cross-kind targeting', () => {
-    const result = validateBuildSpec(
+    const result = parseBuildSpec(
       makeMinimalSpec({
         abilities: {
           maneuvers: ['Wild Swing'],
@@ -543,7 +546,7 @@ describe('abilities.augments validation', () => {
   });
 
   it('rejects duplicate augments on the same targetAbility case-insensitively', () => {
-    const result = validateBuildSpec(
+    const result = parseBuildSpec(
       makeMinimalSpec({
         abilities: {
           maneuvers: ['Wild Swing'],
@@ -567,7 +570,7 @@ describe('abilities.augments validation', () => {
   });
 
   it('rejects negative or non-integer excessRank and negative derived excessRank', () => {
-    const result = validateBuildSpec(
+    const result = parseBuildSpec(
       makeMinimalSpec({
         identity: { baseClass: 'fighter', level: 3, size: 'medium' },
         archetypes: [{ archetype: 'MartialMastery', rank: 1 }],
@@ -586,7 +589,7 @@ describe('abilities.augments validation', () => {
     expect(result.diagnostics.filter((d) => d.code === 'SCHEMA_ERROR')).toHaveLength(2);
 
     // Derived negative excessRank: MartialMastery rank 1 < Whirlwind+ (rank 5)
-    const derivedNeg = validateBuildSpec(
+    const derivedNeg = parseBuildSpec(
       makeMinimalSpec({
         identity: { baseClass: 'fighter', level: 6, size: 'medium' },
         archetypes: [{ archetype: 'MartialMastery', rank: 1 }],
