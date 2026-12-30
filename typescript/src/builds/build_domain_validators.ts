@@ -224,15 +224,14 @@ export function validateFeats(feats: unknown, diagnostics: BuildDiagnostic[]): v
       continue;
     }
 
-    const featRecord = featMaps.exact.get(entry.name);
+    const featRecord =
+      featMaps.exact.get(entry.name) ?? featMaps.lower.get(entry.name.toLowerCase());
     if (!featRecord) {
-      const caseMatch = featMaps.lower.get(entry.name.toLowerCase());
-      const suggestion = caseMatch ? ` Did you mean '${caseMatch.name}'?` : '';
       addBuildError(
         diagnostics,
         'UNKNOWN_FEAT',
         `${entryPath}.name`,
-        `Unknown feat '${entry.name}'.${suggestion}`,
+        `Unknown feat '${entry.name}'.`,
       );
       continue;
     }
@@ -269,7 +268,7 @@ export function validateEquipmentCore(
   const { bodyArmor, shield, weapons, weaponMults, specialMaterials } = normalized.equipment;
 
   if (bodyArmor !== undefined) {
-    if (typeof bodyArmor !== 'string' || !BODY_ARMORS.has(bodyArmor as BodyArmor)) {
+    if (typeof bodyArmor !== 'string' || !BODY_ARMORS.has(bodyArmor.toLowerCase() as BodyArmor)) {
       addBuildError(
         diagnostics,
         'UNKNOWN_ARMOR',
@@ -280,7 +279,7 @@ export function validateEquipmentCore(
   }
 
   if (shield !== undefined) {
-    if (typeof shield !== 'string' || !SHIELDS.has(shield as Shield)) {
+    if (typeof shield !== 'string' || !SHIELDS.has(shield.toLowerCase() as Shield)) {
       addBuildError(
         diagnostics,
         'UNKNOWN_SHIELD',
@@ -446,13 +445,6 @@ export function validateAbilitiesCore(
           `abilities.maneuvers[${i}]`,
           `Unknown maneuver '${name}'.`,
         );
-      } else if (canonical !== name) {
-        addBuildWarning(
-          diagnostics,
-          'ABILITY_CASING_MISMATCH',
-          `abilities.maneuvers[${i}]`,
-          `Maneuver '${name}' does not match canonical casing '${canonical}'.`,
-        );
       }
     }
   }
@@ -483,13 +475,6 @@ export function validateAbilitiesCore(
           'UNKNOWN_ABILITY',
           `abilities.spells[${i}]`,
           `Unknown spell '${name}'.`,
-        );
-      } else if (canonical !== name) {
-        addBuildWarning(
-          diagnostics,
-          'ABILITY_CASING_MISMATCH',
-          `abilities.spells[${i}]`,
-          `Spell '${name}' does not match canonical casing '${canonical}'.`,
         );
       }
     }

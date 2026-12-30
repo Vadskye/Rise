@@ -20,6 +20,7 @@ for (const key of Object.keys(STANDARD_WEAPONS)) {
 
 // Custom aliases/mappings for monster names
 LOWERCASE_STANDARD_WEAPONS['spike'] = StandardWeapon.Stinger; // Same as stinger
+LOWERCASE_STANDARD_WEAPONS['broad sword'] = StandardWeapon.Broadsword;
 
 export const MONSTER_WEAPONS = new Set<string>([
   ...Object.keys(LOWERCASE_STANDARD_WEAPONS),
@@ -31,10 +32,11 @@ export const MONSTER_WEAPONS = new Set<string>([
 ]);
 
 function resolveBaseWeapon(weaponName: MonsterWeapon) {
+  const normalized = weaponName.toLowerCase();
   const isPlural =
-    weaponName.endsWith('s') &&
-    ['claws', 'smallswords', 'talons', 'darts', 'fists'].includes(weaponName);
-  const singularName = isPlural ? weaponName.slice(0, -1) : weaponName;
+    normalized.endsWith('s') &&
+    ['claws', 'smallswords', 'talons', 'darts', 'fists'].includes(normalized);
+  const singularName = isPlural ? normalized.slice(0, -1) : normalized;
 
   const stdEnum = LOWERCASE_STANDARD_WEAPONS[singularName];
   if (stdEnum) {

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { getWeaponDamageDice, isHeavyWeapon, getWeaponPowerMultiplier } from './weapons';
+import {
+  getRawWeaponTags,
+  getWeaponAccuracy,
+  getWeaponDamageDice,
+  getWeaponPowerMultiplier,
+  isHeavyWeapon,
+  MONSTER_WEAPONS,
+} from './weapons';
 
 describe('getWeaponDamageDice', () => {
   it('returns base damage dice without increments', () => {
@@ -98,5 +105,55 @@ describe('getWeaponPowerMultiplier', () => {
     expect(getWeaponPowerMultiplier('dart')).toBe(0.5);
     expect(getWeaponPowerMultiplier('javelin')).toBe(0.5);
     expect(getWeaponPowerMultiplier('smallsword')).toBe(0.5);
+  });
+});
+
+describe('Equipment.tex weapons & case-insensitive resolution', () => {
+  it('resolves Dagger with Simple weapons +1 accuracy, 1d3 damage, and tags', () => {
+    expect(MONSTER_WEAPONS.has('dagger')).toBe(true);
+    expect(getWeaponAccuracy('dagger')).toBe(1);
+    expect(getWeaponDamageDice('dagger')).toEqual({ count: 1, size: 3 });
+    expect(getRawWeaponTags('dagger')).toEqual([
+      'Compact',
+      'Light',
+      { kind: 'Thrown', close: 30, long: 60 },
+    ]);
+  });
+
+  it('resolves Titanbow with -2 accuracy, 2d6 damage, and Bow/Projectile tags', () => {
+    expect(MONSTER_WEAPONS.has('titanbow')).toBe(true);
+    expect(getWeaponAccuracy('titanbow')).toBe(-2);
+    expect(getWeaponDamageDice('titanbow')).toEqual({ count: 2, size: 6 });
+    expect(getRawWeaponTags('titanbow')).toEqual([
+      'Bow',
+      { kind: 'Projectile', close: 60, long: 180 },
+    ]);
+  });
+
+  it('resolves apostrophe, hyphenated, and multi-word weapon names', () => {
+    expect(MONSTER_WEAPONS.has("shepherd's axe")).toBe(true);
+    expect(getWeaponAccuracy("shepherd's axe")).toBe(0);
+    expect(getWeaponDamageDice("shepherd's axe")).toEqual({ count: 1, size: 6 });
+    expect(getRawWeaponTags("shepherd's axe")).toEqual(['Long', 'Versatile Grip']);
+
+    expect(MONSTER_WEAPONS.has('two-section staff')).toBe(true);
+    expect(getWeaponAccuracy('two-section staff')).toBe(1);
+    expect(getWeaponDamageDice('two-section staff')).toEqual({ count: 1, size: 6 });
+    expect(getRawWeaponTags('two-section staff')).toEqual(['Heavy', 'Long']);
+
+    expect(MONSTER_WEAPONS.has('spiked standard shield')).toBe(true);
+    expect(getWeaponDamageDice('spiked standard shield')).toEqual({ count: 1, size: 6 });
+    expect(getWeaponDamageDice('standard shield')).toEqual({ count: 1, size: 4 });
+  });
+
+  it('resolves mixed-case weapon names and the spaced broad sword alias', () => {
+    expect(getWeaponDamageDice('Titanbow')).toEqual({ count: 2, size: 6 });
+    expect(getWeaponAccuracy('Titanbow')).toBe(-2);
+    expect(getWeaponDamageDice('Talons')).toEqual({ count: 2, size: 4 });
+    expect(getWeaponAccuracy('Talons')).toBe(2);
+
+    expect(MONSTER_WEAPONS.has('broad sword')).toBe(true);
+    expect(getWeaponAccuracy('broad sword')).toBe(1);
+    expect(getWeaponDamageDice('broad sword')).toEqual({ count: 1, size: 6 });
   });
 });

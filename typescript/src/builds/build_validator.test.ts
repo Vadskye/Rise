@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { COMPILED_FEATS } from '@src/compiler/lower/feat_passive_lower';
 import { ARCHETYPE_REGISTRY, resolveArchetypeKey } from './archetype_registry';
-import { normalizeBuildSpec } from './build_normalizer';
+import { normalizeBuildSpec, sanitizeRawName } from './build_normalizer';
+import type { BodyArmor, Shield } from '@src/monsters/equipment';
 import type { CharacterBuildSpec, NormalizedBuildDraft, RawBuildDraft } from './build_spec_types';
 import { assertValidBuildSpec, parseBuildSpec } from './build_validator';
 
@@ -180,17 +181,16 @@ describe('parseBuildSpec', () => {
     expect(codes.filter((c) => c === 'UNKNOWN_ABILITY')).toHaveLength(2);
   });
 
-  it('suggests canonical casing on UNKNOWN_FEAT', () => {
+  it('silently canonicalizes feat casing without UNKNOWN_FEAT', () => {
     const result = parseBuildSpec(
       makeMinimalSpec({
         feats: [{ name: 'arbalist' }],
       }),
     );
 
-    expect(result.spec).toBeNull();
-    expect(result.diagnostics).toHaveLength(1);
-    expect(result.diagnostics[0].code).toBe('UNKNOWN_FEAT');
-    expect(result.diagnostics[0].message).toContain('Arbalist');
+    expect(result.spec).not.toBeNull();
+    expect(result.spec?.feats).toEqual([{ name: 'Arbalist' }]);
+    expect(result.diagnostics.filter((d) => d.code === 'UNKNOWN_FEAT')).toEqual([]);
   });
 
   it('enforces archetype rank rules and skips Blank cleanly', () => {
@@ -242,7 +242,7 @@ describe('parseBuildSpec', () => {
     expect(COMPILED_FEATS.has('Awareness Specialization')).toBe(false);
   });
 
-  it('emits ABILITY_CASING_MISMATCH warnings for case-insensitive maneuver/spell matches', () => {
+  it('silently canonicalizes maneuver and spell casing with zero diagnostics', () => {
     const result = parseBuildSpec(
       makeMinimalSpec({
         abilities: {
@@ -253,10 +253,119 @@ describe('parseBuildSpec', () => {
     );
 
     expect(result.spec).not.toBeNull();
-    expect(result.diagnostics.map((d) => d.code)).toEqual([
-      'ABILITY_CASING_MISMATCH',
-      'ABILITY_CASING_MISMATCH',
+    expect(result.spec?.abilities.maneuvers).toEqual(['Wild Swing']);
+    expect(result.spec?.abilities.spells).toEqual(['Feather Fall']);
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it('strips emojis, ZWJ/variation selectors, and extra whitespace while preserving punctuation', () => {
+    expect(sanitizeRawName('🏃🏿‍♀️ Savage Rush')).toBe('Savage Rush');
+    expect(sanitizeRawName('😡💢 Aggravated Violence')).toBe('Aggravated Violence');
+
+    const result = parseBuildSpec(
+      makeMinimalSpec({
+        equipment: {
+          bodyArmor: 'brigandine armor of transfusion' as BodyArmor,
+          shield: 'spiked standard shield of warding' as Shield,
+          weapons: [
+            'keen greatsword of speed',
+            'spiked standard shield of warding',
+            'Titanbow',
+            'broad sword',
+            'dagger',
+            "  Shepherd's axe  ",
+            'Punch/kick',
+          ],
+        },
+        abilities: {
+          maneuvers: ['💥 Ground Slam', '⚔️ Cascading Crush', 'Whirlwind+'],
+          spells: ['  feather   fall  '],
+        },
+      }),
+    );
+
+    expect(result.spec).not.toBeNull();
+    expect(result.diagnostics).toEqual([]);
+    expect(result.spec?.equipment.bodyArmor).toBe('brigandine');
+    expect(result.spec?.equipment.shield).toBe('standard shield');
+    expect(result.spec?.equipment.weapons).toEqual([
+      'greatsword',
+      'spiked standard shield',
+      'titanbow',
+      'broadsword',
+      'dagger',
+      "shepherd's axe",
+      'punch/kick',
     ]);
+    expect(result.spec?.abilities.maneuvers).toEqual([
+      'Ground Slam',
+      'Cascading Crush',
+      'Whirlwind+',
+    ]);
+    expect(result.spec?.abilities.spells).toEqual(['Feather Fall']);
+  });
+
+  it('maps a bare Shield to standard shield', () => {
+    const result = parseBuildSpec(
+      makeMinimalSpec({
+        equipment: {
+          shield: 'Shield' as Shield,
+          weapons: ['dagger'],
+        },
+      }),
+    );
+
+    expect(result.spec).not.toBeNull();
+    expect(result.diagnostics).toEqual([]);
+    expect(result.spec?.equipment.shield).toBe('standard shield');
+  });
+
+  it('rejects partial-word armor names like scalemail and unknown armor names like cardboard', () => {
+    const result = parseBuildSpec(
+      makeMinimalSpec({
+        equipment: {
+          bodyArmor: 'scalemail' as BodyArmor,
+          weapons: ['dagger'],
+        },
+      }),
+    );
+
+    expect(result.spec).toBeNull();
+    expect(result.diagnostics.map((d) => d.code)).toEqual(['UNKNOWN_ARMOR']);
+  });
+
+  it('does not mutate input raw when canonicalizing feats, equipment, and abilities', () => {
+    const raw = makeMinimalSpec({
+      feats: [{ name: 'arbalist' }],
+      equipment: {
+        bodyArmor: 'brigandine armor of transfusion' as BodyArmor,
+        shield: 'spiked standard shield of warding' as Shield,
+        weapons: ['Titanbow', 'broad sword'],
+        weaponMults: ['Fists'],
+      },
+      abilities: {
+        maneuvers: ['wild swing'],
+        spells: ['feather fall'],
+      },
+    });
+
+    const normalized = normalizeBuildSpec(raw) as CharacterBuildSpec;
+
+    expect(raw.feats).toEqual([{ name: 'arbalist' }]);
+    expect(raw.equipment.bodyArmor).toBe('brigandine armor of transfusion');
+    expect(raw.equipment.shield).toBe('spiked standard shield of warding');
+    expect(raw.equipment.weapons).toEqual(['Titanbow', 'broad sword']);
+    expect(raw.equipment.weaponMults).toEqual(['Fists']);
+    expect(raw.abilities.maneuvers).toEqual(['wild swing']);
+    expect(raw.abilities.spells).toEqual(['feather fall']);
+
+    expect(normalized.feats).toEqual([{ name: 'Arbalist' }]);
+    expect(normalized.equipment.bodyArmor).toBe('brigandine');
+    expect(normalized.equipment.shield).toBe('standard shield');
+    expect(normalized.equipment.weapons).toEqual(['titanbow', 'broadsword']);
+    expect(normalized.equipment.weaponMults).toEqual(['fists']);
+    expect(normalized.abilities.maneuvers).toEqual(['Wild Swing']);
+    expect(normalized.abilities.spells).toEqual(['Feather Fall']);
   });
 
   it('emits UNMAPPED_ROLL20_ENTRY warnings for remaining unmapped items and strips draft-only keys', () => {
