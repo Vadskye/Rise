@@ -1,0 +1,339 @@
+\section{Perception-Based Skills}
+
+\skill{Awareness}{Per}
+  The Awareness skill represents your ability to observe things which you might otherwise fail to notice.
+  It can be used to observe hidden creatures and traps, as well as to identify fleeting or subtle sensations.
+
+  The Awareness skill governs the result regardless of the specific sense or senses used.
+  It is most commonly used with sight and hearing, though other senses can be used, such as smell or touch.
+  Whenever you make an Awareness check, you roll only once, and most creatures have the same Awareness modifier with all of their senses.
+  However, the \glossterm{difficulty value} of the check, and the information granted by success, can be very different between senses.
+  For example, it is impossible to see through walls or without light, but that does not make hearing impossible.
+
+  \subsection{Common Awareness Tasks}
+
+    \parhead{Notice Ability Usage} If you succeed at an Awareness check, you can notice a creature using an ability.
+    Unless otherwise noted in an ability's description, any active ability has some combination of visual and auditory effects that require a \glossterm{difficulty value} 0 Awareness check to notice.
+    If you beat the DV by 10, you can also determine which creature used the ability.
+    If the ability requires \glossterm{verbal components} or \glossterm{somatic components}, you only have to beat the DV by 5 to identify the ability's source.
+    \parhead{Notice Hidden Creature} If you succeed at an opposed Awareness vs. Stealth check, you can notice a hidden creature (see \pcref{Stealth}).
+    Success with a sight-based Awareness check means you can see the creature perfectly.
+    Success with any other sense just means you know its exact location, and are still \partiallyunaware of it.
+    \parhead{Notice Sleight of Hand} If you succeed at an opposed Awareness vs. Sleight of Hand check, you can notice a creature's attempt to use the Sleight of Hand skill.
+    \parhead{Read Lips} When you see a creature speaking, you can make an sight-based Awareness check to read its lips.
+    The \glossterm{difficulty value} is 10 for ordinary conversation, or up to 20 if the speaking creature makes an effort to avoid moving its lips.
+    You must be able to understand the language spoken.
+    Success means you can understand what is being said.
+    \parhead{Notice Personal Effect} Whenever an ability is used on you, you can make an \glossterm{difficulty value} 5 Awareness check to notice it.
+    This doesn't tell you what the ability does, which requires an Analysis check (see \pcref{Analysis}).
+    You can make this check even if the ability has no effect on you, such as if it fails to beat your defenses.
+    If the ability is \atSubtle, the difficulty value increases to 15 \add twice the ability's \glossterm{rank}.
+    
+    This check is only necessary for non-damaging abilities.
+    If you take damage from an ability, you automatically notice it.
+
+  \subsection{Common Awareness Modifiers}\label{Common Awareness Modifiers}
+    While sleeping, you take a \minus10 penalty to the Awareness skill.
+    You gain a \plus20 bonus to notice the presence of creatures and events that directly touch or damage you, such as a creature shoving you or making a \glossterm{strike} against you.
+
+    There are three common circumstances that can make Awareness checks more difficult: obstructions, distance, and similar background sensations.
+    Minor obstructions, short distances, and slightly similar backgrounds increase the \glossterm{difficulty value} by 2.
+    Significant obstructions, long distances, and very similar backgrounds increase the DV by 5 or more.
+    If a sensation is difficult to detect for multiple reasons, the difficulty modifiers stack.
+
+    The \glossterm{difficulty value} of non-opposed checks changes depending on the size of the sensation.
+    The difficulty value increases by 5 for each size category larger than Medium, and decreases by 5 for each size category smaller than Medium.
+    Multiple sensations of the same type can also be treated as a single larger sensation, which makes them easier to detect.
+    Non-visual sensations may not have a literal size category to rely on, so the GM can decide how this modifier applies.
+
+\newpage
+\skill{Creature Handling}{Per}
+  % TODO: is non-sapient the right word?
+  The Creature Handling skill represents your ability to influence non-sapient creatures.
+  With it, you can convince them to do what you want or train them to follow commands.
+  This skill has no effect on creatures with an Intelligence of \minus5 or higher.
+
+  \subsection{Common Creature Handling Tasks}
+
+    \begin{sustainability}{Command}{Standard action}
+      \abilitytags \abilitytag{Auditory}, \abilitytag{Compulsion}, \abilitytag{Sustain} (standard)
+      \rankline
+      Make a Creature Handling vs. Mental attack against a creature within \rngmed range.
+      In addition, choose and state an action that the creature could take.
+      \hit The target is unable to take any \glossterm{standard actions}.
+      \crit The target performs the chosen action if it is physically capable of performing it.
+
+      You take a \minus10 accuracy penalty against an actively hostile target.
+      You take a \minus5 penalty to accuracy with this attack if the target is not an animal, as normal for Creature Handling attacks and checks.
+      If the target is damaged or feels that it is in danger, this effect is automatically ended.
+    \end{sustainability}
+    \parhead{Perform Trained Action} You can make a \glossterm{difficulty value} 5 Creature Handling check to convince an \glossterm{ally} to perform an action it is already trained to perform.
+    \parhead{Rear a Wild Creature} You can make a Creature Handling check to raise a wild creature from infancy so that it becomes domesticated.
+    The time required depends on how long it takes the creature in question to reach adulthood.
+    The \glossterm{difficulty value} for this check is equal to 5 \add twice the creature's level in its adult form.
+    This check must be repeated once per year during the process of raising the creature, and when that process is complete.
+    Failure means that an additional year of training is required.
+    A successfully domesticated creature can be taught tricks at the same time it's being raised, or it can be taught as a domesticated creature later.
+    \parhead{Teach Trick}\nonsectionlabel{Teach Trick} You can make a Creature Handling check to teach an \glossterm{ally} a trick.
+    A trick is a specific behavior that generally requires a single-word command, like ``fetch'' or ``stay''.
+    A creature can learn a maximum of two tricks per point of Intelligence it has above \minus10.
+    Teaching a trick generally takes at least a week of intermittent training.
+    Simple tricks have a \glossterm{difficulty value} of 5, while complex tricks have a \glossterm{difficulty value} of 10 or more.
+
+  \subsection{Common Creature Handling Modifiers}
+    Animals are easier to handle than other kinds of creatures.
+    You take a \minus5 penalty to your Creature Handling skill when using it to affect non-animals.
+
+  \subsection{Teaching Tricks}
+    Generally speaking, teaching a creature a new trick requires spending at least four hours a day in training over the course of a week.
+    It is not generally possible to accelerate the process by spending more time each day; the creature must take time to learn the new behavior.
+    If a creature is taught more tricks than its Intelligence allows it to retain, it will forget one of its old tricks during the course of learning the new trick.
+    The trainer can choose which old trick will be replaced in this way.
+
+    A list of specific tricks that creatures can be taught is given below.
+    Of course, players should feel free to define new tricks to accomplish more specific goals.
+    However, complicated tricks are probably more difficult for an animal to learn, so the difficulty value to teach a custom trick might be 15 or higher.
+
+    \parhead{Attack (DV 10)} The creature attacks apparent enemies. You may point to a particular creature that you wish the creature to attack, and it will comply if able. This trick includes teaching the creature how to stop attacking if you give it a command to relent.
+    \parhead{Come (DV 5)} The creature comes to you.
+    \parhead{Defend (DV 10)} The creature defends you (or is ready to defend you if no threat is present), even without any command being given. Alternatively, you can command the creature to defend a specific other character.
+    \parhead{Down (DV 5)} The creature breaks off from combat or otherwise backs down. A creature that doesn't know this trick continues to fight until it must flee (due to injury, a fear effect, or the like) or its opponent is defeated.
+    \parhead{Fetch (DV 5)} The creature goes and gets something. If you do not point out a specific item, the creature fetches some random object.
+    \parhead{Guard (DV 10)} The creature stays in place and prevents others from approaching.
+    \parhead{Heel (DV 5)} The creature follows you closely, even to places where it normally wouldn't go.
+    \parhead{Messenger (DV 15)} The creature carries a small item to a destination.
+    Once it arrives, it waits for up to 24 hours for someone to take the item from it.
+    The destination must be known to the creature.
+    \par When you instruct the creature to deliver the item, you must communicate the destination to the creature.
+    This normally requires a DV 20 Creature Handling check as a standard action.
+    The DV of this check is lowered to 15 for locations the creature is extremely familiar with, such as its home.
+    If you have other means of communicating the destination to the creature, such as the \textit{animal speech} druid ability (see Animal Speech, page \pref{Drd:Animal Speech}), that check is unnecessary.
+    \parhead{Perform (DV 10)} The creature performs a variety of simple tricks, such as sitting up, rolling over, roaring or barking, and so on.
+    \parhead{Seek (DV 5)} The creature moves into an area and looks around for anything that is obviously alive or animate.
+    \parhead{Stay (DV 5)} The creature stays in place, waiting for you to return. It does not challenge other creatures that come by, though it still defends itself if it needs to.
+    \parhead{Track (DV 10)} The creature tracks the scent presented to it. (This requires the creature to have the \sense{scent} ability)
+    \parhead{Work (DV 5)} The creature pulls or pushes a medium or heavy load.
+
+    \subsubsection{Bonus Tricks}\label{Bonus Tricks}
+      Some trainers can teach creatures bonus tricks in addition to their normal maximum number of tricks known.
+      Once a creature has learned a bonus trick, that trick may not be retrained into a different trick by a trainer who does not have the same ability to grant bonus tricks.
+
+  \subsection{Training Non-Domesticated Creatures}
+    Although non-domesticated creatures of any type can be taught tricks with patience and training, they are not naturally obedient.
+    When outside their trainer's influence, or in stressful situations, they tend to revert to their natural behaviors.
+    In general, even the most skilled trainers can only control one non-domesticated creature in battle.
+
+    In rare circumstances, a skilled trainer may temporarily gain the service of an elite monster.
+    While acting at the behest of another creature using Creature Handling, elite monsters can only take one standard action or one elite action during of their turns, not both.
+
+\newpage
+\skill{Deception}{Per}
+  The Deception skill represents your ability to lie or otherwise mislead people without being caught.
+  Using a Deception check is part of conversation or other actions, so it requires no special action to perform.
+
+  \subsection{Common Deception Tasks}
+    \parhead{Blend In} If you succeed at an opposed Deception vs. Awareness check, you can avoid notice among a crowd of similar creatures.
+    If you act or look significantly different from the creatures around you, observers gain a bonus to their Awareness check to notice you.
+    \parhead{Convey Hidden Message} If you succeed at an opposed Deception vs. Social Insight check, you can convey a hidden message in the guise of an ordinary conversation.
+    Failure means that an observer recognizes that a hidden message is being conveyed, and may even recognize what that message is.
+    In general, you must already have a pre-established code or understanding with the intended recipients of your hidden message so they can grasp its true meaning more easily than outside observers.
+    \parhead{Distract} If you succeed at an opposed Deception vs. Social Insight check, you can distract a creature you are talking with.
+    This generally makes the distracted creature \briefly \partiallyunaware of you, which can allow you to hide or backstab them.
+    Normally, the creature realizes that you tricked them once the distraction ends, which prevents them from being distracted again and may influence their behavior.
+    \parhead{Fascinate} If you succeed at an opposed Deception vs. Social Insight check, you can keep attention focused on you during a conversation.
+    This generally gives distracted creatures a \minus5 penalty to the Awareness and Social Insight skills to notice anything other than you.
+    You repeat this check once per minute, with a cumulative \minus5 penalty for each minute that the distraction has lasted.
+    \parhead{Impersonate} If you succeed at an opposed Deception vs. Social Insight check, you can impersonate another creature's mannerisms and speech patterns.
+    If you are unable to replicate important aspects of the impersonation, such as the beautiful singing voice of a famous bard, you may suffer a penalty to the Deception check.
+    This does not allow you to mimic a creature's appearance, which requires the Disguise skill.
+    \parhead{Lie} If you succeed at an opposed Deception vs. Social Insight check, you can lie without giving any indication that you are lying.
+    Failure means that the observer recognizes that you are intentionally lying.
+    Even if you succeed at this check, you still need the Persuasion skill to believe or take actions based on your lies.
+    This check only prevents a creature from recognizing the lie based on your body language and behavior.
+
+    When your overall intention is to mislead or conceal information in a conversation, you may need to make this check even if everything you are saying is technically true.
+    Generally, using half-truths and similar trickery instead of bald-faced lies gives you a bonus to your Deception check, but a skilled observer can still see through your ruse.
+
+
+\newpage
+\skill{Persuasion}{Per}
+  The Persuasion skill represents your ability to convince people to think what you want them to.
+  Depending on how it is used, it represents a combination of verbal acuity, tact, argumentative ability, grace, etiquette, and personal magnetism.
+  Using a Persuasion check usually takes at least a minute of sustained conversation.
+
+  Not all social interactions require Persuasion checks. Much of the time, being extraordinarily persuasive is unnecessary, and creatures can be convinced with normal, inartful conversation and good reasoning. Persuasion checks should only be used when your personal persuasiveness matters.
+
+  \subsection{Common Persuasion Tasks}
+    \parhead{Compel Belief} As part of conversation, you can make a Persuasion check to cause creatures to believe something you say to be true.
+    If you are lying, you must also make a Deception check to avoid revealing the lie.
+    The base \glossterm{difficulty value} is equal to each creature's Mental defense.
+    It is generally easier to convince creatures of things that are highly plausible or beneficial to them.
+    Similarly, it is generally harder to convince creatures of things that are highly unlikely or detrimental to them.
+    \parhead{Form Agreement} As part of conversation, you can make a Persuasion check to cause creatures to accept a deal or arrangement you propose.
+    The base \glossterm{difficulty value} is equal to each creature's Mental defense.
+    It is generally easier to convince creatures if the deal is good for them, and harder if it is bad for them.
+    \parhead{Gather Information} You can make a Persuasion check to gather information from people around you.
+    The \glossterm{difficulty value} is 5 for basic information, 10 for information that most people wouldn't know, and even higher for secrets or intentionally concealed information.
+    This generally requires spending a few hours to meet a variety of people and learn what they know.
+
+  \subsection{Common Persuasion Modifiers}
+    The Persuasion skill has unusually large circumstantial modifiers compared to other skills.
+    This is because the social context surrounding any given persuasion attempt is of critical importance, and only a GM can reliably determine that.
+    Note that these modifiers apply regardless of whether you are telling the truth (see \pcref{Deception}).
+
+    % TODO: make these tables look less dumb
+    \subsubsection{Relationship Modifiers}
+      All Persuasion checks are affected by your relationship with the target.
+
+      \begin{columntable}
+        \begin{dtabularx}{\columnwidth}{>{\lcol}X r}
+          \tb{Relationship}                                                                                                                                                                 & \tb{DV Modifier} \tableheaderrule
+          Intimate: Someone who with whom you have an implicit trust.
+          Example: A lover or spouse.                                                                                                                                                       & \minus15 \\
+          Friend: Someone with whom you have a regularly positive personal relationship.
+          Example: A long-time buddy or a sibling.                                                                                                                                          & \minus10 \\
+          Ally: Someone on the same team, but with whom you have no personal relationship.
+          Example: A cleric of the same religion or a knight serving the same king.                                                                                                         & \minus5  \\
+          Acquaintance (Positive): Someone you have met several times with no particularly negative experiences. Example: The blacksmith that buys your looted equipment regularly.         & \minus2  \\
+          Just Met: No relationship whatsoever.
+          Example: A guard at a castle or a traveler on a road.                                                                                                                             & \plus0   \\
+          Acquaintance (Negative): Someone you have met several times with no particularly positive experiences. Example: A town guard that has arrested you for drunkenness once or twice. & \plus2   \\
+          Opposition: Someone who is part of a group that consistently works against your interests, with whom you have no personal relationship.
+          Example: An outlaw (to a law-abiding person), a paladin of law (to an outlaw), or a soldier who fights for a country at war with your country.                                                                                      & \plus5   \\
+          Enemy: Someone with whom you have a specifically antagonistic relationship.
+          Example: An evil warlord whom you are attempting to thwart, a bounty hunter who is tracking you down for your crimes, or a bandit currently robbing you.                                                          & \plus10  \\
+          Nemesis: Someone who has sworn to do you, personally, harm, or vice versa. Example: The brother of a man you murdered in cold blood, or the person who murdered your brother in cold blood.                                                             & \plus15  \\
+        \end{dtabularx}
+      \end{columntable}
+
+    \subsubsection{Compel Belief Modifiers}
+
+      \begin{columntable}
+        \begin{dtabularx}{\columnwidth}{X l}
+          \tb{Believability}                                                           & \tb{DV Modifier}  \tableheaderrule
+          Expected to be true (``Nothing interesting happened while I was on patrol'') & \minus5         \\
+          Plausible (``The mayor is too busy to see you now.'')                        & \plus0          \\
+          Unlikely (``That bloodstain was just an accident I had with a razor.'')                               & \plus5          \\
+          Extremely unlikely (``Your neighbor is secretly a werewolf.'')                   & \plus10         \\
+          Virtually impossible (``That crime was committed by my identical twin, not me.'')              & \plus15 or more \\
+          \tb{Incentive}                                                           & \tb{DV Modifier} \tableheaderrule
+          Extremely beneficial (``You have an uncle who died and left you his inheritance.'')              & \minus5 \\
+          Somewhat beneficial (``That dress looks lovely on you.'')              & \minus2 \\
+          No particular impact (``I really like bananas.'')                       & \plus0  \\
+          Somewhat detrimental (``You can't come with us to the party.'') & \plus5  \\
+          Extremely detrimental (``Your brother is a murderer.'') & \plus10 or more  \\
+        \end{dtabularx}
+      \end{columntable}
+
+    \subsubsection{Form Agreement Modifiers}
+
+      \begin{columntable}
+        \begin{dtabularx}{\columnwidth}{X l}
+          \tb{Risk vs. Reward}                                                           & \tb{DV Modifier}  \tableheaderrule
+          Fantastic: The reward for accepting the deal is very worthwhile; the risk is either acceptable or extremely unlikely. The best-case scenario is a virtual guarantee. Example: An offer to pay 10gp for directions to the well-known local tavern.                                                  & \minus10 or more                                                   \\
+          Good: The reward is good and the risk is minimal. The target is very likely to profit from the deal. Example: An offer to pay someone twice their normal daily wage to spend their evening in a seedy tavern and later report on everyone they saw there.                  & \minus5                                                           \\
+          Favorable: The reward is appealing, but there's risk involved. If all goes according to plan, though, the deal will end up benefiting the target. Example: A request for a mercenary to aid the party in battle against a weak goblin tribe in return for a cut of the money and first pick of the magic items. & \minus2                                                            \\
+          Even: The reward and risk more of less even out; or the deal involves neither reward nor risk. Example: A request for directions to a place that isn't a secret.                                                                                                                                                                     & \plus0 \\
+          Unfavorable: The reward is not enough compared to the risk involved. Even if all goes according to plan, chances are it will end badly for the target. Example: A request to free a prisoner the target is guarding for a small amount of money.                                                                 & \plus5                                                             \\
+          Bad: The reward is poor and the risk is high. The target is very likely to get the raw end of the deal. Example: A request for a mercenary to aid the party in battle against an fearsome dragon for a small cut of any non-magical treasure.                                                                    & \plus10                                                            \\
+          Horrible: There is no conceivable way that the proposed plan could end up with the target ahead or the worst-case scenario is guaranteed to occur. Example: An offer to trade a broken sword hilt for a shiny new longsword.                                                                                      & \plus15 or more                                                    \\
+        \end{dtabularx}
+      \end{columntable}
+
+\newpage
+\skill{Social Insight}{Per}
+  The Social Insight skill represents your ability to read body language and emotion.
+
+  \subsection{Common Social Insight Tasks}
+    \parhead{Discern Enchantment} You can make a Social Insight check to notice whether a creature is affected by any behavior-altering effects.
+    Noticing a \abilitytag{Compulsion} effect is \glossterm{difficulty value} 5, and noticing an \abilitytag{Emotion} or \abilitytag{Subtle} effect is difficulty value 20.
+    You can use this task to notice effects on yourself in addition to other creatures.
+    \parhead{Discern Hidden Message} You can make an opposed Social Insight vs. Deception check to recognize when a hidden message is being conveyed in a conversation.
+    \parhead{Discern Lies} You can make an opposed Social Insight vs. Deception check to recognize when a creature is intentionally lying or concealing the truth.
+    \parhead{Notice Subtle Effect} If you succeed at a Social Insight check, you can notice the general effects of a \abilitytag{Subtle} ability affecting a creature you are talking with.
+    The \glossterm{difficulty value} to notice the effect is 20 \add twice the \glossterm{rank} of the ability.
+    \parhead{Social Assessment}\nonsectionlabel{Social Assessment}
+    You can make a Social Insight check to get a general assessment of a social situation after a minute of observation.
+    The base \glossterm{difficulty value} is equal to 10.
+    Simple and familiar social situations are easier to understand, while complex and unfamiliar social situations can be much harder to understand.
+    Success means you learn relevant information about the situation, such as a general understanding of expected behaviors or a rough understanding of the social hierarchy.
+
+\newpage
+\skill{Survival}{Per}
+  The Survival skill represents your ability to take care of yourself and others in the wilderness, including the ability to follow tracks.
+
+  \subsection{Common Survival Tasks}
+    \parhead{Find Sustenance} You can make a Survival check to hunt or forage for food and water.
+    This generally takes a few hours of work to find enough sustenance for you and a small group of allies.
+    The \glossterm{difficulty value} and details of what you find depend on the terrain.
+    \parhead{Follow Tracks} You can make a Survival check to follow tracks at up to half your normal \glossterm{speed}.
+    You can move at full speed if you accept a \minus5 penalty to the check.
+    The \glossterm{difficulty value} depends on how easy the tracks are to notice.
+    You must repeat this check whenever the trail changes significantly, such as when it crosses other tracks or passes through a different environment.
+    \parhead{Navigate Wilderness} You can make a Survival check while moving overland to avoid natural terrain hazards and getting lost.
+    The \glossterm{difficulty value} and consequences of failure depend on the terrain.
+    Overland travel often follows standard roads or paths, which may make this check unnecessary depending on the quality of the road.
+    \parhead{Predict Weather} You can make a \glossterm{difficulty value} 10 Survival check to predict the local weather for the next day.
+
+  \subsection{Terrain Difficulty Values}
+    These are general guidelines, not exact rules.
+    The GM can tell you more about the specific landscape you are traversing.
+    \begin{columntable}
+      \begin{dtabularx}{\columnwidth}{l X X}
+        \tb{Terrain} & \tb{Navigation Difficulty Value} & \tb{Sustenance Difficulty Value} \tableheaderrule
+        Desert       & 10                                & 20 \\
+        Forest       & 10                                & 10 \\
+        Jungle       & 15                                & 5 \\
+        Mountains    & 10                                & 15 \\
+        Hills        & 5                                 & 10 \\
+        Plains       & 5                                 & 10 \\
+        Swamp        & 15                                & 15 \\
+      \end{dtabularx}
+    \end{columntable}
+
+  \subsection{Tracking}\label{Tracking}
+    One of the key uses for the Survival skill is to follow tracks left by creatures.
+    You can use the Awareness skill to notice signs of passage, but the Survival skill is necessary to follow tracks for any distance.
+    Some suggestions for determining the difficulty of following a trail can be found in \trefnp{Example Tracking Difficulty Values} and \trefnp{Example Tracking Difficulty Modifiers}.
+    The GM may also apply other circumstantial modifiers not listed here.
+
+    \begin{columntable}
+      \columncaption{Example Tracking Difficulty Values}
+      \begin{dtabularx}{\columnwidth}{l >{\lcol}X l}
+        \tb{Surface}     & \tb{Description}                                                                                                                                                     & \tb{Difficulty Value} \tableheaderrule
+        Very soft ground & Any surface (fresh snow, thick dust, wet mud) that holds deep, clear impressions of footprints.                                                                      & 0                                 \\
+        Soft ground      & Any surface soft enough to yield to pressure, but firmer than wet mud or fresh snow, in which a creature leaves frequent but shallow footprints                      & 5                                                                                  \\
+        Firm ground      & Most normal outdoor surfaces (such as lawns, fields, woods, and the like) or exceptionally soft or dirty indoor surfaces (thick rugs and very dirty or dusty floors) & 10                                                                                          \\
+        Hard ground      & Any surface that doesn't hold footprints at all, such as bare rock or a streambed                                                                                    & 15                    \\
+        Scent            & Tracking using the \sense{scent} ability instead of vision                                                                                                           & 5 \\
+      \end{dtabularx}
+    \end{columntable}
+
+    \begin{columntable}
+      \columncaption{Example Tracking Difficulty Modifiers}
+      \begin{dtabularx}{\columnwidth}{>{\lcol}X l}
+        \tb{Condition}                                      & \tb{Difficulty Modifier} \tableheaderrule
+        Every three creatures in the group being tracked    & \minus1      \\
+        Size of creature or creatures being tracked:\fn{1}  &              \\
+        Fine                                                & \plus20      \\
+        Diminutive                                          & \plus15      \\
+        Tiny                                                & \plus10       \\
+        Small                                               & \plus5       \\
+        Medium                                              & \plus0       \\
+        Large                                               & \minus5      \\
+        Huge                                                & \minus10      \\
+        Gargantuan                                          & \minus15     \\
+        Colossal                                            & \minus20     \\
+        Every 24 hours since the trail was made             & \plus1\fn{3} \\
+        Every hour of rain since the trail was made         & \plus1       \\
+        Fresh snow cover since the trail was made           & \plus10      \\
+        \tb{Poor visibility:\fn{2}}                         &              \\
+        Overcast or moonless night                          & \plus6       \\
+        Moonlight                                           & \plus3       \\
+        Fog or precipitation                                & \plus3       \\
+        Tracked party hides trail (and moves at half speed) & \plus5
+      \end{dtabularx}
+      1 For a group of mixed sizes, apply only the modifier for the largest size category. \\
+      2 Apply only the largest modifier from this category. \\
+      3 With scent-based tracking, apply this modifier per hour since the trail was made. High winds can increase this modifier even more quickly. \\
+    \end{columntable}

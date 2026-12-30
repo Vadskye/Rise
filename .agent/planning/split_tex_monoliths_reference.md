@@ -1,6 +1,6 @@
 # Reference Ledger: Split Monolithic Codex `.tex` Chapters
 
-- **Status:** Draft
+- **Status:** Completed (uncommitted; ready for `bin/cccompile` / `bin/omnicompile`)
 - **Plan Date:** 2026-12-29
 - **Baseline `HEAD`:** `Rise` `ee1b793318632445e5b2392450671710366ac9a9` (`build architecture cleanup`); dirty files: `typescript/data/builds/custom/loonette.json`, `typescript/data/builds/custom/sevrin.json`, `typescript/src/scripts/run_benchmark_combats.ts`; pre-existing verify failures: `eol` (`typescript/src/combat/random_seed.ts`), `lint` (4 errors across `combat_scenario.ts:237`, `random_seed.ts:2`, `run_benchmark_combats.ts:6`, `simulate_fight.ts:162`).
 - **Summary:** Splits the 6 handwritten `comprehensive_codex/*.tex` monoliths `>= 700` lines into subfolder subfiles matching the existing `Characters.tex` and `Adventuring.tex` split pattern, adds matching `html_book/` wrappers, and points `extract_feats.ts` / `extract_materials.ts` directly at the extracted subfiles. Retain permanently even if the paired plan is later deleted.
@@ -20,7 +20,7 @@
 
 | File | Lines / Bytes | Key Symbols / Verified Facts |
 | --- | ---: | --- |
-| `comprehensive_codex/Feats.tex` | 2,535 lines / 175,401 B | 4 `\section`s; 89 active `\begin{(magical)?feat}` envs (L220–2501) + 2 commented (`Fatesealed` L856, `Herbalist` L1025); `Dragon Types` table at L670 inside `Draconic Ancestry` (L661–725); 21 `Sphere Focus:*` feats at L1770–2268 |
+| `comprehensive_codex/Feats.tex` | 2,535 lines / 175,401 B | 4 `\section`s; 89 active `\begin{(magical)?feat}` envs (`13 General`, `4 General, Magical`, `2 Ancestry`, `1 Ancestry, Magical`, `28 Casting, Magical` incl. 21 `Sphere Focus:*`, `2 Magical, Spell`, `18 Combat`, `1 Combat, Magical`, `20 Skill`) + 2 commented (`Fatesealed` L856, `Herbalist` L1025); `Dragon Types` table at L670 inside `Draconic Ancestry` (L661–725) |
 | `comprehensive_codex/Combat.tex` | 1,344 lines / 99,193 B | 13 `\section`s + 4 `\sectiongraphic*` headers (`Making Attacks` L3, `Vital Wounds` L141, `Basic Movement` L286, `Vision and Light` L821) |
 | `comprehensive_codex/Equipment.tex` | 1,230 lines / 109,568 B | 7 `\section`s + 3 `\sectiongraphic*` headers (`Weapons` L225, `Armor` L818, `Magic Implements` L1202); `Weapon Special Materials` at L699–817 |
 | `comprehensive_codex/Skills.tex` | 1,177 lines / 99,883 B | `\section{Skill Overview}` (L6–71) + 22 `\skill{...}` blocks (L72–1177) |
@@ -49,8 +49,8 @@
 | Old (`X`) | New (`Y`) | Behavioral Diff / Edge Cases | Golden Snapshot / Parity Gate |
 | --- | --- | --- | --- |
 | Monolithic `comprehensive_codex/{Equipment,Combat,Skills,Feats,UncommonSpecies,OptionalRules}.tex` | Thin `\input` manifests + subfolder subfiles + `html_book/` wrappers | Identical LaTeX output when compiled; `\input` relative to `comprehensive_codex/` (Codex) or `html_book/` (Omnibook/HTML) | Exact content check + `lint:latex` + user `cccompile`/`omnicompile` run |
-| `extract_feats.ts` reading single `Feats.tex` | `extract_feats.ts` reading 5 ordered `feats/descriptions_*.tex` files | `feats.lock.json` SHA-256 updates once (header/non-feat sections excluded from hash) | `git diff --exit-code -- typescript/src/generated/feats.generated.ts` (0 diff) |
-| `extract_materials.ts` reading monolithic `Equipment.tex` & `Feats.tex` | Reading `equipment/weapon_special_materials.tex` & `feats/descriptions_a_d.tex` | `materials.lock.json` SHA-256 updates once; `parseMaterialsTex` falls back to EOF when `\sectiongraphic*{Armor}` is absent | `git diff --exit-code -- typescript/src/generated/materials.generated.ts` (0 diff) |
+| `extract_feats.ts` reading single `Feats.tex` | `extract_feats.ts` reading 5 ordered category files (`general_feats.tex`, `casting_feats.tex`, `sphere_focus_feats.tex`, `combat_feats.tex`, `skill_feats.tex`) | `feats.lock.json` SHA-256 updates once (reordered + header/non-feat sections excluded from hash) | `git diff --exit-code -- typescript/src/generated/feats.generated.ts` (note: check order/set parity if `feats.generated.ts` preserves source order!) |
+| `extract_materials.ts` reading monolithic `Equipment.tex` & `Feats.tex` | Reading `equipment/weapon_special_materials.tex` & `feats/general_feats.tex` | `materials.lock.json` SHA-256 updates once; `parseMaterialsTex` falls back to EOF when `\sectiongraphic*{Armor}` is absent | `git diff --exit-code -- typescript/src/generated/materials.generated.ts` (0 diff) |
 
 ## 5. Helper-Body & Cross-Ref Spot-Checks
 

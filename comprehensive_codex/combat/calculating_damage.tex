@@ -1,0 +1,67 @@
+\section{Calculating Damage}\label{Calculating Damage}
+  Most damaging abilities tell you how much damage they deal in their description, such as "\damagerankone".
+  This section explains some common damage calculations.
+
+  \subsection{Strike Damage}\label{Strike Damage}
+    When you hit with a \glossterm{strike}, you deal damage equal your \glossterm{weapon damage} plus half your relevant \glossterm{power}.
+    This is called your \glossterm{strike damage}.
+
+    If a \magical ability causes you to make a strike, you use your \glossterm{magical power}.
+    Otherwise, you use your \glossterm{mundane power}.
+    If you are using a \weapontag{Heavy} or \weapontag{Versatile Grip} weapon in two hands, you add your full power instead (see \pcref{Weapon Tags}).
+
+    % TODO: can any ability modify weapon damage?
+    \subsubsection{Weapon Damage}\label{Weapon Damage}
+      Your \glossterm{weapon damage} is normally equal to your weapon's damage die or dice, as defined in the Equipment chapter (see \pcref{Weapons}).
+      Some abilities multiply your weapon damage with a particular strike.
+      That does not multiply other damage dealt by the strike, such as the damage from your \glossterm{power} or any \glossterm{extra damage}.
+
+    \subsubsection{Weapon Dice Increment}
+      A bonus to weapon dice increment increases your \glossterm{weapon damage}.
+      Each \plus1 bonus to your weapon dice increment increases your weapon damage by one step in the order below:
+      \begin{raggeditemize}
+        \item 1d2
+        \item 1d3
+        \item 1d4
+        \item 1d6
+        \item 1d8
+        \item 1d10
+        \item 2d6
+        \item 2d8
+        \item 2d10
+        \item 4d6
+        \item 4d8
+        \item 4d10
+      \end{raggeditemize}
+
+      Likewise, a \minus1 penalty to your weapon dice increment reduces your weapon damage by one step in that order.
+      Modifiers to weapon dice increment are rare.
+
+  \subsection{Extra Damage}\label{Extra Damage}
+    Some abilities add \glossterm{extra damage} to your damaging attacks.
+    Extra damage generally works in the same way as damage that is inherently part of the attack.
+    It is doubled on a critical hit, and so on.
+    Attacks that deal double damage also double their extra damage.
+    Some attacks specifically double any extra damage that applies to them.
+
+    Extra damage only applies once per attack roll to any individual creature.
+    For example, the \spell{caustic grasp} spell deals damage immediately, and again at the end of the target's next turn.
+    Because both of those damage instances are caused by a single attack roll, extra damage only applies to the first damage instance.
+    However, a \spell{wall of fire} would apply extra damage each time a creature passes through it, since a separate attack is made for each instance of damage.
+
+    Extra damage is only applied to damage directly caused by your attacks.
+    It does not apply to damaging \glossterm{conditions} you inflict, \glossterm{poisons}, or other special effects.
+    For example, an empowered creature that uses an ability which \glossterm{flings} a creature does not apply the extra damage to the impact from the fling, if any.
+
+  \subsubsection{Damage Penalties}\label{Damage Penalties}
+    Some effects cause you to suffer a \glossterm{damage penalty}.
+    Damage penalties reduce the damage you deal.
+    Like extra damage, damage penalties apply before any doubling or halving effects on the attack, and they only apply once per attack roll to any individual creature.
+    For example, if you get a \glossterm{critical hit} while \sickened, you would subtract twice your rank from the result instead of half your rank.
+
+  \subsubsection{Minimum Damage}
+    A damaging attack always deals at least 1 damage before applying any effects from the defender.
+    This is typically only relevant for extremely weak creatures.
+    For example, a cat has a bite attack that deals 1d8\minus4 damage.
+    If the cat rolled a 2 for damage, which would be a total of \minus2, it would still deal 1 damage.
+

@@ -1,0 +1,399 @@
+  \subsection{Skill Feats}
+
+  \begin{feat}{Athletics Specialization}{Skill}
+    \featpre Athletics as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to the Athletics skill.
+
+    \ff[6]{Rapid Athletics} You gain a slow \glossterm{climb speed} and \glossterm{swim speed} (see \pcref{Movement Modes}).
+    If you would already have a slow speed of the same type, you increase that speed to average instead.
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \ff[18]{Earth Swimmer} You gain a slow \glossterm{burrow speed} (see \pcref{Movement Modes}).
+
+    % TODO: wording
+    \ff[18]{Endless Creature Climb} You do not suffer a cumulative penalty to your accuracy with the creature climb ability for each turn you spend climbing (see \pcref{Creature Climb}).
+  \end{feat}
+
+  \begin{feat}{Awareness Specialization}{Skill}
+    \featpre Awareness as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to the Awareness skill.
+
+    \ff[6]{Extraordinary Senses} You gain one of the following senses: \sense{blindsense} (15 ft.), \sense{darkvision} (60 ft.), \sense{low-light vision}, or \sense{tremorsense} (15 ft.).
+    As normal, if you already have the chosen sense from another source, you sum the ranges from both abilities to determine your total range with that sense.
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \ff[18]{Extraordinary Senses\plus} You can choose an additional sense from the list given in your \textit{extraordinary senses} ability, except that the range is doubled.
+    You cannot choose the same sense that you chose with your \textit{extraordinary senses} ability.
+    However, you can also change the sense you chose with that ability.
+  \end{feat}
+
+  \begin{feat}{Craft Specialization}{Skill}
+    \featpre Any Craft skill as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to all Craft skills.
+
+    \magicalff[6]{Craft Magic Item} You can use the Craft skill to craft permanent magic items.
+    For details about crafting items, see \pcref{Crafting Items}.
+    There are two ways to craft magic items: by sacrificing valuable raw materials or by salvaging other magic items.
+    If you sacrifice valuable raw materials, you must destroy trade goods or gold pieces as if you were buying an item one rank lower than the item you are crafting  (see \pcref{Item Ranks}).
+    If you salvage another magic item, you must either destroy a non-consumable magic item that is at least one rank higher than the item you are crafting, or destroy a non-consumable magic item with the exact same effect as the item you are crafting.
+    As normal, you can treat five items of one rank as being equivalent to a single item of one rank higher for either of these crafting methods.
+
+    You can also mend a broken magic item if it is one that you could make, or transfer a magical property from one item to a nonmagical item.
+    If you transfer an item property in this way, the magic item ability must be valid for the new item.
+    If you do so, you treat the item as if it were two ranks lower than its actual rank for the purpose of determining the cost and crafting time, to a minimum rank of 0.
+    You cannot mend a \glossterm{destroyed} magic item.
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \ff[18]{Craft Magic Item\plus} The time required for you to craft a magic item is reduced to 8 hours.
+  \end{feat}
+
+  \begin{feat}{Creature Handling Specialization}{Skill}
+    \featpre Creature Handling as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to the Creature Handling skill.
+
+    \ff[6]{Binding Command} You can \glossterm{sustain} the effect of the \textit{command} ability from the Creature Handling skill with a \glossterm{minor action} instead of with a standard action.
+    For details, see \pcref{Creature Handling}.
+
+    \ff[6]{Efficient Training} You can teach a creature a trick with 12 hours of work, split as you choose, rather than in a week of 4 hour sessions (see \pcref{Teach Trick}).
+    In addition, you can train creatures to learn two bonus tricks beyond their normal maximum (see \pcref{Bonus Tricks}).
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \ff[18]{Battleforged Companion} You can teach a creature the Battleforged Companion trick.
+    This does not work on creatures that are already significantly enhanced or altered from their natural state, such as a ranger's \textit{animal companion}.
+    The \glossterm{difficulty value} to train the trick is 20.
+    A creature with the trick gains a \plus2 bonus to \glossterm{accuracy} and all \glossterm{defenses}.
+  \end{feat}
+
+  \begin{feat}{Deception Specialization}{Skill}
+    \featpre Deception as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to the Deception skill.
+
+    \magicalff[6]{Forked Tongue}
+    \begin{sustainability}{Forked Tongue}{\glossterm{Minor action}}
+      \abilitytags \abilitytag{Subtle}, \abilitytag{Sustain} (minor)
+      \rankline
+      Whenever you speak, you can say the same words with two different vocal patterns, such as tone or accent, though you cannot significantly change the volume.
+      You can freely choose which creatures hear which pattern, treating all creatures you are not aware of as a single group.
+
+      You can freely choose different vocal patterns each turn that you sustain this ability.
+
+      \rankline
+      \featlevel{12} You can speak entirely different words with your two voices.
+      \featlevel{18} You can also speak with a third voice, using separate words and vocal patterns.
+    \end{sustainability}
+
+    \ff[6]{Undetectable Lies} Any \magical abilities which detect lies are unable to detect lies you speak.
+    This does not protect you from magical effects which control your actions, such as by compelling you to tell the truth.
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \magicalff[18]{Deceive Reality}
+    \begin{magicalactiveability}{Deceive Reality}{Standard action}
+      \abilitycost You cannot use this ability again until you finish a \glossterm{long rest}.
+      \rankline
+      You tell a lie that becomes true.
+      The lie must not directly affect any creatures.
+      The effects of the lie must be \glossterm{mundane}, so you cannot create artifacts or specific spell effects.
+      You cannot affect anything beyond one mile from you, ignoring \glossterm{line of sight} and \glossterm{line of effect}.
+      In addition, all effects of this ability end after ten minutes.
+      However, within those limits, you can generally alter reality around you.
+
+      Some examples of lies that would be valid to use with this ability are ``I have a bathtub full of diamonds in the other room'', ``Suddenly, all of the torches in the room were extinguished simultaneously'', and ``Don't worry, my basement cellar has always had an escape tunnel for emergencies''.
+    \end{magicalactiveability}
+  \end{feat}
+
+  \begin{feat}{Devices Specialization}{Skill}
+    \featpre Devices as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to the Devices skill.
+
+    \ff[6]{Rapid Improvisation} It takes you only a standard action to make a device of up to Tiny size with the \textit{improvise} ability (see \pcref{Improvise}).
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \ff[18]{Rapid Improvisation\plus} It takes you only a standard action to make a device of up to Small size with the \textit{improvise} ability (see \pcref{Improvise}).
+  \end{feat}
+
+  \begin{feat}{Disguise Specialization}{Skill}
+    \featpre Disguise as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to the Disguise skill.
+
+    \ff[6]{Versatile Disguise} Whenever you use the \textit{disguise creature} and \textit{emulate creature} abilities on yourself, you may simultaneously create two different disguises.
+    This takes twice as long as creating a single disguise.
+    You can change your appearance between the two chosen disguises as a \glossterm{minor action}.
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \ff[18]{Quick Change} You can create disguises with the \textit{disguise creature}, \textit{emulate creature}, and \textit{versatile disguise} abilities as a single standard action, regardless of the complexity of the disguise.
+  \end{feat}
+
+  \begin{feat}{Endurance Specialization}{Skill}
+    \featpre Endurance as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to the Endurance skill.
+
+    \ff[6]{Delay Condition} Whenever you gain a \glossterm{condition}, you can make an Endurance check.
+    The \glossterm{difficulty value} starts at 10 and increases by 5 in your subsequent turns.
+    Success means that you do not suffer the effects of the condition.
+    You must repeat this check at the end of your subsequent turns to continue to delay the effects of the condition.
+    Failure means that the condition has its normal effect on you.
+
+    This ability has a \glossterm{limit} of one delayed condition.
+    If some other effect would delay the effects of the condition, such as a fighter's \ability{disciplined reaction} ability, you do not have to start Endurance checks with this ability until after that delay ends.
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \ff[18]{Ignore Vital Wound} Whenever you gain a \glossterm{vital wound}, you can choose to be unaffected by its vital wound effect after making the \glossterm{vital roll}.
+    It still penalizes your future \glossterm{vital rolls}.
+    This ability has a \glossterm{limit} of one ignored vital wound.
+  \end{feat}
+
+  \begin{feat}{Flexibility Specialization}{Skill}
+    \featpre Flexibility as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to the Flexibility skill.
+
+    \ff[6]{Rapid Escape} You can escape bindings and use the \ability{escape grapple} ability as a \glossterm{move action}, rather than as a standard action.
+
+    \ff[6]{Rapid Squeeze} Your \glossterm{speed} is not reduced while \squeezing.
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \ff[18]{Rapid Escape\plus} You can also escape bindings and use the \ability{escape grapple} ability as a \glossterm{minor action}.
+
+    \ff[18]{Unnatural Flexibility} You take no penalties while \squeezing.
+  \end{feat}
+
+  \begin{feat}{Intimidate Specialization}{Skill}
+    \featpre Intimidate as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to the Intimidate skill.
+
+    % frightened by you is 1.7 EA, so r3
+    \ff[6]{Greater Demoralize} When you use the \textit{demoralize} ability, the target is frightened by you even if it is not \glossterm{injured}.
+    For details, see \pcref{Demoralize}.
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \ff[18]{Cower in Fear} Creatures that are frightened or panicked by you suffer a penalty to their Armor, Brawn, Fortitude, and Reflex defenses equal to the penalty they suffer to their Mental defense.
+  \end{feat}
+
+  \begin{feat}{Knowledge Specialization}{Skill}
+    \featpre Any Knowledge skill as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to all Knowledge skills.
+
+    \ff[6]{Studied Defense} You gain \plus1 bonus to your choice of your Brawn, Fortitude, Reflex, or Mental defense.
+    Whenever you finish a \glossterm{short rest}, you can change the defense this bonus applies to.
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \ff[18]{Studied Defense\plus} The bonus increases to \plus2.
+  \end{feat}
+
+  \begin{feat}{Medicine Specialization}{Skill}
+    \featpre Medicine as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to the Medicine skill.
+
+    % rank 3 equivalent, so dr5 healing
+    \ff[6]{Healing Touch}
+    \begin{activeability}{Healing Touch}{Standard action}
+      \abilitycost One \glossterm{stamina} from the target.
+      \rankline
+      Choose yourself or a living \glossterm{ally} you \glossterm{touch}.
+      The target regains \hprankfivelow.
+      In addition, make a Medicine check.
+      For each poison on the target, if your check result beats a \glossterm{difficulty value} equal to 10 \add twice its \glossterm{rank}, the effect is removed.
+
+      \rankline
+      \featlevel{9} The healing increases to \hpranksixlow.
+      \featlevel{12} The healing increases to \hpranksevenlow.
+      \featlevel{15} The healing increases to \hprankeightlow.
+      \featlevel{18} The healing increases to \hprankninelow.
+    \end{activeability}
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \ff[18]{Vital Touch} When you use your \textit{healing touch} ability, the target can also remove one \glossterm{vital wound}.
+    If it does, it reduces its \glossterm{stamina} by three.
+  \end{feat}
+
+  \begin{feat}{Might Specialization}{Skill}
+    \featpre Might as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to the Might skill.
+
+    \ff[6]{Weightlifter} You gain a \plus1 bonus to your Strength for the purpose of determining your \glossterm{weight limits}.
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \ff[18]{Burst of Strength} You can make Might checks to break objects and effects on you as a \glossterm{minor action} if they would normally require a move action or standard action.
+    This includes magical effects that can be ended with a Might check.
+  \end{feat}
+
+  \begin{feat}{Perform Specialization}{Skill}
+    \featpre Any Perform skill as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to all Perform skills.
+
+    \ff[6]{Synergistic Performance} You can use any Perform skill you have as a \glossterm{trained skill} in place of other related skills.
+    Each Perform skill has an associated skill that it can be used to replace, as listed below.
+    When you replace a skill in this way, you add half your modifier with the Perform skill instead of your full modifier since the two skills do not exactly match.
+    \begin{raggeditemize}
+      \item Acting: Deception
+      \item Comedy: Deception
+      \item Dance: Balance
+      \item Keyboard instruments: Devices
+      \item Oratory: Persuasion
+      \item Percussion instruments: Creature Handling
+      \item Singing: Persuasion
+      \item String instruments: Devices
+      \item Wind instruments: Creature Handling
+    \end{raggeditemize}
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \magicalff[18]{Synergistic Performance\plus} You add your full Perform modifier instead of half your modifier.
+  \end{feat}
+
+  \begin{feat}{Persuasion Specialization}{Skill}
+    \featpre Persuasion as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to the Persuasion skill.
+
+    \ff[6]{First Impressions} When you first meet creatures, you have an Ally relationship instead of a Just Met relationship (see \tref{Persuasion Relationship Modifiers}.
+    This does not affect your relationship with creatures who would not normally have a Just Met relationship with you.
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \magicalff[18]{Suggestion}
+    \begin{sustainability}{Suggestion}{Standard action}
+      \abilitytags \abilitytag{Emotion}, \abilitytag{Subtle}, \abilitytag{Sustain} (minor)
+      \rankline
+      Make an attack vs. Mental against a creature within \rngmed range.
+      Your \glossterm{accuracy} is equal to your Persuasion skill.
+      You must also make a verbal suggestion of a particular course of action to the target.
+      If your suggestion does not seem reasonable, you take a \minus10 accuracy penalty on this attack.
+      Exceptionally unreasonable suggestions can impose even greater penalties, and exceptionally reasonable suggestions can give accuracy bonuses.
+      Whether you hit or miss, you cannot attack the target with this ability again until it finishes a \glossterm{short rest}.
+
+      \hit As a \glossterm{condition}, the target thinks your suggestion is a good idea and will try to follow it to the best of its abilities.
+      The effect ends once the target thinks it has completed the suggestion, or after ten minutes have passed.
+      Any act by you or by creatures that appear to be your ally that damages the target or makes it feel that it is in danger breaks the effect.
+      An observant target may interpret overt threats to its \glossterm{allies} as a threat to itself.
+    \end{sustainability}
+  \end{feat}
+
+  \begin{feat}{Poise Specialization}{Skill}
+    \featpre Poise as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to the Poise skill.
+
+    \ff[6]{Mounted Defense} Your mount gains a \plus3 bonus to all defenses, up to a maximum of your own corresponding defense.
+
+    \ff[6]{Precise Step} You are unaffected by \glossterm{difficult terrain} from mundane natural sources, such as \glossterm{heavy undergrowth}.
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \magicalff[18]{Air Dancer} You can attempt to move on surfaces that cannot support your weight, as described below.
+    \begin{raggeditemize}
+      \item Surfaces that can support at least a quarter of your weight, such as thin tree branches and dense liquids, are \glossterm{difficulty value} 15.
+      \item Surfaces that can support at least a tenth of your weight, such as water, are \glossterm{difficulty value} 20.
+      \item Surfaces that can support at least a hundredth of your weight, such as tree leaves, are \glossterm{difficulty value} 25.
+      \item Surfaces that cannot support your weight at all, such as air, are \glossterm{difficulty value} 30.
+    \end{raggeditemize}
+
+    Success means you move along the surface.
+    Failure means you fall through the surface, and you can't use this ability again this turn.
+    The \glossterm{difficulty value} increases by 5 for each consecutive turn that you spend moving in this way.
+
+    \ff[18]{Mounted Defense\plus} The defense bonus from your \textit{mounted defense} ability increases to \plus5.
+  \end{feat}
+
+  \begin{feat}{Sleight of Hand Specialization}{Skill}
+    \featpre Sleight of Hand as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to the Sleight of Hand skill.
+
+    \ff[6]{Deep Pickpocket} You can use the \textit{pickpocket} ability to retrieve objects that are loose within larger containers, such as backpacks or sacks, even if they are not immediately accessible.
+    You must be able to reach at least one of your fingers into the bag, such as through a narrow gap at the opening.
+    This does not allow you to retrieve objects from locked containers with no openings.
+    The container's size category cannot exceed your own size category.
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \magicalff[18]{Extradimensional Pocket}
+    \begin{magicalattuneability}{Extradimensional Pocket}{Triggered}
+      \abilitytags \abilitytag{Attune}
+      \rankline
+      You can use this ability when you use the \ability{conceal object} ability (see \pcref{Sleight of Hand}).
+      When you do,  you conceal the object in a pocket dimension that cannot be accessed by nonmagical means.
+      When this ability ends for any reason, the object appears in a free hand.
+      If you have no free hands, it drops to the ground.
+    \end{magicalattuneability}
+  \end{feat}
+
+  \begin{feat}{Social Insight Specialization}{Skill}
+    \featpre Social Insight as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to the Social Insight skill.
+
+    \magicalff[6]{Read Emotions}
+    \begin{sustainability}{Read Emotions}{Standard action}
+      \abilitytags \abilitytag{Emotion}, \abilitytag{Sustain} (minor), \abilitytag{Subtle}
+      \rankline
+      Make an attack vs. Mental against a creature within \rngshort range.
+      Your \glossterm{accuracy} is equal to your Social Insight skill.
+      Whether you hit or miss, you cannot attack the target with this ability again until it finishes a \glossterm{short rest}.
+      \hit You know the target's current emotions.
+      In addition to the obvious effects, this grants you a \plus3 bonus to Deception, Persuasion, Intimidate, and Social Insight attacks and checks against the target.
+      This bonus does not stack with other effects that allow you access to the target's mind, such as \ability{read mind}.
+
+      \rankline
+      \featlevel{12} The range increases to \medrange.
+      \featlevel{18} The range increases to \longrange.
+    \end{sustainability}
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \ff[18]{Truthsense} Whenever a creature that you can hear and see speaks truth to the best of its knowledge with no attempt at evasion, concealment, or creative wording, you automatically recognize that.
+    You do not recognize truth in this way if a creature is using the Deception skill in any way, even if it is speaking the truth.
+  \end{feat}
+
+  \begin{feat}{Stealth Specialization}{Skill}
+    \featpre Stealth as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to the Stealth skill.
+
+    \ff[6]{Mobile Stealth} Your penalties for moving while hiding are reduced by 5.
+    This allows you to move at half speed without penalty.
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \ff[18]{Ambush the Unwary} You gain a \plus2 accuracy bonus against \unaware and \partiallyunaware creatures.
+  \end{feat}
+
+  \begin{feat}{Survival Specialization}{Skill}
+    \featpre Survival as a trained skill.
+
+    \ff[1]{Specialization} You gain a \plus2 bonus to the Survival skill.
+
+    \ff[6]{Terrain Tolerance} You are unaffected by \glossterm{difficult terrain} and harmful natural terrain of any kind.
+    If a skill check, such as Athletics, would normally be required to move through the terrain, this ability does not help.
+
+    \ff[12]{Specialization\plus} The bonus from your \textit{specialization} ability increases to \plus4.
+
+    \ff[18]{Planar Survival} You are immune to damage and \glossterm{conditions} imposed by being on other planes.
+    In addition, you gain a \plus5 bonus to checks and defenses related to planar effects, such as checks required to manipulate subjective gravity.
+  \end{feat}

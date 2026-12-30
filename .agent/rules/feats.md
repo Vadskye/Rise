@@ -7,7 +7,7 @@ description: When reviewing, querying, or designing feats.
 
 This is a summary of the Rise feat rules and how they are structured and organized.
 
-* **File Location**: All feats are written directly in LaTeX and can be found in [Feats.tex](file:///c:/Users/vadsk/github/Rise/comprehensive_codex/Feats.tex). They are not generated from the TypeScript codebase.
+* **File Location**: All feats are written directly in LaTeX and can be found in [comprehensive_codex/feats/](file:///c:/Users/vadsk/github/Rise/comprehensive_codex/feats/). They are not generated from the TypeScript codebase.
 * **Layout**: 
   * The chapter starts with rules for gaining feats and general feat mechanics (prerequisites, skill feats, tags).
   * A master index table listing all feats, their prerequisites, brief benefits, tags, and page references is defined in a `longtable` environment.

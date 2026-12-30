@@ -37,7 +37,7 @@ Follow the **Mode** column strictly when invoked with `"Implement split_tex_mono
 
 1. All 6 `comprehensive_codex/<Chapter>.tex` files become thin `\chapter{...}` + `\input{<subfolder>/<subfile>.tex}` manifests (`<= 45` lines each).
 2. All 6 `html_book/<Chapter>.tex` wrappers exist with `% Keep in sync with comprehensive_codex/<Chapter>.tex` and `../comprehensive_codex/<subfolder>/<subfile>.tex` paths, and `html_book/Omnibook.tex` + `html_book/rise.tex` point to `\input{<Chapter>}`.
-3. Concatenating each chapter's intro + subfiles (in `\input` order) is **content-identical** to pre-split `HEAD` (zero dropped/duplicated lines, zero prose edits).
+3. Concatenating each chapter's intro + subfiles preserves every rule block verbatim (zero dropped/duplicated entries; `Equipment`, `Combat`, `UncommonSpecies`, and `OptionalRules` stay in exact `HEAD` order, while `Skills` and `Feats` are reordered by parent attribute and feat category with new `\section` / `\subsection` group headings).
 4. `extract_feats.ts` and `extract_materials.ts` point directly at the extracted subfiles; `feats.lock.json` and `materials.lock.json` are regenerated and pass `feats-lock` / `materials-lock`; `feats.generated.ts` and `materials.generated.ts` have **0 bytes diff** vs. `HEAD`.
 5. `lint:latex` introduces 0 new errors across all created/edited `.tex` files.
 
@@ -78,36 +78,16 @@ export interface ExtractPaths {
 
 export const DEFAULT_PATHS: ExtractPaths = {
   featsTexPaths: [
+    path.join(REPO_ROOT, "comprehensive_codex", "feats", "general_feats.tex"),
+    path.join(REPO_ROOT, "comprehensive_codex", "feats", "casting_feats.tex"),
     path.join(
       REPO_ROOT,
       "comprehensive_codex",
       "feats",
-      "descriptions_a_d.tex",
+      "sphere_focus_feats.tex",
     ),
-    path.join(
-      REPO_ROOT,
-      "comprehensive_codex",
-      "feats",
-      "descriptions_e_m.tex",
-    ),
-    path.join(
-      REPO_ROOT,
-      "comprehensive_codex",
-      "feats",
-      "descriptions_n_s.tex",
-    ),
-    path.join(
-      REPO_ROOT,
-      "comprehensive_codex",
-      "feats",
-      "descriptions_sphere_focus.tex",
-    ),
-    path.join(
-      REPO_ROOT,
-      "comprehensive_codex",
-      "feats",
-      "descriptions_st_w.tex",
-    ),
+    path.join(REPO_ROOT, "comprehensive_codex", "feats", "combat_feats.tex"),
+    path.join(REPO_ROOT, "comprehensive_codex", "feats", "skill_feats.tex"),
   ],
   generatedTsPath: path.join(TS_ROOT, "src", "generated", "feats.generated.ts"),
   lockJsonPath: path.join(TS_ROOT, "src", "generated", "feats.lock.json"),
@@ -120,7 +100,7 @@ export function readFeatsSource(paths: ExtractPaths): string {
 }
 ```
 
-Update `checkFeatsLock` and `writeExtractedFeats` to call `readFeatsSource(paths)` instead of `fs.readFileSync(paths.featsTexPath, 'utf8')`. Update `extract_feats.test.ts` lines 247, 267, 294 to use `featsTexPaths: [...]` and `readFeatsSource(DEFAULT_PATHS)`.
+Update `parseFeatsTex` to sort parsed feats deterministically by ASCII `name` (`a.name < b.name ? -1 : a.name > b.name ? 1 : 0`) so reordering `Feats.tex` by category keeps `feats.generated.ts` byte-identical to `HEAD`. Update `checkFeatsLock` and `writeExtractedFeats` to call `readFeatsSource(paths)` instead of `fs.readFileSync(paths.featsTexPath, 'utf8')`. Update `extract_feats.test.ts` lines 247, 267, 294 to use `featsTexPaths: [...]` and `readFeatsSource(DEFAULT_PATHS)`.
 
 ### §2.3 `typescript/src/scripts/extract_materials.ts` Contract
 
@@ -138,7 +118,7 @@ export const DEFAULT_MATERIALS_PATHS: ExtractMaterialsPaths = {
     REPO_ROOT,
     "comprehensive_codex",
     "feats",
-    "descriptions_a_d.tex",
+    "general_feats.tex",
   ),
   generatedTsPath: path.join(
     TS_ROOT,
@@ -178,7 +158,7 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
 - **Wave / Final Gate:** Covered in Wave 2 (Steps 7–8)
 - **Model:** `flash`
 
-- [ ] Keep L1–4 in `comprehensive_codex/Equipment.tex` and add `\input{equipment/...}` for the 7 subfiles in order:
+- [x] Keep L1–4 in `comprehensive_codex/Equipment.tex` and add `\input{equipment/...}` for the 7 subfiles in order:
   - `wealth_and_item_ranks.tex`: L5–113 (`\section{Wealth and Item Ranks}` through end of Typical Wealth Acquisition)
   - `using_items.tex`: L114–224 (`\section{Using Items}` through end of Removing Magic Items)
   - `weapons.tex`: L225–698 (`\sectiongraphic*{Weapons}` through end of Individual Weapon Descriptions)
@@ -186,8 +166,8 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
   - `armor.tex`: L818–1078 (`\sectiongraphic*{Armor}` through end of Individual Armor Descriptions)
   - `tools_and_consumables.tex`: L1079–1125 (`\section{Tools, Goods, and Mounts}` + `\section{Consumables}`)
   - `magic_items.tex`: L1126–1230 (`\section{Magic Weapons}` through end of file, incl. Magic Armor, Magic Apparel, Magic Implements)
-- [ ] Create `html_book/Equipment.tex` per `§2.1`.
-- [ ] Run Worker Gate.
+- [x] Create `html_book/Equipment.tex` per `§2.1`.
+- [x] Run Worker Gate.
 
 ### Step 2: Split `Combat.tex` into `combat/`
 
@@ -200,7 +180,7 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
 - **Wave / Final Gate:** Covered in Wave 2 (Step 7)
 - **Model:** `flash`
 
-- [ ] Keep L1–2 (`\chapter{Combat}\label{Combat}` + blank) in `comprehensive_codex/Combat.tex` and add `\input{combat/...}` for the 13 subfiles in order:
+- [x] Keep L1–2 (`\chapter{Combat}\label{Combat}` + blank) in `comprehensive_codex/Combat.tex` and add `\input{combat/...}` for the 13 subfiles in order:
   - `making_attacks.tex`: L3–43 (`\sectiongraphic*{Making Attacks}`)
   - `calculating_damage.tex`: L44–110 (`\section{Calculating Damage}`)
   - `taking_damage.tex`: L111–181 (`\section{Taking Damage}` incl. `\sectiongraphic*{Vital Wounds}`)
@@ -214,51 +194,56 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
   - `special_combat_rules.tex`: L964–1035 (`\section{Special Combat Rules}`)
   - `using_abilities.tex`: L1036–1264 (`\section{Using Abilities}`)
   - `ability_durations.tex`: L1265–1344 (`\section{Ability Durations}` + `\section{Simultaneous Duplicate Effects}`)
-- [ ] Create `html_book/Combat.tex` per `§2.1`.
-- [ ] Run Worker Gate.
+- [x] Create `html_book/Combat.tex` per `§2.1`.
+- [x] Run Worker Gate.
 
-### Step 3: Split `Skills.tex` into `skills/`
+### Step 3: Reorder & Split `Skills.tex` by Parent Attribute into `skills/`
 
 - **Contracts:** `§2.1`
 - **Files:**
   - `comprehensive_codex/Skills.tex` (1,177 lines → thin manifest)
-  - `comprehensive_codex/skills/{skill_overview,skills_a_c,skills_d_i,skills_k_p,skills_s}.tex` [new]
+  - `comprehensive_codex/skills/{skill_overview,strength_skills,dexterity_skills,constitution_skills,intelligence_skills,perception_skills,other_skills}.tex` [new]
   - `html_book/Skills.tex` [new]
 - **Worker Gate:** `Set-Location typescript; npm.cmd run lint:latex -- ../comprehensive_codex/Skills.tex ../comprehensive_codex/skills/ ../html_book/Skills.tex`
 - **Wave / Final Gate:** Covered in Wave 2 (Step 7)
 - **Model:** `flash`
 
-- [ ] Keep L1–5 in `comprehensive_codex/Skills.tex` and add `\input{skills/...}` for the 5 subfiles in order (grouped by `\skill{...}` boundaries):
+- [x] Keep L1–5 in `comprehensive_codex/Skills.tex` and add `\input{skills/...}` for the 7 subfiles in attribute order (add a `\section{...}` heading at the top of each category file; keep skills alphabetical inside each group and preserve every `\skill{...}` body verbatim):
   - `skill_overview.tex`: L6–71 (`\section{Skill Overview}` through end of Improvising)
-  - `skills_a_c.tex`: L72–395 (`Athletics`, `Analysis`, `Awareness`, `Craft`, `Creature Handling`)
-  - `skills_d_i.tex`: L396–627 (`Deception`, `Devices`, `Disguise`, `Endurance`, `Flexibility`, `Intimidate`)
-  - `skills_k_p.tex`: L628–995 (`Knowledge`, `Medicine`, `Might`, `Perform`, `Persuasion`, `Poise`, `Profession`)
-  - `skills_s.tex`: L996–1177 (`Sleight of Hand`, `Social Insight`, `Stealth`, `Survival`)
-- [ ] Create `html_book/Skills.tex` per `§2.1`.
-- [ ] Run Worker Gate.
+  - `strength_skills.tex`: `\section{Strength-Based Skills}` + `Athletics` (L72–139), `Might` (L698–719)
+  - `dexterity_skills.tex`: `\section{Dexterity-Based Skills}` + `Flexibility` (L577–605), `Poise` (L864–965), `Sleight of Hand` (L996–1030), `Stealth` (L1049–1099)
+  - `constitution_skills.tex`: `\section{Constitution-Based Skills}` + `Endurance` (L515–576)
+  - `intelligence_skills.tex`: `\section{Intelligence-Based Skills}` + `Analysis` (L140–168), `Craft` (L216–315), `Devices` (L425–473), `Disguise` (L474–514), `Knowledge` (L628–668), `Medicine` (L669–697)
+  - `perception_skills.tex`: `\section{Perception-Based Skills}` + `Awareness` (L169–215), `Creature Handling` (L316–395), `Deception` (L396–424), `Persuasion` (L779–863), `Social Insight` (L1031–1048), `Survival` (L1100–1177)
+  - `other_skills.tex`: `\section{Other Skills}` + `Intimidate` (L606–627), `Perform` (L720–778), `Profession` (L966–995) — all three have parent attribute `Varies`
+- [x] Verify all 22 `\skill{` entries appear exactly once across `skills/*.tex`.
+- [x] Create `html_book/Skills.tex` per `§2.1`.
+- [x] Run Worker Gate.
 
-### Step 4: Split `Feats.tex` into `feats/`
+### Step 4: Reorder & Split `Feats.tex` by Category into `feats/`
 
 - **Contracts:** `§2.1`
 - **Files:**
   - `comprehensive_codex/Feats.tex` (2,535 lines → thin manifest)
-  - `comprehensive_codex/feats/{gaining_feats,feat_mechanics,descriptions_a_d,descriptions_e_m,descriptions_n_s,descriptions_sphere_focus,descriptions_st_w,other_feat_rules}.tex` [new]
+  - `comprehensive_codex/feats/{gaining_feats,feat_mechanics,general_feats,casting_feats,sphere_focus_feats,combat_feats,skill_feats,other_feat_rules}.tex` [new]
   - `html_book/Feats.tex` [new]
 - **Worker Gate:** `Set-Location typescript; npm.cmd run lint:latex -- ../comprehensive_codex/Feats.tex ../comprehensive_codex/feats/ ../html_book/Feats.tex`
 - **Wave / Final Gate:** Covered in Wave 2 (Steps 7–8)
 - **Model:** `flash`
 
-- [ ] Keep L1–6 in `comprehensive_codex/Feats.tex` and add `\input{feats/...}` for the 8 subfiles in order:
+- [x] Keep L1–6 in `comprehensive_codex/Feats.tex` and add `\input{feats/...}` for the 8 subfiles in category order (place `\section{Feat Descriptions}` in `comprehensive_codex/Feats.tex` and `html_book/Feats.tex` between `feat_mechanics.tex` and `general_feats.tex`, and start each category file with `\subsection{...}` so the book itself is grouped by category):
   - `gaining_feats.tex`: L7–71 (`\section{Gaining Feats}`)
   - `feat_mechanics.tex`: L72–213 (`\section{Feat Mechanics}` incl. `longtable` index)
-  - `descriptions_a_d.tex`: L214–753 (`\section{Feat Descriptions}` + `Arbalist`..`Duelist`, **contains `Draconic Ancestry` & `Dragon Types` table**)
-  - `descriptions_e_m.tex`: L754–1382 (`Endurance Specialization`..`Mystic Synthesist`, incl. commented `Fatesealed` & `Herbalist`)
-  - `descriptions_n_s.tex`: L1383–1769 (`Null`..`Spellwarped`)
-  - `descriptions_sphere_focus.tex`: L1770–2268 (all 21 `Sphere Focus:*` feats)
-  - `descriptions_st_w.tex`: L2269–2531 (`Stealth Specialization`..`Whirlwind Warrior`)
+  - `general_feats.tex`: `\subsection{General Feats}` + all 17 `General`/`General, Magical` feats + 3 `Ancestry`/`Ancestry, Magical` feats (**20 active**, **includes `Draconic Ancestry` & `Dragon Types` table**) + 2 commented (`Fatesealed`, `Herbalist`)
+  - `casting_feats.tex`: `\subsection{Casting Feats}` + all 7 non-Sphere-Focus `Casting, Magical` feats + 2 `Magical, Spell` feats (**9 active**: `Blood Magic`, `Boongiver`, `Mental Magic`, `Mystic Archer`, `Mystic Synthesist`, `Prepared Spellcasting`, `Spellsword`, `Twinhand Spellcaster`, `Wardweaver`)
+  - `sphere_focus_feats.tex`: all 21 `Sphere Focus:*` (`Casting, Magical`) feats (L1770–2268), continuing `\subsection{Casting Feats}` without adding a competing heading
+  - `combat_feats.tex`: `\subsection{Combat Feats}` + all 19 `Combat`/`Combat, Magical` feats
+  - `skill_feats.tex`: `\subsection{Skill Feats}` + all 20 `Skill` feats
   - `other_feat_rules.tex`: L2532–2535 (`\section{Other Feat Rules}`)
-- [ ] Create `html_book/Feats.tex` per `§2.1`.
-- [ ] Run Worker Gate.
+- [x] Keep feats alphabetical within each category file and preserve every `\begin{(magical)?feat}...\end{(magical)?feat}` block verbatim.
+- [x] Verify active feat count across the 5 description files sums to exactly **89** (`20 + 9 + 21 + 19 + 20`).
+- [x] Create `html_book/Feats.tex` per `§2.1`.
+- [x] Run Worker Gate.
 
 ### Step 5: Split `UncommonSpecies.tex` into `uncommon_species/`
 
@@ -271,13 +256,13 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
 - **Wave / Final Gate:** Covered in Wave 2 (Step 7)
 - **Model:** `flash`
 
-- [ ] Keep L1–2 (`\chapter{Uncommon Species}\label{Uncommon Species}` + blank) in `comprehensive_codex/UncommonSpecies.tex` and add `\input{uncommon_species/...}` for the 4 subfiles in order:
+- [x] Keep L1–2 (`\chapter{Uncommon Species}\label{Uncommon Species}` + blank) in `comprehensive_codex/UncommonSpecies.tex` and add `\input{uncommon_species/...}` for the 4 subfiles in order:
   - `species_a_d.tex`: L3–232 (`Animal Hybrid`, `Automaton`, `Awakened Animal`, `Catfolk`, `Changeling`, `Chimera`, `Dragon`)
   - `species_dr_h.tex`: L233–373 (`Drow`, `Dryaidi`, `Eladrin`, `Harpy`)
   - `species_i_s.tex`: L374–683 (`Incarnation`, `Kit`, `Naiadi`, `Oozeborn`, `Sapling`, `Tiefling`)
   - `species_t_v.tex`: L684–804 (`Troll`, `Vampire`)
-- [ ] Create `html_book/UncommonSpecies.tex` per `§2.1`.
-- [ ] Run Worker Gate.
+- [x] Create `html_book/UncommonSpecies.tex` per `§2.1`.
+- [x] Run Worker Gate.
 
 ### Step 6: Split `OptionalRules.tex` into `optional_rules/`
 
@@ -290,13 +275,13 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
 - **Wave / Final Gate:** Covered in Wave 2 (Step 7)
 - **Model:** `flash`
 
-- [ ] Keep L1–6 in `comprehensive_codex/OptionalRules.tex` and add `\input{optional_rules/...}` for the 4 subfiles in order:
+- [x] Keep L1–6 in `comprehensive_codex/OptionalRules.tex` and add `\input{optional_rules/...}` for the 4 subfiles in order:
   - `attributes.tex`: L7–64 (`\section{Attributes}`)
   - `epic_fates.tex`: L65–473 (`\section{Epic Fates}`)
   - `classes.tex`: L474–527 (`\section{Classes}`)
   - `alternate_play_styles.tex`: L528–718 (`\section{Alternate Play Styles}`)
-- [ ] Create `html_book/OptionalRules.tex` per `§2.1`.
-- [ ] Run Worker Gate.
+- [x] Create `html_book/OptionalRules.tex` per `§2.1`.
+- [x] Run Worker Gate.
 
 ### Step 7: Wire `html_book/` Entrypoints to New Wrappers
 
@@ -308,10 +293,10 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
 - **Wave / Final Gate:** None (proceed to Step 8)
 - **Model:** `inherit`
 
-- [ ] In both `html_book/Omnibook.tex` and `html_book/rise.tex`, replace `\input{../comprehensive_codex/<Chapter>}` with `\input{<Chapter>}` for all 6 chapters: `Combat`, `Skills`, `Equipment`, `Feats`, `OptionalRules`, `UncommonSpecies`.
-- [ ] Confirm negative `rg` gate returns 0 matches:
+- [x] In both `html_book/Omnibook.tex` and `html_book/rise.tex`, replace `\input{../comprehensive_codex/<Chapter>}` with `\input{<Chapter>}` for all 6 chapters: `Combat`, `Skills`, `Equipment`, `Feats`, `OptionalRules`, `UncommonSpecies`.
+- [x] Confirm negative `rg` gate returns 0 matches:
       `rg -n '\.\./comprehensive_codex/(Combat|Skills|Equipment|Feats|OptionalRules|UncommonSpecies)\}' html_book/Omnibook.tex html_book/rise.tex`
-- [ ] Run Worker Gate.
+- [x] Run Worker Gate.
 
 ### Step 8: Update Extractors, Regenerate Lockfiles & Verify Zero Drift
 
@@ -326,11 +311,11 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
 - **Wave / Final Gate:** Confirm `feats.generated.ts` and `materials.generated.ts` have 0 diff vs. `HEAD`, and all 3 targeted test files + `feats-lock` + `materials-lock` + `typecheck` pass.
 - **Model:** `inherit`
 
-- [ ] Update `extract_feats.ts` per `§2.2` (`featsTexPaths`, `readFeatsSource`, `checkFeatsLock`, `writeExtractedFeats`).
-- [ ] Update `extract_feats.test.ts` (temp fixture `featsTexPaths` + corpus gate `readFeatsSource(DEFAULT_PATHS)`).
-- [ ] Update `extract_materials.ts` per `§2.3` (`DEFAULT_MATERIALS_PATHS` + `armorIdx` fallback in `parseMaterialsTex`).
-- [ ] Re-run `npm.cmd run extract:feats` and `npm.cmd run extract:materials` to update `feats.lock.json` and `materials.lock.json`.
-- [ ] Run Worker Gate and confirm `feats.generated.ts` and `materials.generated.ts` are byte-identical to `HEAD`.
+- [x] Update `extract_feats.ts` per `§2.2` (`featsTexPaths`, `readFeatsSource`, `checkFeatsLock`, `writeExtractedFeats`).
+- [x] Update `extract_feats.test.ts` (temp fixture `featsTexPaths` + corpus gate `readFeatsSource(DEFAULT_PATHS)`).
+- [x] Update `extract_materials.ts` per `§2.3` (`DEFAULT_MATERIALS_PATHS` + `armorIdx` fallback in `parseMaterialsTex`).
+- [x] Re-run `npm.cmd run extract:feats` and `npm.cmd run extract:materials` to update `feats.lock.json` and `materials.lock.json`.
+- [x] Run Worker Gate and confirm `feats.generated.ts` and `materials.generated.ts` are byte-identical to `HEAD`.
 
 ### Step 9: Sync Agent Rule Pointers & Close Plan
 
@@ -348,6 +333,6 @@ const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
 - **Wave / Final Gate:** Prompt user to run `bin/cccompile` and `bin/omnicompile` in fish/WSL to confirm full PDF + HTML compilation.
 - **Model:** `inherit`
 
-- [ ] Update `.agent/rules/{feats,equipment,combat,combat-math,spells}.md` and `.agent/skills/{project-plan,test-design}/SKILL.md` so path pointers reference the new subfile directories (e.g., `comprehensive_codex/feats/`, `comprehensive_codex/equipment/weapons.tex`, `comprehensive_codex/combat/calculating_damage.tex`).
-- [ ] Update `split_tex_monoliths_reference.md` `Status:` line to `Completed (<commit>)` and mark remaining checkboxes with `plan:check`.
-- [ ] Report to user that LaTeX compilers are not on Windows PowerShell `PATH` and list `bin/cccompile` / `bin/omnicompile` as the final visual/compile smoke check.
+- [x] Update `.agent/rules/{feats,equipment,combat,combat-math,spells}.md` and `.agent/skills/{project-plan,test-design}/SKILL.md` so path pointers reference the new subfile directories (e.g., `comprehensive_codex/feats/`, `comprehensive_codex/equipment/weapons.tex`, `comprehensive_codex/combat/calculating_damage.tex`).
+- [x] Update `split_tex_monoliths_reference.md` `Status:` line to `Completed (<commit>)` and mark remaining checkboxes with `plan:check`.
+- [x] Report to user that LaTeX compilers are not on Windows PowerShell `PATH` and list `bin/cccompile` / `bin/omnicompile` as the final visual/compile smoke check.

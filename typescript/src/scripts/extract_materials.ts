@@ -64,8 +64,13 @@ const TS_ROOT = path.resolve(__dirname, '../..');
 const REPO_ROOT = path.resolve(TS_ROOT, '..');
 
 export const DEFAULT_MATERIALS_PATHS: ExtractMaterialsPaths = {
-  equipmentTexPath: path.join(REPO_ROOT, 'comprehensive_codex', 'Equipment.tex'),
-  featsTexPath: path.join(REPO_ROOT, 'comprehensive_codex', 'Feats.tex'),
+  equipmentTexPath: path.join(
+    REPO_ROOT,
+    'comprehensive_codex',
+    'equipment',
+    'weapon_special_materials.tex',
+  ),
+  featsTexPath: path.join(REPO_ROOT, 'comprehensive_codex', 'feats', 'general_feats.tex'),
   generatedTsPath: path.join(TS_ROOT, 'src', 'generated', 'materials.generated.ts'),
   lockJsonPath: path.join(TS_ROOT, 'src', 'generated', 'materials.lock.json'),
 };
@@ -274,10 +279,11 @@ export function parseMaterialsTex(equipmentContent: string): MaterialRecord[] {
   const startMarker = '\\lcaption{Weapon Special Materials}';
   const endMarker = '\\sectiongraphic*{Armor}';
   const startIdx = stripped.indexOf(startMarker);
-  const endIdx = stripped.indexOf(endMarker, startIdx);
-  if (startIdx < 0 || endIdx < 0) {
+  if (startIdx < 0) {
     throw new Error('Could not locate Weapon Special Materials section in Equipment.tex.');
   }
+  const armorIdx = stripped.indexOf(endMarker, startIdx);
+  const endIdx = armorIdx >= 0 ? armorIdx : stripped.length;
 
   const section = stripped
     .slice(startIdx, endIdx)

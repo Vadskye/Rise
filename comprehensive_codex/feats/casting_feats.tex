@@ -1,0 +1,250 @@
+  \subsection{Casting Feats}
+
+  % Rank 1 wizard: 8 HP, 4 casts
+  % Rank 2 wizard: 11 HP, 5 casts
+  % Rank 3 wizard: 18 HP, 4 casts
+  % Rank 5 wizard: 38 HP, 4 casts
+  % Rank 7 wizard: 76 HP, 4 casts
+  \begin{magicalfeat}{Blood Magic}{Casting, Magical}
+    \featpre Access to a \glossterm{mystic sphere}, Constitution 2, \trait{blooded}.
+
+    \magicalff[1]{Bloodspell} Whenever you cast a spell, you may use this ability.
+    When you do, you gain a \plus1 accuracy bonus with the spell this turn.
+    In exchange, you lose two \glossterm{hit points}.
+    This hit point loss increases to four hit points at level 7, eight hit points at level 13, and sixteen hit points at level 19.
+
+    % TODO: how do you remove a blood-sworn allegiance? remove curse?
+    \magicalff[6]{Blood-Sworn Alliance} You can swear a blood oath to your allies in a ritual.
+    The ritual requires you and each ally to participate in the ritual for ten minutes.
+    You automatically fail any attack rolls you make against a creature that you have sworn this blood oath with.
+    Any missed attacks against those creatures have no effect, even if the attack would normally deal damage on a miss.
+    Those creatures have the same effects if they try to attack you.
+    This allows you to safely use area spells that include your allies as targets, since they will suffer no ill effect from the attack.
+
+    Any participant can revoke their part of the blood oath with another ritual.
+    This ritual requires one hour, and only requires that participant's presence.
+    When a creature finishes the ritual, they suffer one \glossterm{vital wound} for each ally that they are revoking the blood oath with.
+
+    \magicalff[12]{Fountain of Blood} You gain additional \glossterm{hit points} equal to twice your \glossterm{durability}.
+
+    \magicalff[18]{Bloodspell\plus} The accuracy bonus increases to \plus2.
+  \end{magicalfeat}
+
+  \begin{magicalfeat}{Boongiver}{Casting, Magical}
+    \featpre Access to a \glossterm{mystic sphere}.
+
+    \magicalff[1]{Share Boon}
+    \begin{magicaltriggeredability}{Share Boon}{Triggered}
+      \rankline
+      You can use this ability when you cast a spell with the \abilitytag{Attune} tag that is not a \glossterm{deep attunement}.
+      The spell's \abilitytag{Attune} tag changes to \abilitytag{Attune} (target).
+      Choose one \glossterm{ally} within \rngmed range.
+      That ally is the target of the spell, and the spell affects that creature as if it were you instead of affecting you.
+
+      If the spell would normally grant you special actions, the target uses its own statistics to determine the results of those actions rather than your statistics.
+      For example, it would use its own accuracy and \glossterm{magical power} to attack if you cast the \spell{eyes of flame} spell on it.
+
+      This ability has a \glossterm{limit} of one spell.
+    \end{magicaltriggeredability}
+
+    \magicalff[6]{Versatile Boon Lore} You learn additional \glossterm{spell}.
+    The spell must have the \abilitytag{Attune} tag, but you do not need to have access to the \glossterm{mystic sphere} it is from.
+    The mystic sphere it is from must still be part of your \glossterm{magic source}.
+    As normal, you can exchange this spell for other spells as you gain access to new spell ranks, but the spell must always have the \abilitytag{Attune} tag.
+
+    \magicalff[12]{Share Boon\plus} The ability's \glossterm{limit} increases to two spells.
+
+    \magicalff[18]{Sustain Attunement} Whenever you cast an \abilitytag{Attune} spell that is not a \glossterm{deep attunement}, you can choose to replace its \abilitytag{Attune} tag with the \abilitytag{Sustain} (minor) tag.
+  \end{magicalfeat}
+
+  \begin{magicalfeat}{Mental Magic}{Casting, Magical}
+    \featpre Spellcasting ability, Willpower 3.
+
+    \magicalff[1]{Mental Casting} You connect to the magical essence of the universe differently from other spellcasters, allowing you to cast spells with purely mental effort.
+    None of your spells have \glossterm{somatic components} or \glossterm{verbal components}.
+
+    \magicalff[6]{Fractured Mind} Once per turn, you can sustain an ability with the \abilitytag{Sustain} (minor) tag as a \glossterm{free action}.
+
+    \magicalff[12]{Potent Mind} You gain a \plus1 bonus to your \glossterm{magical power}.
+
+    \magicalff[18]{Fractured Mind\plus} You can also use your \textit{fractured mind} ability to sustain abilities with the \abilitytag{Sustain} (standard) tag.
+    Whenever you sustain a Sustain (standard) ability in this way, you reduce your \glossterm{stamina} by one.
+
+    \magicalff[18]{Potent Mind\plus} The magical power bonus from your \textit{potent mind} ability increases to \plus2.
+  \end{magicalfeat}
+
+  \begin{magicalfeat}{Mystic Archer}{Casting, Magical}
+    \featpre Access to a \glossterm{mystic sphere}.
+
+    \magicalff[1]{Imbue Projectile}
+    \begin{magicalattuneability}{Imbue Projectile}{Standard action}
+      \abilitytags \abilitytag{Attune}
+      \rankline
+      Choose a spell you know that does not have the \abilitytag{Attune} or \abilitytag{Sustain} tags.
+      The spell's power is imbued in up to two \glossterm{projectiles} you hold.
+      Unlike most \abilitytag{Attune} abilities, you can attune to this ability any number of times, choosing a different spell and up to two projectiles each time.
+      An individual projectile can only be imbued with this ability once, even if multiple creatures use this ability on the same projectile.
+
+      When you make a \glossterm{strike} with that projectile, the spell takes effect on one primary target of the strike.
+      Area spells use the corner of the target's square that is closest to you as their \glossterm{point of origin}.
+      If the spell has a direction, such as a cone or line, it faces directly away from you.
+
+      The spell takes effect even if the strike misses.
+      Any attacks you make for the spell are \glossterm{reactive attacks}, and are rolled separately from your attack roll with the strike.
+
+      After the spell takes effect, you \briefly can't trigger any more spells with the \ability{imbue projectile} ability.
+      If you fire multiple projectiles imbued with this ability at once, one of the spells takes effect and the others do not.
+    \end{magicalattuneability}
+
+    \magicalff[6]{Guided Projectiles} Your ranged \glossterm{strikes} with \weapontag{Projectile} weapons are unaffected by all \glossterm{miss chances}, such as from \glossterm{concealment}.
+    This does not prevent your attacks from failing for other reasons.
+
+    \magicalff[12]{Archer's Eye} You gain a \plus1 accuracy bonus.
+
+    \magicalff[18]{Phasing Projectiles} Your ranged \glossterm{strikes} with \weapontag{Projectile} weapons are unaffected by \glossterm{cover}.
+    In addition, you can ignore all physical obstacles in single one-foot span.
+    This can allow you to fire projectiles through creatures or solid walls, though it does not grant you the ability to see through a wall.
+  \end{magicalfeat}
+
+  \begin{magicalfeat}{Mystic Synthesist}{Casting, Magical}
+    \featpre Access to a \glossterm{mystic sphere}, Intelligence 3.
+
+    \magicalff[1]{Invented Metamagic} Choose one invented metamagic ability from the list below.
+    You apply that metamagic ability to one spell you know.
+    You can spend \glossterm{insight points} to learn one additional invented metamagic ability per insight point.
+    Each individual spell can only have one metamagic applied, including metamagic from other sources.
+    Whenever you learn a new spell, you may change which specific spells your metamagic abilities affect.
+    \begin{raggeditemize}
+      \item Brutish: You use your Strength in place of your Willpower to determine your \glossterm{magical power} with the spell.
+      \item Chaining: The spell \glossterm{chains} once.
+        You can only apply this augment to \glossterm{targeted} damaging spells.
+      \item Delayed: The spell does not take effect when you cast it.
+        Instead, it \glossterm{repeats} at the start of your next turn.
+      \item Dominating: You use your Willpower in place of your Perception to determine your \glossterm{accuracy} with the spell.
+        You can only apply this augment to non-damaging spells with the \atCompulsion or \atEmotion tags.
+      \item Empowering: After you cast the spell, you are \briefly \empowered.
+      \item Finesse: You use your Dexterity in place of your Perception to determine your \glossterm{accuracy} with the spell.
+      \item Hefty: The spell gains the \atImpact and \atKeen tags.
+        You can only apply this augment to damaging spells.
+      \item Point Blank: You gain a \plus2 bonus with the spell against each target that is within half the spell's maximum \glossterm{range} from you.
+        You can only apply this augment to \glossterm{targeted} spells with a defined range.
+      \item Sanguine: You use your Constitution in place of your Willpower to determine your \glossterm{magical power} with the spell.
+        However, when you cast the spell, you lose hit points equal to the spell's rank.
+      \item Seeking: The spell gains a \plus1 accuracy bonus and ignores \glossterm{cover} and \glossterm{concealment}.
+      \item Sympathetic: The spell includes you as a target and automatically hits you without making an attack roll.
+        As long as you are not immune to the spell or any part of its effects, this grants you a \plus2 accuracy bonus with the spell against its other targets.
+        You can only apply this augment to \glossterm{targeted} damaging spells.
+    \end{raggeditemize}
+
+    \magicalff[6]{Prolific Inventor} You gain an additional \glossterm{insight point}.
+
+    \magicalff[6]{Unbound Creativity} You can apply two metamagic effects to your spells, rather than the normal limit of one.
+    If a spell has two metamagic effects on it, you take a \minus1 accuracy penalty with it.
+    If you have the Expert Metamage\plus wizard ability with the same effect, this accuracy penalty is removed.
+
+    \magicalff[12]{Prolific Inventor\plus} The number of additional insight points increases to two.
+  
+    \magicalff[18]{Unbound Creativity\plus} The accuracy penalty is removed.
+  \end{magicalfeat}
+
+  \begin{magicalfeat}{Prepared Spellcasting}{Magical, Spell}
+    \featpre Access to a \glossterm{mystic sphere}, Intelligence 3.
+
+    \magicalff[1]{Ritual Book} You gain the ability to perform rituals to create unique magical effects (see \pcref{Spell and Ritual Mechanics}).
+    In addition, you automatically learn one free ritual of each rank you have access to, including new ranks as you gain access to them.
+
+    \magicalff[1]{Spellbook} Choose up to three spells you do not know from among \glossterm{mystic spheres} you have access to.
+    The spells must be of a rank that you know how to cast.
+    Whenever you gain access to a new spell rank, you may change the spells in your spellbook for any other spells you can cast.
+    You inscribe the knowledge of those spells into a book you carry with you.
+    This book is your spellbook.
+
+    Whenever you finish a \glossterm{short rest}, you may choose one of the spells in your spellbook.
+    You learn how to cast that spell until you choose a different spell with this ability.
+    When you forget how to cast a spell with this ability, any of its persistent effects immediately end, and all creatures immediately stop being attuned to it.
+
+    \magicalff[6]{Study of Magic} You gain a \plus1 bonus to your \glossterm{magical power} and a \plus2 bonus to the Knowledge (arcana) skill.
+
+    \magicalff[12]{Spellbook\plus} Your spellbook contains up to five spells.
+
+    \magicalff[18]{Spellbook\plus\plus} You can learn any two spells from your spellbook at once.
+
+    \magicalff[18]{Study of Magic\plus} The power bonus increases to \plus2, and the Knowledge bonus increases to \plus4.
+  \end{magicalfeat}
+
+  \begin{magicalfeat}{Spellsword}{Magical, Spell}
+    \featpre Access to a \glossterm{mystic sphere}.
+
+    \ff[1]{Enhanced Blade} You gain a \plus1 \glossterm{enhancement bonus} to your \glossterm{mundane power}.
+
+    \ff[1]{Martial Implement} You can cast spells using a non-\weapontag{Projectile} weapon you hold in at least one hand as if it was an implement (see \pcref{Magic Implements}).
+
+    \magicalff[6]{Spellstrike}
+    \begin{magicalactiveability}{Spellstrike}{Standard action}
+      \abilitycost You \briefly can't use this ability again.
+      \rankline
+      You cast a spell and make a \glossterm{mundane} melee \glossterm{strike}, in either order.
+      % TODO: clarify how this interacts with double standard action spells.
+      % It seems like they have no targets when first cast, which makes it fine.
+      The spell and the strike must affect completely different targets, with no overlap between their targets or areas (if any).
+      You cannot cast a spell that would cause you to make a strike.
+
+      \rankline
+      \featlevel{9} The strike deals double \glossterm{weapon damage}.
+      \featlevel{12} The strike deals \glossterm{extra damage} equal to half your \glossterm{mundane power}.
+      \featlevel{15} The strike deals triple \glossterm{weapon damage}.
+      \featlevel{18} The extra damage increases to 1d6 \add your \glossterm{mundane power}.
+    \end{magicalactiveability}
+
+    \magicalff[12]{Enhanced Blade\plus} The bonus increases to \plus2.
+
+    \magicalff[12]{Mystic Blade} Whenever you cast a damaging spell, you can choose one weapon you wield and are proficient with.
+    You add that weapon's accuracy and base damage as \glossterm{extra damage} to the spell.
+    In addition, if the weapon has the Keen or Impact tags, you apply those tags to the spell if it did not already have them.
+    This ignores any magic weapon properties the weapon has.
+
+    \magicalff[18]{Mystic Blade\plus} You also apply any accuracy and damage from magic weapon properties, including \glossterm{extra damage} that would normally only apply to strikes with the weapon.
+    Other special abilities from magic weapon properties besides accuracy and immediate, unconditional damage do not apply to the spell.
+  \end{magicalfeat}
+
+  \begin{magicalfeat}{Twinhand Spellcaster}{Casting, Magical}
+    \featpre Dexterity 2.
+
+    \magicalff[1]{Twinhand Precision} You can always choose to use \glossterm{somatic components} to cast your spells (see \pcref{Ability Usage Components}).
+    As long as you have two \glossterm{free hands} and are not using a magic implement, you gain a \plus1 \glossterm{accuracy} bonus with spells that you cast using \glossterm{somatic components}.
+
+    \magicalff[6]{Twinspell}
+    \begin{magicalactiveability}{Twinspell}{Standard action}
+      \abilitycost One \glossterm{stamina}, and you \briefly can't use this ability again.
+      \rankline
+      You can only use this ability if you have two \glossterm{free hands} and are not using a magic implement.
+
+      Choose two different spells that you know.
+      You cast both spells simultaneously, one with each hand.
+      This gives the spells \glossterm{somatic components}, regardless of any other effects which would would normally prevent you from requiring somatic components.
+      Both spells must affect completely different targets, with no overlap between their targets or areas (if any).
+      You cannot use the \ability{desperate exertion} ability to affect either spell.
+    \end{magicalactiveability}
+
+    \ff[12]{Twinned Power} You gain a \plus2 bonus to your \glossterm{magical power}.
+
+    \magicalff[18]{Twinhand Precision\plus} The bonus from your \textit{twinhand precision} ability increases to \plus2.
+  \end{magicalfeat}
+
+  \begin{magicalfeat}{Wardweaver}{Casting, Magical}
+    \featpre Knowledge of a spell with the \abilitytag{Barrier} tag.
+
+    \magicalff[1]{Defensive Barriers} Objects you create with \abilitytag{Barrier} abilities have minimum defenses equal to 5 \add half your level.
+    If the object already has specific defenses listed, it gains a \plus2 bonus to those defenses.
+
+    \magicalff[1]{Offensive Barriers} You gain a \plus1 accuracy bonus with \atBarrier abilities.
+
+    \magicalff[6]{Esoteric Barrier} You learn a spell with the \abilitytag{Barrier} ability tag from any \glossterm{mystic sphere} that your \glossterm{magic source} gives access to, even if you do not have access to that mystic sphere.
+    When you gain access to new spell ranks, you can change which Barrier spell you know with this ability.
+
+    \magicalff[12]{Personal Barrier} You gain a \plus1 bonus to your Armor defense and \glossterm{durability}.
+
+    \magicalff[18]{Defensive Barriers\plus} The minimum defenses increase to 8 \add half your level.
+
+    \magicalff[18]{Offensive Barriers\plus} The accuracy bonus increases to \plus2.
+  \end{magicalfeat}

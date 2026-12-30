@@ -1,0 +1,156 @@
+\section{Universal Combat Abilities}\label{Universal Combat Abilities}
+  This section lists combat abilities that all characters can use.
+
+  % Keep in sync with BasicCombat.tex
+  \begin{dtable!*}
+    \lcaption{Universal Combat Abilities}
+    \begin{dtabularx}{\textwidth}{l l X l}
+      \tb{Ability}       & \tb{Usage Time}  & \tb{Short Description}                        & \tb{Tags}                              \tableheaderrule
+      Desperate Exertion & Non-action       & Reroll an attack or check with a \plus2 bonus & \tdash                                 \\
+      Escape Grapple     & Standard         & Stop being grappled                           & \atBrawling, \atPhysical               \\
+      Grapple            & Standard         & Start grappling with a foe                    & \atBrawling, \atPhysical, \atSizeBased \\
+      Ready Reaction     & Standard         & Ready an action                               & \tdash                                 \\
+      Recover            & Standard         & Regain HP, remove conditions                  & \tdash                                 \\
+      Run                & Standard         & Briefly double your available movement        & \tdash                                 \\
+      Shove              & Move or standard & Move a foe                                    & \atBrawling, \atPhysical               \\
+      Sprint             & Free             & Double your available movement                & \tdash                                 \\
+      Total defense      & Standard         & Briefly \braced                               & \tdash                                 \\
+      Trip               & Standard         & Trip a foe                                    & \atBrawling, \atPhysical               \\
+    \end{dtabularx}
+  \end{dtable!*}
+
+  \begin{triggeredability}{Desperate Exertion}{Triggered (see text)}
+    \rankline
+    You \glossterm{reroll} any \glossterm{attack roll} or \glossterm{check} you just rolled, keeping the better result.
+    You gain a \plus2 bonus with the reroll.
+
+    You can use this ability after you learn whether the original roll succeeded or failed.
+    However, you must use it before using any other abilities or ending your turn.
+
+    After you use this ability, you reduce your \glossterm{stamina} by two.
+    This is not a cost, and it applies after you resolve the attack or check.
+
+    You cannot use this to affect other types of rolls, such as \glossterm{vital rolls}.
+    You cannot use this ability multiple times to affect the same roll.
+    Finally, you cannot use this ability to affect actions that take one minute or longer to complete, such as \glossterm{rituals}.
+  \end{triggeredability}
+
+  \begin{activeability}{Escape Grapple}{Standard action}
+    \abilitytags \atBrawling, \atPhysical
+    \rankline
+    Make a \glossterm{brawling attack} vs. Brawn against any number of creatures that you are grappled by.
+    You can use the Flexibility skill in place of your brawling accuracy (see \pcref{Flexibility}).
+    % TODO: awkward wording
+    For each target, if you hit that target with this attack, it stops being grappled by you and you stop being grappled by it.
+  \end{activeability}
+
+  \begin{activeability}{Grapple}{Standard action}
+    \abilitytags \atBrawling, \atPhysical, \atSizeBased
+    \rankline
+    Make a \glossterm{brawling attack} with a free hand against the Brawn and Reflex defenses of one creature you \glossterm{touch}.
+
+    \hit You and the target are \grappled by each other.
+    For details, see \pcref{Grappling}.
+    \crit You also control the grapple (see \pcref{Controlling a Grapple}).
+  \end{activeability}
+
+  \begin{activeability}{Ready Reaction}{Standard action}
+    \rankline
+    When you use this ability, you declare another standard action that you intend to take in response to something you expect to observe.
+    For example, you could ready ``I will use \ability{smite} on the first enemy that moves adjacent to me'', or ``I will cast \ability{fireball} on the first enemy that comes out from that door.''.
+    You can ready in response to anything you can observe, with two restrictions.
+    First, you must ready in response to a single observation without using ``or'', so ``an enemy moves adjacent to me or adjacent to one of my allies'' is too complex of a trigger.
+    Second, you can't make any decisions when your chosen action triggers, so you must unambiguously specify all intended targets and make all other decisions up front.
+
+    If your intended action becomes possible between the end of your current turn and the start of your next turn, it happens immediately.
+    Any attacks you make in this way are \glossterm{reactive attacks}, so you can't use the \ability{desperate exertion} ability or similar effects.
+    Your reaction resolves as soon as it becomes possible, interrupting other actions partway through their execution.
+    This means that if you ready to hit an enemy as soon as it runs up to you, and it moves up to attack you, you will attack before it does.
+    If you never observe your intended trigger, your readied reaction is wasted.
+
+    % TODO: you can become immune to reactions if you ready *all* of your actions
+    You cannot react to the readied reaction of another creature.
+    If your reaction becomes possible only as a result of the readied reaction of another creature, you do nothing.
+
+    If multiple creatures ready reactions in response to the same trigger, all of those readied reactions occur.
+    They resolve in the order that the creatures readied their reactions, so the creature that readied its reaction first goes first.
+    This can mean that the readied reaction of the last creature is wasted, such as if the previously resolved readied reactions already killed the triggering creature.
+  \end{activeability}
+
+  \begin{activeability}{Recover}{Standard action}
+    \abilitycost Two \glossterm{stamina}, and you cannot use this ability again until you finish a \glossterm{short rest}.
+    \rankline
+    You regain half of your maximum \glossterm{hit points}.
+    Then, you remove all \glossterm{conditions} affecting you.
+  \end{activeability}
+
+  \begin{activeability}{Run}{Standard action}
+    \rankline
+    Add your \glossterm{speed} to your \glossterm{available movement}.
+    At the start of your next turn, add your speed to your available movement again.
+  \end{activeability}
+
+  \begin{activeability}{Shove}{Standard action}
+    \abilitytags \atBrawling, \atPhysical
+    \rankline
+    If you are grappling or being grappled by a creature, you can use this ability as a \glossterm{move action}, and it affects all creatures grappling with you (see \pcref{Grappling}).
+    Otherwise, the target is something you \glossterm{touch}.
+    You must be strong enough to push each target (see \pcref{Weight Categories}).
+
+    Make a \glossterm{brawling attack} vs. Brawn against each target.
+    If a target is not able to use any of its movement speeds, such as if it is being carried by a flying creature, its defense is treated as 0.
+
+    % Can't use crit for extra movement here to limit your ability to push party members in excess of their normal speed.
+    \hit You can move up to half your \glossterm{speed}, reducing your \glossterm{available movement} as normal.
+    During this movement, you can \glossterm{push} each target 5 feet for each 5 feet that you move.
+    If you push a target so it stops being adjacent to you, you stop being able to push it further.
+    When pushing a target off of a ledge, if you move with the target over the edge to fall with them, it cannot make the normal reactive Athletics check to grab the ledge (see \pcref{Push Effects}).
+  \end{activeability}
+
+  \begin{activeability}{Sprint}{Free action}
+    \abilitycost One \glossterm{stamina}. You can only use this ability once per turn.
+    \rankline
+    You add your \glossterm{speed} to your \glossterm{available movement}.
+  \end{activeability}
+
+  \begin{activeability}{Total Defense}{Standard action}
+    \rankline
+    You are \briefly \braced.
+  \end{activeability}
+
+  \begin{activeability}{Trip}{Standard action}
+    \abilitytags \atBrawling, \atPhysical
+    \rankline
+    Make a \glossterm{brawling attack} vs. Brawn using a free hand against a creature you \glossterm{touch}.
+    \hit The target becomes \prone.
+  \end{activeability}
+
+  \subsection{Grappling}\label{Grappling}
+    A grappling creature is physically struggling with at least one other creature.
+    While grappling, you suffer certain penalties and restrictions, as described below.
+    Other than these restrictions, you can act normally.
+    \begin{raggeditemize}
+      \item One of your hands cannot be used for any purposes other than using \abilitytag{Brawling} abilities, including maintaining the grapple.
+        This prevents humanoid creatures from taking any actions that would require having two free hands, such as attacking with \weapontag{Heavy} weapons.
+        Monsters without hands must generally use an appropriate appendage, if possible.
+      \item You take a \minus2 penalty to Armor and Reflex defenses.
+        This penalty is removed if you control the grapple (see below).
+      \item You cannot move unless you \glossterm{push} all creatures grappling you, such as with the \ability{shove} ability (see \pcref{Shove}).
+        In addition, you cannot \glossterm{push} a creature grappling with you so it stops being adjacent to you.
+        However, you can use the \ability{shove} ability to affect creatures you are grappling with as a \glossterm{move action} instead of as a standard action.
+      \item You can use the \ability{escape grapple} ability to stop grappling (see \pcref{Universal Combat Abilities}).
+      \item You can attempt to release the grapple as a \glossterm{free action}. If each other creature you are grappling with used \ability{escape grapple} ability or attempted to release the grapple in this way since your last turn, the grapple immediately ends for all participants. Otherwise, it continues.
+    \end{raggeditemize}
+
+    \subsubsection{Controlling a Grapple}\label{Controlling a Grapple}
+      Normally, when you use the \textit{grapple} ability, neither creature controls the grapple.
+      If you get a critical hit against every grapple participant, you control the grapple.
+
+      If you control a grapple, you gain two benefits.
+      First, you do not take the normal \minus2 penalty to Armor and Reflex defenses for being in a grapple.
+      Second, you can release the grapple as a \glossterm{free action} regardless of whether the other participants want to leave the grapple.
+
+      To take control of an existing grapple, you can use the \textit{grapple} ability.
+      If you hit against the controlling creature, no creature has control of the grapple.
+      On a critical hit against each participant, you gain control of the grapple.
+

@@ -1,0 +1,229 @@
+\section{Using Abilities}\label{Using Abilities}
+
+  \subsection{Magical and Mundane Abilities}\label{Magical and Mundane Abilities}
+    Every ability is either \magical or mundane.
+    Magical abilities use Willpower to determine their \glossterm{power}, while mundane abilities use Strength.
+    If an ability has a \sparkle{} next to its name, it is magical.
+    Otherwise, it is mundane.
+
+    Some magical abilities can have effects that are mundane.
+    If so, they will be described as mundane explicitly, and you use your \glossterm{mundane power} instead of your \glossterm{magical power} with the ability to determine its effects (see \pcref{Ability Power}).
+    For example, the \spell{twisting claw} spell causes you to make a \glossterm{mundane} strike.
+    That strike would use your \glossterm{mundane power}, and it would be unable to affect \trait{incorporeal} creatures.
+    A monk with the \ability{ki energy} ability would be able to convert that strike to be \magical instead of mundane, just like they can convert any other mundane strike.
+
+  \subsection{Ability Range}\label{Ability Range}
+    Many abilities only work within a particular distance from you.
+    This maximum distance is called the ability's \glossterm{range}.
+    There are five common ranges: \shortrange, \medrange, \longrange, \distrange, and \extrange.
+    Any ability with a range requires both \glossterm{line of sight} and \glossterm{line of effect} unless otherwise noted.
+
+  \subsection{Ability Power}\label{Ability Power}
+    Many abilities reference your ``\glossterm{power}'' without further explanation.
+    That always means ``your power with this ability'', which depends on whether the ability is \magical or mundane.
+    If you are using a \magical ability, you use your \glossterm{magical power}.
+    Otherwise, you use your \glossterm{mundane power}.
+    For context about how your power is calculated, see \pcref{Power}.
+
+  \subsection{Ability Choices}\label{Ability Choices}
+    Most abilities require choices, such as which creatures or areas are affected.
+    Some abilities also require choices unique to the ability, such as the weather pattern for \ritual{control weather}.
+    You make all of these choices when you start using the ability, before resolving any part of its effects.
+    For \glossterm{rituals}, you make these choices when you start performing the ritual, not when you finish performing it.
+
+  \subsection{Ability Usage Components}\label{Ability Usage Components}
+    Some abilities require \glossterm{verbal components}, \glossterm{somatic components}, or both.
+    To provide the verbal component for an ability, you must speak in a strong voice with a volume at least as loud as ordinary conversation.
+    To provide the somatic component for an ability, you must make a precise series of movements with at least one \glossterm{free hand}.
+    These movements involve moving your arm in addition to your fingers, making them hard to conceal.
+
+    You cannot start using an ability without all required components.
+    If you lose those components before the ability resolves, it fails with no effect.
+
+  \subsection{Functioning Like Other Abilities}\label{Functioning Like Other Abilities}
+    Many abilities say they ``function like'' some other ability, often with some noted changes.
+    Except as otherwise noted, they retain all of the original effects and targets of the original ability.
+    However, they do not have the same rank upgrades as the original ability, if any.
+
+    If you have any bonuses that specifically affect the original ability, those also affect abilities that function like it.
+    For example, a Tactician fighter using the \ability{dogpile} battle tactic gains a \plus2 accuracy bonus with the \ability{grapple} ability.
+    That accuracy bonus would also apply to the \ability{strangle} maneuver, since that maneuver says it functions like \ability{grapple}.
+
+  \subsection{Touch Range}
+    Some abilities affect creatures or objects that you touch.
+    You can generally touch an adjacent creature as long as you have a \glossterm{free hand}, even if it is an enemy, though this has no mechanical effect unless an ability says it does.
+    Some creatures cannot be touched, such as \trait{incorporeal} creatures.
+
+  \subsection{Noticing Abilities}
+    Using an ability normally requires some obvious effort or action on your character's part.
+    You can decide how your character uses abilities to fit their style and the tone of the game you are in.
+    For example, one character might dramatically shout the names of their attacks, while another character might make trace runes in the air to cast their spells.
+    A single character could also have multiple styles for their different abilities.
+    The only general requirement is that it must be obvious to a casual observer that you are doing something, unless the ability is specifically \abilitytag{Subtle}.
+
+    Similarly, abilities normally have visual and/or auditory effects when used.
+    You can also decide the style of these effects, with the requirement that they must obviously be the result of your character using an ability.
+
+    Spells and rituals have additional requirements that make them easier to notice and harder to use (see \pcref{Spell and Ritual Mechanics}).
+
+  \subsection{Ability Targeting}\label{Ability Targeting}
+
+    \subsubsection{Primary and Secondary Targets}\label{Primary and Secondary Targets}
+      Some abilities that affect multiple targets distinguish between their primary and secondary targets.
+      For example, the \spell{chain lightning} spell affects secondary targets within a small radius around a primary target.
+      If an ability does not mention secondary targets, all of its targets are primary targets.
+
+      Unless otherwise specified, abilities have the same effect on their primary and secondary targets.
+      However, \glossterm{line of effect} for secondary targets is always measured from the primary target, rather than from the ability's source.
+      \glossterm{Line of sight} is still measured from the ability's source.
+      This can allow you to hit secondary targets behind walls if you can still see them or otherwise target them, and if there is no obstacle separating from the primary target.
+
+    \subsubsection{Adding Extra Targets}
+      Many abilities are written as if they only affect one creature, so they use ``the target'' and similar wording in their descriptions.
+      Through the use of \weapontag{Sweeping} weapons, \glossterm{chaining} spells, and other effects, it's possible to make those abilities affect multiple targets.
+      Unless the ability specifically differentiates between its primary and secondary targets, each target is affected in the same way as a single target would be.
+      You can't add a creature as an additional target if they were already targeted by the ability.
+
+    \subsubsection{Invalid Targets}
+      You can always attempt to use a \glossterm{targeted} ability on an invalid target.
+      For example, you can try to cast a healing spell on a rock if you want, even if the healing spell has the \atLife tag and says it can only target creatures.
+      If the target is still invalid when the ability resolves, the ability has no effect on that target.
+      However, it still affects any other targets of the ability normally.
+
+    \subsubsection{Targets In Unknown Locations}
+      You can try to use a \glossterm{targeted} ability even if you don't know exactly where your intended target is.
+      To do so, describe your intended target, such as ``the creature hiding somewhere in those bushes'', and choose a 5-foot square.
+      If your chosen square contains your intended target, your ability has a 50\% \glossterm{miss chance}.
+      At the GM's discretion, choosing the wrong square or missing due to the miss chance may have unintended consequences, such as affecting a different valid target.
+
+    \subsubsection{Targeting Proxies}\label{Targeting Proxies}
+      Some effects allow you to use a creature, object, or location as a \glossterm{targeting proxy} when using abilities.
+      Unless otherwise stated, you must have both \glossterm{line of sight} and \glossterm{line of effect} to a targeting proxy to use it.
+      When you use an ability through a targeting proxy, you determine the ability's targets as if you were in the targeting proxy's place.
+      This affects \glossterm{line of effect} for the ability, but not \glossterm{line of sight}, since you still see from your normal location.
+      As a result, the ability's maximum range is measured from the targeting proxy rather than you.
+      Cones and similar areas that would normally originate from you instead originate from the targeting proxy.
+
+      Abilities that require \glossterm{touch} can be used through a physical targeting proxy.
+      However, you can't cause the proxy to move, so this only works the target is already touching the proxy.
+
+      Using a targeting proxy only changes the ability's targets and area, not its effects.
+      If an ability's effects refer to ``you'' or ``your location'', that still refers to you, not the targeting proxy.
+
+  \subsection{Area Shapes}\label{Area Shapes}
+
+    \parhead{Cone} A cone extends from the point of origin in a quarter-cylinder, up to the given length.
+    Unless otherwise specified, a cone's height is equal to its length, and the cone extends upwards from the point of origin.
+    A square is affected by a cone if it is within the cone's 90 degree arc and all of the square's points of intersection are no more than the cone's length away from the cone's point of origin.
+
+    \parhead{Cylinder} A cylinder extends out from the point of origin horizontally in a circle, up to the given radius.
+    Cylinders also have a specific height.
+    Unless otherwise specified, a cylinder's height is the same as its radius.
+    Bursts and zones extend upwards from the point of origin.
+    Emanations extend both upwards and downwards from each point of origin.
+    Any ability which only specifies a radius for its area is cylinder-shaped.
+
+    \parhead{Line} A line extends from the point of origin in a straight line, up to the given length and width.
+    Unless otherwise specified, the height of a line-shaped ability is equal to its width.
+    The affected squares are chosen such that they stay close to the chosen line as possible.
+    All squares affected by a line must be contiguous, so every square is adjacent to another affected square, treating diagonals as adjacent.
+
+    If a line-shaped effect has its area increased, only the length of the line increases unless otherwise noted.
+    Its width and height are not affected.
+    Vertical lines use ``length'' to refer to the vertical dimension, and ``width'' and ``height'' to refer to the two horizontal dimensions.
+
+    \parhead{Wall} A wall extends out from the point of origin in two dimensions equally, up to the given total length and height.
+    A wall's height is equal to its length, to a minimum of 5 feet high.
+    Narratively, all walls have a nonzero width.
+    Mechanically, walls are considered to have no width and simply occupy the boundary between squares.
+    All squares affected by a wall must be contiguous, so every square is adjacent to another affected square, treating diagonals as adjacent.
+
+    The entire wall is considered to be a single object, and is attacked and destroyed as a single unit.
+    All of a wall's defenses are 0, but like other objects, they are immune to \glossterm{critical hits}.
+    Most abilities that create walls indicate how many hit points the wall has.
+    If an ability does not specify a wall's hit points, it does not have hit points and cannot be destroyed with damage.
+
+    If you create a wall within a space too small to hold it, it fills as much of the space as possible, starting from the middle of the chosen space.
+    This can allow you to completely block off small tunnels.
+
+    Many walls have effects on things that pass through them.
+    Creatures pass through a wall when moving through it and when making melee \glossterm{strikes} through it using non-\weapontag{Long} weapons.
+
+    Walls can normally be created within or adjacent to occupied squares, but not within solid objects.
+    If a wall has hit points, it cannot be created inside the space of a single creature, but it can be created between two adjacent creatures.
+    Walls without hit points can be created within the space occupied by a single creature, since they do not have physical substance.
+
+  \subsection{Area Types}\label{Area Types}
+    There are three common area types.
+    If an area's type is not mentioned, it is a burst.
+    \begin{raggeditemize}
+      \item Burst: Has an immediate effect and then ends.
+      \item Emanation: Has a duration based on a specific creature or object. If the source of the area moves, the area's effect moves with it.
+      \item Zone: Has a duration based on a location. Some zones can be moved after being created, but that movement is not tied to a specific creature or object.
+    \end{raggeditemize}
+
+    If a burst or emanation is centered on a creature, it normally includes that creature.
+    However, if it is centered on the creature using the ability, that creature can choose whether they are included when they use the ability.
+
+  \subsection{Shapeable Areas}\label{Shapeable Areas}
+    Some areas are shapeable, which means that you can change their shape within some constraints.
+    What exactly it means for an area to be shapeable depends on the area's original shape.
+    In all cases, a shapeable area must still be a single contiguous shape that includes the area's \glossterm{point of origin}.
+    \begin{raggeditemize}
+      \item Cone: You can exclude any number of squares within the area.
+      \item Cylinder: You can exclude any number of squares within the area.
+      \item Line: The line can bend at 45 degree or 90 degree angles at any number of point during its path.
+      \item Wall: The wall can bend at 45 degree or 90 degree angles at any number of points during its path.
+    \end{raggeditemize}
+
+    For example, you could convert a shapeable cylinder into a cube or square, as long as the cube or square would fit entirely within the original area affected by the cylinder.
+
+  \subsection{Impossible Abilities}
+    When you try to use an ability in an impossible way, it simply fails with no effect.
+    This can happen if all targets are invalid, such as if you attempt to use an ability that only affects creatures on an object.
+    It can also happen if the effects are impossible, such as enlarging a creature that is already in a confined space that leaves it no room to expand.
+    An ability that has a mixture of valid and invalid targets will generally affect the valid targets normally while ignoring the invalid targets.
+    However, if the ability changes its effects based on the number of targets or otherwise would rely on the invalid targets for its choices, such as a spell that swaps the positions of multiple creatures, the entire ability fails.
+
+  \subsection{Impossible Consequences of Ending Abilities}
+    Sometimes, abilities can end in a way that creates normally impossible circumstances.
+    Since this results from an ability \textit{ending} instead of being used, the ability must still end, and the rules for using impossible abilities don't apply.
+    Instead, everything involved in the impossible situation immediately takes the minimum amount of damage required to make the situation possible again.
+
+    For example, if you are in a confined space and your \spell{shrink} spell ends, you may find yourself in a space too small to contain your normal body.
+    You and the containing object would both take the amount of damage required to either kill you or destroy the containing object, whichever amount of damage is smaller.
+
+  \subsection{Combining Effects}
+    Abilities do not generally affect the way another abilities function.
+    However, sometimes multiple effects can be in conflict on a creature.
+    If one effect makes another effect irrelevant or impossible, the latter effect is ignored.
+    If two effects both conflict with each other, the most recent effect takes precedence, and the other is ignored.
+    Unless otherwise noted, two different uses of the same ability are always considered to be conflicting with each other.
+
+    All abilities will still have as much of their effect as possible.
+    It is possible for an ability to be partially effective in this way.
+
+  \subsection{Suppressing Abilities}\label{Suppressing Abilities}
+    Abilities can be \glossterm{suppressed} by effects such as the \spell{suppress magic} spell.
+    While an ability is suppressed, it has no effect.
+    However, if it stops being suppressed, its effects continue as if they had not been interrupted.
+
+  \subsection{Ability Tags}\label{Ability Tags}
+    Many abilities have tags that describe the nature of the ability.
+    Many of these tags have no game effect by themselves, but they govern how the ability interacts with spells, other abilities, unusual creatures, and so on.
+    For a list of ability tags, see \pcref{Ability Tag List}.
+
+    Abilities can have two types of tags: \glossterm{inherent tags} and \glossterm{bonus tags}.
+    An ability's inherent tags are tags inherent to the ability.
+    This means that any tags listed in the ability's description, but not any tags granted by other special abilities.
+
+  \subsection{Rank Upgrades}
+    Many abilities automatically become more effective as your rank with a relevant archetype increases.
+    Some abilities from feats have similar wording, but increase their power based on your level rather than your rank.
+    Rank upgrades and level upgrades are always optional, so you can choose to use the ability as if your rank or level was lower.
+
+  \subsection{Dismissal}\label{Dismissal}
+    When an ability is \glossterm{dismissed}, all of its lingering effects immediately end.
+    Any \magical ability with a duration can normally be dismissed, but \glossterm{mundane} abilities cannot be dismissed.
+    You can dismiss an ability as a \glossterm{free action} that requires only mental effort.
+

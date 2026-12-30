@@ -1,0 +1,291 @@
+\section{Intelligence-Based Skills}
+
+\skill{Analysis}{Int}
+  The Analysis skill represents your ability to analyze information in front of you.
+  This includes sifting through information to identify relevant details, making logical deductions based on evidence, and identifying suspicious flaws.
+  However, this skill cannot protect you from coming to inaccurate conclusions if you rely on inaccurate or incomplete facts and observations.
+
+  \subsection{Common Analysis Tasks}
+    \parhead{Identify Disguise} If you succeed at an opposed Analysis vs. Disguise check, you can determine whether a creature or object is disguised.
+
+    \parhead{Identify Forgery} If you succeed at an opposed Analysis vs. Craft check, you can determine whether an object is a forgery.
+
+    \parhead{Identify Relevant Details} You can make an Analysis check to understand what aspects of your environment are important and why.
+    This can be used to scan a room, or to sift through information like a long book.
+    If important details are concealed, this may require a successful Awareness check to notice them.
+
+    Correctly identifying relevant details generally takes ten times longer than it would take to skim the relevant information.
+    That means it takes about a minute to scan a typically sized room, but hours or days to sift through books.
+    You can automatically attempt to identify relevant details as part of seeing information for the first time, but you take a \minus10 penalty to this check.
+
+    \parhead{Reach Conclusion} You can combine information that you know to reach a specific conclusion.
+    This may require other checks, such as Knowledge or Analysis checks, to ensure that you have enough information to work with.
+    The time required to reach a conclusion can vary dramatically depending on how much evidence you have to work with and how easy the conclusion is to reach.
+    You can reach simple conclusions immediately after learning all of the relevant information, but complicated scenarios might require days of study and analysis to eliminate all possibilities.
+    In general, sifting through a mixture of helpful and misleading evidence increases the difficulty of the Analysis check and the time required to complete it.
+    
+    \parhead{Understand Personal Effect} When an ability affects you, you can make an Analysis check to understand its effects.
+    You can make another check when the ability ends if you didn't understand it initially.
+    The \glossterm{difficulty value} of this check is 5 \add twice the \glossterm{rank} of the ability.
+    If the ability is \atSubtle, the difficulty value increases by 10.
+\newpage
+\skill{Craft}{Int}
+  The Craft skills represent your ability to construct objects from raw materials.
+  Like Knowledge, Perform, and Profession, Craft is actually a number of separate skills.
+  You could have several Craft skills, each with a separate degree of training.
+  Common Craft skills are listed below, with additional description for some skills.
+  Other Craft skills exist in the universe, but are less generally useful for adventurers.
+
+  % TODO: note which skills often have magic items?
+  \begin{raggeditemize}
+    \item Alchemy (Alchemist's fire, tanglefoot bags, potions)
+    \item Bone
+    \item Ceramics (Glass, pottery)
+    \item Leather
+    \item Manuscripts (Books, official documents, scrolls)
+    \item Metal
+    \item Poison
+    \item Stone
+    \item Textiles (Cloth, fabric)
+    \item Wood
+  \end{raggeditemize}
+
+  A Craft skill is specifically focused on physical objects. If nothing can be created by an endeavor, it probably falls under the heading of a Profession skill. Complex structures, such as buildings or siege engines, may require Knowledge (engineering) in addition to an appropriate Craft skill.
+
+  \subsection{Common Craft Tasks}\label{Common Craft Tasks}
+    \parhead{Create Item} You can make a Craft check to create an item.
+    For details, see \pcref{Crafting Items}.
+    \parhead{Create Disguised Item} You can craft an item that superficially appears to function like a similar, but different, item.
+    This functions like creating the item normally, except that you treat the item's \glossterm{rank} as being one higher than it actually is.
+    A creature studying the item with the Identify Item task only identifies the item's false purpose unless they get a \glossterm{critical success} on the check.
+    \parhead{Create Forgery} You can make a Craft check to create a false or defective version of an item.
+    This functions like creating the item normally, except that you treat the item's \glossterm{rank} as being one lower than it actually is (to a minimum of 0).
+    Forgeries which have a function, such as a weapon, are always defective in some way which makes them unsuitable for sustained usage.
+    However, a forgery may function once or twice to pass cursory inspection.
+    \parhead{Identify Forgery} If you succeed at an opposed Craft vs. Craft check, you can determine whether an object is a forgery.
+    \parhead{Identify Item} You can make a Craft check to identify any unusual properties or functions of a magic item or esoteric mundane item.
+    The \glossterm{difficulty value} is equal to 5 \add twice the item's \glossterm{rank}.
+    Items that are particularly common in a particular setting may be easier to identify, which can reduce the \glossterm{difficulty value} by 2 or more.
+    Success means that you know the item's general purpose, and how to activate its functions, including any magical effects.
+    You also know the item's rank, which lets you estimate its value.
+    \parhead{Rebuild Item} You can make a Craft check to repair a \glossterm{destroyed} item. This functions like creating the item normally, except that you treat the item's \glossterm{rank} as being one lower than it actually is (to a minimum of 0).
+    Success means the item is restored to full hit points and functionality.
+    \parhead{Repair Item} You can make a Craft check to repair a \glossterm{broken} or damaged item. This takes as much time as creating an item two ranks lower than the item (to a minimum of 0), and does not require any raw materials other than the broken item.
+    Success means the item is restored to full hit points and functionality.
+
+  \subsection{Crafting Items}\label{Crafting Items}
+    You can use the Craft skill to create an item by expending time and material components.
+    Creating an item generally requires multiple consecutive Craft checks.
+    Success on a check means you make progress on completing the item.
+    Failure means you failed to make progress, but can try again without penalty.
+
+      % * Level 1 crafter making a rank 1 item: +5 vs DV 7, assuming 2 Int.
+      %   * That means 10% failure, 50% 1x speed, 40% 2x speed, or 1.3x progress per craft.
+      % * Level 10 crafter making a rank 4 item: +11 vs DV 13, assuming 3 Int.
+      %   * That means 1.3x progress per craft again.
+      % * Level 21 crafter making a rank 7 item: +17 vs DV 19, assuming 4 Int.
+    The \glossterm{difficulty value} to craft an item is normally equal to 5 \add three times its rank.
+    You can't use the Craft skill to craft permanent magic items unless you have a special ability granting you that ability.
+
+    Creating items always requires an appropriate crafting kit or workstation.
+    Crafts with alchemy and metal are more difficult to work with, and their workstations are larger.
+    For details, see \pcref{Tools, Goods, and Mounts}.
+
+    \subsubsection{Crafting Time}
+      The time required to craft an item depends on its complexity.
+      Generally, it takes more time and effort to craft things that are large or require precision.
+      Larger objects are intrinsically more complex to construct, and the GM should use their discretion to decide which complexity is most appropriate for a given task.
+      Extraordinarily large or complex objects, such as an entire castle, may require creating any number of smaller component pieces with their own complexity.
+
+      The base time required is given below:
+      \begin{raggeditemize}
+        \itemhead{Basic} 10 minutes. Basic items include most poisons, potions, and alchemical items.
+        \itemhead{Standard} 8 hours. Standard items include mundane tools, non-exotic weapons, and common apparel.
+        \itemhead{Advanced} 40 hours, or one working week. Advanced items include exotic weapons, leather armor, and magical tools.
+        \itemhead{Masterwork} 160 hours, or one working month. Masterwork items include metal armor, siege engines, and architecture.
+      \end{raggeditemize}
+
+      When you make a Craft check to create an item, you make progress on the item based on how long you spend crafting.
+      For every 10 points by which you beat the Craft check, you accomplish twice as much work in the same amount of time.
+      Once your total effective working time meets or exceeds the time required to craft the item, you have finished the item.
+
+      Multiple crafters can work on the same item, as long as it is physically possible to work on separate components of the item and then combine them together.
+      For example, potions and alchemical items typically can't be split between crafters in this way, but multiple people can work on the same set of body armor.
+
+    \subsubsection{Crafting Materials}
+      Crafting an item requires the expenditure of raw materials.
+      Typically, raw materials of a given item rank can be used to make two items of that rank.
+      Note that raw materials for some items, particularly alchemical items, may be hard to come by in less civilized areas.
+
+      You can attempt to craft items from inferior or ad-hoc materials.
+      The materials do not have to be well-suited to the item's construction, but they must be physically capable of performing any necessary actions.
+      For example, you could construct a simple arrow-throwing trap from bent sticks or creatively strung rope, but not from sand.
+      Generally, using ill-suited materials increases the \glossterm{difficulty value} of the Craft check by at least 5, and it may negatively impact the item's function or longevity.
+
+    \subsubsection{Crafting Tools}
+      Creating an item requires artisan's tools to give the best chance of success.
+      If improvised tools are used, the check may be made with a penalty of \minus5 or greater, or it may be impossible, depending on the tools available and the item to be crafted.
+      For example, crafting a bow with improvised woodworking tools would impose a \minus5 penalty, but cutting a diamond without specialized tools is impossible.
+
+    % TODO: clarify how "army of animal friends" works
+\newpage
+\skill{Devices}{Int}
+  The Devices skill represents your ability to to manipulate mechanical devices such as locks, traps, and other contraptions.
+  With enough skill, you can even manipulate magical devices.
+  Each device has a base \glossterm{difficulty value} based on its complexity.
+  Some tasks are much easier than others, and modify the difficulty value accordingly.
+
+  Many Devices checks require the use of thieves' tools, which contains items like lockpicks and precision cutting implements.
+  If you do not have a proper set of tools, you may be able to improvise from your surroundings.
+  Generally, this imposes a penalty of at least \minus5 to the Devices check.
+
+  \begin{columntable}
+    \columncaption{Devices Difficulty Values}
+    \begin{dtabularx}{\columnwidth}{>{\lcol}X c}
+      \tb{Device Type}                          & \tb{Difficulty Value} \tableheaderrule
+      Simple device (wagon wheel, typical knot) & 5                              \\
+      Average device (door hinge, complex knot) & 10                             \\
+      Difficult device (typical lock)           & 15                             \\
+      Extraordinary device (expert lock)        & 20                             \\
+      Impossible device (magically sealed lock) & 25                             \\
+      Mundane trap                              & 10 \add twice \glossterm{rank} \\
+      Magic trap                                & 15 \add twice \glossterm{rank} \\
+    \end{dtabularx}
+  \end{columntable}
+
+  \subsection{Common Devices Tasks}
+    \parhead{Activate Device} You can make a Devices check using thieves' tools to make a device perform a function it was designed to do, even if you lack the normal requirements.
+    For example, you could tie or untie a knot, lock or unlock a lock without its key, or activate a trap without using its normal triggering mechanism (hopefully without being in its line of fire).
+    \parhead{Analyze Device} You can make a Devices check to study a device and understand how it functions.
+    The \glossterm{difficulty value} to analyze a device is 5 lower than the device's base difficulty value.
+    \parhead{Break Device} You can make a Devices check using thieves' tools to break a device.
+    The device ceases to function in its intended way, and the sabotage is obvious to an observer.
+    For example, you could jam a lock so it becomes unlocked and can never be locked again.
+    Breaking a trap generally triggers the trap in an unpredictable way, which may be dangerous.
+    The \glossterm{difficulty value} to break a device is 2 lower than the device's base difficulty value.
+    \parhead{Create Bindings} You can make a Devices check with a \plus5 bonus to create bindings from rope or similar materials.
+    Binding a helpless foe in this way generally requires a minute of work, though typing up very large creatures may take longer.
+    The Flexibility \glossterm{difficulty value} to escape the binding is equal to your check result.
+    \parhead{Improvise}\nonsectionlabel{Improvise} You can make a Devices check to construct ad-hoc devices.
+    This functions like creating the item with a Craft check (see \pcref{Crafting Items}), with two exceptions.
+    First, the item is flimsy, and it breaks after being used once or twice.
+    Second, the time requirement is dramatically reduced.
+    It takes five minutes to make a device of up to Tiny size.
+    You can make a Small device in the time required to make four Tiny devices, a Medium device in the time required to make four Small devices, and so on.
+    \parhead{Remove Device} You can make a Devices check using thieves' tools to fully disable a device and remove it if possible.
+    This can allow you to bypass traps without ever triggering them, and even take them with you if they are small and portable.
+    Magical traps and large-scale physical traps, such as pit traps, are generally not portable.
+    The \glossterm{difficulty value} to remove a device is 5 higher than the device's base difficulty value.
+
+\newpage
+\skill{Disguise}{Int}
+  The Disguise skill represents your ability to create disguises to conceal the appearance of creatures or objects.
+  This skill does not help you act appropriately while disguised, which generally the Deception skill and may also require Social Insight.
+
+  Many Disguise checks require the use of a disguise kit, which contains items like makeup and false beards.
+  If you do not have a proper kit, you may be able to improvise from your surroundings.
+  Generally, this imposes a penalty of at least \minus5 to the Disguise check.
+
+  \subsection{Common Disguise Tasks}
+    \parhead{Camouflage} You can make an opposed Disguise vs. Awareness check to blend into your surroundings and avoid being noticed.
+    This generally takes at least a minute of work to prepare your disguise to match your exact surroundings.
+    It only protects you from visual observation, so you would generally need the Stealth skill to avoid being heard while moving (see \pcref{Stealth}).
+    \parhead{Change Appearance}\nonsectionlabel{Change Appearance}
+    You can make an opposed Disguise vs. Analysis check using a disguise kit to change a creature's appearance.
+    Generally, applying a disguise takes at least a minute, though complex makeup applications or clothing changes can take much longer.
+    You take a penalty to the Disguise check based on how radical your changes are, especially to the creature's basic proportions.
+    \parhead{Emulate Appearance} You can make a creature look like a different specific creature.
+    This functions like the \textit{change appearance} task, except that the result of your Disguise check can't exceed the result of an Analysis check you or someone helping you made to observe the creature you are trying to emulate.
+
+  \subsection{Common Disguise Modifiers}
+    It is generally easier to enlarge a creature or add new features than it is to shrink a creature or remove existing features.
+    You can use the table below a guide, and the GM can improvise penalties for more unusual disguises if necessary.
+    If you make multiple alterations, the penalties stack.
+
+    \begin{columntable}
+      \begin{dtabularx}{\columnwidth}{l X}
+        \tb{Body Shape Change}                              & \tb{Disguise Penalty} \tableheaderrule
+        Per age category of difference                      & \minus2               \\
+        To a different gender                               & \minus2               \\
+        Per removed arm                                     & \minus2               \\
+        Per removed leg                                     & \minus5               \\
+        Per additional arm or leg                           & \minus5               \tableheaderrule
+        \tb{Species Change}                                 & \tb{Disguise Penalty} \tableheaderrule
+        To a noticeably larger species (halfling to human)  & \minus5               \\
+        To a noticeably smaller species (human to halfling) & \minus15              \\
+        To a larger size category (human to ogre)           & \minus15              \\
+        To a smaller size category (ogre to human)          & \minus30              \\
+      \end{dtabularx}
+    \end{columntable}
+
+\newpage
+\skill{Knowledge}{Int}
+  The Knowledge skills represent your understanding of particular aspects of the world.
+  Like the Craft, Profession, and Perform skills, Knowledge actually encompasses a number of separate skills.
+  Knowledge represents a study of some body of lore, such an academic or even scientific discipline.
+
+  Typical fields of study are listed below, but the GM may create additional fields or decide that some fields are irrelevant in a particular setting.
+  For example, Knowledge (local) refers to the continent or large region that the characters could reasonably be familiar with.
+  Sufficiently distant areas in the campaign may require separate Knowledge skills, and the GM could name each skill after the campaign regions.
+  \begin{raggeditemize}
+    \item Arcana (arcane spells, dragons, highly magical creatures, complex magical phenomena)
+    \item Dungeoneering (aberrations, caverns, oozes, spelunking, subterranean monsters)
+    \item Engineering (architecture, buildings, bridges, fortifications, siege weapons)
+    \item Items (magic items, artifacts, constructs)
+    \item Local (myths and legends, laws and customs, history, nobility and royalty, religious practices, humanoids)
+    \item Nature (nature spells, animals, fae, plants, terrain and climate, planets of the Material Plane)
+    \item Souls (divine and pact spells, soulforged, undead, deities, Spiritual Planes, the afterlife, resurrection)
+  \end{raggeditemize}
+
+  \subsection{Common Knowledge Tasks}
+    \parhead{Identify Monster} You can make a Knowledge check to identify a monster and recall its special powers or vulnerabilities.
+    Success means you can estimate the monster's rank and whether it is \glossterm{elite}, which gives you a general sense of its power level.
+    Each monster notes in its description additional information that you learn from a successful Knowledge check about that monster.
+    In general, the \glossterm{difficulty value} for basic information is equal to 5 \add twice the monster's \glossterm{rank}.
+    Legendary monsters such as dragons can be much easier to recognize.
+    \parhead{Identify Item} You can make a Knowledge check to identify any unusual properties or functions of a magic item or esoteric mundane item.
+    The \glossterm{difficulty value} is equal to 5 \add twice the item's \glossterm{rank}.
+    Items that are particularly common in a particular setting may be easier to identify, which can reduce the \glossterm{difficulty value} by 2 or more.
+    Success means that you know the item's general purpose, and how to activate its functions, including any magical effects.
+    You also know the item's rank, which lets you estimate its value.
+    \parhead{Recall Information} You can make a Knowledge check to remember information related to your field of study.
+    The \glossterm{difficulty value} varies depending on the difficulty of the question (see \pcref{Standard Difficulty Values}).
+    \parhead{Identify Magical Effect}\nonsectionlabel{Identify Magical Effect} You can make a Knowledge check to identify the general nature of a magical effect that you observe.
+    The \glossterm{difficulty value} is generally equal to 10 \add twice the effect's \glossterm{rank}.
+    Unusually obscure or obvious magical effects can have higher or lower difficulty values.
+
+    You must use a Knowledge skill relevant to the magical effect.
+    Arcane effects require Knowledge (arcana), divine and pact effects require Knowledge (souls), and nature effects require Knowledge (nature).
+    In some circumstances, other Knowledge skills could be used if they are directly relevant to the magical effect.
+    For example, Knowledge (dungeoneering) could be used to identify many spells from the \sphere{terramancy} \glossterm{mystic sphere}.
+
+\newpage
+\skill{Medicine}{Int}
+  The Medicine skill represents your practical understanding of how to tend to the wounds of living creatures.
+  In order to use this skill to aid a creature, you must be able to see and touch it, and the creature must be alive.
+
+  Many Medicine checks require the use of a medical kit, which contains items like bandages and salves.
+  If you do not have a proper kit, you may be able to improvise from your surroundings.
+  Generally, this imposes a penalty of at least \minus5 to the Medicine check.
+
+  \subsection{Common Medicine Tasks}
+    \parhead{Accelerate Recovery}\nonsectionlabel{Accelerate Recovery}
+    You can make a \glossterm{difficulty value} 15 Medicine \glossterm{extended check} using a medical kit to accelerate the recovery of up to four creatures from among yourself and your \glossterm{allies} during a \glossterm{long rest}.
+    Success means that each creature removes an additional vital wound (see \pcref{Removing Vital Wounds}).
+    For every 10 points by which you succeed, each creature removes an additional vital wound.
+    \parhead{First Aid}\nonsectionlabel{First Aid}
+    As a standard action, you can make a Medicine check using a medical kit to prevent a creature from dying from a \glossterm{vital wound} with a negative \glossterm{vital roll}.
+    The \glossterm{difficulty value} is equal to 10 for a vital roll of 0.
+    The DV increases by 5 for each point by which the vital roll is below 0.
+    Success means that the target treats the \glossterm{vital roll} as a 1 instead of its original value.
+    This changes the effect of the vital wound, generally preventing the target from dying.
+    For details, see \pcref{Vital Wounds}.
+    \parhead{Identify Affliction}\nonsectionlabel{Identify Affliction}
+    You can make a Medicine check to identify a poison, disease, or similar affliction currently affecting a creature.
+    The \glossterm{difficulty value} is equal to 5 \add twice the \glossterm{rank} of the poison or disease.
+    \parhead{Treat Disease} With five minutes of work, you can make a Medicine check to treat a creature that is currently diseased.
+    The next time it is attacked by its current disease, it can use your Medicine check or its Fortitude defense, whichever is higher.
+    \parhead{Treat Poison} As a standard action, you can make a Medicine check to treat a creature that is currently poisoned.
+    The next time it is attacked by its current poison, it can use your Medicine check or its Fortitude defense, whichever is higher.
+
+\newpage

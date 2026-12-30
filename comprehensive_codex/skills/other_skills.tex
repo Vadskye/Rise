@@ -1,0 +1,113 @@
+\section{Other Skills}
+
+\skill{Intimidate}{Varies}
+  The Intimidate skill represents your ability to intimidate and coerce people into doing what you want.
+
+  \parhead{Choosing an Attribute}
+  No attribute is a key attribute for Intimidate.
+  However, depending on how you are trying to intimidate creatures, you can add any attribute to your Intimidate check.
+  For example, if you intimidate a creature by smashing a table and threatening to smash its head in, you could add your Strength to the Intimidate check.
+  On the other hand, if you intimidate a creature by staring it down in a cold fury, you could add your Willpower to the Intimidate check.
+
+  \subsection{Common Intimidate Tasks}
+    \parhead{Coerce} You can make an Intimidate check to convince a creature to do what you want. This functions like a Persuasion check to form an agreement with a group, except that you do not apply a relationship modifier (see \pcref{Persuasion}).
+    Generally, people dislike being coerced.
+
+    \parhead{Demoralize}\nonsectionlabel{Demoralize}
+    \begin{activeability}{Demoralize}{Standard action}
+      \rankline
+      Make an Intimidate vs. Mental attack against up to two creatures within \shortrange.
+      % TODO: this is a little weird as a universal ability. It's r-1 power level.
+      \hit If the target is \glossterm{injured}, it becomes \frightened by you as a \glossterm{condition}.
+    \end{activeability}
+
+\newpage
+\skill{Perform}{Varies}
+  The Perform skills represent your ability to create particular forms of entertainment.
+  Like Craft, Knowledge, and Profession, Perform is actually a number of separate skills.
+  You could have several Perform skills, each with a separate degree of training.
+  Each of the eight categories of the Perform skill includes a variety of methods, instruments, or techniques, a small list of which is provided for each category below.
+
+  \begin{raggeditemize}
+    \item Acting (drama, impersonation, mime)
+    \item Dance (ballet, waltz, jig)
+    \item Object manipulation (card tricks, juggling, puppetry)
+    \item Oratory (storytelling, spoken word poetry, debate)
+    \item Percussion instruments (bells, drums, piano)
+    \item Singing (ballad, chant, melody)
+    \item String instruments (fiddle, harp, lute, mandolin)
+    \item Wind instruments (flute, pan pipes, recorder, shawm, trumpet)
+  \end{raggeditemize}
+
+  \parhead{Choosing an Attribute}
+  No attribute is a key attribute for Perform.
+  However, depending on how you are trying to perform, you can add any attribute to your Perform check.
+  For example, if you perform by juggling or dancing, you would add your Dexterity to the Perform check.
+  On the other hand, if you perform by telling a tale to capture the hearts of your audience, you would add your Perception to the Perform check.
+
+  \subsection{Performance Types}\label{Performance Types}
+    There are four types of performances: dance, instrumental, manipulation, and vocal.
+    \begin{raggeditemize}
+      \item Dance: You use your body to dance or act. This limits your ability to defend yourself, giving you a \minus2 penalty to your Armor and Reflex defenses. Dance performances have the \atVisual tag.
+      \item Instrumental: You use an instrument to make music. This requires at least one \glossterm{free hand} to use the instrument. Instrumental performances have the \atAuditory tag.
+      \item Manipulation: You use objects or gestures to perform, such as juggling or puppetry. This requires at least one \glossterm{free hand} to use the objects. Manipulation performances have the \atVisual tag.
+      \item Vocal: You use your voice to orate or sing. This prevents you from talking or using other abilities with \glossterm{verbal components}. Vocal performances have the \atAuditory tag.
+    \end{raggeditemize}
+
+    % TODO: how exactly does this interact with bardic performances?
+  \subsection{Limitations while Performing}
+    It takes a \glossterm{minor action} to initiate and sustain a performance.
+    While you are performing, you take a \minus5 penalty to the Perform skill for any other performances.
+    This penalty stacks, and applies separately for each simultaneous performance.
+    For example, if you were playing a lyre, singing, and juggling balls with your feet, you would take a \minus10 penalty to all three performances.
+    These limitations are in addition to any restrictions imposed by your method of performing, such as your hands being occupied playing an instrument.
+
+    You can otherwise act normally while performing, including attacking in combat, if doing so is physically possible.
+
+    \parhead{Performance Time}
+    In general, you can maintain a performance for up to an hour.
+    After that time, you must finish a \glossterm{short rest} before performing again.
+
+  \subsection{Common Perform Tasks}
+    \parhead{Distract} If you succeed at an opposed Perform vs. Social Insight check, you can distract a creature observing your performance.
+    This generally makes the distracted creature \briefly \partiallyunaware of you, which can allow you to hide or backstab them.
+    Normally, the creature realizes that you tricked them once the distraction ends, which prevents them from being distracted again and may influence their behavior.
+    \parhead{Entertain} You can make a Perform check to provide entertainment or to show off your skills.
+    % In theory, this should have nonlinear scaling, but it's probably not worth the effort.
+    \parhead{Earn Income} You can make a Perform check to practice your trade and make a decent living.
+    You earn about half your Perform check result in silver pieces per week of dedicated performance.
+    \parhead{Fascinate} If you succeed at an opposed Perform vs. Social Insight check, you can keep attention focused on you while you perform.
+    This generally gives distracted creatures a \minus5 penalty to the Awareness and Social Insight skills to notice anything other than you.
+    You repeat this check once per minute, with a cumulative \minus5 penalty for each minute that the distraction has lasted.
+
+\newpage
+\skill{Profession}{Varies}
+  The Profession skills represent your practical understanding of a particular profession.
+  Like Craft, Knowledge, and Perform, Profession is actually a number of separate skills.
+  You could have several Profession skills, each with a separate degree of training.
+  While a Craft skill represents ability in creating or making an item, a Profession skill represents an aptitude in a vocation requiring a broader range of less specific knowledge.
+  Most commoners have some training in a Profession skill.
+
+  \parhead{Choosing an Attribute}
+  No attribute is a key attribute for Profession.
+  However, depending on how you are using your Profession, you can add any attribute's base value to your Profession check.
+  For example, if you use your experience as a farmer to harrow a field, you can add your Strength to the Profession check.
+  On the other hand, if you use your experience as a sailor to determine the right angle for sails in the current wind, you can add your Perception to the Profession check.
+
+  \subsection{Common Profession Tasks}
+    % Average skilled level 1 character would have about +4 to Profession.
+    % That's a 70% chance to make 1 gp, so 0.7gp/week.
+    \parhead{Earn Income} You can make a Profession check to practice your trade and make a decent living.
+    If you make a \glossterm{difficulty value} 8 Profession check, you earn 1gp with five days of work.
+    For every 5 points by which you beat that difficulty value, you make twice as much.
+    \parhead{Identify Item} You can make a Profession check to identify any unusual properties or functions of a magic item or esoteric mundane item.
+    The \glossterm{difficulty value} is equal to 5 \add twice the item's \glossterm{rank}.
+    Items that are particularly common in a particular setting may be easier to identify, which can reduce the \glossterm{difficulty value} by 2 or more.
+    Success means that you know the item's general purpose, and how to activate its functions, including any magical effects.
+    You also know the item's rank, which lets you estimate its value.
+    \parhead{Perform Task} You can make a Profession check to perform some tasks related to your profession.
+    This allows you to use Profession in place of other skills when it is appropriate.
+    For example, a sailor could use Profession to tie common knots in place of Devices or Survival, or a farmer could use Profession to identify common animals and plants in place of Knowledge (nature).
+    The \glossterm{difficulty value} when using Profession may be higher than it would be to use the normal skill for the task, depending on the relevance of the Profession skill.
+
+\newpage

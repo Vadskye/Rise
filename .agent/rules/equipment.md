@@ -5,7 +5,7 @@ description: When interacting with equipment: weapons, armor, magic apparel, and
 
 # Rise Game Knowledge: Equipment
 
-This memory details key aspects of the Rise game system related to equipment, derived from editing `comprehensive_codex/Equipment.tex`. This information is useful for understanding how items function within the game.
+This memory details key aspects of the Rise game system related to equipment, derived from editing `comprehensive_codex/equipment/`. This information is useful for understanding how items function within the game.
 
 ## Core Concepts and Interconnections
 

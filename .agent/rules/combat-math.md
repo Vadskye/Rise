@@ -128,7 +128,7 @@ $$\text{TotalDamage} = \text{Dice} + \text{FlatModifier}$$
    - **`WeaponMult`**: Parsed from `"deals [double|triple|...] weapon damage"` (multiplies dice count only; default `1`).
    - **`GlobalMult`**: Parsed from `"deals [double|triple|...] damage"` without the word "weapon" (multiplies *both* dice count and flat modifier; default `1`).
 3. **Power Multiplier (`PowerMultiplier`):**
-   - **Ground Truth Rules** ([Combat.tex](../../comprehensive_codex/Combat.tex#L48-L55) and [Equipment.tex](../../comprehensive_codex/Equipment.tex#L324-L369)):
+   - **Ground Truth Rules** ([calculating_damage.tex](../../comprehensive_codex/combat/calculating_damage.tex) and [weapons.tex](../../comprehensive_codex/equipment/weapons.tex)):
      - *Base Rule:* Strikes deal weapon damage dice plus **half** relevant Power ($\lfloor\text{Power} / 2\rfloor$, multiplier `0.5`).
      - *Heavy Tag:* Wielded in two hands adds **full** Power (multiplier `1.0`).
      - *Versatile Grip Tag:* Wielded in two hands adds **full** Power (multiplier `1.0`); in one hand adds **half** Power (`0.5`).

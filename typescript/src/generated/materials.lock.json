@@ -1,7 +1,7 @@
 {
-  "sha256": "687336a6bd418b6dc9e94dc5832266867a079f54d9427f379ed2ed6dbe079963",
-  "equipmentSha256": "60f3f64e852f7c69da639a7800c35151ec992602b8aebcb8c2289d98e8d31f25",
-  "featsSha256": "f68c42d9a8307e842fb5dc791112c4cc884d0d675b8ee058c9e6158d21cfa723",
+  "sha256": "d6258ea2ba5816b57148f43f86e8f5328277cb5c3aa7c037d048838cef28088f",
+  "equipmentSha256": "c4c1221203be4ceef14ee722e78ee679916cc2a047165db9141626cced06e50d",
+  "featsSha256": "dbfaeb7b0a762662eb7abaafbb6212a363505f79a499d741740fcd3b245974dd",
   "extractorVersion": 1,
   "materialCount": 15,
   "dragonTypeCount": 12

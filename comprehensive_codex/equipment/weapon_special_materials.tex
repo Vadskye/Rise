@@ -1,0 +1,119 @@
+  \subsection{Weapon Special Materials}\label{Weapon Special Materials}
+    Nonmagical weapons can be made from special materials that can alter the properties of the item.
+    These special materials are described in \trefnp{Weapon Special Materials}.
+    Depending on the construction of the weapon, it may be entirely composed of the special material, or it may only have its striking surface altered.
+    For example, a dragonfang spear may have a wooden haft and still gain the full benefits of being a dragonfang weapon.
+    An adamantine club would only have a thin layer of adamantine around the outside, rather than being entirely forged from adamantine, because the weight and cost would otherwise be absurd.
+
+    A weapon that is made from a special material cannot have any magic item properties.
+    Any individual weapon can only ever gain the combat benefits of a single special material, even if it contains multiple special materials in its construction.
+    That special material is chosen at the time the weapon is crafted and cannot be altered without recrafting it.
+
+    \subsubsection{Weapon Special Material Prices}
+      Weapon special materials are listed as having a single rank and price in \trefnp{Armor Special Materials}.
+      This is the price for an amount of the special material sufficient to forge a typical weapon, when combined with other normal weaponsmithing materials.
+      A Light weapon requires half as much of the special material, and a Heavy weapon requires twice as much of the special material.
+
+      % The baseline scaling for weapon special materials should be about 1-2 ranks behind an equivalent attuned magic weapon property.
+      % That should make them valuable without replacing magic weapons.
+      % Note that Heavy special material weapons are weaker, since Heavy weapons have the special benefit of allowing two magic item properties.
+      \begin{dtable!*}
+        \lcaption{Weapon Special Materials}
+        \begin{dtabularx}{\textwidth}{l >{\lcol}X l}
+          \tb{Material}       & \tb{Special Effect}                                                        & \tb{Item Rank (Cost)}              \tableheaderrule
+          % bonus damage, object damage
+          Adamantine          & \plus2 \glossterm{extra damage}, double damage to objects, extra weight    & 5 (2,500 gp)   \\
+          Adamantine, pure    & \plus1d8 \glossterm{extra damage}, double damage to objects, extra weight  & 8 (312,500 gp) \\
+          % just vulnerabilities
+          Cold iron           & Common vulnerabilities                                                     & 2 (20 gp)      \\
+          % crit accuracy
+          Diamondsteel        & \plus1 accuracy with critical hits                                         & 3 (100 gp)     \\
+          Diamondsteel, pure  & \plus2 accuracy with critical hits                                         & 5 (2,500 gp)   \\
+          % Special damage
+          Dragonfang          & Deals energy damage                                                        & 3 (100 gp)     \\
+          Dragonfang, ancient & \plus2 \glossterm{extra damage}, deals energy damage, grants breath attack & 6 (12,500 gp)  \\
+          % kind of an extra flex tag
+          Mithral             & Lighter                                                                    & 4 (500 gp)     \\
+          Mithral, pure       & \plus1 accuracy, lighter                                                   & 7 (12,500 gp)  \\
+          % just vulnerabilities  
+          Silver              & Common vulnerabilities                                                     & 2 (20 gp)      \\
+          Sanctified silver   & \plus2 \glossterm{extra damage}, common vulnerabilities                    & 6 (12,500 gp)  \\
+          % +2dr for -1a
+          Starmetal           & \plus2 \glossterm{extra damage}, \minus1 accuracy, extra weight            & 3 (100 gp)     \\
+          Starmetal, pure     & \plus1d6 \glossterm{extra damage}, \minus1 accuracy, extra weight          & 6 (12,500 gp)  \\
+          % Very heavy
+          Voidstone           & \plus1d4 \glossterm{extra damage}, extremely heavy, \atEarth tag           & 4 (500 gp)     \\
+          Voidstone, pure     & \plus1d10 \glossterm{extra damage}, extremely heavy, \atEarth tag          & 7 (12,500 gp)  \\
+        \end{dtabularx}
+      \end{dtable!*}
+
+      \parhead{Adamantine} An adamantine weapon deals 2 \glossterm{extra damage}.
+      In addition, \glossterm{strikes} with it deal double damage to objects that are not made of pure or ordinary adamantine.
+      Unlike other weapons, adamantine weapons are not \glossterm{lightweight}, so \abilitytag{Heavy} adamantine weapons typically require a minimum Strength of 2.
+
+      \parhead{Adamantine, Pure} A pure adamantine weapon deals 1d8 \glossterm{extra damage}.
+      In addition, \glossterm{strikes} with it deal double damage to objects that are not made of pure adamantine.
+      Unlike other weapons, pure adamantine weapons are not \glossterm{lightweight}, so \abilitytag{Heavy} adamantine weapons typically require a minimum Strength of 2.
+
+      \parhead{Cold Iron} Cold iron is difficult to affect with magic, and can be harmful to creatures that are strongly composed of magic.
+      % TODO: who else is vulnerable to cold iron and why?
+      Many fey creatures are \vulnerable to cold iron weapons.
+
+      \parhead{Diamondsteel} A diamondsteel weapon grants you a \plus1 bonus to \glossterm{accuracy} with \glossterm{strikes} using it for the purpose of determining whether you get a \glossterm{critical hit}.
+
+      \parhead{Diamondsteel, Pure} A pure diamondsteel weapon grants you a \plus2 \glossterm{accuracy} bonus with \glossterm{strikes} using it for the purpose of determining whether you get a \glossterm{critical hit}.
+
+      \parhead{Dragonfang} Strikes with a dragonfang weapon have that dragon's associated tag (see \tref{Dragon Types}).
+
+      \parhead{Dragonfang, Ancient} Strikes with an ancient dragonfang weapon deal 2 \glossterm{extra damage} and have that dragon's associated tag (see \tref{Dragon Types}).
+      You also gain the \ability{dragonfang breath} ability while wielding an ancient dragonfang weapon.
+      \begin{activeability}{Dragonfang Breath}{Standard action}
+        \abilitycost You \briefly can't use this ability with this weapon.
+        \rankline
+        % TODO: math to make sure this is right? It's probably right, especially with the cooldown.
+        Make a \glossterm{strike} that deals double damage using one ancient dragonfang weapon.
+        It cannot be a \glossterm{dual strike}.
+        If the dragon's breath weapon is normally a line, the strike targets everything in a \arealarge, 10 ft. wide line from you.
+        Otherwise, the strike targets everything in a \areamed cone from you.
+        If the dragon's breath weapon is normally \magical, this ability is also magical, so you use your \glossterm{magical power} to determine your damage with the strike.
+        \miss Half damage.
+      \end{activeability}
+
+      % Battleaxe: 1d8 damage
+      % 1H mithral greataxe: 1d10 damage. So you're basically paying a special material cost for +1 weapon damage.
+      % More generally, this is basically adding +1 weapon upgrade to a given weapon.
+      \parhead{Mithral} A non-\weapontag{Heavy} mithral weapon gains the \weapontag{Light} weapon tag.
+      A Heavy mithral weapon loses that tag and instead gains the \weapontag{Versatile Grip} weapon tag.
+
+      \parhead{Mithral, Pure} A pure mithral weapon has a \plus1 accuracy bonus.
+      In addition, a non-\weapontag{Heavy} mithral weapon gains the \weapontag{Light} weapon tag.
+      A Heavy mithral weapon loses that tag and instead gains the \weapontag{Versatile Grip} weapon tag.
+
+      \parhead{Sanctified Silver} A sanctified silver weapon deals 2 \glossterm{extra damage}.
+      It is also silver, so any creature that is vulnerable to silver weapons is also vulnerable to sanctified silver.
+
+      \parhead{Silver} Silver has purifying properties.
+      Diseased and festering creatures, such as vampires and werewolves, are \vulnerable to silver weapons.
+
+      \parhead{Starmetal} A starmetal weapon deals 2 \glossterm{extra damage}.
+      However, it also has a \minus1 accuracy penalty.
+      Unlike other weapons, starmetal weapons are not \glossterm{lightweight}, so \abilitytag{Heavy} starmetal weapons typically require a minimum Strength of 2.
+
+      \parhead{Starmetal, Pure} A pure starmetal weapon deals 1d6 \glossterm{extra damage}.
+      However, it also has a \minus1 accuracy penalty.
+      Unlike other weapons, pure starmetal weapons are not \glossterm{lightweight}, so \abilitytag{Heavy} pure starmetal weapons typically require a minimum Strength of 2.
+
+      % TODO: this still allows voidstone javelins, which are an expensive but scary way to deal damage at long range?
+      \parhead{Voidstone} A voidstone weapon deals 1d4 \glossterm{extra damage}, and all strikes with it have the \atEarth tag.
+      In addition, it is staggeringly heavy.
+      If the weapon was previously \weapontag{Light}, it loses that tag.
+      If it was previously a \weapontag{Heavy} or \weapontag{Projectile} weapon, it takes a \minus1 accuracy penalty.
+      Otherwise, it gains the \weapontag{Heavy} tag.
+
+      Unlike other weapons, voidstone weapons are \glossterm{heavyweight}.
+      That means a normal voidstone weapon requires a minimum Strength of 2, and a voidstone weapon that would normally have the \abilitytag{Heavy} tag requires a minimum Strength of 5.
+
+      \parhead{Voidstone, Pure} A pure voidstone weapon deals 1d10 \glossterm{extra damage}, and all strikes with it have the \atEarth tag.
+      In addition, it is staggeringly heavy, as voidstone.
+
+\newpage

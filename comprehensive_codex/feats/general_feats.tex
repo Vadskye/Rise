@@ -1,0 +1,660 @@
+  \subsection{General Feats}
+
+  \begin{feat}{Ascetic}{General}
+    \featpre Willpower 1.
+
+    \magicalff[1]{Ascetic Archetype} Choose one archetype that you have access to and do not already have any
+    ranks in.
+    You are rank 1 in that archetype, and gain the appropriate abilities.
+    Your rank in that archetype increases by 1 at 6th level, and every 3 levels thereafter.
+
+    \ff[1]{Ascetic Spirit} You reduce your maximum \glossterm{attunement points} by two.
+
+    \ff[1]{Deny Wealth} You cannot knowingly own, consume, or use any item or collection of items that is worth 1gp or more.
+    If you do, you lose all benefits of this feat, and you suffer a \minus2 penalty to all attacks, checks, and defenses.
+    These penalties last until you spend a month following this restriction again.
+    If you break this prohibition under duress, including magical compulsion, these penalties only last for 24 hours.
+
+    Any item you craft yourself is exempt from this limitation, as long as the raw materials used to create the item have a value less than 1gp.
+    You are allowed to carry valuable items as long as you gain no direct benefit from them, so you can hold items for your allies or carry gold until you can find an appropriate place to donate it.
+    You can also interact with expensive structures that you do not own, such as ornate doors.
+
+    \magicalff[1]{Sanctified Garb} Any clothing you wear provides a \plus2 bonus to your Armor defense and a \plus1 bonus to your \glossterm{durability}.
+    You can still wear body armor on top of your clothing.
+    However, this bonus is considered to come from body armor, so you use the higher Armor defense value and durability bonus from your clothing and your armor.
+
+    You can \glossterm{attune} any number of times to your sanctified garb.
+    Each attunement increases the durability it provides by 2.
+    For example, if you attune to it twice, it would provide a \plus5 bonus to your durability.
+
+    \ff[6]{Open Mind} You gain an additional \glossterm{insight point}.
+
+    \magicalff[12]{Sanctified Garb\plus} The Armor defense bonus increases to \plus3.
+
+    \ff[18]{Sanctified Garb\plus} The durability bonus you gain from each attunement increases to 3.
+  \end{feat}
+
+  \begin{feat}{Barbaric Ancestry}{Ancestry}
+    \featpre Strength, Dexterity, and Constitution sum to at least 3
+    \parhead{Special} You can only have one Ancestry feat.
+
+    % Better than Cleave in large group fights where you have time to prebuff, worse otherwise
+    \magicalff[1]{Ancestral Battlecry}
+    \begin{magicalactiveability}{Ancestral Battlecry}{Standard action}
+      \abilitycost You can spend one \glossterm{stamina} to use this ability as a \glossterm{minor action}.
+      \rankline
+      Three ghostly spirits of your ancestors appear around you.
+      They cannot be attacked or interacted with.
+      Whenever you make a melee \glossterm{strike}, each spirit mimics you.
+      For each spirit that mimics you, the strike can affect an additional secondary target of your choice within 15 foot \glossterm{range} of you, even if you are not adjacent to it.
+
+      At the end of each of your subsequent turns after you use this ability, one of the spirits disappears.
+      When all of the spirits have disappeared, this effect ends.
+    \end{magicalactiveability}
+
+    \ff[6]{Blood of My Ancestors} You gain a \plus1 bonus to \glossterm{vital rolls} and a \plus2 bonus to your \glossterm{durability}.
+
+    \magicalff[12]{Ancestral Protectors} While you have at least one ghostly spirit active from your \ability{ancestral battlecry} ability, you gain a \plus1 bonus to your Armor defense.
+    In addition, you create four spirits when you use that ability rather than three.
+
+    \magicalff[18]{Ancestral Guide} The last ghostly spirit from your \ability{ancestral battlecry} ability lasts indefinitely.
+    You can dismiss it as a \glossterm{free action}.
+
+    \ff[18]{Blood of My Ancestors\plus} The vital roll bonus increases to \plus2, and the durability bonus increases to \plus4.
+  \end{feat}
+
+  \begin{feat}{Beef}{General}
+    \featpre Strength 3.
+
+    \ff[1]{Staggering Brawn} You gain a \plus3 bonus to your Brawn defense.
+
+    \ff[6]{Powerlifter} You gain a \plus1 bonus to your Strength for the purpose of determining your \glossterm{weight limits}.
+
+    \magicalff[6]{Unbound Strength} When you use at least two \glossterm{free hands} to carry burdens, you can carry implausibly cumbersome loads without worrying about volume limits, and without incurring damage to the carried objects as a side effect of transportation.
+    For example, you could pick up an entire house if your \glossterm{weight limit} was high enough, even though a house would normally fall apart under the strain if a creature tried to pick it up.
+
+    \ff[12]{Staggering Brawn\plus} The defense bonus increases to \plus6.
+
+    \ff[18]{Limitless Strength} You gain a \plus1 bonus to your Strength.
+  \end{feat}
+
+  \begin{magicalfeat}{Celestial Ancestry}{Ancestry, Magical}
+    \featpre Non-evil alignment.
+    \parhead{Special} You can only have one Ancestry feat.
+
+    \magicalff[1]{Celestial Benevolence}
+    \begin{magicalactiveability}{Celestial Benevolence}{Standard action}
+        \rankline
+        Choose an \glossterm{ally} within \shortrange.
+        While the target is within \shortrange of you, it takes half damage from all damaging effects (minimum 1).
+        Whenever it takes damage that is reduced in this way, you take the other half of the damage.
+        For example, if it would be dealt 5 damage, it would instead take 2 damage and you would take 3 damage.
+        This does not cause you to suffer any other non-damaging effects of the attack.
+        This ability lasts until you \glossterm{dismiss} it or until you use it again.
+
+        A creature that sees an attack against an ally redirected in this way can observe that you are the cause of the redirection with a \glossterm{difficulty value} 5 Awareness check.
+        While this ability is active, you cannot be affected by other creatures using this ability on you.
+    \end{magicalactiveability}
+
+    % Treat as r1 area, which is a little cheating but makes the damage scaling easier
+    \magicalff[6]{Scouring Light}
+    \begin{magicalsustainability}{Scouring Light}{Standard action}
+      \abilitytags \abilitytag{Sustain} (standard)
+      \rankline
+      When you use or sustain this ability, you \briefly radiate \glossterm{brilliant illumination} in a \medarea radius from you.
+      Then, make an attack vs. Reflex against all enemies in an area.
+      The area depends on how many times you have sustained this ability:
+      \begin{raggeditemize}
+        \item Never: \medarealong, 5 ft. wide line
+        \item Once: \medarealong, 10 ft. wide line
+        \item Two or more times: \areamed radius
+      \end{raggeditemize}
+      \hit \damagerankthree.
+      \miss Half damage.
+      \rankline
+      \featlevel{9} The damage increases to \damagerankfour.
+      \featlevel{12} The damage increases to \damagerankfive.
+      \featlevel{15} The damage increases to \damageranksix.
+      \featlevel{18} The damage increases to \damagerankseven.
+      \featlevel{21} The damage increases to \damagerankeight.
+    \end{magicalsustainability}
+
+    \magicalff[12]{Angel Wings} You gain feathery wings that sprout from your back.
+    These wings grant you a slow \glossterm{fly speed} with a maximum height of 15 feet (see \pcref{Flight}).
+    The wings themselves are \glossterm{mundane}, but the ability to fly and glide with them is \magical.
+
+    \magicalff[18]{Angel Wings\plus} The height limit increases to 30 feet.
+
+    \magicalff[18]{Celestial Benevolence\plus} You take only half of the damage that the target takes, not the other half of the target's damage.
+  \end{magicalfeat}
+
+  \begin{feat}{Chameleon}{General}
+    \featpre Disguise as a trained skill, Intelligence 2.
+
+    \ff[1]{Adaptive Specialty} As a \glossterm{free action}, if you do not already have an adaptive specialty active, you can choose an adaptive specialty from the list below.
+    You immediately gain the benefits of that adaptive specialty.
+    Whenever you finish a \glossterm{short rest}, you can deactivate your adaptive specialty, losing all of its benefits.
+    \begin{raggeditemize}
+      \item Martial: You become proficient with all non-exotic weapons and an additional armor \glossterm{usage class} of your choice.
+        You must be proficient with light armor to become proficient with medium armor, and you must be proficient with medium armor to become proficient with heavy armor.
+      \item Mystic \sparkle: You gain the ability to use wands as if you were able to cast arcane spells (see \pcref{Magic Implements}).
+        Your maximum spell rank for this purpose is 1.
+        This spell rank increases by 1 at 6th level, and every 3 levels thereafter.
+      \item Primal: You gain a \plus2 bonus to your \glossterm{maximum stamina}.
+      \item Skilled: You gain a \plus1 bonus to all skills.
+    \end{raggeditemize}
+
+    \ff[6]{Adaptive Archetype} Choose one archetype that you currently have, and two archetypes you do not have from among any of your classes.
+    You cannot choose an archetype that you have which is a prerequisite for another archetype that you have.
+    These three archetypes are your adaptive archetypes.
+
+    As a \glossterm{free action}, if you do not already have an adaptive archetype active, you can choose one of your adaptive archetypes.
+    You immediately gain all benefits of that archetype.
+    Whenever you finish a \glossterm{short rest}, you can deactivate your adaptive archetype, losing all of its benefits.
+    You must track which choices you made for each archetype that you lose access to in this way, such as which spells and maneuvers you learned.
+    When you regain access to that archetype, you must make the same choices.
+
+    \ff[12]{Universal Adaptation} You gain a \plus1 bonus to your \glossterm{mundane power} and \glossterm{magical power}.
+    You also gain a \plus2 bonus to your \glossterm{durability}.
+
+    \ff[18]{Adaptive Specialty\plus} The effects of your \textit{adaptive specialty} ability improve, as described below.
+    \begin{raggeditemize}
+      \item Martial: You gain a \plus1 bonus to your Armor defense.
+      \item Mystic: You gain a \plus2 bonus to your Mental defense.
+      \item Primal: The maximum stamina bonus increases to \plus4.
+      \item Skilled: The skill bonus increases to \plus2.
+    \end{raggeditemize}
+  \end{feat}
+
+  \begin{feat}{Draconic Ancestry}{Ancestry}
+    \parhead{Special} You can only have one Ancestry feat.
+
+    \ff[1]{Draconic Ancestry} Choose a type of dragon from among the dragons on \trefnp{Dragon Types}.
+    You have the blood of that type of dragon in your veins.
+    You are \resistant to attacks with that dragon's associated tag.
+
+    \begin{columntable}
+      % This is the same as the Dragon Species Types table in the Uncommon Species chapter, but it has a different name to avoid label nonsense
+      \columncaption{Dragon Types}
+      \begin{dtabularx}{\columnwidth}{l >{\lcol}X >{\lcol}X >{\lcol}X >{\lcol}X}
+        \tb{Dragon} & \tb{Tag}       & \tb{Source} & \tb{Breath Weapon}        & \tb{Defense} \tableheaderrule
+        Black       & \atAcid        & Mundane     & \areamed, 5 ft. wide line & Fortitude \\
+        Blue        & \atElectricity & Mundane     & \areamed, 5 ft. wide line & Fortitude \\
+        Crystal     & \atVisual      & Magical     & \areamed, 5 ft. wide line & Mental    \\
+        Dream       & \atEmotion     & Magical     & \areamed, 5 ft. wide line & Mental    \\
+        Gold        & \atFire        & Magical     & \areamed, 5 ft. wide line & Armor     \\
+        Gore        & \atBlood       & Magical     & \areasmall cone           & Fortitude \\
+        Obsidian    & \atEarth       & Mundane     & \areasmall cone           & Armor     \\
+        Pearl       & \atWater       & Magical     & \areamed, 5 ft. wide line & Brawn     \\
+        Red         & \atFire        & Mundane     & \areasmall cone           & Armor     \\
+        White       & \atCold        & Mundane     & \areasmall cone           & Fortitude \\
+        Wraith      & \atSoul        & Magical     & \areasmall cone           & Mental    \\
+        Zephyr      & \atAir         & Mundane     & \areasmall cone           & Brawn     \\
+      \end{dtabularx}
+    \end{columntable}
+
+    % Same as breath weapon from Dragon class
+    \ff[1]{Draconic Breath}
+    \begin{activeability}{Draconic Breath}{Standard action}
+      \abilitycost You \briefly can't use this ability again.
+      \rankline
+      This ability gains your dragon type's tag (see \pcref{Dragon Types}).
+      If your dragon's source is \magical, this ability is also magical, which means you use your \glossterm{magical power} for damage instead of your mundane power.
+      Make an attack vs. Reflex and one other defense against everything in the area defined by your dragon type.
+      The additional defense depends on your dragon type.
+      \hit \damagerankthree.
+      \miss Half damage.
+
+      \rankline
+      \rank{2} The damage increases to \damagerankfour.
+      \rank{3} The area increases.
+      A line breath weapon becomes a \arealarge, 10 ft.\ wide line.
+      A cone breath weapon becomes a \areamed cone.
+      \rank{4} The damage increases to \damagerankfive.
+      \rank{5} The damage increases to \damageranksix.
+      \rank{6} The damage increases to \damagerankseven.
+      \rank{7} The damage increases to \damagerankeight, and the area increases.
+      A line breath weapon becomes a \areagarg, 15 ft.\ wide line.
+      A cone breath weapon becomes a \arealarge cone.
+      \rank{8} The damage increases to \damageranknine.
+    \end{activeability}
+
+    \ff[6]{Wealth is Power} You gain a \plus1 bonus to your \glossterm{power}.
+    While you have a wealth item with an item rank at least as high as your \glossterm{character rank}, this bonus increases to \plus2.
+    The wealth item must be carried on your body, including containers on your body.
+    As normal when calculating wealth items, five items of one rank can be collectively considered to be a single item one rank higher.
+
+    \ff[12]{Draconic Ancestry\plus} You become immune to attacks with your dragon's ability tag.
+
+    \ff[12]{Dragon Scales} You gain a \plus1 bonus to your Armor defense.
+
+    \ff[18]{Power of the Wyrm} You gain a \plus1 bonus to your Strength and Willpower.
+  \end{feat}
+
+  \begin{magicalfeat}{Entropist}{General, Magical}
+    \featpre Constitution 1, Willpower 2.
+
+    \magicalff[1]{Sudden Entropy}
+    \begin{magicalactiveability}{Sudden Entropy}{Standard action}
+      \rankline
+      Make an attack vs. Fortitude against one creature or object within \shortrange.
+      If the target is \vulnerable to any ability tags, there is a 50\% chance that this ability has that tag.
+      \hit \damageranktwo.
+      \miss 50\% of the time, you still deal half damage.
+
+      \rankline
+      \featlevel{3} The damage increases to 1d8 \add power.
+      \featlevel{6} The damage increases to 2d6 \add power.
+      \featlevel{9} The damage increases to 1d6 \add 1d6 per 2 power.
+        In addition, any \glossterm{extra damage} is doubled.
+      \featlevel{12} The damage increases to 3d6 \add 1d6 per 2 power.
+      \featlevel{15} The damage increases to 3d8 \add 1d8 per 2 power.
+      \featlevel{18} The damage increases to 3d10 \add 1d10 per 2 power.
+    \end{magicalactiveability}
+
+    \magicalff[6]{Master of Chaos} After you roll to determine a random effect on your turn, you can spend one \glossterm{stamina} to use this ability.
+    When you do, you may freely choose the random result instead of keeping your original roll.
+    This includes random effects that do not explicitly tell you to roll, such as your behavior while \confused, as long as they have a percentage chance that is internal to your character.
+    However, \glossterm{vital rolls} are unaffected by this ability.
+    After using this ability, you can't use it ability again until you finish a \glossterm{short rest}.
+
+    \magicalff[12]{Entropic Defense} Whenever you are hit by a \glossterm{critical hit}, there is a 50\% chance that the attack is treated as a regular hit against you instead of a critical hit.
+    Like a miss chance or failure chances, the attacker rolls this chance, not you.
+
+    \magicalff[18]{Entropic Control} Whenever you roll for a random effect on your turn, you can reroll it once, keeping the second result.
+  \end{magicalfeat}
+
+  % \begin{feat}{Fatesealed}{General}
+  %     \featpre None.
+
+  %     \ff[1]{Certain Doom} You are fated to die at a particular time.
+  %     Until that time, you cannot die.
+  %     Your minimum \glossterm{vital roll} result is 1.
+  %     In addition, circumstances always intervene to make your survival seem plausible.
+  %     Monsters may decide they don't like how you taste, intelligent foes may decide you are more useful as a hostage or messenger than dead, and so on.
+  %     You may still suffer serious non-lethal consequences for defeat and failure.
+
+  %     Each time you avoid death with this ability, your certain doom draws nearer.
+  % \end{feat}
+
+  \begin{feat}{Fateweaver}{General, Magical}
+    \featpre Perception 2.
+
+    % 10% +4, 10% +3, 10% +2, 10+% +1, total +1a.
+    \magicalff[1]{Inevitable Attack} Whenever you make an attack roll, your minimum attack result is equal to 5 \add your \glossterm{accuracy} with the attack, as if you had rolled a 5 on the die.
+    % 0.6 + 0.5 = total of an additional +1.1a
+    % TODO: worth the effort to explain here? Is there an easier way to say this?
+    If the attack roll is already affected another ability that sets a minimum attack result, such as the \ability{fateseal} ability, that minimum attack result increases by 2.
+
+    % Assume a 70% base hit rate, so 0.7x dpr.
+    % A -2 defenses debuff increases damage to 0.9x dpr.
+    % This increases damage to 1x dpr, so it's actually better than -2 defenses normally, but worse for crit fishing.
+    \magicalff[6]{Fateseal}
+    \begin{magicalactiveability}{Fateseal}{Standard action}
+      \rankline
+      Make an attack vs. Mental against one creature within \medrange.
+      \hit The target is fatesealed as a \glossterm{condition}.
+      Whenever a creature makes an attack roll against it, their minimum attack result is equal to 5 \add their \glossterm{accuracy} with the attack, as if they had rolled a 5 on the die.
+      \crit The minimum attack result increases to 7 \add accuracy.
+
+      \rankline
+      You gain a \plus2 accuracy bonus for every 3 levels beyond 6.
+    \end{magicalactiveability}
+
+    \magicalff[12]{Inevitable Success} Whenever you make a \glossterm{check}, your minimum check result is equal to 5 \add your modifier with the check, as if you had rolled a 5 on the die.
+
+    \magicalff[18]{Fated Victory} The minimum results from your \textit{inevitable attack} and \textit{inevitable success} abilities each increase to 7 \add your \glossterm{accuracy} or modifier.
+  \end{feat}
+
+  \begin{feat}{Fortune's Friend}{General}
+    \featpre None.
+
+    % 20% chance of +5.5 accuracy = +1.1 accuracy
+    \ff[1]{Lucky Numbers} Choose any two numbers from 1 to 9.
+    Those are your lucky numbers.
+
+    \ff[1]{Lucky Hit} Whenever you roll one of your lucky numbers on your first die for an attack roll, the attack roll \glossterm{explodes} (see \pcref{Exploding Attacks}).
+    This does not affect bonus dice from explosions.
+
+    \ff[6]{Lucky Break} Whenever you roll one of your lucky numbers on your first die for a \glossterm{check}, the check \glossterm{explodes} just like an attack.
+    This does not affect bonus dice from explosions, so your checks can only explode once.
+    This only applies the first time you attempt a task.
+    If you retry the same task, your checks do not explode.
+
+    \ff[12]{Lucky Numbers\plus} You can choose a third lucky number from 1 to 9.
+
+    \ff[18]{Lucky Miss} All \glossterm{targeted} attacks against you have a 10\% \glossterm{miss chance}.
+    If they would already have a miss chance, that miss chance instead increases by 10\%, to a maximum of 50\%.
+  \end{feat}
+
+  \begin{feat}{Gestalt}{General}
+    \ff[1]{Archetype Fusion} Choose one archetype that you have access to and do not already have any ranks in.
+    You become rank 1 in that archetype.
+    Whenever you gain an additional archetype rank, you can choose to increase your rank in any of the archetypes you have access to, up to your normal maximum rank for your level.
+    Since you have access to more archetypes than normal, you can split your archetype ranks between all of your archetypes, so they will not all have the same rank.
+
+    You must still increase your rank in each archetype in order.
+    For example, you cannot choose the rank 1 and rank 3 abilities from an archetype without also gaining its rank 2 ability.
+
+    \ff[6]{Skill Fusion} Choose any two skills that have the same key attribute.
+    You treat those skills as being the same for you.
+    If you are trained in one skill, you are trained in both, but you gain no special benefit for being separately trained in both skills.
+    Any other modifiers that you have which apply to one skill also apply to the other skill.
+    Multiple \glossterm{enhancement bonuses} do not stack, even if you have one enhancement bonus for one skill and another enhancement bonus for the other skill.
+    The only exception is that size modifiers to the Stealth skill cannot be applied to other skills in this way (see \pcref{Size and Weight}).
+
+    \ff[12]{Archetype Fusion\plus} Choose an additional archetype that you have access to and do not already have any ranks in.
+    You become rank 1 in that archetype, and you can increase your rank in that archetype further as you level up, including when you reach level 12.
+
+    \ff[18]{Archetype Rank} You gain an additional archetype rank.
+  \end{feat}
+
+  % \begin{feat}{Herbalist}{General}
+  %   \featpre Knowledge (nature) as a trained skill.
+
+  %   \ff[1]{Esoteric Concoction} You can use your Knowledge (nature) skill in place of Craft (alchemy) or Craft (poison) to create poisons and potions.
+  %   This does not help you create other alchemical items, such as alchemist's fire.
+  %   When you do, you must use esoteric natural ingredients in place of the normal ingredients.
+  %   However, all poisons you create with this ability deteriorate and lose their effectiveness after 8 hours.
+
+  %   The replacement ingredients must be difficult to acquire in large quantities and impossible to acquire in a normal city.
+  %   For example, you can use the tail of a blind mouse or the dew from a four-leafed clover, but you could not use dirt or ordinary tree bark.
+  %   Once you have determined a purpose for a particular replacement ingredient, you cannot use that ingredient as a replacement in any other poison or potion.
+
+  %   In general, it requires an hour of work and a Knowledge (nature) check equal to 5 \add twice the rank of the item to find ingredients for an item in this way.
+  %   Each time you find ingredients for an item this way, the time required to find ingredients again increases by an hour and the difficulty value increases by 5.
+  %   Whenever you finish a \glossterm{long rest} or enter a different environment with different ingredients, these penalties reset.
+
+  %   \ff[6]{Potent Poisons} You gain a \plus1 bonus to \glossterm{accuracy} with any poisons you create, including poisonous spells you cast.
+
+  %   \ff[6]{Tempting Concoction}
+  %   \begin{magicalattuneability}{Tempting Concoction}
+  %     \abilitytags \abilitytag{Attune}, \abilitytag{Emotion}, \abilitytag{Subtle}
+  %     \abilityusagetime Standard action.
+  %     \rankline
+  %     Choose one liquid poison or potion you created, or an object containing one of those liquids, within \rngshort range.
+  %     Whenever an \glossterm{enemy} notices the chosen object, make a \glossterm{reactive attack} vs. Mental against it.
+  %     You are not aware of this attack, so you cannot use abilities like \ability{desperate exertion} to affect it.
+  %     If the poison or potion is not concealed inside a less suspicious object, such as a tankard of ale or an apple, you take a \minus4 penalty to \glossterm{accuracy}.
+  %     You cannot make this attack more than once against any individual target during this ability's duration.
+  %     \hit The target is filled with the desire to investigate and try to consume the liquid or the object containing the liquid.
+  %     It will not generally interrupt combat or wander into obvious danger to fulfill its desire, but individual creatures may react more or less strongly.
+  %     This effect lasts until the target consumes the object or until it finishes a \glossterm{short rest}.
+
+  %     \rankline
+  %     You gain a \plus2 accuracy bonus with the attack for every 3 levels beyond 6.
+  %   \end{magicalattuneability}
+
+  %   \ff[12]{Esoteric Concoction\plus} The time required to find ingredients with your \textit{esoteric concoction} ability is halved.
+  %   In addition, the \glossterm{difficulty value} of the Knowledge check is reduced by 10.
+
+  %   \ff[18]{Potent Poisons\plus} The bonus from your \textit{potent poisons} ability increases to \plus3.
+  % \end{feat}
+
+  \begin{feat}{Iron Will}{General}
+    \featpre Willpower 2.
+
+    \ff[1]{Mental Discipline} You gain a \plus3 bonus to your Mental defense.
+
+    \ff[6]{Unclouded Mind} You are immune to being \dazed and \confused.
+
+    \ff[12]{Mental Discipline\plus} The defense bonus increases to \plus6.
+
+    \ff[18]{Unclouded Mind\plus} You are immune to \abilitytag{Compulsion} and \abilitytag{Emotion} attacks.
+  \end{feat}
+
+  \begin{magicalfeat}{Legacy Item}{General}
+    \ff[1]{Legacy Item} You choose a weapon, body armor, shield, apparel item, or implement you own that is not made from a special material.
+    That item becomes your legacy item.
+    You choose a single magic item property of rank 3 or lower that does not require \glossterm{deep attunement}, and your legacy item gains that property.
+    This replaces and removes any existing magic item properties it previously had, if any.
+    You do not have to \glossterm{attune} to your legacy item to gain its benefits, and its magical properties only function for you.
+
+    The property must be appropriate for the category of item you chose: weapon, armor, apparel, or implement.
+    You do not have to precisely match the location of an apparel item, just the category.
+    For example, you can choose an amulet as your legacy item and give it the effect of the \mitem{boots of translocation}, or apply the effects of a \mitem{shield of arrow catching} to your body armor.
+
+    If you lose your legacy item, you must retrieve it to regain its power.
+    If your legacy item is \glossterm{destroyed}, you can choose a new object to be your legacy item after one week.
+    The new legacy item must keep the same magic item properties as your old legacy item.
+
+    \ff[6]{Expanded Legacy} You choose an additional magic item property of rank 3 or lower.
+    Your legacy item gains that property in addition to its existing property.
+
+    \ff[12]{Legacy Item\plus} You can replace one of the properties on your legacy item with a magic item property that is rank 5 or lower.
+
+    \ff[18]{Legacy Item\plus\plus} You can replace one of the properties on your legacy item with a magic item property that is rank 7 or lower.
+  \end{magicalfeat}
+
+  \begin{feat}{Null}{General}
+    \featpre Willpower 2.
+
+    % TODO: should not be immune to having things thrown at you, but should be immune to being thrown by magic. How does that work? Doesn't seem to fit clearly into a tag system.
+    \ff[1]{Nullify Magic} You gain a \plus4 bonus to your \glossterm{defenses} against \magical abilities.
+    In exchange, you lose the benefits of all magical abilities you possess, and you reduce your maximum \glossterm{attunement points} by one.
+    You are unable to \glossterm{attune} to any magical abilities, such as magic items or spells cast by other creatures.
+    You cannot use \glossterm{potions} or other similar magic items or abilities that affect you personally, even if they do not require attunement.
+    In addition, you are never considered an \glossterm{ally} for a magical ability, even while \unconscious.
+
+    \ff[6]{Shred Magic}
+    \begin{activeability}{Shred Magic}{Standard action}
+      \rankline
+      Make a \glossterm{strike} that deals \glossterm{extra damage} equal to half your \glossterm{power}.
+      You gain a \plus2 accuracy bonus with the strike for each of the following conditions that is true:
+      \begin{raggeditemize}
+        \item The target has any \magical abilities.
+        \item The target is \glossterm{attuned} to any \magical items.
+        \item The target is currently \glossterm{sustaining} any \magical effects.
+        \item The target used a \magical ability as a \glossterm{standard action} or \glossterm{elite action} during its last turn.
+      \end{raggeditemize}
+
+      \rankline
+      \featlevel{9} The extra damage increases to 1d6 \add half your \glossterm{power}.
+      \featlevel{12} The extra damage is reduced to 1d6, but the strike deals double damage.
+      \featlevel{15} The extra damage increases to 2d6.
+      \featlevel{18} The strike deals triple damage.
+    \end{activeability}
+
+    \ff[6]{Mundane Resilience} You gain a \plus1 bonus to your \glossterm{durability} and non-Armor \glossterm{defenses}.
+
+    \ff[12]{Disruptive Presence} Whenever an \glossterm{enemy} within an \smallarea radius from you uses a \magical ability as a standard action or \glossterm{elite action}, the ability has a 20\% chance to fail with no effect.
+    This can only affect any individual creature once per turn, so a creature that uses two magical abilities will have no failure chance on the second ability it uses.
+    If that enemy's \glossterm{character rank} is less than your character rank, this failure chance increases to 50\%.
+    This cannot cause passive abilities or triggered abilities to fail.
+    Although this ability is \glossterm{mundane}, it still affects \trait{incorporeal} creatures.
+
+    \ff[12]{Mundane Resilience\plus} The bonuses increases to \plus2.
+
+    \ff[18]{Mundane Resilience\plus\plus} The bonuses increases to \plus3.
+
+    \ff[18]{True Null} You are immune to all \magical abilities.
+  \end{feat}
+
+  \begin{feat}{Precognition}{General}
+    \featpre Intelligence 3.
+
+    \ff[1]{Foresight} You gain a \plus2 bonus to Awareness.
+    In addition, you are never fully \unaware, though you can still be \partiallyunaware.
+
+    \ff[1]{Precognitive Offense} You can add your Intelligence to your \glossterm{mundane power} instead of your Strength (see \pcref{Power}).
+
+    \ff[6]{Combat Prediction} You gain a \plus1 bonus to \glossterm{initiative}.
+
+    \ff[12]{Foresight\plus} The bonus increases to \plus4.
+    In addition, you are never \partiallyunaware.
+
+    \ff[18]{Combat Prediction\plus} The bonus increases to \plus2.
+  \end{feat}
+
+  \begin{feat}{Rapid Reaction}{General}
+    \featpre Dexterity 2.
+
+    \ff[1]{Lightning Reflexes} You gain a \plus3 bonus to your Reflex defense.
+
+    \ff[1]{Sidestep} Once per turn, you can move up to five feet as a \glossterm{free action}.
+    This reduces your \glossterm{available movement} as normal.
+
+    \ff[6]{Evasive Reaction} You take no damage when an area ability attacks and misses your Armor or Reflex defense.
+    This does not protect you from any non-damaging effects of those abilities, or from abilities that affect multiple specific targets without affecting an area.
+    If you have the \textit{evasion} monk or rogue ability with the same effect as this ability, you also gain a \plus2 bonus to your Armor and Reflex defenses against area attacks.
+
+    \ff[12]{Lightning Reflexes\plus} The bonus from your \textit{lightning reflexes} ability increases to \plus6.
+
+    \ff[12]{Sidestep\plus} The maximum movement increases to ten feet.
+
+    \ff[18]{Evasive Reaction\plus} This ability also protects you from area attacks against your Brawn, Fortitude, and Mental defenses.
+    If you have the \textit{evasion\plus} monk or rogue ability with the same effect as this ability, you also gain a \plus2 bonus to your Brawn, Fortitude, and Mental defenses against area attacks.
+  \end{feat}
+
+  \begin{feat}{Regenerator}{General}
+    \featpre Constitution 3.
+
+    \ff[1]{Regenerative Recovery}
+    \begin{activeability}{Regenerative Recovery}{Standard action}
+      \abilitycost One \glossterm{stamina}.
+      \rankline
+      You regain \hprankthreelow.
+      If you gained any \glossterm{vital wounds} since your last turn, your healing with this ability is doubled.
+      If this would heal you above your maximum hit points, any excess healing applies at the end of your next turn.
+      Any excess healing at that point is lost.
+
+      \rankline
+      \featlevel{3} The healing increases to \hprankfourlow.
+      \featlevel{6} The healing increases to \hprankfivelow.
+      \featlevel{9} The healing increases to \hpranksixlow.
+      \featlevel{12} The healing increases to \hpranksevenlow.
+      \featlevel{15} The healing increases to \hprankeightlow.
+      \featlevel{18} The healing increases to \hprankninelow.
+    \end{activeability}
+
+    \ff[6]{Diehard} You gain a \plus3 bonus to \glossterm{vital rolls}.
+
+    \ff[12]{Regenerative Rest} When you take a \glossterm{short rest}, you can remove any number of \glossterm{vital wounds} affecting you.
+    If you do, you reduce your \glossterm{stamina} by three per vital wound removed this way.
+    You can use this ability to remove vital wounds even once your stamina would already make you unconscious.
+    This allows you to recover any number of vital wounds if you go unconscious to do so, regardless of your maximum stamina.
+
+    \ff[18]{Battlefield Regeneration} When you use the \textit{recover} action, you can also remove a single vital wound.
+    If you do, you reduce your stamina by one.
+
+    \ff[18]{Regenerative Rest\plus} You only reduce your stamina by two per vital wound.
+  \end{feat}
+
+  \begin{magicalfeat}{Spellwarped}{General, Magical}
+    \featpre Willpower 2.
+
+    \magicalff[1]{Mystic Sphere} You gain the ability to use arcane magic.
+    You gain access to one arcane \glossterm{mystic sphere}, plus the \sphere{universal} mystic sphere (see \pcref{Arcane Mystic Spheres}).
+    Each \glossterm{mystic sphere} has a set of \glossterm{spells} associated with it.
+    You automatically learn all \glossterm{cantrips} from the mystic sphere you have access to.
+
+    You require both \glossterm{verbal components} and \glossterm{somatic components} to cast spells from your chosen sphere.
+    For details about mystic spheres and casting spells, see \pcref{Spell and Ritual Mechanics}.
+
+    \magicalff[3]{Spell Rank} You become a rank 1 spellcaster in your chosen \glossterm{mystic sphere}.
+    You learn one spell from that mystic sphere.
+    In addition, you can spend \glossterm{insight points} to learn one additional arcane spell per \glossterm{insight point}.
+
+    When you gain access to a new \glossterm{mystic sphere} or spell \glossterm{rank},
+    you can forget any number of spells you know to learn that many new spells in exchange.
+
+    \magicalff[6]{Spell Rank} You become a rank 2 spellcaster in your chosen mystic sphere.
+    This gives you access to spells that require a minimum rank of 2 and can improve the effectiveness of your existing spells.
+
+    \magicalff[9]{Spell Rank} You become a rank 3 spellcaster in your chosen mystic sphere.
+
+    \magicalff[12]{Spell Rank} You become a rank 4 spellcaster in your chosen mystic sphere.
+
+    \magicalff[15]{Spell Rank} You become a rank 5 spellcaster in your chosen mystic sphere.
+
+    \magicalff[18]{Spell Rank} You become a rank 6 spellcaster in your chosen mystic sphere.
+
+    \magicalff[21]{Spell Rank} You become a rank 7 spellcaster in your chosen mystic sphere.
+  \end{magicalfeat}
+
+  \begin{feat}{Swiftrunner}{General}
+    \featpre Dexterity 3.
+
+    \ff[1]{Burst of Speed} Once per turn, when you use the \ability{run} or \ability{sprint} abilities, you gain additional \glossterm{available movement} equal to your speed.
+
+    \ff[6]{Rapid Movement} You gain a \plus10 foot bonus to your \glossterm{speed}.
+
+    % TODO: doesn't actually help overland movement, which is odd given the name
+    \ff[12]{Long-Distance Runner} You gain a \plus2 bonus to your \glossterm{maximum stamina}.
+
+    \ff[12]{Water Runner} When you use the \ability{run} or \ability{sprint} ability, you can move on water and similar liquids as if they were solid ground during that turn.
+
+    \magicalff[18]{Cloud Runner} When you use the \ability{run} or \ability{sprint} ability, you can clouds, fog, and similar gaseous substances as if they were solid ground during that turn.
+
+    \ff[18]{Rapid Movement\plus\plus} The speed bonus increases to \plus20 feet.
+  \end{feat}
+
+  \begin{magicalfeat}{Telepath}{General, Magical}
+    \featpre Intelligence and Willpower sum to at least 3
+
+    \magicalff[1]{Telepathy} You gain \glossterm{telepathy} with a 120 foot range (see \pcref{Telepathy}).
+    If you already have telepathy, the range of your telepathy increases by 120 feet.
+
+    \magicalff[6]{Mindbreak}
+    \begin{magicalactiveability}{Mindbreak}{Standard action}
+      \abilitycost You \briefly lose your \glossterm{telepathy}, and you \briefly can't use this ability again.
+      \abilitytags \abilitytag{Compulsion}, \abilitytag{Subdual}
+      \rankline
+      Make an attack vs. Mental against one creature within half the maximum range of your \glossterm{telepathy}.
+      You gain an accuracy bonus with this attack equal to half the sum of your Intelligence and Willpower.
+      \hit \damageranktwo.
+      \injury The target becomes \dazed as a \glossterm{condition}.
+
+      \rankline
+      \featlevel{9} The damage increases to \damagerankthree.
+      \featlevel{12} The damage increases to \damagerankfour.
+      \featlevel{15} The damage increases to \damagerankfive.
+      \featlevel{18} The damage increases to \damageranksix.
+      \featlevel{21} The damage increases to \damagerankseven, and the target becomes \confused instead of dazed.
+    \end{magicalactiveability}
+
+    \magicalff[12]{Read Mind}
+    \begin{magicalsustainability}{Read Mind}{Standard action}
+      \abilitytags \abilitytag{Emotion}, \abilitytag{Subtle}, \abilitytag{Sustain} (standard)
+      \rankline
+      Make an attack vs. Mental against a creature within half the maximum range of your \glossterm{telepathy}.
+      You gain an accuracy bonus with this attack equal to half the sum of your Intelligence and Willpower.
+      Whether you hit or miss, you cannot attack the target with this ability again until it finishes a \glossterm{short rest}.
+      \hit You know the target's current thoughts and emotions.
+      In addition to the obvious effects, this grants you a \plus5 bonus to Deception, Persuasion, Intimidate, and Social Insight attacks and checks against the target.
+      This bonus does not stack with other effects that allow you access to the target's mind, such as \ability{read emotions}.
+      You cannot directly search the target's mind for arbitrary thoughts or information.
+      However, creatures often think about questions they are asked, and their thoughts may reveal much more than their words.
+      \crit You can also delve through the target's mind to answer a specific question.
+      You can pose a question to it mentally and search its mind to know the exact answer to that question.
+      This takes five turns of continuous concentration, and you can only get answers to one such question each time you use this ability.
+      The process of searching a creature's mind in this way is no easier to notice than normal for a \abilitytag{Subtle} ability.
+
+      \rankline
+      You gain a \plus2 accuracy bonus for every 3 levels beyond 12.
+    \end{magicalsustainability}
+
+    \magicalff[12]{Telepathy\plus} Your telepathy's communication channel \glossterm{limit} increases to five.
+    You can send separate thoughts to each creature.
+
+    \magicalff[18]{Mindsight} You can perfectly see intelligent creatures within the maximum range of your telepathy.
+    This functions like \sense{blindsight}, except that it only allows you to see creatures with an Intelligence of \minus2 or higher.
+
+    \magicalff[18]{Telepathy\plus\plus} The range of your telepathy increases by 120 feet.
+  \end{magicalfeat}
+
+  \begin{feat}{Toughness}{General}
+    \featpre Constitution 2.
+
+    \ff[1]{Fortified Body} You gain a \plus3 bonus to your Fortitude defense.
+
+    \ff[6]{Durable} You gain a \plus3 bonus to your \glossterm{durability}.
+
+    \ff[6]{Sleepless} You need half the normal amount of rest and sleep each day to function normally.
+    For example, a human would only need four hours of sleep per night.
+    This does not reduce the time required for you to take a \glossterm{long rest}.
+
+    \ff[12]{Fortified Body\plus} The defense bonus increases to \plus6.
+
+    \ff[18]{Unbreakable} Your Constitution does not increase your \glossterm{injury point}.
+  \end{feat}

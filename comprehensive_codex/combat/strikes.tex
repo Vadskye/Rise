@@ -1,0 +1,96 @@
+\section{Strikes}\label{Strikes}
+  A \glossterm{strike} is the most common type of attack.
+  There are three kinds of strikes: melee, projectile, and thrown.
+  Many abilities allow you to make one or more strikes.
+  Whenever you make a strike, you can choose which kind of strike to make.
+
+  There are many special rules that can modify how you make strikes.
+  For example, \glossterm{dual strikes} allow you to attack with two weapons instead of one.
+  The rules for strikes listed here simply define the normal behavior.
+  Strikes have all tags from the weapon or weapons you use to make the strike.
+
+  \begin{activeability}{Basic Strike -- Melee}{Standard action}
+    \rankline
+    Make a \glossterm{melee} attack vs. Armor using a weapon against something adjacent to you.
+    You add your weapon's accuracy modifier to this attack.
+    You must have \glossterm{line of effect} to the target.
+    % TODO: wording
+    \hit You deal the target your \glossterm{strike damage} (see \pcref{Strike Damage}).
+  \end{activeability}
+
+  \begin{activeability}{Basic Strike -- Projectile}{Standard action}
+    \rankline
+    Make a \glossterm{ranged} attack vs. Armor using a \weapontag{Projectile} weapon against something that you have \glossterm{line of effect} to.
+    You add your weapon's accuracy modifier to this attack.
+    If the target is adjacent to you, you take a \minus4 accuracy penalty.
+    If the target is at \glossterm{long range} from you, your accuracy takes a \minus4 \glossterm{longshot penalty} (see \pcref{Weapon Range Limits}).
+    \hit You deal the target your \glossterm{strike damage} (see \pcref{Strike Damage}).
+  \end{activeability}
+
+  \begin{activeability}{Basic Strike -- Thrown}{Standard action}
+    \rankline
+    Make a \glossterm{ranged} attack vs. Armor using a non-\weapontag{Projectile} weapon against something that you have \glossterm{line of effect} to.
+    You add your weapon's accuracy modifier to this attack.
+    If the weapon has the \weapontag{Thrown} weapon tag, use its defined \glossterm{range limits}.
+    Otherwise, your range limits are 10/20, and you take a \minus2 accuracy penalty since you are not \glossterm{proficient} with that usage of the weapon (see \pcref{Weapon Proficiency}).
+    If the target is at \glossterm{long range} from you, your accuracy takes a \minus4 \glossterm{longshot penalty} (see \pcref{Weapon Range Limits}).
+    \hit You deal the target your \glossterm{strike damage} (see \pcref{Strike Damage}).
+  \end{activeability}
+
+  \subsection{Dual Strikes}\label{Dual Strikes}
+    If you are wielding two weapons, you can attack with both at the same time whenever you make a \glossterm{strike}.
+    This is called a \glossterm{dual strike}.
+    You need a Dexterity of at least 2 to make a dual strike.
+    In addition, you cannot use a shield to make dual strikes, even if you are proficient with using it as a weapon.
+
+    When you make a dual strike, you take a \minus3 accuracy penalty.
+    In exchange, you treat both of your weapons as a single combined weapon.
+    You sum the accuracy modifier and \glossterm{weapon damage} from both weapons.
+    You still only add the damage bonus from your \glossterm{power} once to the combined weapon, not once for each weapon.
+    If your power modifier to damage is different between the two weapons, use the higher power modifier.
+
+    All weapon tags, magical properties, special material bonuses from both weapons apply to the combined weapon if possible.
+    Numeric modifiers from both weapons stack, even if you have the same magical property or weapon tag on both weapons.
+    For example, using two magical Freezing weapons would provide 2 \glossterm{extra damage}, and using two Keen weapons would give you a \plus4 accuracy bonus for the purpose of getting a critical hit.
+    However, \glossterm{enhancement bonuses} still do not stack.
+
+    Some weapon tags have special rules for how they work in a dual strike.
+    \begin{raggeditemize}
+      \item \weapontag{Ammunition}: Only the Ammunition weapon breaks after making the dual strike.
+      \item \weapontag{Compact}: Only functions if both weapons are Compact.
+      \item \weapontag{Heavy}: You take a \minus1 accuracy penalty for each Heavy weapon.
+      \item \abilitytag{Impact}: If both weapons are Impact, you deal half damage when you would miss by 8 or less.
+      \item \weapontag{Light}: If both weapons are Light, you gain a \plus3 accuracy bonus and the combined weapon is considered Light.
+        If only one weapon is Light, you gain a \plus2 accuracy bonus and the combined weapon is not considered Light.
+      \item \weapontag{Long}: Only functions if both weapons are Long.
+      \item \weapontag{Parrying}: The bonus stacks, even though it does not stack with the benefits of using a shield.
+      \item \weapontag{Projectile}: You can only make dual strikes with Projectile weapons if both weapons have the Projectile tag. Use the lower \glossterm{range limits} of the two weapons.
+      \item \abilitytag{Subdual}: Only functions if both weapons are Subdual.
+      \item \weapontag{Thrown}: Only functions if both weapons are Thrown. Use the lower \glossterm{range limits} of the two weapons.
+    \end{raggeditemize}
+
+    Putting this all together, here are some examples:
+    \begin{raggeditemize}
+        % = +2a both weapons, +2a light, -3a base
+      \item Broadsword and smallsword: \plus1 accuracy, 1d6\plus1d4 damage, Versatile Grip (irrelevant unless you have three hands)
+        % = +2a both weapons, +3a light, -3a base
+      \item Two kukris: \plus2 accuracy, 2d4 damage, Sweeping (2)
+        % = +3a light, -3a base
+      \item Two kama: \plus0 accuracy, 2d4 damage, Keen+ (\plus4 accuracy with critical hits)
+        % = -2a both weapons, -3a base
+      \item Two totokias: \minus5 accuracy, 2d10 damage, Impact+ (half damage if miss by 8 or less)
+        % = +2a light, -3a base
+      \item Throwing axe and handaxe: \minus1 accuracy, 1d6\plus1d4 damage, Thrown (30/60)
+        % = -1a warhammer, +2a light, -3a base
+      \item Warhammer and light hammer: \minus2 accuracy, 1d8\plus1d4 damage, Impact+ (half damage if miss by 8 or less), Versatile Grip (irrelevant unless you have three hands)
+        % = +2a both weapons, +3a light, -3a base
+      \item Two claws: \plus2 accuracy, 2d4 damage
+    \end{raggeditemize}
+
+    \subsubsection{Split Strikes}
+      Whenever you make a \glossterm{dual strike}, you can designate it as a split strike.
+      A split strike deals half damage with the strike, but you can choose an additional target of the strike.
+      This does not reduce damage that is not directly part of the strike, such as the triggered damage from the \ability{quivering palm} maneuver.
+      Unlike the \weapontag{Sweeping} weapon tag, this works with both melee and ranged attacks.
+      Narratively, this represents you hitting one creature with one weapon and a different creature with your other weapon.
+

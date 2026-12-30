@@ -51,7 +51,7 @@ export interface FeatsLockFile {
 }
 
 export interface ExtractPaths {
-  featsTexPath: string;
+  featsTexPaths: readonly string[];
   generatedTsPath: string;
   lockJsonPath: string;
 }
@@ -60,10 +60,22 @@ const TS_ROOT = path.resolve(__dirname, '../..');
 const REPO_ROOT = path.resolve(TS_ROOT, '..');
 
 export const DEFAULT_PATHS: ExtractPaths = {
-  featsTexPath: path.join(REPO_ROOT, 'comprehensive_codex', 'Feats.tex'),
+  featsTexPaths: [
+    path.join(REPO_ROOT, 'comprehensive_codex', 'feats', 'general_feats.tex'),
+    path.join(REPO_ROOT, 'comprehensive_codex', 'feats', 'casting_feats.tex'),
+    path.join(REPO_ROOT, 'comprehensive_codex', 'feats', 'sphere_focus_feats.tex'),
+    path.join(REPO_ROOT, 'comprehensive_codex', 'feats', 'combat_feats.tex'),
+    path.join(REPO_ROOT, 'comprehensive_codex', 'feats', 'skill_feats.tex'),
+  ],
   generatedTsPath: path.join(TS_ROOT, 'src', 'generated', 'feats.generated.ts'),
   lockJsonPath: path.join(TS_ROOT, 'src', 'generated', 'feats.lock.json'),
 };
+
+export function readFeatsSource(paths: ExtractPaths): string {
+  return paths.featsTexPaths
+    .map((filePath) => normalizeLineEndings(fs.readFileSync(filePath, 'utf8')))
+    .join('\n');
+}
 
 export function normalizeLineEndings(content: string): string {
   return content.replace(/\r\n/g, '\n');
@@ -568,7 +580,12 @@ export function parseFeatsTex(content: string): FeatRecord[] {
     );
   }
 
-  return feats;
+  const sortKey = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return feats.sort((a, b) => {
+    const ka = sortKey(a.name);
+    const kb = sortKey(b.name);
+    return ka < kb ? -1 : ka > kb ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+  });
 }
 
 function formatTsString(value: string): string {
@@ -718,10 +735,11 @@ export interface CheckFeatsLockResult {
 }
 
 export function checkFeatsLock(paths: ExtractPaths = DEFAULT_PATHS): CheckFeatsLockResult {
-  if (!fs.existsSync(paths.featsTexPath)) {
+  const missingPath = paths.featsTexPaths.find((filePath) => !fs.existsSync(filePath));
+  if (missingPath) {
     return {
       ok: false,
-      message: `Source file missing: ${paths.featsTexPath}`,
+      message: `Source file missing: ${missingPath}`,
     };
   }
   if (!fs.existsSync(paths.lockJsonPath)) {
@@ -737,7 +755,7 @@ export function checkFeatsLock(paths: ExtractPaths = DEFAULT_PATHS): CheckFeatsL
     };
   }
 
-  const rawTex = fs.readFileSync(paths.featsTexPath, 'utf8');
+  const rawTex = readFeatsSource(paths);
   const { lock, generatedTs, embeddedAbilityCount } = extractFeatsFromContent(rawTex);
 
   let existingLock: FeatsLockFile;
@@ -792,7 +810,7 @@ export function writeExtractedFeats(paths: ExtractPaths = DEFAULT_PATHS): {
   lock: FeatsLockFile;
   embeddedAbilityCount: number;
 } {
-  const rawTex = fs.readFileSync(paths.featsTexPath, 'utf8');
+  const rawTex = readFeatsSource(paths);
   const { lock, generatedTs, lockJson, embeddedAbilityCount } = extractFeatsFromContent(rawTex);
 
   fs.mkdirSync(path.dirname(paths.generatedTsPath), { recursive: true });

@@ -7,7 +7,7 @@ description: When interacting with spells, rituals, spellcasting, or mystic sphe
 
 ## Rule Locations
 
-Spells and spellcasting are generally defined in `comprehensive_codex/MysticSpheres.tex`. Individual spells and rituals are defined in [`typescript/src/abilities/mystic_spheres/`](../../typescript/src/abilities/mystic_spheres/). Rules for how abilities are used are generally found in `comprehensive_codex/Combat.tex`.
+Spells and spellcasting are generally defined in `comprehensive_codex/MysticSpheres.tex`. Individual spells and rituals are defined in [`typescript/src/abilities/mystic_spheres/`](../../typescript/src/abilities/mystic_spheres/). Rules for how abilities are used are generally found in `comprehensive_codex/combat/using_abilities.tex`.
 
 For damage calculations, damage rank scaling, and dice formulas, see [`combat-math.md`](./combat-math.md), [`calculateDamage()`](../../typescript/src/core_mechanics/damage_calculation.ts), and [`DamageScaling`](../../typescript/src/core_mechanics/damage_scaling.ts).
 

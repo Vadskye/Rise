@@ -1,0 +1,219 @@
+\section{Dexterity-Based Skills}
+
+\skill{Flexibility}{Dex}
+  The Flexibility skill represents your ability to escape bindings and move through small areas by contorting your body.
+
+  \begin{columntable}
+    \columncaption{Flexibility Difficulty Values}
+    \begin{dtabularx}{\columnwidth}{>{\lcol}X l}
+      \tb{Restraint}                   & \tb{Difficulty Value} \tableheaderrule
+      Net                              & 8  \\
+      Common manacles                  & 15 \\
+      High-quality manacles            & 20 \\
+      Extraordinary manacles           & 25 \tableheaderrule
+      \tb{Tight Space}                 & \tb{Difficulty Value} \tableheaderrule
+      Can fit with outstretched elbows & 5  \\
+      Can fit one outstretched elbow   & 10 \\
+      Can fit head and shoulders only  & 15 \\
+      Can fit head only                & 25 \\
+    \end{dtabularx}
+  \end{columntable}
+
+  \subsection{Common Flexibility Tasks}
+
+    \parhead{Escape Bindings} As a standard action, you can make an Flexibility check to escape physical bindings.
+    For simple restraints like nets and manacles, the \glossterm{difficulty value} generally depends on the quality of the restraint.
+    For complex restraints like carefully tied rope bindings, make an opposed Flexibility vs. Devices check against the creature that created the restraint.
+    \parhead{Escape Grapple} As a standard action, you can make a Flexibility check to escape a grapple.
+    For details, see \pcref{Escape Grapple}.
+    \parhead{Tight Squeeze} You can make a Flexibility check to squeeze into spaces too small to normally fit you (see \pcref{Squeezing}).
+
+\newpage
+\skill{Poise}{Dex}
+  The Poise skill represents your ability to maintain stability and control over your movements in difficult circumstances.
+  This includes wet or unsteady terrain, riding a mount, or precisely positioning your body to avoid triggering traps.
+
+  Unless an ability says otherwise, you can only use this skill to ride \glossterm{allies} that are exactly one size category larger than you.
+
+  \subsection{Common Poise Tasks}
+    \parhead{Creature Balance}\nonsectionlabel{Creature Balance} As part of movement, you can make a Poise vs. Reflex attack against a creature you touch.
+    The target must be two or more size categories larger than you.
+    On a hit, you can balance on the target's body, allowing you to walk on or jump from its body.
+    You must repeat this attack at the end of each of your subsequent turns to stay balancing on the creature.
+    For each consecutive turn that you balance on a non-ally in this way, you take a cumulative \minus2 penalty to this attack.
+
+    \parhead{Fall Steady} When you take \glossterm{falling damage}, you must make a Poise \glossterm{reactive check}.
+    The \glossterm{difficulty value} of the check is equal to 5 \add 1 per 5 feet of the fall.
+    Failure means that you fall \prone.
+
+    \parhead{Guide Mount} When riding on a creature, you can make a Poise check to direct your mount's movement.
+    While travelling, this check is only necessary when giving the mount directions.
+    In battle, this check must be repeated at the start of your turn.
+    If the mount is trained for battle, the \glossterm{difficulty value} of this check is 0.
+    Otherwise, the DV is 5.
+    Success means the mount understands your direction, and will obey if it is willing and able.
+    Failure means the mount does not understand your direction, and acts of its own volition.
+
+    If you can communicate with your mount in other ways, such as by speaking with it, this check may be unnecessary.
+
+    \parhead{Interrupt Fall} If you have a \glossterm{glide speed} or \glossterm{fly speed} and you are falling in midair, you can try to interrupt your fall.
+    If you have already been falling for a full turn, the \glossterm{difficulty value} of this check is 20, and this costs \glossterm{available movement} equal to your \glossterm{speed}.
+    Otherwise, the difficulty value is 10, and it costs available movement equal to half your speed.
+
+    \parhead{Maintain Balance} If you take damage while on an unsteady surface, you must make a Poise \glossterm{reactive check} based on the surface.
+    Failure means that you fall \prone.
+    You only need to make this check once between your turns, even if you take damage from more than one source.
+
+    \parhead{Maintain Ride} Whenever you take damage or your mount makes a sudden motion, you must make a DV 5 Poise check to continue riding the creature.
+    Sudden motions include jumping, attacking, and moving at more than half speed.
+    Failure means you fall off of your mount.
+
+    \parhead{Rapid Stand}\nonsectionlabel{Rapid Stand} You make a \glossterm{difficulty value} 15 Poise check as a \glossterm{move action} to stand up from a prone position.
+    Success means that you stand up so quickly that you can immediately take another move action.
+    Failure simply means that you stand up.
+
+    \parhead{Take Cover} You can make a DV 15 Poise check as a \glossterm{move action} to drop low and take \glossterm{cover} behind your mount.
+    This requires the use of a \glossterm{free hand}.
+    Failure means you can't get low enough and gain no benefit from the action.
+
+    \parhead{Walk While Balancing} When you move using your \glossterm{walk speed} on an unsteady surface, you must make a Poise check based on the surface.
+    If you choose to move at half speed, you gain a \plus5 bonus to the check.
+    Success means you move along the surface.
+    Failure means you stop moving and the rest of your movement is wasted.
+
+  \subsection{Common Poise Modifiers}
+    The base \glossterm{difficulty value} to balance on normal terrain is 0.
+    Four common circumstances make balancing checks more difficult: slippery, mobile, narrow, and uneven surfaces.
+    Slightly impaired surfaces increase the \glossterm{difficulty value} by 2.
+    Significantly impaired surfaces increase the DV by 5 or more.
+    If a surface is impaired for multiple reasons, add all relevant modifiers.
+    Some specific terrain examples are listed below.
+
+    \begin{columntable}
+      \begin{dtabularx}{\columnwidth}{l X}
+        \tb{Ice}                                  & \tb{DV} \tableheaderrule
+        Rough, hardpacked ice, like a frozen lake & \plus2  \\
+        Typical ice                               & \plus5  \\
+        Recently frozen or ultra-smooth ice       & \plus10 \\
+        \tb{Liquid}                               & \tb{DV} \tableheaderrule
+        Water-covered ground, such as from rain   & \plus2  \\
+        Ankle-deep moving stream                  & \plus5  \\
+        Knee-deep static water                    & \plus5  \\
+        Oil-coated ground                         & \plus5  \\
+        Knee-deep moving stream                   & \plus10 \\
+        \tb{Narrow Surface}                       & \tb{DV} \tableheaderrule
+        About two feet wide                       & \plus2  \\
+        About one foot wide                       & \plus5  \\
+        About six inches wide                     & \plus10 \\
+        About two inches wide                     & \plus15 \\
+        Less than than two inches wide            & \plus20 \\
+        \tb{Sand}                                 & \tb{DV} \tableheaderrule
+        Water-logged beach sand                   & \plus2  \\
+        Hard-packed desert sand                   & \plus2  \\
+        Typical beach or desert sand              & \plus5  \\
+        Quicksand                                 & \plus10 \\
+        Unusually smooth, wind-tossed desert sand & \plus10 \\
+        \tb{Uneven Ground}                        & \tb{DV} \tableheaderrule
+        Infrequent ankle-high bumps and dips      & \plus2  \\
+        Constant ankle-high bumps and dips        & \plus5  \\
+        Infrequent knee-high bumps and dips       & \plus5  \\
+        Constant knee-high bumps and dips         & \plus10 \\
+      \end{dtabularx}
+    \end{columntable}
+
+    When riding a mount, the following circumstances modify Poise checks:
+    \begin{raggeditemize}
+      \item If a creature is not trained as a mount, the DV to ride it increases by 5.
+      \item If it lacks a saddle and other riding gear, the DV to ride it increases by 5.
+      \item If it takes a standard action other than movement, such as attacking, the DV to ride it that turn increases by 5.
+      \item If it uses a \glossterm{movement mode} other than a walk speed, the DV to ride it that turn increases by 10.
+    \end{raggeditemize}
+
+
+\newpage
+\skill{Sleight of Hand}{Dex}
+  The Sleight of Hand skill represents your ability to pick pockets, palm objects, and perform other feats of legerdemain.
+
+  \subsection{Common Sleight of Hand Modifiers}
+    All Sleight of Hand checks apply a special modifier based on the size of the action taken or object affected, as shown on \trefnp{Sleight of Hand Difficulty Modifiers}.
+
+    \begin{columntable}
+      \columncaption{Sleight of Hand Difficulty Modifiers}
+      \begin{dtabularx}{\columnwidth}{X l}
+        \tb{Size}   & \tb{Difficulty Modifier} \tableheaderrule
+        Fine        & \minus10   \\
+        Diminutive & \minus5   \\
+        Tiny        & \plus0   \\
+        Small       & \plus5  \\
+        Medium      & \plus10  \\
+        Large       & \plus15 \\
+        Huge        & \plus20 \\
+        Gargantuan  & \plus25 \\
+        Colossal    & \plus30 \\
+      \end{dtabularx}
+    \end{columntable}
+
+  \subsection{Common Sleight of Hand Tasks}
+    \parhead{Conceal Object} You can make an opposed Sleight of Hand vs. Awareness check to conceal an \glossterm{ally} or \glossterm{unattended} object on your person.
+    The target must be at least one size category smaller than you are.
+    \parhead{Conceal Action} You can make an opposed Sleight of Hand vs. Awareness check to conceal an action that you take.
+    The space required to perform the action is the size of the action, and applies a size-based bonus or penalty appropriately.
+    The action must be at least two size categories smaller than you are.
+    This generally makes it impossible to conceal attacks or spellcasting, but you can pick pockets or apply poison to food.
+    \parhead{Pickpocket} You can make an Sleight of Hand check to steal an object from another creature.
+    The object must be loose and accessible, such as in a pocket.
+    All observers, including the creature you are stealing from, can make an Awareness check against your Sleight of Hand check result to observe your attempt.
+    If your check result beats the target's Reflex defense, you steal the object.
+
+\newpage
+\skill{Stealth}{Dex}
+  The Stealth skill represents your ability to escape detection while moving or taking large-scale actions.
+  All Stealth checks are made as part of movement or other actions, so they require no special action to perform.
+  If you have been noticed by a creature, you automatically fail all Stealth checks against that creature until you can escape its notice, such as by disappearing out of sight.
+
+  \subsection{Common Stealth Tasks}
+    \parhead{Avoid Notice} You can make an opposed Stealth vs. Awareness check to prevent creatures from noticing you.
+    Success means that the observer's awareness of you, such as unaware or partially unaware, does not change.
+    Failure means that the observer can observe you using any senses they detected you with.
+    Generally, success with sight-based senses causes creatures to become fully aware of you, while success with other senses causes creatures to be \partiallyunaware of you.
+    You must repeat this check whenever you take an action that you want to conceal, such as moving, or your circumstances otherwise meaningfully change in a way that would make you easier to observe.
+    \parhead{Hide} As part of movement, you can make an opposed Stealth vs. Awareness check to make creatures that are aware of you lose track of your position.
+    To succeed with this check, you must move in a way that makes the observer fully lose sight of you for at least ten feet of your movement.
+    This can be achieved by moving through total darkness, moving out of \glossterm{line of sight}, teleporting at least ten feet, or similar activities.
+    Success against an observer means that they become \partiallyunaware of you instead of fully aware of you.
+
+  \subsection{Common Stealth Modifiers}\label{Common Stealth Modifiers}
+
+    A creature smaller than Medium size gains a \plus4 bonus to the Stealth skill for each size category by which it is smaller than Medium.
+    Similarly, a creature larger than Medium size takes a \minus4 penalty to the Stealth skill for each size category by which it is smaller than Medium.
+    These effects are summarized below.
+    \begin{raggeditemize}
+      \item Fine: \plus16
+      \item Diminutive: \plus12
+      \item Tiny: \plus8
+      \item Small: \plus4
+      \item Medium: \plus0
+      \item Large: \minus4
+      \item Huge: \minus8
+      \item Gargantuan: \minus12
+      \item Colossal: \minus16
+    \end{raggeditemize}
+
+    Stealth checks generally require \glossterm{cover} or \glossterm{concealment} (see \pcref{Cover} and \pcref{Concealment}).
+    For this purpose, do not consider any cover that would be hidden as a result of a successful check, such as an object you hold in front of you.
+    You take a \minus20 penalty to Stealth checks against creatures who can observe you without any interfering cover or concealment.
+    This includes creatures who can ignore concealment with abilities like \sense{blindsight}.
+
+    You take a \minus10 penalty to Stealth checks against creatures who can know your location with a special ability like \sense{blindsense}.
+    This does not stack with the penalty for not having cover or concealment.
+
+    Moving stealthily is more difficult than hiding in place.
+    If you move, you take a penalty to your Stealth check to conceal that movement.
+    This is a \minus5 penalty if you move no more than half your speed.
+    If you use the \textit{sprint} ability or move farther than half your speed, this penalty increases to \minus10.
+
+    Making a \glossterm{strike}, using \glossterm{somatic components}, and taking other similar large-scale actions imposes a \minus10 penalty to the Stealth check.
+    If you make a strike with a \weapontag{Heavy} weapon, this penalty increases to \minus20.
+    This is separate from and stacks with the \plus20 bonus that a creature gets to notice you if you hit it with a \glossterm{strike} (see \pcref{Common Awareness Modifiers}).
+
+\newpage

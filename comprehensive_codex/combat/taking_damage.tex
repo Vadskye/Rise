@@ -1,0 +1,71 @@
+\section{Taking Damage}\label{Taking Damage}
+  When you take damage, the damage reduces your \glossterm{hit points}.
+  If you are dealt damage that reduces your hit points below 0, you gain one or more \glossterm{vital wounds}.
+  Monsters typically do not gain vital wounds like player characters do.
+  Instead, they simply die or fall unconscious when they reach 0 hit points.
+
+  \subsection{Injury}\label{Injury}
+    If your remaining hit points are at or below your \glossterm{injury point}, you are \glossterm{injured}.
+    Some attacks require you to be injured to have their full effects.
+
+    When you take damage from an attack, if you are injured, the attack inflicted an \glossterm{injury} on you.
+    This also applies if you only become injured after resolving the attack's damage.
+    Some damaging attacks have extra effects when they injure you.
+    This is usually indicated by ``Injury:'' text in their descriptions.
+
+  \subsection{Negative Hit Points}\label{Negative Hit Points}
+    You can have negative hit points, but only temporarily.
+    When your hit points drop below 0, you gain a \glossterm{vital wound} (see \pcref{Vital Wounds}).
+    You gain an additional vital wound for each increment of half your maximum hit points that you reach in negative hit points.
+
+    At the start of your turn, your hit points are reset to 0 if they are still negative.
+    This also resets your vital wound thresholds, which means you'll suffer a vital wound if your hit points go negative again afterwards.
+
+  \subsection{Subdual Damage}\label{Subdual Damage}
+    Some attacks and environmental effects deal subdual damage.
+    Subdual damage works in the same way as normal damage, except it cannot inflict \glossterm{vital wounds}.
+    If an attack that deals subdual damage would inflict a vital wound, the target reduces its \glossterm{stamina} by three instead.
+    Whenever you make a \glossterm{strike}, you can choose to deal subdual damage instead of normal damage.
+    If you do, the strike deals half damage.
+
+\sectiongraphic*{Vital Wounds}{width=\columnwidth}{combat/vital wounds}
+
+  A \glossterm{vital wound} represents serious damage to your body.
+  Each \glossterm{vital wound} has a specific detrimental effect on you.
+  You gain vital wounds when your \glossterm{hit points} go negative (see \pcref{Negative Hit Points}).
+
+  To determine the effect of a \glossterm{vital wound}, make a \glossterm{vital roll} and find the corresponding effect in \trefnp{Vital Wound Effects}.
+  The effect of the vital wound lasts until you remove that vital wound.
+  The effects of vital wounds stack with each other, even if you roll the same effect twice for different \glossterm{vital wounds}.
+
+  \subsection{Vital Rolls}\label{Vital Rolls}
+    To make a \glossterm{vital roll}, roll 1d10.
+    You take a penalty to this roll equal to twice the number of \glossterm{vital wounds} you already have, not counting the vital wound you are rolling for.
+    The result determines the effect of the \glossterm{vital wound}, as listed in \tref{Vital Wound Effects}.
+    Vital wound effects from vital rolls below 1 are lethal if untreated, but the Medicine skill can be used to prevent you from dying (see \pcref{Medicine}).
+    This roll is not a \glossterm{check}, so you can't affect it with abilities like \ability{desperate exertion}.
+
+    \begin{columntable}
+      \columncaption{Vital Wound Effects}
+      \begin{dtabularx}{\columnwidth}{l X}
+        \tb{Vital Roll} & \tb{Effect} \tableheaderrule
+        \minus6 or less & You immediately die                                              \\
+        0--\minus5      & You are unconscious, and you die after one minute                \\
+        1               & You are unconscious while you are \glossterm{injured}     \\
+        2               & You take a \minus1 penalty to \glossterm{accuracy}               \\
+        3               & You have a \minus5 foot penalty to your \glossterm{speed}        \\
+        4               & You take a \minus2 penalty to your \glossterm{maximum stamina} \\
+        5               & You take a \minus1 penalty to all \glossterm{defenses}           \\
+        6               & You take a \minus2 penalty to your Brawn defense                 \\
+        7               & You take a \minus2 penalty to your Fortitude defense             \\
+        8               & You take a \minus2 penalty to your Reflex defense                \\
+        9               & You take a \minus2 penalty to your Mental defense                \\
+        10 or more      & No extra vital wound effect                                      \\
+      \end{dtabularx}
+    \end{columntable}
+
+  \subsection{Removing Vital Wounds}\label{Removing Vital Wounds}
+    Vital wounds take time to heal.
+    Whenever you finish a \glossterm{long rest}, you remove one of your vital wounds.
+    If you have multiple vital wounds, you may choose the order in which your vital wounds are removed.
+

@@ -17,5 +17,5 @@ Follow the global `writing-tests` skill (`C:\Users\vadsk\.gemini\config\skills\w
    - Call `clearAllCharacterSheets()` (from `@src/character_sheet/current_character_sheet`) in `beforeEach()` when subtests create or register sheets independently, or right before module-level `stock.addAllCharacters()` when sharing a read-only fixture.
    - Never mutate a shared `StockCharacters` instance across subtests; clone or re-instantiate per test.
 4. **Rule-Grounded Assertions**:
-   - Anchor test expectations to canonical `.tex` rules (`Combat.tex`, `resources.tex`, `combat-math.md`) with clear assertion messages naming the rule invariant.
+   - Anchor test expectations to canonical `.tex` rules (`comprehensive_codex/combat/`, `resources.tex`, `combat-math.md`) with clear assertion messages naming the rule invariant.
    - Cover boundary cases that matter in Rise: `floor` rounding away from 0 on negatives, `Miss -> Crit -> Hit` precedence, `max(defenses)` on multi-defense attacks, `0`-damage / min-`1` floors, and `max` vs. `min` modifier caps.

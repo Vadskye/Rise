@@ -1,0 +1,508 @@
+  \subsection{Combat Feats}
+
+  \begin{feat}{Arbalist}{Combat}
+    \featpre Dexterity 2, Perception 1.
+
+    \ff[1]{Rapid Reload} Crossbows that normally require a \glossterm{minor action} for you to reload instead take a non-action, like bows.
+    This allows you to reload them any number of times per turn.
+    You must still have a free hand, if one would normally be required.
+
+    \ff[1]{Steady Bolts} You reduce your \glossterm{longshot penalty} with crossbows by 1.
+
+    \ff[6]{Multiload} Whenever you load a non-repeating crossbow, you can load it with two bolts instead of one.
+    When you shoot a multiloaded crossbow, you take a \minus1 accuracy penalty, but the strike has an additional \glossterm{secondary target} within 15 feet of the primary target.
+    That extra target cannot already be a target of the strike.
+    If the two bolts have different properties, you choose which target is affected by which bolt when you shoot the crossbow.
+
+    \ff[12]{Rapid Reload\plus} Once per turn, you can spend one \glossterm{stamina} to reload a crossbow that would normally require a standard action to reload as a \glossterm{free action}.
+    You can combine this with reloading the same crossbow as a standard action if the crossbow would need multiple standard actions to reload.
+
+    \ff[12]{Steady Bolts\plus} The penalty reduction increases to 2.
+
+    \ff[18]{Multiload\plus} The number of secondary targets increases to two, and the maximum distance between the primary target and each secondary target increases to 30 feet.
+  \end{feat}
+
+  \begin{feat}{Battle Armory}{Combat}
+    \featpre Strength 1, Dexterity 2.
+
+    \ff[1]{Mobile Armory} You can store up to ten items for easy access on your body, rather than five (see \pcref{Storing Items}).
+
+    \ff[1]{Overburdened Quickdraw} Once per turn, you can draw or sheathe any non-shield weapon as a \glossterm{free action}.
+    This does not count against your normal one free action \glossterm{object manipulation} per turn (see \pcref{Manipulating Objects}).
+    If you have the Armed and Ready fighter ability with the same effect, you can use both free actions separately, allowing you to draw or sheathe two weapons per turn as a free action.
+
+    \magicalff[6]{Rapid Attunement} Once per turn, you can use the \ability{item attunement} ability to attune to a weapon or armor as a \glossterm{free action} (see \pcref{Item Attunement}).
+
+    \ff[12]{Versatile Force} You gain a \plus1 bonus to your \glossterm{magical power} and \glossterm{mundane power}.
+
+    \magicalff[18]{Magic Armory} You gain an additional \glossterm{attunement point}.
+
+    \ff[18]{Versatile Force\plus} The power bonus increases to \plus2.
+  \end{feat}
+
+  \begin{feat}{Blindfighter}{Combat}
+    \featpre Perception 2.
+
+    \ff[1]{Unerring} You are unaffected by 20\% \glossterm{miss chances}, such as from \glossterm{concealment}.
+    When you have a 50\% miss chance, such as while \blinded, you \glossterm{reroll} the miss chance once and keep the better result.
+    This does not prevent your attacks from failing for other reasons.
+
+    \ff[6]{Blindsight} You gain \sense{blindsense} with a 90 foot range, allowing you to sense your surroundings without light (see \pcref{Blindsense}).
+    If you already have blindsense, the range of your blindsense increases by 90 feet.
+    In addition, you gain \sense{blindsight} with a 30 foot range, allowing you to see without light (see \pcref{Blindsight}).
+    If you already have blindsight, the range of your blindsight increases by 30 feet.
+
+    \ff[12]{Unseeing Precision} You gain a \plus1 \glossterm{accuracy} bonus.
+
+    \ff[12]{Unerring\plus} You are unaffected by all miss chances.
+
+    \ff[18]{Blindsight\plus} The range of your blindsense increases by 90 feet.
+    In addition, the range of your blindsight increases by 150 feet.
+  \end{feat}
+
+  \begin{feat}{Brawler}{Combat}
+    \featpre Strength 1, Dexterity 1.
+
+    \ff[1]{Brawling Expertise} You gain a \plus1 bonus to your Brawn defense and your \glossterm{brawling accuracy} (see \pcref{Brawling Accuracy}).
+
+    \ff[1]{Unarmed Warrior} Your punch/kick \glossterm{natural weapon} becomes a \plus1 accuracy weapon that deals 1d4 damage and has the \weapontag{Light} \glossterm{weapon tag}.
+    Since this bonus is local to the weapon, it is doubled if you make \glossterm{dual strikes} with it.
+    Whenever you make a strike with it, you can freely choose whether it also has the \atSubdual tag.
+    This effect does not stack with the ability of the same name from the Perfected Form monk archetype (see \pcref{Perfected Form}).
+
+    \ff[6]{Larger than Life} You are treated as one size category larger than your actual size for the purpose of \atSizeBased \atBrawling abilities.
+
+    \ff[12]{Unarmed Warrior\plus} Your punch/kick \glossterm{natural weapon} gains a \plus1 bonus to its \glossterm{weapon dice increment}.
+
+    \ff[12]{Brawling Expertise\plus} The bonuses from your \textit{brawling expertise} ability increase to \plus2.
+
+    \ff[18]{Grapple Supremacy} When you grapple a target with the \textit{grapple} ability, you automatically take control of the grapple (see \pcref{Controlling a Grapple}).
+
+    \ff[18]{Unarmed Warrior\plus\plus} The bonus to weapon dice increment increases to \plus2.
+  \end{feat}
+
+  \begin{feat}{Duelist}{Combat}
+    \featpre Dexterity 2, Perception 1.
+
+    \ff[1]{Duel Focus} Once per turn as a \glossterm{free action}, you may focus on a creature you can see. If you do, you take a -2 penalty to all defenses against everything other than that creature. In exchange, you gain a +2 bonus to your accuracy against that creature while you are adjacent to it. These effects last until your next turn.
+
+    \ff[6]{Deliver the Duel}
+    \begin{activeability}{Deliver the Duel}{Standard action}
+      \rankline
+      Make a melee \glossterm{strike}.
+      This strike only targets a single creature, even if your weapon would normally have the Sweeping tag.
+      If you are the creature's only \glossterm{enemy} adjacent to it, you deal 1d6 \glossterm{extra damage}.
+      If that creature is not adjacent to any of its \glossterm{allies}, you deal 1d6 \glossterm{extra damage}.
+      This extra damage stacks if both circumstances apply.
+
+      \rankline
+      \featlevel{9} The strike deals double \glossterm{weapon damage}.
+      \featlevel{12} The extra damage from both circumstances increases to 2d6.
+      \featlevel{15} The extra damage from both circumstances increases to 4d6.
+      \featlevel{18} The extra damage from both circumstances increases to 4d10.
+    \end{activeability}
+
+    \ff[12]{Defensive Stance} You gain a \plus1 bonus to your Armor defense as long as you wield a non-\weapontag{Projectile} weapon using at least one hand.
+    % TODO: wording
+    This bonus is doubled if you are not using a shield, and are not gaining any shield bonus to your Armor defense by other means.
+
+    \ff[18]{Duel Focus\plus} The accuracy and defense bonuses increase to \plus3.
+  \end{feat}
+
+  \begin{feat}{Executioner}{Combat}
+    \featpres Perception 2.
+
+    \ff[1]{Marked for Execution} You consider living creatures that either have a \glossterm{vital wound} or are \glossterm{injured} to be marked for execution.
+    Several abilities from this feat affect creatures marked for execution.
+    You can automatically identify whether creatures you see are marked for execution.
+
+    \ff[1]{Finishing Blow} You gain a \plus1 accuracy bonus against creatures that are marked for execution.
+
+    \ff[6]{Blood Sense} You gain \sense{lifesense} with a 60 foot range, allowing you to sense the location of living things without light (see \pcref{Lifesense}).
+    Your lifesense functions like \sense{lifesight} against creatures who are marked for execution, allowing you to see them perfectly.
+    In addition, you do not need \glossterm{line of sight} or \glossterm{line of effect} to see creatures that are marked for execution with lifesight.
+    This allows you to see them through solid objects, but grants you no special ability to attack through solid objects, so your attacks are still affected normally by \glossterm{cover}.
+
+    \ff[12]{Finishing Blow\plus} The accuracy bonus increases to \plus2.
+
+    \ff[18]{Death is Coming} Whenever you deal damage to a creature that is marked for execution, you are \briefly \honed.
+  \end{feat}
+
+  \begin{magicalfeat}{Ghostblade}{Combat, Magical}
+    \featpre Dexterity 1, Willpower 2.
+
+    \magicalff[1]{Ghost Shroud} You can use the lower of your Dexterity and Willpower in place of your Constitution to determine your \glossterm{hit points}.
+
+    \magicalff[1]{Ghost Step} When you use the \ability{run} or \ability{sprint} abilities, you can become \trait{invisible} until the end of your turn (see \pcref{Run}, and \pcref{Sprint}).
+    This generally means creatures will be at least \partiallyunaware of your attacks (see \pcref{Invisible}).
+
+    % as rank 3 maneuver, except for hitting Reflex defense
+    \magicalff[6]{Spectral Slice}
+    \begin{magicalactiveability}{Spectral Slice}{Standard action}
+      \rankline
+      Make a melee \glossterm{strike}.
+      The attack is made against the target's Reflex defense instead of its Armor defense.
+      You use the higher of your \glossterm{magical power} and your \glossterm{mundane power} to determine your damage with this ability (see \pcref{Power}).
+      \hit If your attack also hits the target's Fortitude defense, it is \briefly \slowed.
+      \injury If your attack also hits the target's Fortitude defense, it is \slowed as a \glossterm{condition}.
+
+      \rankline
+      \featlevel{9} The strike deals double \glossterm{weapon damage}.
+      \featlevel{12} The strike deals \glossterm{extra damage} equal to half your \glossterm{power}.
+      \featlevel{15} The extra damage increases to 2d6 \add half your \glossterm{power}.
+      \featlevel{18} The extra damage increases to 4d6 \add your \glossterm{power}.
+    \end{magicalactiveability}
+
+    \magicalff[12]{Ghost Step\plus} When you use the \ability{run} or \ability{sprint} abilities, you can become \trait{incorporeal} until the end of your turn.
+    While you are incorporeal in this way, you gain an average fly speed.
+
+    \magicalff[12]{Spectral Shield} You are \resistant to all attacks by \trait{incorporeal} creatures.
+
+    \magicalff[18]{Half Spirit} Your \glossterm{injury point} is set to 0, so you are only \glossterm{injured} while you have no remaining hit points.
+  \end{magicalfeat}
+
+  \begin{feat}{Greatweapon Warrior}{Combat}
+    \featpre Strength 3.
+
+    \ff[1]{Cleave} Whenever you make a \glossterm{melee} \glossterm{strike} using a weapon you hold in two hands, it gains the \weapontag{Sweeping} (1) tag (see \pcref{Weapon Tags}).
+    If the weapon already has the Sweeping tag, you instead increase the tag's value by 2, allowing you to choose two additional secondary targets.
+
+    \ff[6]{Great Power} You gain a \plus1 bonus to your \glossterm{magical power} and \glossterm{mundane power}.
+
+    \ff[12]{Great Reach} Whenever you make a \glossterm{melee} \glossterm{strike} using a weapon you hold in two hands, it gains the \weapontag{Long} tag.
+    If the weapon already has the Long tag, you can attack targets that are within 15 feet of you.
+
+    \ff[18]{Great Power\plus} The bonus increases to \plus2.
+
+    \ff[18]{Smash Away} Whenever you deal damage to a creature or object with a melee strike using a weapon you hold in two hands, you can \glossterm{push} that creature or object up to 15 feet in a straight line directly away from you.
+    If the creature gained an \glossterm{injury} from your attack, you \glossterm{fling} it instead of pushing it.
+    You can only move any individual creature or object in this way once per turn.
+    This is a \atSizeBased effect.
+  \end{feat}
+
+  \begin{feat}{Heavenly Warrior}{Combat}
+    \featpre Str 2, Athletics as a trained skill.
+
+    \ff[1]{Featherlight Leap} Your maximum jumping height is equal to your maximum horizontal jump distance, rather than half that distance (see \pcref{Jumping}).
+    If you have the \ability{float like air} monk ability with the same effect, you instead gain a \plus10 foot bonus to your horizontal jump distance.
+
+    % TODO: damage math in the spreadsheet. This is kind of like 1d8 extra damage.
+    % It requires two separate attacks against different defenses, but hitting with the first attack makes the second attack easier.
+    % It also has highly varied effects based on the target's size category, dealing less damage to small creatures and failing completely against large creatures.
+    \ff[6]{Call to Heaven}
+    \begin{activeability}{Call to Heaven}{Standard action}
+      \abilitytags \atBrawling (see text), \atPhysical
+      \rankline
+      Make a \glossterm{brawling attack} vs. Brawn against one creature or object adjacent to you.
+      If you hit, and you are strong enough to carry the target, you \glossterm{fling} it up to 10 feet directly upwards.
+      This leaves it \glossterm{midair}, which normally makes it \unsteady.
+      You can then jump up to their height, assuming it is within your maximum jump height.
+      This jump does not reduce your \glossterm{available movement}.
+
+      Whether you hit or missed with the first attack, you can then make a melee \glossterm{strike} against the target.
+      The flinging attack has the \atBrawling tag, but the strike does not.
+
+      % Necessary to avoid giving allies a chance to attack while the target has the defense penalties
+      After you finish using this ability, if you hit with either attack, you and the target immediately fall up to 300 feet until you hit the ground.
+      This typically causes the target to take \glossterm{falling damage} (see \pcref{Falling Damage}).
+      \rankline
+      % This has unusually strong damage scaling at high ranks because higher rank creatures are often larger, which makes them harder to lift.
+      % If you are able to use this ability, you need an extra reward.
+      \level{9} The maximum fling distance increases to 20 feet.
+      \level{12} The strike deals double damage.
+      \level{15} The maximum fling distance increases to 40 feet.
+      % This would be unreasonably high damage, but it's very hard to jump 60 feet in the air.
+      \level{18} The strike deals triple damage, and the maximum fling distance increases to 60 feet.
+    \end{activeability}
+
+    \ff[12]{Heavenly Domain} You gain a \plus2 accuracy bonus against creatures that are \glossterm{midair}.
+    In addition, you are immune to \glossterm{falling damage}.
+
+    \ff[18]{Heavenly Descent}
+    \begin{triggeredability}{Heavenly Descent}{Triggered}
+      Once per turn, when you land from an intentional jump, you can make an attack vs. Fortitude against each \glossterm{enemy} adjacent to you that is shorter than the apex of that jump.
+      \hit The target is \briefly \dazed.
+    \end{triggeredability}
+  \end{feat}
+
+  \begin{feat}{Juggernaut}{Combat}
+    \featpre Strength 1, Constitution 2.
+
+    \ff[1]{Unstoppable} You are immune to being \slowed, and your \glossterm{speed} is not reduced by \glossterm{difficult terrain}.
+    You can also move through spaces occupied by enemies, but you must still end your movement in an unoccupied space.
+
+    % A normal 30' line from self would be about r0 or r1. If we assume r1, this gets drX damage.
+    \ff[6]{Trample}
+    \begin{activeability}{Trample}{Standard action}
+      \abilitytags \abilitytag{Brawling}, \atPhysical, \abilitytag{Size-Based}
+      \rankline
+      Move up to your speed in a straight line.
+      Then, make a \glossterm{brawling attack} vs. Brawn against each creature whose space you moved through in this way.
+      \hit \damagerankthree.
+      \miss Half damage.
+
+      \rankline
+      \featlevel{9} The damage increases to \damagerankfour.
+      \featlevel{12} The damage increases to \damagerankfive.
+      \featlevel{15} The damage increases to \damageranksix.
+      \featlevel{18} The damage increases to \damagerankseven.
+    \end{activeability}
+
+    \ff[12]{Sheer Power} You gain a \plus1 bonus to your \glossterm{magical power} and \glossterm{mundane power}.
+
+    \ff[12]{Unblockable} Your attacks deal double damage to walls, doors, and similar vertical obstructions that block passage.
+    This does not affect your damage to other objects.
+    Whenever you touch a wall created by a \abilitytag{Barrier} ability, it is immediately destroyed unless its \glossterm{rank} exceeds your \glossterm{character rank}.
+
+    \ff[18]{Sheer Power\plus} The bonuses increase to \plus2.
+
+    % TODO: weak capstone
+    \ff[18]{Unstoppable\plus} You are immune to \glossterm{teleport}, \glossterm{push}, and \glossterm{fling} effects from attacks.
+    This does not affect movement effects used by your \glossterm{allies}.
+    You are also immune to being \grappled unless you initiate the grapple.
+  \end{feat}
+
+  \begin{feat}{Leadership}{Combat}
+    \featpre Either Intelligence 2 or Willpower 2.
+
+    % Focused and +1 accuracy is base 0.5 EA, or 0.8 EA on an ally.
+    \ff[1]{Battle Command}
+    \begin{activeability}{Battle Command}{Standard action}
+      \abilitytags \atAuditory
+      \rankline
+      Choose an \glossterm{ally} within \medrange.
+      The target becomes \focused and gains a \plus1 accuracy bonus until your next turn.
+
+      \rankline
+      % 0.7 base EA, or 1.1 on an ally.
+      \featlevel{9} The accuracy bonus increases to \plus2.
+      % 0.8 base EA, or 1.2 on an ally.
+      \featlevel{18} The accuracy bonus increases to \plus3.
+    \end{activeability}
+
+    \ff[6]{Combat Leader} You gain a \plus1 bonus to \glossterm{initiative}.
+
+    \ff[12]{Encouraging Presence} As long as you are conscious, your \glossterm{allies} who can see or hear you are immune to being \frightened and \panicked.
+
+    \ff[18]{Combat Leader+} The bonus increases to \plus2.
+  \end{feat}
+
+  \begin{feat}{Living Weapon}{Combat}
+    \featpre Strength and Constitution sum to at least 3
+
+    \ff[1]{Made of Iron} You gain a \plus2 bonus to your defenses when determining whether an attack gets a \glossterm{critical hit} against you instead of a normal hit.
+
+    \ff[1]{My Body Is My Weapon} Your punch/kick \glossterm{natural weapon} becomes a \plus0 accuracy weapon that deals 1d8 damage and has the \weapontag{Light} \glossterm{weapon tag}.
+    If you also have the Unarmed Warrior ability from the monk class or Brawler feat, you choose which style of punch/kick weapon to use whenever you make a \glossterm{strike}.
+
+    \magicalff[6]{Consume Weapon} Whenever you destroy a magical weapon, you can permanently consume its magical property.
+    You can attune to any property you have consumed in this way as a \glossterm{minor action}.
+    When you do, the property applies to one of your \glossterm{natural weapons}.
+    Each of your natural weapons can only be affected by one property with this ability.
+    If the property would normally require a \glossterm{deep attunement}, this ability also becomes a deep attunement.
+
+    This ability has a \glossterm{limit} of consumed properties equal to the sum of your Strength and Constitution.
+
+    \ff[12]{Made of Iron\plus} The defense bonus increases to \plus4.
+
+    \ff[12]{My Body Is My Weapon\plus} All of your \glossterm{natural weapons} gain a \plus1 bonus to their \glossterm{weapon dice increment}.
+
+    \ff[18]{Consume Weapon\plus} Whenever you attune to this ability, you can choose any two different weapon properties you have consumed with a combined rank of 9 or less.
+    Your chosen natural weapon gains the benefit of both properties.
+    This ability becomes a deep attunement if either property requires a deep attunement.
+  \end{feat}
+
+  \begin{feat}{Martial Training}{Combat}
+    \ff[1]{Equipment Expertise} You choose one of the following benefits.
+    Unless otherwise noted in its description, you can only choose each benefit once.
+    In addition, you can spend \glossterm{insight points} to gain one additional benefit per \glossterm{insight point}.
+    \begin{raggeditemize}
+      \item You gain proficiency with a \glossterm{usage class} of \glossterm{armor} (light, medium, or heavy).
+        You can choose this ability multiple times, choosing a different usage class each time.
+        Gaining proficiency with medium armor requires proficiency with light armor, and gaining proficiency with heavy armor requires proficiency with medium armor.
+      \item You gain proficiency with all non-exotic weapons from one \glossterm{weapon group} of your choice.
+        You can choose this ability multiple times, choosing a different weapon group each time.
+      \item You gain proficiency with \glossterm{exotic weapons} from a weapon group of your choice.
+        You must already be proficient with all non-exotic weapons from that weapon group.
+        You can choose this ability multiple times, choosing a different weapon group each time.
+      \item You gain a \plus1 bonus to your \glossterm{vital rolls}.
+      \item You gain a \plus1 bonus to your \glossterm{mundane power}.
+    \end{raggeditemize}
+
+    \ff[6]{Versatile Blow}
+    \begin{activeability}{Versatile Blow}{Standard action}
+      \rankline
+      Make a \glossterm{strike} and choose either precision or power.
+      If you choose precision, you gain a \plus3 accuracy bonus.
+      If you choose power, the strike deals \glossterm{extra damage} equal to half your \glossterm{power}.
+
+      \rankline
+      \featlevel{9} \plus5 accuracy, or 1d4 \add half power extra damage.
+      \featlevel{12} \plus10 accuracy, or 1d4 \add power extra damage
+      \featlevel{15} \plus15 accuracy, or 2d8 \add power extra damage.
+      \featlevel{18} \plus20 accuracy, or 3d6 \add 1d6 per 2 power extra damage.
+    \end{activeability}
+
+    \ff[12]{Equipment Training\plus} You gain two additional \textit{equipment training} abilities of your choice.
+
+    \ff[18]{Martial Expert} You gain a \plus1 \glossterm{accuracy} bonus with \glossterm{strikes}.
+  \end{feat}
+
+  \begin{feat}{Shieldbearer}{Combat}
+    \featpre Strength 2, Dexterity 1.
+
+    \ff[1]{Shield Expertise} You gain a \plus1 bonus to Armor defense while you wield a shield.
+
+    \ff[1]{Shield Proficiency} You become \glossterm{proficient} with using all shields as both armor and weapons, including tower shields.
+
+    \ff[6]{Shield Slam}
+    \begin{activeability}{Shield Slam}{Standard action}
+        \rankline
+        Make a \glossterm{strike} using a shield.
+        If your Armor defense is higher than the target's Armor defense against this attack, the strike deals double damage.
+
+        \rankline
+        \featlevel{9} You gain a \plus1 accuracy bonus with the strike.
+        \featlevel{12} The strike deals double \glossterm{weapon damage}.
+        \featlevel{15} The accuracy bonus increases to \plus2.
+        \featlevel{18} If your Armor defense is higher than the target's Armor defense, the strike deals triple damage.
+    \end{activeability}
+    
+    \ff[12]{Shield Cover} While you wield a shield, you take no damage when an area ability attacks and misses your Armor defense.
+    This does not protect you from any non-damaging effects of those abilities, or from abilities that affect multiple specific targets without affecting an area.
+
+    \ff[18]{Shield Expertise\plus} The bonus increases to \plus2.
+
+    \ff[18]{Shield Proficiency\plus} You gain a \plus1 accuracy bonus with \glossterm{strikes} using shields.
+  \end{feat}
+
+  \begin{feat}{Sniper}{Combat}
+    \featpre Perception 2.
+
+    \ff[1]{Aim}
+    \begin{sustainability}{Aim}{Standard action}
+      \abilitytags \abilitytag{Subtle}, \abilitytag{Sustain} (minor)
+      \rankline
+      You are \briefly \focused.
+      In addition, choose a creature or object you can see.
+      You gain a \plus1 accuracy bonus against the target as long as you sustain this ability.
+
+      At the end of your turn, if you never saw the target that turn, this effect ends.
+    \end{sustainability}
+
+    \ff[6]{Steady Shot} You can steady your aim as a \glossterm{move action}.
+    This reduces your \glossterm{longshot penalty} by 2 this turn and reduces your \glossterm{available movement} to 0.
+
+    \ff[12]{Sniper's Precision} You gain a \plus1 \glossterm{accuracy} bonus with ranged \glossterm{strikes}.
+
+    \ff[18]{Aim\plus} When you use this ability, you are also \briefly \honed.
+
+    \ff[18]{Steady Shot\plus} This ability also causes your ranged \glossterm{strikes} to ignore \glossterm{cover} and \glossterm{concealment}.
+  \end{feat}
+
+  \begin{feat}{Trickshot}{Combat}
+    \featpre Dexterity 2, Intelligence 1.
+
+    \ff[1]{Alchemical Arrow} As a standard action, you can apply a consumable alchemical item to an arrow.
+    The item does not have its normal area or any other immediate effect.
+    When you make a \glossterm{strike} using that arrow, the alchemical item has its normal effect on one target of the strike.
+    If the alchemical item would normally affect an area, that area is centered on your chosen target.
+    The alchemical item makes its own attack roll separately from the attack roll for the strike.
+    You can intentionally miss with the arrow while still delivering the alchemical item to its intended target, allowing you to apply healing potions and similar effects from a distance.
+
+    At the end of your next turn after you use this ability, the arrow and alchemical item are destroyed.
+
+    \ff[6]{Carom} Whenever you make a \glossterm{strike} with an arrow, you can give the strike an additional \glossterm{secondary target} within 15 feet of the primary target.
+    That extra target cannot already be a target of the strike.
+    You take a \minus1 accuracy with the strike against both targets when you use this ability.
+
+    \ff[12]{Alchemical Arrow\plus} You can use this ability as a \glossterm{minor action} if the alchemical item is at least two ranks lower than your character rank.
+
+    \ff[18]{Carom\plus} The number of secondary targets increases to two, and the maximum distance between the primary target and each secondary target increases to 30 feet.
+  \end{feat}
+
+  \begin{feat}{Twin-Weapon Fighting}{Combat}
+    \featpre Dexterity 2.
+
+    \ff[1]{Twin-Wielding} You are considered to be twin-wielding while two of your hands are each wielding an weapon of the same type, such as a smallsword or handaxe.
+    Each hand must hold a different weapon, rather than simply holding a heavy weapon in two hands.
+    You can use \glossterm{natural weapons} to meet this condition, such as claws, as long as your hand is exclusively dedicated to using the natural weapon and not holding or being used for anything else.
+    Several abilities from this feat only function while you are twin-wielding.
+
+    \ff[1]{Twin-Weapon Stance} At the start of your turn, you can enter one of the stances below or change which stance you are in.
+    You can maintain that stance as long as you are twin-wielding.
+    % TODO: do fancy balance math
+    \begin{raggeditemize}
+      \item Balanced: You gain a \plus1 bonus to your Armor defense.
+        This bonus is considered to come from a shield, and it does not stack with the benefits of using any other shield.
+      \item Deflecting Offhand: You gain a \plus3 bonus to your Armor defense.
+        However, you cannot make \glossterm{dual strikes}.
+        This bonus is considered to come from a shield, and it does not stack with the benefits of using any other shield.
+      \item Overburdened Offhand: If neither weapon is \weapontag{Light}, you are \empowered.
+      \item Steady Hands: You gain a \plus2 accuracy bonus with dual strikes.
+        However, you cannot get \glossterm{critical hits} with dual strikes.
+    \end{raggeditemize}
+
+    % TODO: The "if you are twin-wielding" clause has weird implications for sheathing a weapon and then drawing a different weapon.
+    % You shouldn't have to reattune, but that's not clear.
+    \magicalff[6]{Twinned Enhancement} If you are twin-wielding with one \magical weapon and one \glossterm{mundane} weapon that is not made of a special property, you can attune to the magical weapon multiple times.
+    For each additional time you attune to the magical weapon, you can copy one of its magical properties that does not require a \glossterm{deep attunement} to your \glossterm{mundane} weapon.
+    Normally, weapons can only have one magical property, but this can allow you to copy multiple properties from a \magicitem{composite} weapon.
+
+    \ff[12]{Paired Precision} You gain a \plus1 bonus to \glossterm{accuracy} with \glossterm{strikes} using weapons that you are twin-wielding.
+
+    \ff[18]{Twin-Weapon Stance\plus} The bonus from this ability improves:
+    \begin{raggeditemize}
+      \item Balanced: The bonus increases to \plus2.
+      \item Deflecting Offhand: The bonus increases to \plus4.
+        % TODO: math
+      \item Overburdened Offhand: You also deal 1d6 \glossterm{extra damage} with dual strikes.
+      \item Steady Hands: The accuracy bonus increases to \plus3.
+    \end{raggeditemize}
+  \end{feat}
+
+  \begin{feat}{Weapon Focus}{Combat}
+    \ff[1]{Focused Weapon} Choose one type of weapon, such as a broadsword.
+    This is your focused weapon, and your abilities from this feat give you benefits with your focused weapon.
+
+    \ff[1]{Mighty Weapon} You gain a \plus1 bonus to your \glossterm{weapon dice increment} with your focused weapon.
+
+    \ff[6]{Precise Focus} You gain a \plus1 bonus to \glossterm{accuracy} with \glossterm{strikes} using your focused weapon.
+    
+    \ff[12]{Weapon Supremacy} Whenever you miss with a \glossterm{strike} using your focused weapon, you still deal half damage.
+    Any effects other than damage do not apply.
+    If your weapon has the \weapontag{Impact} tag, a miss that would deal half damage due to that tag instead deals full damage.
+
+    \ff[18]{Precise Focus\plus} The accuracy bonus increases to \plus2.
+  \end{feat}
+
+  \begin{feat}{Whirlwind Warrior}{Combat}
+    \featpre Dexterity 2.
+
+    \ff[1]{Unstoppable Storm} You can move through spaces occupied by enemies as if they were unoccupied.
+    In addition, if you share space with exactly one other creature within one \glossterm{size category} of you, you and that creature are not \squeezing.
+    While using this ability to move through enemies, you can only end your movement in occupied space if you would not be considered squeezing by doing so.
+
+    \ff[6]{Cyclone}
+    \begin{sustainability}{Cyclone}{Standard action}
+      \abilitytags \abilitytag{Sustain} (standard)
+      \rankline
+      Whenever you use or sustain this ability, make a melee \glossterm{strike} that deals 1d4 \glossterm{extra damage}.
+      % TODO: wording
+      The strike targets all \glossterm{enemies} that you can reach with your weapon.
+      When you sustain this ability, your \glossterm{speed} is halved for the turn, which also reduces the \glossterm{available movement} you gain at the start of your turn.
+      In exchange, you gain a \plus3 accuracy bonus with this ability.
+
+      \rankline
+      \featlevel{9} The extra damage increases to be equal to half your power.
+      \featlevel{12} The strike deals double \glossterm{weapon damage}.
+      \featlevel{15} The strike deals quadruple weapon damage.
+      \featlevel{18} The strike deals five times weapon damage, and the extra damage increases to be equal to your power.
+    \end{sustainability}
+
+    \ff[12]{Eye of the Storm} You gain a \plus1 bonus to your Armor and Reflex defenses against creatures in your space or adjacent to you.
+
+    \ff[18]{Eye of the Storm\plus} The bonus increases to \plus2.
+
+    \ff[18]{Rapid Cyclone} Sustaining your \ability{cyclone} does not reduce your speed or available movement.
+  \end{feat}

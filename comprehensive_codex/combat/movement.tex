@@ -1,0 +1,283 @@
+    \sectiongraphic*{Basic Movement}{width=\columnwidth}{combat/basic movement}
+  This section describes how creatures move and position themselves in combat.
+
+  \subsection{Movement Speed}\label{Movement Speed}
+    Your \glossterm{speed} is how far you can normally move during your turn.
+    Your speed is normally equal to your \glossterm{base speed}, which is derived from your size (see \pcref{Size in Combat}).
+    Some abilities can modify your speed.
+    At the start of your turn, your available movement becomes equal to your speed.
+    Any movement you make subtracts from your available movement until it reaches 0, which prevents you from moving farther.
+    Some abilities can increase your available movement, including above your speed.
+
+    Almost all creatures have a walking movement mode, which represents their ability to move across mostly flat terrain.
+    For details about other forms of movement, such as flying and swimming, see \pcref{Movement Modes}.
+
+    \subsubsection{Shared Movement Limits}\label{Shared Movement Limits}
+      Any non-forced movement that moves you subtracts from your available movement, even if you aren't the one causing the movement.
+      If your available movement reaches zero, you can't be moved any farther by non-forced movement, even if you're being carried by an ally.
+      For example, you can't move your full speed onto a mount and then have that mount move with you in the same turn.
+      You can still be moved by \glossterm{push}, \glossterm{fling}, and teleportation effects.
+
+  % Pure movement abilities don't have Physical if they can be used by incorporeal creatures
+  \subsection{Move Action Abilities}\label{Move Action Abilities}
+    Each of these abilities requires a \glossterm{move action} to use.
+    The most common movement ability is \ability{hustle}, which simply moves you to a location.
+    You could think of characters as using the hustle ability whenever they move while not actively engaged in combat, but it's not generally useful to think about narrative movements in terms of combat abilities.
+
+    \begin{activeability}{Block}{Move action}
+      \abilitytags \atPhysical
+      \rankline
+      When you use this ability, choose a creature you can see.
+      Until your next turn, the next time the target attempts to move out of a space adjacent to you, you attempt to block its movement.
+      When you do, make an opposed \glossterm{initiative} check against it.
+      If you beat it on the initiative check, it must spend additional movement equal to your available movement in order to move from its space.
+      This consumes all of your available movement.
+      If it cannot, it stops moving.
+      This represents you automatically repositioning yourself to block its movement.
+
+      If a creature has the ability to move through your space, or if you stop being able to see it and react to its movements, it is unaffected by this additional movement cost.
+      If multiple creatures are able to block the same creature from moving, it must pay all additional movement costs, which generally keeps it stuck in place.
+    \end{activeability}
+
+    % TODO: weird wording
+    \begin{activeability}{Hustle}{Move action}
+      \rankline
+      Choose a path that you want to travel.
+      You travel that path, up to the limit of your available movement.
+    \end{activeability}
+
+  \subsection{Measuring Distance}
+
+    For simplicity, all distances in combat are measured in five-foot increments.
+    While it is possible to be more precise than that, it's generally not worth the complexity.
+
+    \parhead{Squares}\nonsectionlabel{Squares} Area is commonly measured in 5-ft.\ by 5-ft.\ spaces called \glossterm{squares}.
+    A single square represents the area occupied by a single humanoid creature in combat.
+    Sometimes, movement and distance are represented by the number of squares travelled.
+    A 30-ft.\ movement is the same thing as moving six squares.
+
+    \parhead{Diagonals}\nonsectionlabel{Diagonals} When measuring distance, the first diagonal counts as five feet of movement, and the second counts as ten feet of movement.
+    The third costs five feet, the fourth costs ten feet, and so on.
+    You can move diagonally past corners and enemies.
+
+    \subsubsection{Vertical Distance}
+      Vertical distance is measured differently from horizontal distance.
+      When measuring distance between two points, use the maximum of the vertical distance and the horizontal distance.
+      Don't calculate an appropriate diagonal distance, like you would in real life.
+      This is unrealistic, but it's a useful simplification.
+
+      For example, a spell with 30 foot range can target something that is 30 feet away horizontally \textit{and} 30 feet away vertically.
+      However, it could not target something that is 35 feet away horizontally or 35 feet away vertically.
+      Similarly, moving in three dimensions (such as flying or jumping) consumes \glossterm{available movement} equal to the maximum of the horizontal distance and vertical distance moved.
+      Abilities that affect an area are generally shaped to affect vertical and horizontal dimensions similarly (see \pcref{Area Shapes}).
+
+  \subsection{Movement Impediments}
+
+    \parhead{Difficult Terrain}\nonsectionlabel{Difficult Terrain}
+    Some terrain is hard to move through, like thick bushes or a swamp.
+    If a square is \glossterm{difficult terrain}, it increases the movement cost required to move out of the square by 5 feet.
+
+    If a square is considered difficult terrain for multiple reasons, the cost increases stack.
+    For example, a square in a swamp that also has thick bushes blocking your passage would cost 10 extra feet of movement to leave.
+
+    Exceptionally large creatures can ignore ordinary difficult terrain.
+    In general, a Huge or larger creature does not treat \glossterm{heavy undergrowth} or shallow water as difficult terrain.
+    However, at the GM's discretion, they may still treat small trees or deeper water as difficult terrain.
+
+    \parhead{Obstacles}\nonsectionlabel{Obstacles}
+    An obstacle is anything that gets in your way.
+    Enemies and large solid objects like walls completely block your movement, preventing you from entering the space they occupy.
+    Some abilities can allow you to move through spaces occupied by enemies, which means you do not treat them as obstacles.
+
+    \parhead{Undergrowth}\nonsectionlabel{Undergrowth} Vines, roots, bushes, and similar plants can obstruct sight and impede movement.
+    There are two kinds of undergrowth: \glossterm{light undergrowth} and \glossterm{heavy undergrowth}.
+
+    \subparhead{Light Undergrowth}\nonsectionlabel{Light Undergrowth}
+    Light undergrowth provides \glossterm{concealment}.
+
+    \subparhead{Heavy Undergrowth}\nonsectionlabel{Heavy Undergrowth}
+    Heavy undergrowth provides \glossterm{concealment} and is \glossterm{difficult terrain}.
+
+\section{Advanced Movement}
+
+  \subsection{Movement Modes}\label{Movement Modes}
+    A \glossterm{movement mode} is a method of moving from one location to another.
+    The most common movement mode is walking, which allows creatures to move across the ground.
+    In addition, some abilities grant creatures the ability to move in unusual ways.
+    These forms of movement are described here.
+    Each of your movement modes has an associated \glossterm{speed category} (see \pcref{Speed Categories}).
+
+    \parhead{Burrowing}
+    A creature with a \glossterm{burrow speed} can move through solid dirt and loose earth in any direction, even vertically.
+    Unless otherwise noted, a burrow speed does not allow a creature to travel through rock or harder substances.
+    It does not leave behind a usable tunnel for other creatures.
+
+    While burrowing, the earth and dirt around you usually blocks \glossterm{line of sight} and \glossterm{line of effect}, preventing you from using ranged attacks of any kind.
+    You can partially emerge from a surface while burrowing.
+    While partially emerged, you have \glossterm{cover} against all attacks but can otherwise fight normally.
+
+    \parhead{Climbing}
+    A creature with a \glossterm{climb speed} can move along vertical surfaces.
+    It must still make an Athletics check to move in challenging conditions, such as slippery walls (see \pcref{Athletics}).
+    A creature that is climbing without a \glossterm{climb speed} is \unsteady.
+
+    \parhead{Flying}
+    A creature with a \glossterm{fly speed} can fly through the air both horizontally and vertically.
+    Flying is more complicated than some other movement modes.
+    For details, see \pcref{Aerial Movement}.
+
+    \parhead{Gliding}\nonsectionlabel{Gliding}
+    A creature with a glide speed can glide through the air in a strictly descending path.
+    Gliding is more complicated than some other movement modes.
+    For details, see \pcref{Aerial Movement}.
+
+    \parhead{Swimming}
+    A creature with a \glossterm{swim speed} can move through liquids like water.
+    It must still make an Athletics check to move in challenging conditions, such as stormy seas (see \pcref{Athletics}).
+    A creature that is in water without a \glossterm{swim speed} is \unsteady.
+    For details, see \pcref{Fighting In Water}.
+
+    \parhead{Walking}
+    A creature with a walk speed can move across mostly flat surfaces, like the ground.
+
+  \subsection{Speed Categories}\label{Speed Categories}
+    A creature may move particularly slowly with one movement mode and more quickly with a different movement mode.
+    There are three speed categories: fast, average, and slow.
+    If an ability gives you an alternate movement mode and doesn't specify a speed category, you move at average speed with that movement mode.
+    \begin{raggeditemize}
+      \item Fast: Moving 15 feet with this movement mode costs 10 feet from your speed.
+        The first 10 feet cost 5 feet of movement, and the next 5 feet costs 5 feet of movement.
+        When moving on diagonals, each 5 feet of diagonal movement costs 5 feet of movement.
+      \item Average: Moving 5 feet with this movement mode costs 5 feet from your speed.
+        When moving on diagonals, the first diagonal costs 5 feet of movement and the second costs 10.
+      \item Slow: Moving 10 feet with this movement mode costs 15 feet from your speed.
+        The first 5 feet costs 5 feet of movement, and the second 5 feet costs 10 feet of movement, like moving on diagonals with an average speed.
+        When moving on diagonals, each 5 feet of diagonal movement costs 10 feet of movement.
+    \end{raggeditemize}
+
+  \subsection{Combining Movement Modes}
+    You can move using multiple different movement modes in the same turn in any order.
+    Each distance moved subtracts from your available movement during that turn, using the appropriate modifiers for fast or slow movement modes.
+
+    For example, assume you have a 40 foot base speed, an average walk speed, and a slow swim speed.
+    If you swim 10 feet, that would cost 15 feet of movement.
+    You could then use your remaining speed to walk 25 feet, for a total of 35 feet travelled.
+
+  \subsection{Jumping}\label{Jumping}
+    Creatures with legs can jump as part of movement.
+    When you jump, choose a destination square where your jump ends.
+    You must be touching a solid surface to jump.
+
+    % Human with 0 strength jumps 5 feet.
+    % Human with 2 strength jumps 15 feet.
+    % Human with 4 strength jumps 25 feet, which is almost a world record.
+    A jump's maximum horizontal distance is normally equal to a quarter of your \glossterm{speed}.
+    If your Strength is positive, you add 5 feet per 2 Strength to your jump distance.
+    If you are trained with the Athletics skill, the distance you add from your Strength is instead equal to 5 feet per Strength, to a minimum of \plus5 feet.
+    Modifiers to your available movement, such as the \ability{sprint} ability, do not affect your jumping distance.
+
+    A jump's maximum vertical height is equal to half your maximum horizontal distance.
+    Note that if you jump 20 feet into the air or more, you may take falling damage when you land (see \pcref{Falling Damage}).
+    % TODO: minimum jump height? too complicated?
+
+    When you jump intentionally, you do not start falling or become \unsteady until the end of your turn.
+    This allows you to jump using a \glossterm{move action} and then take a \glossterm{standard action} while midair without penalty.
+
+    \subsubsection{Jumping Speed Limits}
+      Movement while jumping subtracts from your \glossterm{available movement} just like any other movement.
+      This distance is measured only for the farthest extent that you travel from your starting location, not for a round trip or for the entire distance travelled along the arc of your jump.
+      This limits both your maximum horizontal distance and your maximum vertical height, using the maximum of the horizontal and vertical distance jumped.
+      For example, if your speed is thirty feet and you start by walking ten feet, you have twenty feet of available movement left, allowing you to jump up to twenty feet horizontally and vertically.
+      If your jump distance is extremely high and your speed is low, you may need to use the \ability{run} or \ability{sprint} abilities to make use of your full jumping potential (see \pcref{Sprint}).
+
+  \subsection{Squeezing}\label{Squeezing}
+    In some cases, you may have to squeeze into or through an area that isn't as wide as the space you take up.
+    You can squeeze through or into a space that is at least half as wide as your normal space.
+    While \squeezing, you take a \minus2 penalty to your Armor and Reflex defenses.
+    You can squeeze into tighter spaces with the Flexibility skill (see \pcref{Flexibility}).
+
+    Squeezing is only checked at the start of each turn.
+    If you temporarily enter a creature's space during a turn and leave it during that same turn, neither you nor that creature are ever squeezing.
+
+    Creatures that take up multiple squares take up half their normal number of squares while squeezing.
+    For example, a Large creature who normally takes up four spaces takes up two spaces while squeezing.
+
+    \subsubsection{Squeezing in Shared Space}
+      Sometimes, one creature can end its movement inside the space occupied by another creature.
+      If the creatures are within one size category of each other, this means that both of them are squeezing.
+      Likewise, if you end your movement inside the space of a physical obstacle, you are squeezing with it.
+
+  \subsection{Forced Movement}\label{Forced Movement}
+    Some abilities can physically move you against your will.
+    Effects that limit movement speed, such as \glossterm{difficult terrain}, similarly limit the distance you can be moved by forced movement effects.
+    There are two kinds of forced movement: \glossterm{push} effects and \glossterm{fling} effects.
+    Unless otherwise noted, all forced movement effects move the target in a single straight horizontal line.
+
+    \subsubsection{Push Effects}\label{Push Effects}
+      A creature affected by a \glossterm{push} effect is being pushed by a constant force.
+      It normally travels in a single straight line, unless the pushing effect says otherwise.
+      If it encounters an \glossterm{obstacle}, the push ends without causing harm to the creature or the obstacle.
+      Similarly, if a creature being pushed stops being supported and would fall, it falls instead of being pushed further.
+
+      When a creature would fall while being pushed, it automatically makes a \glossterm{reactive check} with the Athletics skill to avoid falling (see \pcref{Athletics}).
+
+    \subsubsection{Fling Effects}\label{Fling Effects}
+      A creature affected by a \glossterm{fling} effect is thrown backwards by a single point of impact.
+      It always travels in a single straight line.
+      If it encounters an \glossterm{obstacle}, the fling ends.
+      Both the creature and the obstacle take 1d8 damage per 10 feet of movement remaining.
+
+      Unless otherwise noted, a fling effect can move a creature in any direction, including upwards or directly into the ground.
+      A creature moving as a result of a fling effect does not have to be supported during the movement by solid ground.
+      This can allow you to fling creatures off of cliffs without allowing them to save themselves.
+      If you fling a creature vertically, it is typically \unsteady until it lands at the end of its turn.
+
+\section{Aerial Movement}\label{Aerial Movement}
+  Creatures with a fly speed or glide speed can move in midair.
+  To use a fly or glide speed, a creature must not exceed its maximum \glossterm{carrying capacity} (see \pcref{Weight Limits}).
+
+  While \glossterm{midair}, land-based creatures are \unsteady, even if they have a fly or glide speed.
+  This penalty does not apply to creatures who are native to the air, such as birds and monsters with a fly or glide speed but no walk speed.
+  If you jump into the air intentionally, you don't become unsteady until the end of your turn (see \pcref{Jumping}).
+
+  \parhead{Falling and Catching Falls}
+  If a flying or gliding creature becomes \helpless or chooses to fall, it falls like any other creature (see \pcref{Falling Damage}).
+  \trait{Floating} creatures do not fall in this way.
+
+  A flying or gliding creature can catch itself while falling as a \glossterm{move action}.
+  This consumes all of its \glossterm{available movement} for the turn, but does not cause any \glossterm{falling damage}.
+  If it enters the air willingly, such as by jumping, starting to fly or glide does not require a move action or reduce its available movement.
+
+  All \glossterm{mundane} flight abilities require air to push against, so they do not function in places without an atmosphere.
+  Magical flight abilities function without air.
+
+  \subsection{Gliding}\label{Gliding}
+    A creature with a glide speed can move horizontally, but not vertically, in midair using normal movement abilities.
+    At the end of each of its turns, it descends 10 feet.
+    This descent does not count against its \glossterm{available movement} during its turn.
+
+    In order to glide, a creature must be able to fall.
+    Since \trait{floating} creatures cannot fall, they also cannot glide.
+    Gliding is impossible in areas without significant gravity, such as in space.
+
+  \subsection{Flight}\label{Flight}
+    A creature with a fly speed can move both horizontally and vertically in midair using normal movement abilities.
+    Moving in three dimensions consumes \glossterm{available movement} equal to the maximum of the vertical distance and horizontal distance moved (see \pcref{Vertical Distance}).
+
+    \parhead{Height Limit}\nonsectionlabel{Height Limit} Most abilities that grant a fly speed also have a height limit for the maximum height you can easily reach with that fly speed.
+    This height measures your maximum distance above a supporting object.
+    The object must be at least two size categories larger than you, and it must be free-standing and capable of supporting your weight.
+    It can be up to 5 feet away from you horizontally, which allows you to fly up cliffs and similar structures.
+    You can fly above surfaces like water as long as they are thick enough to support your weight.
+
+    You can use the \ability{soaring flight} ability to fly above your maximum height with a fly speed.
+
+    \begin{sustainability}{Soaring Flight}{Standard action}
+      \abilitytags \atSustain (standard)
+      \rankline
+      While this ability is active, your maximum height with your fly speed is quadrupled.
+      When this ability ends, if you are above your maximum height, you fall.
+
+      Some creatures that are native to the air or unusually powerful can sustain this ability indefinitely without exertion, such as albatrosses.
+    \end{sustainability}
+

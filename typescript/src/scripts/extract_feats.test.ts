@@ -10,6 +10,7 @@ import {
   countEmbeddedAbilities,
   extractFeatsFromContent,
   parseFeatsTex,
+  readFeatsSource,
   stripLatexComments,
   writeExtractedFeats,
   type ExtractPaths,
@@ -244,11 +245,11 @@ describe('checkFeatsLock', () => {
   beforeEach(() => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rise-extract-feats-'));
     paths = {
-      featsTexPath: path.join(tempDir, 'Feats.tex'),
+      featsTexPaths: [path.join(tempDir, 'Feats.tex')],
       generatedTsPath: path.join(tempDir, 'feats.generated.ts'),
       lockJsonPath: path.join(tempDir, 'feats.lock.json'),
     };
-    fs.writeFileSync(paths.featsTexPath, sampleTex, 'utf8');
+    fs.writeFileSync(paths.featsTexPaths[0], sampleTex, 'utf8');
     writeExtractedFeats(paths);
   });
 
@@ -264,7 +265,7 @@ describe('checkFeatsLock', () => {
   });
 
   it('fails with actionable command when Feats.tex changes', () => {
-    fs.writeFileSync(paths.featsTexPath, `${sampleTex}\n% changed\n`, 'utf8');
+    fs.writeFileSync(paths.featsTexPaths[0], `${sampleTex}\n% changed\n`, 'utf8');
     const result = checkFeatsLock(paths);
     expect(result.ok).toBe(false);
     expect(result.message).toContain('checksum mismatch');
@@ -291,7 +292,7 @@ describe('comprehensive_codex/Feats.tex corpus gate', () => {
   let feats: FeatRecord[];
 
   beforeEach(() => {
-    const raw = fs.readFileSync(DEFAULT_PATHS.featsTexPath, 'utf8');
+    const raw = readFeatsSource(DEFAULT_PATHS);
     feats = parseFeatsTex(raw);
   });
 
