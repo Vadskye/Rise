@@ -5,7 +5,7 @@ cd monster_ui
 npm run monster_ts; or exit 1
 tsc --incremental; or exit 1
 cd ..
-tsc --incremental; or exit 1
+npm run build; or exit 1
 npm run validate_stamina; or exit 1
 
 set logfile "../rtgen.log"

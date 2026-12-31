@@ -685,7 +685,7 @@ function collectFilesRecursive(
 export function checkRepoEol(repoRoot: string): { totalChecked: number; crlfFiles: string[] } {
   const files: string[] = [];
 
-  for (const sub of ['typescript/src', '.agent', 'bin']) {
+  for (const sub of ['typescript/src', 'typescript/scripts', '.agent', 'bin']) {
     collectFilesRecursive(path.join(repoRoot, sub), EOL_TEXT_EXTENSIONS, EOL_EXCLUDE_DIRS, files);
   }
 
@@ -996,7 +996,11 @@ async function runLintGate(
   opts: { maxErrors: number; showWarnings: boolean },
 ): Promise<GateResult> {
   const eslintBin = path.join(tsDir, 'node_modules', 'eslint', 'bin', 'eslint.js');
-  const res = await runNodeScript(eslintBin, ['src/**/*.ts', '--format', 'json'], tsDir);
+  const res = await runNodeScript(
+    eslintBin,
+    ['src/**/*.ts', 'scripts/**/*.mjs', '--format', 'json'],
+    tsDir,
+  );
 
   let parsed: EslintFileResult[];
   try {
@@ -1038,7 +1042,11 @@ async function runLintGate(
 
 async function runPrettierCheckGate(tsDir: string, maxErrors: number): Promise<GateResult> {
   const prettierBin = path.join(tsDir, 'node_modules', 'prettier', 'bin', 'prettier.cjs');
-  const res = await runNodeScript(prettierBin, ['--list-different', 'src/**/*.ts'], tsDir);
+  const res = await runNodeScript(
+    prettierBin,
+    ['--list-different', 'src/**/*.ts', 'scripts/**/*.mjs'],
+    tsDir,
+  );
 
   const diffFiles = nonEmptyLines(res.stdout).map((line) => line.trim().replace(/\\/g, '/'));
   if (res.code === 0 && diffFiles.length === 0) {
@@ -1046,7 +1054,7 @@ async function runPrettierCheckGate(tsDir: string, maxErrors: number): Promise<G
       name: 'prettier-check',
       ok: true,
       durationMs: res.durationMs,
-      summary: 'all TS files formatted cleanly',
+      summary: 'all checked files formatted cleanly',
       warningCount: 0,
       errors: [],
     };

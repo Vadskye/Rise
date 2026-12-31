@@ -10,6 +10,7 @@ Concise workspace map, canonical commands, and domain-rule pointers. Mechanical 
 
 - **Verify changes (batched gate):** `npm.cmd run verify` (default gates: `eol,feats-lock,typecheck,lint,prettier-check,test,validate:stamina,validate:monsters,lint:latex`; opt-in: `--negative-grep <path>=<regex>`; also supports `--changed`, `--test-path <path>`, `--show-warnings`, `--max-errors <n>`, `--json`)
 - **Typecheck (both configs):** `npm.cmd run typecheck` (runs `tsc --noEmit` on `tsconfig.json` and `tsconfig.test.json`)
+- **Build & run compiled JS:** `npm.cmd run build` (stamp-cached `tsc --incremental --noEmitOnError` + `tsc-alias` into `dist/`); `npm.cmd run run:compiled -- <script> [args...]` (CPU-heavy/repeated `package.json` scripts already use this launcher)
 - **Run full tests:** `npm.cmd run test` (runs `vitest run --reporter=minimal` directly against `src/**/*.test.ts`)
 - **Run single test:** `npx.cmd vitest run src/<path>.test.ts`
 - **Validate domain rules:** `npm.cmd run validate_stamina`, `npm.cmd run validate_monsters`, `npm.cmd run validate_spells -- --all`

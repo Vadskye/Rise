@@ -197,11 +197,17 @@ describe('verify', () => {
 
     it('detects CRLF files across target directories and root markdown while skipping excluded dirs', () => {
       fs.mkdirSync(path.join(tmpDir, 'typescript', 'src', 'node_modules'), { recursive: true });
+      fs.mkdirSync(path.join(tmpDir, 'typescript', 'scripts'), { recursive: true });
       fs.mkdirSync(path.join(tmpDir, '.agent'), { recursive: true });
       fs.writeFileSync(path.join(tmpDir, 'typescript', 'src', 'lf.ts'), 'const a = 1;\n', 'utf8');
       fs.writeFileSync(
         path.join(tmpDir, 'typescript', 'src', 'crlf.ts'),
         'const b = 2;\r\n',
+        'utf8',
+      );
+      fs.writeFileSync(
+        path.join(tmpDir, 'typescript', 'scripts', 'sample.mjs'),
+        'export const s = 1;\r\n',
         'utf8',
       );
       fs.writeFileSync(
@@ -214,8 +220,12 @@ describe('verify', () => {
       fs.writeFileSync(path.join(tmpDir, 'README.md'), 'ok\n', 'utf8');
 
       const result = checkRepoEol(tmpDir);
-      expect(result.totalChecked).toBe(5);
-      expect(result.crlfFiles).toEqual(['typescript/src/crlf.ts', '.agent/note.md']);
+      expect(result.totalChecked).toBe(6);
+      expect(result.crlfFiles).toEqual([
+        'typescript/src/crlf.ts',
+        'typescript/scripts/sample.mjs',
+        '.agent/note.md',
+      ]);
     });
   });
 
