@@ -116,9 +116,9 @@ function getD10PmfEntry(
   const maxExp = predicate.suppressed
     ? 0
     : Math.min(
-        MAX_CAPPED_EXPLOSIONS,
-        Math.max(0, predicate.maxExplosions ?? MAX_CAPPED_EXPLOSIONS),
-      );
+      MAX_CAPPED_EXPLOSIONS,
+      Math.max(0, predicate.maxExplosions ?? MAX_CAPPED_EXPLOSIONS),
+    );
   const firstMask =
     maxExp === 0
       ? 0
@@ -514,12 +514,12 @@ function evaluateTargetEv(
   const weaponMultiplier = adjustments?.weaponMultiplierOverride ?? action.weaponMultiplier ?? 1;
   const condMultiplier = action.conditionalMultiplier
     ? evaluateConditionalMultiplier(
-        action,
-        attackerSnapshot,
-        attackerState,
-        targetSnapshot,
-        targetState,
-      )
+      action,
+      attackerSnapshot,
+      attackerState,
+      targetSnapshot,
+      targetState,
+    )
     : 1;
   const globalMultiplier =
     (adjustments?.globalMultiplierOverride ?? action.globalMultiplier ?? 1) * condMultiplier;
@@ -548,16 +548,16 @@ function evaluateTargetEv(
   const extraDiceAvg = action.isIndirectDamage
     ? 0
     : (adjExtraDice ? expectedPoolDamage(adjExtraDice, intGlobal, maximized) : 0) +
-      (unconditionalExtra
-        ? expectedPoolDamage(unconditionalExtra.extraDice, intGlobal, maximized)
-        : 0) +
-      expectedPoolDamage(ctx.extraDamageDice, intGlobal, maximized);
+    (unconditionalExtra
+      ? expectedPoolDamage(unconditionalExtra.extraDice, intGlobal, maximized)
+      : 0) +
+    expectedPoolDamage(ctx.extraDamageDice, intGlobal, maximized);
   const extraFlatTotal = action.isIndirectDamage
     ? 0
     : (adjExtraFlat +
-        (unconditionalExtra ? unconditionalExtra.flatBonus : 0) +
-        ctx.extraDamageFlat) *
-      intGlobal;
+      (unconditionalExtra ? unconditionalExtra.flatBonus : 0) +
+      ctx.extraDamageFlat) *
+    intGlobal;
   const powerTotal = powerBonus * intGlobal;
   const penaltiesTotal = ctx.damagePenalties * intGlobal;
 
@@ -640,9 +640,9 @@ function evaluateTargetEv(
         : evaluateSecondaryConditionalExtraDamage(relevantPower, secondary, secondaryHit, true);
       const secondaryExtra = secondaryEval
         ? secondaryEval.flatBonus +
-          (secondaryEval.extraDice.dice.length === 0 && secondaryEval.extraDice.flatModifier === 0
-            ? 0
-            : expectedPoolDamage(secondaryEval.extraDice, 1, ctx.isMaximized))
+        (secondaryEval.extraDice.dice.length === 0 && secondaryEval.extraDice.flatModifier === 0
+          ? 0
+          : expectedPoolDamage(secondaryEval.extraDice, 1, ctx.isMaximized))
         : 0;
       const preTakenMultDamage =
         (effectiveCritCount > 0
@@ -664,15 +664,15 @@ function evaluateTargetEv(
     Boolean(attackerSnapshot.simHints.prebuffAbilityNames?.length);
   const effectBonus = needsEffectBonus
     ? computeDebuffAndHookBonus(
-        attackerSnapshot,
-        attackerState,
-        targetSnapshot,
-        targetState,
-        action,
-        hitProb,
-        critProb,
-        nonCritDamage,
-      )
+      attackerSnapshot,
+      attackerState,
+      targetSnapshot,
+      targetState,
+      action,
+      hitProb,
+      critProb,
+      nonCritDamage,
+    )
     : 0;
   const rerollPenalty =
     usesReplaceReroll && rerollCost > 0 ? staminaPenaltyForPolicy(rerollCost, policy) : 0;
@@ -686,7 +686,7 @@ function evaluateTargetEv(
 
 export function resolveMaxTargets(action: AttackActionSpec): number {
   if (action.areaRank !== null) {
-    return 1 + action.areaRank;
+    return action.areaRank;
   }
   if (action.sweepingCount > 0) {
     return 1 + action.sweepingCount;
@@ -1235,11 +1235,11 @@ function scoreHealAction(
     action.targetScope === 'self'
       ? [attackerId]
       : Object.values(state.snapshots)
-          .filter((snap) => {
-            const runtime = state.combatants[snap.id];
-            return snap.teamName === attackerSnapshot.teamName && runtime && !runtime.defeated;
-          })
-          .map((snap) => snap.id);
+        .filter((snap) => {
+          const runtime = state.combatants[snap.id];
+          return snap.teamName === attackerSnapshot.teamName && runtime && !runtime.defeated;
+        })
+        .map((snap) => snap.id);
 
   const avgHeal =
     (action.dice ? expectedPoolDamage(action.dice, 1, false) : 0) + (action.flat ?? 0);
