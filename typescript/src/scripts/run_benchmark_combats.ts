@@ -5,7 +5,7 @@ import {
   buildMarkdownSummary,
   DEFAULT_OUTLIER_THRESHOLDS,
   parseMonsterRoles,
-  runBalanceMatrix,
+  runBalanceMatrixParallel,
 } from './balance_diagnostics';
 import { randomSeed } from '@src/combat/random_seed';
 
@@ -68,6 +68,7 @@ async function main() {
       'TTK ratio threshold for fast_kill flag',
       String(DEFAULT_OUTLIER_THRESHOLDS.fastTtkRatio),
     )
+    .option('--workers <n>', 'Worker threads for parallel cell simulation (default: auto)')
     .option('--legacy', 'Disable rules compiler and use legacy adapter pipeline', false)
     .option('-v, --verbose', 'Enable verbose combat logging', false)
     .parse(process.argv);
@@ -81,7 +82,10 @@ async function main() {
   const severeDprRatio = parsePositiveFloat(String(cli.severeDprRatio), '--severe-dpr-ratio');
   const fastTtkRatio = parsePositiveFloat(String(cli.fastTtkRatio), '--fast-ttk-ratio');
 
-  const report = runBalanceMatrix({
+  const workers =
+    cli.workers !== undefined ? parsePositiveInt(String(cli.workers), '--workers') : undefined;
+
+  const report = await runBalanceMatrixParallel({
     iterations,
     seed,
     buildGroups: cli.buildGroups
@@ -96,6 +100,7 @@ async function main() {
     },
     legacy: Boolean(cli.legacy),
     verbose: Boolean(cli.verbose),
+    workers,
   });
 
   const markdown = buildMarkdownSummary(report);

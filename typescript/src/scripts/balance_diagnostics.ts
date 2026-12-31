@@ -1,16 +1,17 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { Worker } from 'node:worker_threads';
 import type { RiseBaseClass, RiseMonsterRole } from '@src/character_sheet/rise_data';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { loadBuildSpec, loadRawBuild, LoadBuildOptions } from '@src/builds/build_loader';
 import { readBuildGroup } from '@src/builds/read_build_file';
 import type { LoadedBuild } from '@src/builds/build_spec_types';
 import { stockCharacterToBuildSpec } from '@src/builds/creature_to_build_spec';
-import {
-  buildSnapshotForCreature,
-  CombatScenario,
-  CombatSimulationResult,
-  emptyDprAttribution,
-  scaleDprAttribution,
-} from '@src/combat/combat_scenario';
+import { buildSnapshotForCreature } from '@src/combat/combat_scenario';
+import { runSnapshotCell, type SnapshotCellJob } from './balance_cell_runner';
+export type { SnapshotCellJob };
+export { runSnapshotCell };
 import type {
   CombatantSnapshot,
   CombatantTurnDamageStats,
@@ -278,133 +279,79 @@ export function classifyOutliers(
   });
 }
 
-function buildCellFromResult(params: {
-  buildName: string;
-  kind: BalanceCellResult['kind'];
-  baseClass: RiseBaseClass;
-  level: number;
-  encounter: EncounterKind;
-  monsterRole?: RiseMonsterRole;
-  enemyLabel: string;
-  teamName: string;
+function collectBalanceCellJobs(options: {
+  levels?: readonly number[];
+  buildGroups?: string[];
+  monsterRoles?: readonly RiseMonsterRole[];
+  useCompiler: boolean;
   iterations: number;
   seed: number;
-  dprDivisor?: number;
-  result: CombatSimulationResult;
-}): BalanceCellResult {
-  const { teamName, result } = params;
-  const dprDivisor = params.dprDivisor ?? 1;
-  const rawDpr = result.averageDprByTeam?.[teamName] ?? emptyDprAttribution();
-  const dpr = dprDivisor === 1 ? rawDpr : scaleDprAttribution(rawDpr, dprDivisor);
-  const totalDpr = dpr.totalDamage;
-  const topAbilities = Object.entries(result.averageDprByAbility?.[teamName] ?? {})
-    .map(([ability, attr]) => {
-      const abilityDpr = attr.totalDamage / dprDivisor;
-      return {
-        ability,
-        dpr: abilityDpr,
-        sharePct: totalDpr > 0 ? (abilityDpr / totalDpr) * 100 : 0,
-      };
-    })
-    .sort((a, b) => b.dpr - a.dpr)
-    .slice(0, 4);
-
-  const rawActionCounts = result.standardActionCountsByTeam?.[teamName] ?? {};
-  const totalStandardActions = Object.values(rawActionCounts).reduce(
-    (sum, count) => sum + count,
-    0,
-  );
-  const standardActions = Object.entries(rawActionCounts)
-    .map(([ability, count]) => ({
-      ability,
-      count,
-      usagePct: totalStandardActions > 0 ? (count / totalStandardActions) * 100 : 0,
-    }))
-    .filter((entry) => entry.count > 0)
-    .sort((a, b) => b.count - a.count || a.ability.localeCompare(b.ability));
-
-  const percentiles = result.turnsPercentiles ?? {
-    min: result.averageTurns,
-    median: result.averageTurns,
-    p90: result.averageTurns,
-    max: result.averageTurns,
+  verbose: boolean;
+  warnings: string[];
+}): SnapshotCellJob[] {
+  const stockMonsters = getSharedStockMonsters();
+  const partyTeamName = 'Party';
+  const enemyTeamName = 'Enemies';
+  const sharedOptions: SharedBalanceMatrixOptions = {
+    stockMonsters,
+    monsterRoles: options.monsterRoles,
+    useCompiler: options.useCompiler,
+    partyTeamName,
+    enemyTeamName,
+    iterations: options.iterations,
+    seed: options.seed,
+    warnings: options.warnings,
+    verbose: options.verbose,
   };
 
-  return {
-    buildName: params.buildName,
-    kind: params.kind,
-    baseClass: params.baseClass,
-    level: params.level,
-    encounter: params.encounter,
-    ...(params.monsterRole !== undefined ? { monsterRole: params.monsterRole } : {}),
-    enemyLabel: params.enemyLabel,
-    iterations: params.iterations,
-    seed: params.seed,
-    winRate: result.winRates[teamName] ?? 0,
-    drawRate: result.drawRate ?? 0,
-    avgHpPercentRemaining: result.averageHpPercentRemaining[teamName] ?? 0,
-    avgVitalWounds: result.averageVitalWoundsByTeam?.[teamName] ?? 0,
-    turns: {
-      average: result.averageTurns,
-      min: percentiles.min,
-      median: percentiles.median,
-      p90: percentiles.p90,
-      max: percentiles.max,
-    },
-    dpr,
-    ...(result.damageVarianceByTeam?.[teamName] !== undefined
-      ? { damageVariance: result.damageVarianceByTeam[teamName] }
-      : {}),
-    topAbilities,
-    standardActions,
-    flags: [],
-  };
+  let jobs: SnapshotCellJob[] = [];
+  if (options.levels) {
+    jobs = jobs.concat(collectLevelBasedCellJobs({ levels: options.levels, ...sharedOptions }));
+  }
+  if (options.buildGroups) {
+    for (const buildGroup of options.buildGroups) {
+      jobs = jobs.concat(collectBuildGroupCellJobs({ buildGroup, ...sharedOptions }));
+    }
+  }
+  return jobs;
 }
 
-function runSnapshotCell(params: {
-  buildName: string;
-  kind: BalanceCellResult['kind'];
-  baseClass: RiseBaseClass;
-  level: number;
-  encounter: EncounterKind;
-  monsterRole?: RiseMonsterRole;
-  enemyLabel: string;
-  partyTeamName: string;
-  enemyTeamName: string;
-  partyMembers: readonly CombatantSnapshot[];
-  enemyMembers: readonly CombatantSnapshot[];
+/**
+ * Runs the balance benchmark matrix against StockMonsters across requested levels
+  levels?: readonly number[];
+  buildGroups?: string[];
+  monsterRoles?: readonly RiseMonsterRole[];
+  useCompiler: boolean;
   iterations: number;
   seed: number;
-  dprDivisor?: number;
   verbose: boolean;
-}): BalanceCellResult {
-  if (params.enemyMembers.length === 0) {
-    throw new Error(
-      `Cannot run ${params.buildName} (${params.encounter}) with an empty enemy team.`,
-    );
+  warnings: string[];
+}): SnapshotCellJob[] {
+  const stockMonsters = getSharedStockMonsters();
+  const partyTeamName = 'Party';
+  const enemyTeamName = 'Enemies';
+  const sharedOptions: SharedBalanceMatrixOptions = {
+    stockMonsters,
+    monsterRoles: options.monsterRoles,
+    useCompiler: options.useCompiler,
+    partyTeamName,
+    enemyTeamName,
+    iterations: options.iterations,
+    seed: options.seed,
+    warnings: options.warnings,
+    verbose: options.verbose,
+  };
+
+  let jobs: SnapshotCellJob[] = [];
+  if (options.levels) {
+    jobs = jobs.concat(collectLevelBasedCellJobs({ levels: options.levels, ...sharedOptions }));
   }
-  const scenario = CombatScenario.fromSnapshots([
-    { name: params.partyTeamName, members: [...params.partyMembers] },
-    { name: params.enemyTeamName, members: [...params.enemyMembers] },
-  ]);
-  const result = scenario.simulate(params.iterations, {
-    seed: params.seed,
-    verbose: params.verbose,
-  });
-  return buildCellFromResult({
-    buildName: params.buildName,
-    kind: params.kind,
-    baseClass: params.baseClass,
-    level: params.level,
-    encounter: params.encounter,
-    monsterRole: params.monsterRole,
-    enemyLabel: params.enemyLabel,
-    teamName: params.partyTeamName,
-    iterations: params.iterations,
-    seed: params.seed,
-    dprDivisor: params.dprDivisor,
-    result,
-  });
+  if (options.buildGroups) {
+    for (const buildGroup of options.buildGroups) {
+      jobs = jobs.concat(collectBuildGroupCellJobs({ buildGroup, ...sharedOptions }));
+    }
+  }
+  return jobs;
 }
 
 /**
@@ -430,34 +377,177 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
   };
 
   const startMs = Date.now();
-  const stockMonsters = getSharedStockMonsters();
-
   const warnings: string[] = [];
-  let rawCells: BalanceCellResult[] = [];
-  const partyTeamName = 'Party';
-  const enemyTeamName = 'Enemies';
-
-  const sharedOptions = {
-    stockMonsters,
+  const jobs = collectBalanceCellJobs({
+    levels,
+    buildGroups: options.buildGroups,
     monsterRoles,
     useCompiler,
-    partyTeamName,
-    enemyTeamName,
     iterations,
     seed,
-    warnings,
     verbose,
+    warnings,
+  });
+  const rawCells = jobs.map((job) => runSnapshotCell(job));
+
+  const cells = classifyOutliers(rawCells, thresholds);
+  const outliers = cells.filter((c) => c.flags.length > 0);
+  const durationMs = Date.now() - startMs;
+
+  return {
+    seed,
+    iterations,
+    buildGroups: options.buildGroups,
+    levels,
+    monsterRoles,
+    thresholds,
+    useCompiler,
+    durationMs,
+    warnings,
+    cells,
+    outliers,
+  };
+}
+
+export interface ParallelBalanceMatrixOptions extends BalanceMatrixOptions {
+  /** Number of worker_threads workers to use. Defaults to min(cpus - 1, 8) when non-verbose. */
+  workers?: number;
+}
+
+function resolveDefaultWorkerCount(jobCount: number, verbose: boolean): number {
+  if (verbose || jobCount <= 1) {
+    return 1;
+  }
+  const cpuCount =
+    typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length;
+  return Math.max(1, Math.min(cpuCount - 1, jobCount, 8));
+}
+
+async function runJobsInWorkerPool(
+  jobs: readonly SnapshotCellJob[],
+  workerCount: number,
+  workerScriptPath: string,
+): Promise<BalanceCellResult[]> {
+  const results = new Array<BalanceCellResult>(jobs.length);
+  let nextIndex = 0;
+  let completed = 0;
+  let settled = false;
+
+  const workers: Worker[] = [];
+  for (let i = 0; i < workerCount; i++) {
+    workers.push(new Worker(workerScriptPath));
+  }
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const dispatchNext = (worker: Worker) => {
+        if (settled) {
+          return;
+        }
+        if (nextIndex >= jobs.length) {
+          worker.postMessage({ shutdown: true });
+          return;
+        }
+        const index = nextIndex++;
+        worker.postMessage({ index, job: jobs[index] });
+      };
+
+      for (const worker of workers) {
+        worker.on(
+          'message',
+          (msg: { index: number; result?: BalanceCellResult; error?: string }) => {
+            if (settled) {
+              return;
+            }
+            if (msg.error !== undefined) {
+              settled = true;
+              reject(new Error(`Cell worker failed for job ${msg.index}: ${msg.error}`));
+              return;
+            }
+            results[msg.index] = msg.result!;
+            completed += 1;
+            if (completed === jobs.length) {
+              settled = true;
+              worker.postMessage({ shutdown: true });
+              resolve();
+              return;
+            }
+            dispatchNext(worker);
+          },
+        );
+        worker.on('error', (err) => {
+          if (!settled) {
+            settled = true;
+            reject(err);
+          }
+        });
+        worker.on('exit', (code) => {
+          if (!settled && code !== 0) {
+            settled = true;
+            reject(new Error(`Cell worker exited unexpectedly with code ${code}`));
+          }
+        });
+        dispatchNext(worker);
+      }
+    });
+  } finally {
+    await Promise.allSettled(workers.map((w) => w.terminate()));
+  }
+
+  return results;
+}
+
+/**
+ * Runs the balance benchmark matrix with cell-level `worker_threads` parallelism
+ * when running compiled JS (`balance_cell_worker.js` exists next to this module).
+ * Falls back cleanly to sequential execution when `workers <= 1`, `jobs.length <= 1`,
+ * `verbose === true`, or when executing directly from TypeScript source via `tsx`.
+ */
+export async function runBalanceMatrixParallel(
+  options: ParallelBalanceMatrixOptions,
+): Promise<BalanceMatrixReport> {
+  const iterations = options.iterations ?? 200;
+  if (!Number.isInteger(iterations) || iterations <= 0) {
+    throw new Error(`iterations must be a positive integer (received ${iterations}).`);
+  }
+
+  const seed = options.seed;
+  const levels = options.levels;
+  const monsterRoles = options.monsterRoles;
+  const useCompiler = !options.legacy;
+  const verbose = options.verbose ?? false;
+  const thresholds: OutlierThresholds = {
+    ...DEFAULT_OUTLIER_THRESHOLDS,
+    ...options.thresholds,
   };
 
-  if (levels) {
-    rawCells = rawCells.concat(runLevelBasedBalanceMatrix({ levels, ...sharedOptions }));
-  }
+  const startMs = Date.now();
+  const warnings: string[] = [];
+  const jobs = collectBalanceCellJobs({
+    levels,
+    buildGroups: options.buildGroups,
+    monsterRoles,
+    useCompiler,
+    iterations,
+    seed,
+    verbose,
+    warnings,
+  });
 
-  if (options.buildGroups) {
-    for (const buildGroup of options.buildGroups) {
-      rawCells = rawCells.concat(runBuildGroupBalanceMatrix({ buildGroup, ...sharedOptions }));
-    }
-  }
+  const workerScriptPath = path.resolve(__dirname, 'balance_cell_worker.js');
+  const requestedWorkers =
+    options.workers !== undefined
+      ? Math.max(1, Math.min(Math.floor(options.workers), Math.max(1, jobs.length)))
+      : resolveDefaultWorkerCount(jobs.length, verbose);
+  const canUseWorkers =
+    requestedWorkers > 1 &&
+    jobs.length > 1 &&
+    __filename.endsWith('.js') &&
+    fs.existsSync(workerScriptPath);
+
+  const rawCells = canUseWorkers
+    ? await runJobsInWorkerPool(jobs, requestedWorkers, workerScriptPath)
+    : jobs.map((job) => runSnapshotCell(job));
 
   const cells = classifyOutliers(rawCells, thresholds);
   const outliers = cells.filter((c) => c.flags.length > 0);
@@ -490,7 +580,7 @@ interface SharedBalanceMatrixOptions {
   warnings: string[];
 }
 
-function runEncounterCellsForTeam(
+function collectEncounterCellJobsForTeam(
   shared: SharedBalanceMatrixOptions,
   team: {
     buildName: string;
@@ -501,8 +591,8 @@ function runEncounterCellsForTeam(
     evilTwinsLabel: string;
     dprDivisor?: number;
   },
-): BalanceCellResult[] {
-  const cells: BalanceCellResult[] = [];
+): SnapshotCellJob[] {
+  const jobs: SnapshotCellJob[] = [];
   const common = {
     buildName: team.buildName,
     kind: team.kind,
@@ -519,14 +609,12 @@ function runEncounterCellsForTeam(
 
   // 1. Evil Twins (4v4)
   const twinSnapshots = withUniqueMemberIds(team.partyMembers, '_twin', shared.enemyTeamName);
-  cells.push(
-    runSnapshotCell({
-      ...common,
-      encounter: 'evil_twins',
-      enemyLabel: team.evilTwinsLabel,
-      enemyMembers: twinSnapshots,
-    }),
-  );
+  jobs.push({
+    ...common,
+    encounter: 'evil_twins',
+    enemyLabel: team.evilTwinsLabel,
+    enemyMembers: twinSnapshots,
+  });
 
   if (shared.monsterRoles === undefined) {
     // 2. Standard 4-role non-elite monster party (brute, leader, warrior, sniper)
@@ -547,14 +635,12 @@ function runEncounterCellsForTeam(
       }
     }
     if (missingNames.length === 0) {
-      cells.push(
-        runSnapshotCell({
-          ...common,
-          encounter: 'std_monsters',
-          enemyLabel: `Monster Party (L${team.level})`,
-          enemyMembers: partyMonsters,
-        }),
-      );
+      jobs.push({
+        ...common,
+        encounter: 'std_monsters',
+        enemyLabel: `Monster Party (L${team.level})`,
+        enemyMembers: partyMonsters,
+      });
     } else {
       shared.warnings.push(
         `Warning: Missing stock monster(s) ${missingNames.join(', ')}; skipping standard monster party.`,
@@ -570,22 +656,20 @@ function runEncounterCellsForTeam(
       shared.enemyTeamName,
     );
     if (elite) {
-      cells.push(
-        runSnapshotCell({
-          ...common,
-          encounter: 'solo_elite',
-          monsterRole: DEFAULT_ELITE_ROLE,
-          enemyLabel: `1x ${elite.name}`,
-          enemyMembers: [elite.snapshot],
-        }),
-      );
+      jobs.push({
+        ...common,
+        encounter: 'solo_elite',
+        monsterRole: DEFAULT_ELITE_ROLE,
+        enemyLabel: `1x ${elite.name}`,
+        enemyMembers: [elite.snapshot],
+      });
     } else {
       shared.warnings.push(
         `Warning: Missing stock monster ${formatStockMonsterName(DEFAULT_ELITE_ROLE, team.level, true)}; skipping solo elite.`,
       );
     }
 
-    return cells;
+    return jobs;
   }
 
   for (const role of shared.monsterRoles) {
@@ -603,15 +687,13 @@ function runEncounterCellsForTeam(
         '_',
         shared.enemyTeamName,
       );
-      cells.push(
-        runSnapshotCell({
-          ...common,
-          encounter: 'non_elite_squad',
-          monsterRole: role,
-          enemyLabel: `${SQUAD_SIZE}x ${nonElite.name}`,
-          enemyMembers: squadSnapshots,
-        }),
-      );
+      jobs.push({
+        ...common,
+        encounter: 'non_elite_squad',
+        monsterRole: role,
+        enemyLabel: `${SQUAD_SIZE}x ${nonElite.name}`,
+        enemyMembers: squadSnapshots,
+      });
     } else {
       shared.warnings.push(
         `Warning: Missing stock monster ${formatStockMonsterName(role, team.level, false)}; skipping squad.`,
@@ -627,15 +709,13 @@ function runEncounterCellsForTeam(
       shared.enemyTeamName,
     );
     if (elite) {
-      cells.push(
-        runSnapshotCell({
-          ...common,
-          encounter: 'solo_elite',
-          monsterRole: role,
-          enemyLabel: `1x ${elite.name}`,
-          enemyMembers: [elite.snapshot],
-        }),
-      );
+      jobs.push({
+        ...common,
+        encounter: 'solo_elite',
+        monsterRole: role,
+        enemyLabel: `1x ${elite.name}`,
+        enemyMembers: [elite.snapshot],
+      });
     } else {
       shared.warnings.push(
         `Warning: Missing stock monster ${formatStockMonsterName(role, team.level, true)}; skipping solo elite.`,
@@ -643,15 +723,15 @@ function runEncounterCellsForTeam(
     }
   }
 
-  return cells;
+  return jobs;
 }
 
 interface LevelBasedBalanceMatrixOptions extends SharedBalanceMatrixOptions {
   levels: readonly number[];
 }
 
-function runLevelBasedBalanceMatrix(options: LevelBasedBalanceMatrixOptions): BalanceCellResult[] {
-  const rawCells: BalanceCellResult[] = [];
+function collectLevelBasedCellJobs(options: LevelBasedBalanceMatrixOptions): SnapshotCellJob[] {
+  const jobs: SnapshotCellJob[] = [];
   const stock = getSharedStock();
 
   for (const level of options.levels) {
@@ -668,8 +748,8 @@ function runLevelBasedBalanceMatrix(options: LevelBasedBalanceMatrixOptions): Ba
         }).snapshot,
     );
 
-    rawCells.push(
-      ...runEncounterCellsForTeam(options, {
+    jobs.push(
+      ...collectEncounterCellJobsForTeam(options, {
         buildName: `Standard Party ${level}`,
         kind: 'stock_party',
         baseClass: 'fighter',
@@ -680,15 +760,15 @@ function runLevelBasedBalanceMatrix(options: LevelBasedBalanceMatrixOptions): Ba
     );
   }
 
-  return rawCells;
+  return jobs;
 }
 
 interface BuildGroupBalanceMatrixOptions extends SharedBalanceMatrixOptions {
   buildGroup: string;
 }
 
-function runBuildGroupBalanceMatrix(options: BuildGroupBalanceMatrixOptions): BalanceCellResult[] {
-  const rawCells: BalanceCellResult[] = [];
+function collectBuildGroupCellJobs(options: BuildGroupBalanceMatrixOptions): SnapshotCellJob[] {
+  const jobs: SnapshotCellJob[] = [];
 
   const builds = loadBuildsFromBuildGroup(options.buildGroup, {
     actionMode: 'fallback',
@@ -704,8 +784,8 @@ function runBuildGroupBalanceMatrix(options: BuildGroupBalanceMatrixOptions): Ba
       options.partyTeamName,
     );
 
-    rawCells.push(
-      ...runEncounterCellsForTeam(options, {
+    jobs.push(
+      ...collectEncounterCellJobsForTeam(options, {
         buildName: build.spec.name,
         kind: 'stock_solo',
         baseClass: build.spec.identity.baseClass,
@@ -717,7 +797,7 @@ function runBuildGroupBalanceMatrix(options: BuildGroupBalanceMatrixOptions): Ba
     );
   }
 
-  return rawCells;
+  return jobs;
 }
 
 function loadBuildsFromBuildGroup(buildGroup: string, options: LoadBuildOptions): LoadedBuild[] {
