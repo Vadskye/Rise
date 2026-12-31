@@ -373,4 +373,56 @@ describe('adaptActiveAbilityToActionSpec', () => {
     expect(numericSpec, 'Ability 2 should be adapted').not.toBeNull();
     expect(numericSpec?.cooldown, 'Cooldown should be 3').toBe(3);
   });
+
+  it('scales compiled damage-rank abilities with creature power and excess rank', () => {
+    const monster = makeMonster('medium');
+    monster.setProperties({
+      name: 'High Rank Caster',
+      alignment: 'neutral',
+      base_class: 'brute',
+      creature_origin: 'natural',
+      creature_types: ['humanoid'],
+      elite: false,
+      monster_type: 'standard',
+      level: 13, // Rank 6
+      size: 'medium',
+    });
+    monster.setBaseAttributes([1, 2, 2, 5, 2, 2]);
+    const spell = standardizeSpell({
+      name: 'Arcane Blast',
+      rank: 2,
+      roles: ['burst'],
+      scaling: 'damage',
+      attack: {
+        targeting: 'Single target within \\shortrange vs. Reflex.',
+        hit: 'Deal \\damagerankfour damage.',
+        halfOnMiss: true,
+      },
+    });
+    const spec = adaptActiveAbilityToActionSpec(spell, monster, []);
+    expect(spec).not.toBeNull();
+    expect(spec!.isStrike).toBe(false);
+    // Must include creature magical power / excess-rank bonus (not bare unscaled IR dice).
+    expect(spec!.damageDice.flatModifier).toBeGreaterThan(0);
+    expect(spec!.damageDice.dice.length).toBeGreaterThan(0);
+  });
+
+  it('keeps strike abilities classified as strikes when effect has a secondary damagerank rider', () => {
+    const monster = makeMonster('huge');
+    monster.addWeapon('greatclub');
+    const snap = snapshotCreature(monster, 'Monsters', []);
+    const strike = standardizeManeuver({
+      name: 'Festering Greatclub',
+      rank: 1,
+      roles: ['burst'],
+      weapon: 'greatclub',
+      effect:
+        'Make a melee strike. The target takes \\damagerankone poison damage at the start of its next turn.',
+    });
+    const spec = adaptActiveAbilityToActionSpec(strike, monster, snap.weapons);
+    expect(spec).not.toBeNull();
+    expect(spec!.isStrike).toBe(true);
+    expect(spec!.weaponAccuracy).toBe(snap.weapons[0].accuracy);
+    expect(spec!.damageDice.toString()).toBe(snap.weapons[0].damageDice.toString());
+  });
 });

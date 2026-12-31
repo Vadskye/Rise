@@ -1,4 +1,4 @@
-import { prepareActiveAbilitiesForWebPreview } from '@src/latex/monsters/player_abilities';
+import { prepareActiveAbilitiesForWebPreview } from '@src/latex/monsters/resolve_monster_ability';
 import {
   characterSheetExists,
   getCharacterSheet,
@@ -10,7 +10,7 @@ import {
   getOtherSkillsComponents,
 } from '@src/latex/monsters/convert_monster_to_latex';
 import { MonsterData, MonsterGroupData } from '../src/types/monster';
-import { convertLatexToWebText } from '@src/latex/monsters/player_abilities';
+import { convertLatexToWebText } from '@src/latex/monsters/monster_ability_text';
 import { buildCreature } from './creature_builder';
 import { showDetailedTiming } from './timing';
 import { RISE_DEFAULT_TRAITS } from '@src/character_sheet/rise_data';

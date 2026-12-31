@@ -10,10 +10,8 @@ import * as format from '@src/latex/format';
 import { caseInsensitiveSort } from '@src/util/sort';
 import { RISE_DEFAULT_TRAITS } from '@src/character_sheet/rise_data';
 
-import {
-  convertAbilityToMonsterLatex,
-  convertPassiveAbilityToMonsterLatex,
-} from './player_abilities';
+import { convertAbilityToMonsterLatex } from './resolve_monster_ability';
+import { convertPassiveAbilityToMonsterLatex } from './monster_ability_text';
 import { replacePlaceholders } from './replace_placeholders';
 
 export function convertMonsterToLatex(monster: Creature, parentGroupName?: string) {

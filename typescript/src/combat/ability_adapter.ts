@@ -27,7 +27,7 @@ import { calculateDamage, parseDamageRank } from '@src/core_mechanics/damage_cal
 import { DicePool } from '@src/core_mechanics/dice_pool';
 import { normalizeTagString } from '@src/core_mechanics/tag_utils';
 import type { WeaponTag } from '@src/equipment/types';
-import { replacePowerScalingDamage } from '@src/latex/monsters/player_abilities';
+import { replacePowerScalingDamage } from '@src/latex/monsters/monster_ability_text';
 import {
   getRawWeaponTags,
   getWeaponAccuracy,
@@ -477,9 +477,17 @@ function extractStructuredFallback(
       const rank = parseDamageRank(rankAndMaybeLow.replace('low', ''));
       damage = calculateDamage(creature, ability, rank, /low/.test(rankAndMaybeLow));
     } else {
-      const flatMatch = hitText.match(/(\d+)\s+(damage|hit points)/i);
-      if (flatMatch) {
-        damage = DicePool.flat(Number(flatMatch[1]));
+      const diceMatch = hitText.match(/(\d+)d(\d+)(?:([+-])(\d+))?\s+(damage|hit points)/i);
+      if (diceMatch) {
+        const count = Number(diceMatch[1]);
+        const size = Number(diceMatch[2]);
+        const flat = diceMatch[4] ? Number(diceMatch[4]) * (diceMatch[3] === '-' ? -1 : 1) : 0;
+        damage = DicePool.xdyPlus(count, size, flat);
+      } else {
+        const flatMatch = hitText.match(/(\d+)\s+(damage|hit points)/i);
+        if (flatMatch) {
+          damage = DicePool.flat(Number(flatMatch[1]));
+        }
       }
     }
   }
@@ -547,7 +555,8 @@ export function adaptActiveAbilityToActionSpec(
     ability.kind === 'cantrip' ? 'cantrip' : ability.kind === 'spell' ? 'spell' : 'maneuver';
 
   const effectText = ability.effect || '';
-  const isDamageRankAbility = /\\(damage|hp)rank\w+/.test(ability.attack?.hit || effectText);
+  const primaryHitText = ability.attack?.hit ?? '';
+  const isDamageRankAbility = /\\(damage|hp)rank\w+/.test(primaryHitText);
 
   const compiled = tryCompileAttackAction(cloned, creature, sourceKind);
   const cooldownHint = parseCooldownHint(cloned);
@@ -568,7 +577,22 @@ export function adaptActiveAbilityToActionSpec(
   const accuracyModifier = compiled ? compiled.accuracyModifier : 0;
   const halfOnMiss = compiled ? compiled.halfOnMiss : fallback!.halfOnMiss;
   const cooldown = compiled ? compiled.cooldown || cooldownHint : fallback!.cooldown;
-  const nonStrikeDamage = compiled ? compiled.damageDice : fallback!.damage;
+  // Compiler IR emits unscaled base rank dice; override with creature-scaled calculateDamage
+  // so power and excess-rank scaling are preserved for damage-rank abilities.
+  const damageRankSource = primaryHitText || (!isStrike ? effectText : '');
+  const compiledDamageRankMatch = compiled
+    ? damageRankSource.match(/\\(damage|hp)rank(\w+)/)
+    : null;
+  const nonStrikeDamage = compiledDamageRankMatch
+    ? calculateDamage(
+        creature,
+        cloned,
+        parseDamageRank(compiledDamageRankMatch[2].replace('low', '')),
+        /low/.test(compiledDamageRankMatch[2]),
+      )
+    : compiled
+      ? compiled.damageDice
+      : fallback!.damage;
   const staminaCost = parseStaminaCost(ability, isMonster);
 
   if (isStrike && !isDamageRankAbility && resolvedWeapon) {

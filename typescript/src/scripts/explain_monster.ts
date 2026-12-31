@@ -3,9 +3,12 @@ import { Creature } from '@src/character_sheet/creature';
 import { ActiveAbility, isStrikeAbility } from '@src/abilities';
 import {
   convertLatexToWebText,
-  reformatAsMonsterAbility,
   replacePowerScalingDamage,
-} from '@src/latex/monsters/player_abilities';
+} from '@src/latex/monsters/monster_ability_text';
+import {
+  formatResolvedAttackBreakdown,
+  resolveMonsterAbility,
+} from '@src/latex/monsters/resolve_monster_ability';
 import { replaceAbilityPlaceholders, replaceNames } from '@src/latex/monsters/replace_placeholders';
 import {
   getWeaponAccuracy,
@@ -49,13 +52,15 @@ export function explainMonsterAttacks(monster: Creature) {
       }
     }
 
+    let resolved;
     try {
-      reformatAsMonsterAbility(monster, clone);
+      resolved = resolveMonsterAbility(monster, clone);
     } catch {
       continue;
     }
+    const resolvedAbility = resolved.ability;
 
-    const rawTargeting = clone.attack?.targeting || clone.effect || '';
+    const rawTargeting = resolvedAbility.attack?.targeting || resolvedAbility.effect || '';
     if (!/\$(?:brawling)?(?:consumable)?accuracy/.test(rawTargeting)) {
       continue;
     }
@@ -64,8 +69,8 @@ export function explainMonsterAttacks(monster: Creature) {
 
     const replaced = replaceNames(
       replaceAbilityPlaceholders(monster, rawTargeting, {
-        isMagical: clone.isMagical,
-        weapon: clone.weapon,
+        isMagical: resolvedAbility.isMagical,
+        weapon: resolvedAbility.weapon,
       }),
       monster.name,
     );
@@ -74,9 +79,9 @@ export function explainMonsterAttacks(monster: Creature) {
     );
 
     let weaponAccuracy: number | undefined;
-    if (clone.weapon) {
+    if (resolvedAbility.weapon) {
       try {
-        weaponAccuracy = getWeaponAccuracy(clone.weapon);
+        weaponAccuracy = getWeaponAccuracy(resolvedAbility.weapon);
       } catch {
         weaponAccuracy = 0;
       }
@@ -94,18 +99,23 @@ export function explainMonsterAttacks(monster: Creature) {
         `    Scaling       : ${ability.scaling} (${rankLabel}: ${monster.calculateRank()})`,
       );
     }
-    if (clone.weapon) {
-      console.log(`    Weapon        : ${clone.weapon} (weapon accuracy: ${weaponAccuracy})`);
+    if (resolvedAbility.weapon) {
+      console.log(
+        `    Weapon        : ${resolvedAbility.weapon} (weapon accuracy: ${weaponAccuracy})`,
+      );
     }
     console.log(`    Base Accuracy : ${baseAccuracy} (${isBrawling ? 'brawling' : 'standard'})`);
     console.log(`    Attack text   : ${attackText}`);
+    for (const line of formatResolvedAttackBreakdown(monster, resolved)) {
+      console.log(`    ${line}`);
+    }
 
     // --- Damage Explanation ---
-    const rawHit = clone.attack?.hit || '';
+    const rawHit = resolvedAbility.attack?.hit || '';
     let replacedHit = replaceNames(
       replaceAbilityPlaceholders(monster, rawHit, {
-        isMagical: clone.isMagical,
-        weapon: clone.weapon,
+        isMagical: resolvedAbility.isMagical,
+        weapon: resolvedAbility.weapon,
       }),
       monster.name,
     );
@@ -115,7 +125,7 @@ export function explainMonsterAttacks(monster: Creature) {
       /\b(?:\d+d\d+|\d+)(?:\s*\+\s*(?:\d+d\d+|\d+))*\s+damage\b/i,
     );
     if (damageMatch) {
-      explainAbilityDamage(monster, ability, clone, damageMatch[0]);
+      explainAbilityDamage(monster, ability, resolvedAbility, damageMatch[0]);
     }
   }
 
