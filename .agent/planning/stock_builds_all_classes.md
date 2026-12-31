@@ -21,12 +21,12 @@ Follow the **Mode** column strictly when invoked with `"Implement .agent/plannin
 
 - **`inline`:** Execute directly in this session; run the listed gate before advancing.
 
-| Wave | Step(s) | Mode | Depends On | Disjoint? | Model | Gate |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | Step 1 | `inline` | — | — | `inherit` | prettier + `vitest run src/scripts/create_stock_character.test.ts` + CLI smoke |
-| 2 | Step 2 | `inline` | Wave 1 | — | `inherit` | `create_stock_character.ts --write-all` + `verify -- --gates eol` + JSON parse/load smoke |
-| 3 | Step 3 | `inline` | Wave 2 | — | `inherit` | prettier + targeted vitest (5 test files) |
-| 4 | Step 4 | `inline` | Wave 3 | — | `inherit` | full `npm.cmd run verify` + `benchmark_combats -- --build-groups stock --iterations 10 --seed 42` + sync reference & checkboxes |
+| Wave | Step(s) | Mode     | Depends On | Disjoint? | Model     | Gate                                                                                                                            |
+| ---- | ------- | -------- | ---------- | --------- | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Step 1  | `inline` | —          | —         | `inherit` | prettier + `vitest run src/scripts/create_stock_character.test.ts` + CLI smoke                                                  |
+| 2    | Step 2  | `inline` | Wave 1     | —         | `inherit` | `create_stock_character.ts --write-all` + `verify -- --gates eol` + JSON parse/load smoke                                       |
+| 3    | Step 3  | `inline` | Wave 2     | —         | `inherit` | prettier + targeted vitest (5 test files)                                                                                       |
+| 4    | Step 4  | `inline` | Wave 3     | —         | `inherit` | full `npm.cmd run verify` + `benchmark_combats -- --build-groups stock --iterations 10 --seed 42` + sync reference & checkboxes |
 
 ---
 
@@ -34,7 +34,7 @@ Follow the **Mode** column strictly when invoked with `"Implement .agent/plannin
 
 ### Goal
 
-Expand `npm.cmd run benchmark_combats -- --build-groups stock` from **5** classes (`barbarian`, `cleric`, `fighter`, `rogue`, `wizard`) to **all 11 standard character classes** (adding `druid`, `monk`, `paladin`, `ranger`, `sorcerer`, `votive`) at level `11`, producing **33 cells** (`11 × 3` default encounters: `evil_twins`, `standard_monster_party`, `solo_elite`) with:
+Expand `npm.cmd run benchmark_combats -- --build-groups stock` from **5** classes (`barbarian`, `cleric`, `fighter`, `rogue`, `wizard`) to **all 11 standard character classes** (adding `druid`, `monk`, `paladin`, `ranger`, `sorcerer`, `votive`) at level `11`, producing **33 cells** (`11 × 3` default encounters: `evil_twins`, `std_monsters`, `solo_elite`) with:
 
 - **0 parse errors**, **0 load errors**, **0 `PARITY_MISMATCH` warnings**, **0 fallback actions**, and **0 dropped actions** across all 11 builds.
 - Uniform 2-space-indented LF JSON formatting with **no `sheetSnapshot`** across all 11 files in `typescript/data/builds/stock/`.
@@ -64,21 +64,21 @@ Expand `npm.cmd run benchmark_combats -- --build-groups stock` from **5** classe
 
 Single key source: `Object.keys(STOCK_CLASS_ARCHETYPES)` sorted alphabetically (`typescript/src/builds/creature_to_build_spec.ts:20-39`).
 
-| File (`typescript/data/builds/stock/`) | Class | Status | Archetypes (`rank1=4, rank2=4, rank3=3`) | `equipment.weapons` / `bodyArmor` / `shield` / `weaponMults` | `abilities.maneuvers` | `abilities.spells` |
-| --- | --- | --- | --- | --- | --- | --- |
-| `barbarian_11.json` | `barbarian` | normalize (pretty-print) | `PrimalWarrior`, `BattleforgedResilience`, `OutlandSavage` | `["greataxe"]` / `"scale"` / — / `["greataxe"]` | `["Ground Slam", "Steady Slam", "Desperate Smash"]` | `[]` |
-| `cleric_11.json` | `cleric` | normalize (drop `sheetSnapshot`) | `ClericDivineMagic`, `DivineSpellMastery`, `DomainInfluence` | `["battleaxe"]` / `"scale"` / `"standard shield"` / `["battleaxe"]` | `[]` | `["Armor Bolt Rank 4", "Fortitude Bolt Rank 4", "Reflex Cone Rank 4"]` |
-| `druid_11.json` | `druid` | **new** | `NatureMagic`, `NatureSpellMastery`, `Elementalist` | `["sickle"]` / `"buff leather"` / `"standard shield"` / `["sickle"]` | `[]` | `["Armor Bolt Rank 4", "Fortitude Bolt Rank 4", "Reflex Cone Rank 4"]` |
-| `fighter_11.json` | `fighter` | normalize (drop `sheetSnapshot`) | `MartialMastery`, `EquipmentTraining`, `CombatDiscipline` | `["broadsword"]` / `"breastplate"` / `"standard shield"` / `["broadsword"]` | `["Steady Slam", "Heartpiercer", "Desperate Pierce", "Pure Precision"]` | `[]` |
-| `monk_11.json` | `monk` | **new** | `EsotericWarrior`, `Ki`, `Airdancer` | `[]` / `"ki barrier"` / — / `["fists"]` | `["Desperate Double Flurry", "Whirlwind", "Pure Precision"]` | `[]` |
-| `paladin_11.json` | `paladin` | **new** | `PaladinDivineMagic`, `StalwartGuardian`, `DevotedParagon` | `["greatsword"]` / `"breastplate"` / — / `["greatsword"]` | `["Steady Slam", "Revitalizing Blow", "Cleansing Blow"]` | `["Armor Bolt Rank 4", "Fortitude Bolt Rank 4", "Reflex Cone Rank 4"]` |
-| `ranger_11.json` | `ranger` | **new** | `WildernessWarrior`, `Huntmaster`, `BoundaryWarden` | `["smallswords"]` / `"scale"` / — / `["smallswords"]` | `["Two-Weapon Rend", "Bloodletter", "Whirlwind"]` | `[]` |
-| `rogue_11.json` | `rogue` | normalize (drop `sheetSnapshot`) | `CombatTrickster`, `Assassin`, `JackOfAllTrades` | `["smallswords"]` / `"buff leather"` / — / `["smallswords"]` | `["Crush the Fallen", "Eye Poke", "Fake Out"]` | `[]` |
-| `sorcerer_11.json` | `sorcerer` | **new** | `SorcererArcaneMagic`, `ArcaneSpellIntuition`, `InnateArcanist` | `[]` / `"mage armor"` / — / — | `[]` | `["Armor Bolt Rank 4", "Fortitude Bolt Rank 4", "Reflex Cone Rank 4"]` |
-| `votive_11.json` | `votive` | **new** | `PactMagic`, `PactSpellMastery`, `CovenantKeeper` | `["broadsword"]` / `"scale"` / `"standard shield"` / `["broadsword"]` | `[]` | `["Armor Bolt Rank 4", "Fortitude Bolt Rank 4", "Reflex Cone Rank 4"]` |
-| `wizard_11.json` | `wizard` | normalize (drop `sheetSnapshot`) | `WizardArcaneMagic`, `ArcaneScholar`, `SchoolSpecialist` | `[]` / `"mage armor"` / — / — | `[]` | `["Armor Bolt Rank 4", "Fortitude Bolt Rank 4", "Reflex Cone Rank 4"]` |
+| File (`typescript/data/builds/stock/`) | Class       | Status                           | Archetypes (`rank1=4, rank2=4, rank3=3`)                        | `equipment.weapons` / `bodyArmor` / `shield` / `weaponMults`                | `abilities.maneuvers`                                                   | `abilities.spells`                                                     |
+| -------------------------------------- | ----------- | -------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `barbarian_11.json`                    | `barbarian` | normalize (pretty-print)         | `PrimalWarrior`, `BattleforgedResilience`, `OutlandSavage`      | `["greataxe"]` / `"scale"` / — / `["greataxe"]`                             | `["Ground Slam", "Steady Slam", "Desperate Smash"]`                     | `[]`                                                                   |
+| `cleric_11.json`                       | `cleric`    | normalize (drop `sheetSnapshot`) | `ClericDivineMagic`, `DivineSpellMastery`, `DomainInfluence`    | `["battleaxe"]` / `"scale"` / `"standard shield"` / `["battleaxe"]`         | `[]`                                                                    | `["Armor Bolt Rank 4", "Fortitude Bolt Rank 4", "Reflex Cone Rank 4"]` |
+| `druid_11.json`                        | `druid`     | **new**                          | `NatureMagic`, `NatureSpellMastery`, `Elementalist`             | `["sickle"]` / `"buff leather"` / `"standard shield"` / `["sickle"]`        | `[]`                                                                    | `["Armor Bolt Rank 4", "Fortitude Bolt Rank 4", "Reflex Cone Rank 4"]` |
+| `fighter_11.json`                      | `fighter`   | normalize (drop `sheetSnapshot`) | `MartialMastery`, `EquipmentTraining`, `CombatDiscipline`       | `["broadsword"]` / `"breastplate"` / `"standard shield"` / `["broadsword"]` | `["Steady Slam", "Heartpiercer", "Desperate Pierce", "Pure Precision"]` | `[]`                                                                   |
+| `monk_11.json`                         | `monk`      | **new**                          | `EsotericWarrior`, `Ki`, `Airdancer`                            | `[]` / `"ki barrier"` / — / `["fists"]`                                     | `["Desperate Double Flurry", "Whirlwind", "Pure Precision"]`            | `[]`                                                                   |
+| `paladin_11.json`                      | `paladin`   | **new**                          | `PaladinDivineMagic`, `StalwartGuardian`, `DevotedParagon`      | `["greatsword"]` / `"breastplate"` / — / `["greatsword"]`                   | `["Steady Slam", "Revitalizing Blow", "Cleansing Blow"]`                | `["Armor Bolt Rank 4", "Fortitude Bolt Rank 4", "Reflex Cone Rank 4"]` |
+| `ranger_11.json`                       | `ranger`    | **new**                          | `WildernessWarrior`, `Huntmaster`, `BoundaryWarden`             | `["smallswords"]` / `"scale"` / — / `["smallswords"]`                       | `["Two-Weapon Rend", "Bloodletter", "Whirlwind"]`                       | `[]`                                                                   |
+| `rogue_11.json`                        | `rogue`     | normalize (drop `sheetSnapshot`) | `CombatTrickster`, `Assassin`, `JackOfAllTrades`                | `["smallswords"]` / `"buff leather"` / — / `["smallswords"]`                | `["Crush the Fallen", "Eye Poke", "Fake Out"]`                          | `[]`                                                                   |
+| `sorcerer_11.json`                     | `sorcerer`  | **new**                          | `SorcererArcaneMagic`, `ArcaneSpellIntuition`, `InnateArcanist` | `[]` / `"mage armor"` / — / —                                               | `[]`                                                                    | `["Armor Bolt Rank 4", "Fortitude Bolt Rank 4", "Reflex Cone Rank 4"]` |
+| `votive_11.json`                       | `votive`    | **new**                          | `PactMagic`, `PactSpellMastery`, `CovenantKeeper`               | `["broadsword"]` / `"scale"` / `"standard shield"` / `["broadsword"]`       | `[]`                                                                    | `["Armor Bolt Rank 4", "Fortitude Bolt Rank 4", "Reflex Cone Rank 4"]` |
+| `wizard_11.json`                       | `wizard`    | normalize (drop `sheetSnapshot`) | `WizardArcaneMagic`, `ArcaneScholar`, `SchoolSpecialist`        | `[]` / `"mage armor"` / — / —                                               | `[]`                                                                    | `["Armor Bolt Rank 4", "Fortitude Bolt Rank 4", "Reflex Cone Rank 4"]` |
 
-*(Note on `rogue_11` / `ranger_11`: keep literal `"smallswords"` matching `stock_characters/rogues.ts`, `stock_characters/rangers.ts`, and existing `rogue_11.json`. Note on `paladin_11`: `PaladinDivineMagic(4)` grants the 3 divine spells in `classes/archetypes/paladin.ts`, so keeping both those 3 spells and 3 martial maneuvers preserves faithful hybrid class representation.)*
+_(Note on `rogue_11` / `ranger_11`: keep literal `"smallswords"` matching `stock_characters/rogues.ts`, `stock_characters/rangers.ts`, and existing `rogue_11.json`. Note on `paladin_11`: `PaladinDivineMagic(4)` grants the 3 divine spells in `classes/archetypes/paladin.ts`, so keeping both those 3 spells and 3 martial maneuvers preserves faithful hybrid class representation.)_
 
 ### §2.2 Generator Script API (`typescript/src/scripts/create_stock_character.ts`)
 
@@ -90,7 +90,9 @@ export interface StockAbilityLoadout {
 
 export const DEFAULT_STOCK_LEVEL = 11;
 
-export const STOCK_CLASS_CURATED_ABILITIES: Readonly<Record<string, StockAbilityLoadout>>;
+export const STOCK_CLASS_CURATED_ABILITIES: Readonly<
+  Record<string, StockAbilityLoadout>
+>;
 
 export function buildStockSpecForClass(
   stock: StockCharacters,
@@ -120,16 +122,16 @@ export function formatStockBuildJson(spec: NormalizedBuildDraft): string;
   - `outliers/crit_explosion_striker.json`
   - `outliers/dual_strike_stacker.json`
   - `outliers/stamina_burst.json`
-  - `stock/barbarian_11.json` *(added)*
+  - `stock/barbarian_11.json` _(added)_
   - `stock/cleric_11.json`
-  - `stock/druid_11.json` *(added)*
+  - `stock/druid_11.json` _(added)_
   - `stock/fighter_11.json`
-  - `stock/monk_11.json` *(added)*
-  - `stock/paladin_11.json` *(added)*
-  - `stock/ranger_11.json` *(added)*
+  - `stock/monk_11.json` _(added)_
+  - `stock/paladin_11.json` _(added)_
+  - `stock/ranger_11.json` _(added)_
   - `stock/rogue_11.json`
-  - `stock/sorcerer_11.json` *(added)*
-  - `stock/votive_11.json` *(added)*
+  - `stock/sorcerer_11.json` _(added)_
+  - `stock/votive_11.json` _(added)_
   - `stock/wizard_11.json`
 - `typescript/src/scripts/balance_diagnostics.test.ts` (L353–362): `1 stock_party + 11 stock_solo + 7 outlier_solo = 19` (was `13`).
 
@@ -138,6 +140,7 @@ export function formatStockBuildJson(spec: NormalizedBuildDraft): string;
 ## §3 Ordered Implementation Steps
 
 ### Step 1: Parameterize `create_stock_character.ts` and Add Unit Tests
+
 - **Contracts:** `§2.1, §2.2`
 - **Files:**
   - `typescript/src/scripts/create_stock_character.ts`
@@ -158,19 +161,20 @@ export function formatStockBuildJson(spec: NormalizedBuildDraft): string;
 ---
 
 ### Step 2: Generate All 11 Uniform Stock Build JSON Files
+
 - **Contracts:** `§2.1, §2.2`
 - **Files:**
-  - `typescript/data/builds/stock/barbarian_11.json` *(normalized: pretty-printed)*
-  - `typescript/data/builds/stock/cleric_11.json` *(normalized: `sheetSnapshot` removed)*
+  - `typescript/data/builds/stock/barbarian_11.json` _(normalized: pretty-printed)_
+  - `typescript/data/builds/stock/cleric_11.json` _(normalized: `sheetSnapshot` removed)_
   - `typescript/data/builds/stock/druid_11.json` [new]
-  - `typescript/data/builds/stock/fighter_11.json` *(normalized: `sheetSnapshot` removed)*
+  - `typescript/data/builds/stock/fighter_11.json` _(normalized: `sheetSnapshot` removed)_
   - `typescript/data/builds/stock/monk_11.json` [new]
   - `typescript/data/builds/stock/paladin_11.json` [new]
   - `typescript/data/builds/stock/ranger_11.json` [new]
-  - `typescript/data/builds/stock/rogue_11.json` *(normalized: `sheetSnapshot` removed)*
+  - `typescript/data/builds/stock/rogue_11.json` _(normalized: `sheetSnapshot` removed)_
   - `typescript/data/builds/stock/sorcerer_11.json` [new]
   - `typescript/data/builds/stock/votive_11.json` [new]
-  - `typescript/data/builds/stock/wizard_11.json` *(normalized: `sheetSnapshot` removed)*
+  - `typescript/data/builds/stock/wizard_11.json` _(normalized: `sheetSnapshot` removed)_
 - **Worker Gate:** `Set-Location typescript; npx.cmd tsx --tsconfig tsconfig.json src/scripts/create_stock_character.ts --write-all; npm.cmd run verify -- --gates eol`
 - **Wave / Final Gate:** None (Wave 2 runs inline)
 - **Model:** `inherit`
@@ -182,6 +186,7 @@ export function formatStockBuildJson(spec: NormalizedBuildDraft): string;
 ---
 
 ### Step 3: Update Stock Build Assertions & Compiler Corpus Ratchets
+
 - **Contracts:** `§2.1, §2.3`
 - **Files:**
   - `typescript/src/builds/build_io_and_index.test.ts`
@@ -210,10 +215,11 @@ export function formatStockBuildJson(spec: NormalizedBuildDraft): string;
 ---
 
 ### Step 4: Full Verification, Benchmark Smoke Run & Plan Completion
+
 - **Contracts:** `§1, §2.1`
 - **Files:**
-  - `.agent/planning/stock_builds_all_classes.md` *(checkboxes toggled via `plan:check`)*
-  - `.agent/planning/stock_builds_all_classes_reference.md` *(Status line updated to `Completed (<commit>)`)*
+  - `.agent/planning/stock_builds_all_classes.md` _(checkboxes toggled via `plan:check`)_
+  - `.agent/planning/stock_builds_all_classes_reference.md` _(Status line updated to `Completed (<commit>)`)_
 - **Worker Gate:** `Set-Location typescript; npm.cmd run verify; npm.cmd run benchmark_combats -- --build-groups stock --iterations 10 --seed 42`
 - **Wave / Final Gate:** Full `npm.cmd run verify` must pass with 0 errors and 0 warnings; benchmark must emit `33` cells (`11 × 3`) with `0` warnings.
 - **Model:** `inherit`
