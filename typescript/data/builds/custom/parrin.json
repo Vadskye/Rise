@@ -1,0 +1,848 @@
+{
+    "schemaVersion": 1,
+    "name": "Parrin Donar",
+    "source": "roll20",
+    "identity": {
+        "baseClass": "votive",
+        "level": 10,
+        "size": "medium",
+        "species": "kobold",
+        "alignment": "Lawful neutral"
+    },
+    "baseAttributes": {
+        "strength": 0,
+        "dexterity": 3,
+        "constitution": 0,
+        "intelligence": 1,
+        "perception": 2,
+        "willpower": 2
+    },
+    "attributeScaling": {
+        "dexterity": 2,
+        "willpower": 2
+    },
+    "archetypes": [],
+    "rawArchetypes": [
+        {
+            "field": "archetype_name_0",
+            "rawValue": "Pact Magic",
+            "rank": 4
+        },
+        {
+            "field": "archetype_name_1",
+            "rawValue": "Pactbound Warrior",
+            "rank": 3
+        },
+        {
+            "field": "archetype_name_2",
+            "rawValue": "Soulforged (moirai)",
+            "rank": 2
+        },
+        {
+            "field": "archetype_name_3",
+            "rawValue": "Covenant Keeper",
+            "rank": 2
+        }
+    ],
+    "feats": [
+        {
+            "name": "Gestalt"
+        },
+        {
+            "name": "Fateweaver"
+        },
+        {
+            "name": "Ghostblade"
+        }
+    ],
+    "equipment": {
+        "weapons": [
+            "Scythe",
+            "Freezing Battleaxe (versatile)",
+            "Diamondsteel Greataxe",
+            "Dagger"
+        ],
+        "bodyArmor": "Covenant of Bloodforging",
+        "shield": "Buckler sometimes",
+        "attunements": [
+            {
+                "name": "Icy Shell",
+                "deep": true,
+                "active": true
+            },
+            {
+                "name": "Ring of Cleansing",
+                "deep": false,
+                "active": false
+            },
+            {
+                "name": "Freezing Battleaxe",
+                "deep": false,
+                "active": false
+            },
+            {
+                "name": "Healing Belt+",
+                "deep": false,
+                "active": true
+            },
+            {
+                "name": "Crown of Flame",
+                "deep": false,
+                "active": true
+            },
+            {
+                "name": "Instant Copy",
+                "deep": false,
+                "active": false
+            },
+            {
+                "name": "\"Wand\" of Kinetic Redirection",
+                "deep": false,
+                "active": true
+            },
+            {
+                "name": "Wand of Lightning Bolt",
+                "deep": false,
+                "active": false
+            },
+            {
+                "name": "Blade Barrier",
+                "deep": false,
+                "active": false
+            },
+            {
+                "name": "Blindfold of the Third Eye",
+                "deep": false,
+                "active": false
+            }
+        ]
+    },
+    "abilities": {
+        "maneuvers": [],
+        "spells": [],
+        "unmappedRaw": [
+            "🤺 Lunge",
+            "🎯 Mighty Called Shot",
+            "Spectral Slice",
+            "👑🔥 Crown of Flame",
+            "🪤 Fireburst Trap",
+            "🧊 Icicle",
+            "🧊 Icicle (Spellfused Maneuver)",
+            "🧱 Blade Perimeter",
+            "💣 Powderkeg",
+            "⚡ Lightning Bolt (Wand)",
+            "Shockstone x2",
+            "Garotte",
+            "🔮 Fateseal",
+            "☃️ Snowball+",
+            "Acid Flask+ x2",
+            "🧼 Ring of Cleansing",
+            "🩹 Belt of Healing+",
+            "Instant Copy",
+            "🥶 Crystal Growth",
+            "💣 Powderkeg (Prep)",
+            "🛠️ Fabricate Trinket",
+            "Potion of Healing+ x2",
+            "Ghost Shroud",
+            "Blindfold of the Third Eye",
+            "Icy Shell"
+        ]
+    },
+    "sheetSnapshot": {
+        "derivedStats": {
+            "hit_points_max": 70,
+            "injury_point": 25,
+            "maximum_stamina": 4,
+            "attunement_points": 5,
+            "armor_defense": 15,
+            "brawn": 7,
+            "fortitude": 9,
+            "reflex": 14,
+            "mental": 12,
+            "accuracy": 8,
+            "brawling_accuracy": 6,
+            "accuracy_with_strikes": 0,
+            "mundane_power": 5,
+            "magical_power": 10,
+            "speed": 30,
+            "vital_rolls": 1,
+            "weapon_dice_increment": 0,
+            "durability": 15
+        },
+        "modifiers": [
+            {
+                "section": "attuned",
+                "isActive": true,
+                "name": "Icy Shell",
+                "stats": [
+                    {
+                        "statistic": "armor_defense",
+                        "value": 2
+                    }
+                ],
+                "isDeep": true
+            },
+            {
+                "section": "attuned",
+                "isActive": false,
+                "name": "Ring of Cleansing",
+                "stats": [],
+                "isDeep": false
+            },
+            {
+                "section": "attuned",
+                "isActive": false,
+                "name": "Freezing Battleaxe",
+                "stats": [],
+                "isDeep": false,
+                "effect": "Cold, +1 damage, 5' radius of bright illumination"
+            },
+            {
+                "section": "attuned",
+                "isActive": true,
+                "name": "Healing Belt+",
+                "stats": [],
+                "isDeep": false,
+                "effect": "1 fatigue for 7d6 HP"
+            },
+            {
+                "section": "attuned",
+                "isActive": true,
+                "name": "Crown of Flame",
+                "stats": [],
+                "isDeep": false
+            },
+            {
+                "section": "attuned",
+                "isActive": false,
+                "name": "Instant Copy",
+                "stats": [],
+                "isDeep": false
+            },
+            {
+                "section": "attuned",
+                "isActive": true,
+                "name": "\"Wand\" of Kinetic Redirection",
+                "stats": [],
+                "isDeep": false
+            },
+            {
+                "section": "attuned",
+                "isActive": false,
+                "name": "Wand of Lightning Bolt",
+                "stats": [],
+                "isDeep": false
+            },
+            {
+                "section": "attuned",
+                "isActive": false,
+                "name": "Blade Barrier",
+                "stats": [],
+                "isDeep": false
+            },
+            {
+                "section": "attuned",
+                "isActive": false,
+                "name": "Blindfold of the Third Eye",
+                "stats": [],
+                "isDeep": false,
+                "effect": "While you wear this blindfold covering your eyes, you gain blindsight with a 15 foot range and blindsense with a 60 foot range. You are also blind, as normal for wearing a blindfold. Shifting this blindfold to cover or stop covering your eyes requires a free hand (see Manipulating Objects)."
+            },
+            {
+                "section": "temporary",
+                "isActive": false,
+                "name": "Using Buckler",
+                "stats": [
+                    {
+                        "statistic": "armor_defense",
+                        "value": 1
+                    }
+                ]
+            },
+            {
+                "section": "temporary",
+                "isActive": false,
+                "name": "Withering",
+                "stats": [
+                    {
+                        "statistic": "fortitude",
+                        "value": -2
+                    }
+                ]
+            },
+            {
+                "section": "permanent",
+                "isActive": true,
+                "name": "Kobold",
+                "stats": [
+                    {
+                        "statistic": "strength",
+                        "value": -1
+                    },
+                    {
+                        "statistic": "dexterity",
+                        "value": 1
+                    },
+                    {
+                        "statistic": "durability",
+                        "value": 1
+                    }
+                ]
+            },
+            {
+                "section": "permanent",
+                "isActive": true,
+                "name": "Kobold 2",
+                "stats": [
+                    {
+                        "statistic": "craft_metal",
+                        "value": 2
+                    },
+                    {
+                        "statistic": "mundane_power",
+                        "value": 1
+                    },
+                    {
+                        "statistic": "magical_power",
+                        "value": 1
+                    }
+                ]
+            },
+            {
+                "section": "permanent",
+                "isActive": true,
+                "name": "Soulforged (Moirai)",
+                "stats": [
+                    {
+                        "statistic": "accuracy",
+                        "value": 2
+                    }
+                ]
+            },
+            {
+                "section": "permanent",
+                "isActive": true,
+                "name": "Pact Magic 1",
+                "stats": [
+                    {
+                        "statistic": "mystic_spheres_known",
+                        "value": 2
+                    },
+                    {
+                        "statistic": "spells_known",
+                        "value": 2
+                    },
+                    {
+                        "statistic": "durability",
+                        "value": 1
+                    }
+                ]
+            },
+            {
+                "section": "permanent",
+                "isActive": true,
+                "name": "Pactbound Warrior",
+                "stats": [
+                    {
+                        "statistic": "combat_styles_known",
+                        "value": 1
+                    },
+                    {
+                        "statistic": "maneuvers_known",
+                        "value": 2
+                    }
+                ]
+            },
+            {
+                "section": "permanent",
+                "isActive": true,
+                "name": "Kobold 3",
+                "stats": [
+                    {
+                        "statistic": "stealth",
+                        "value": 2
+                    }
+                ]
+            },
+            {
+                "section": "permanent",
+                "isActive": true,
+                "name": "Insight points spent",
+                "stats": [
+                    {
+                        "statistic": "spells_known",
+                        "value": 1
+                    },
+                    {
+                        "statistic": "insight_points",
+                        "value": -2
+                    }
+                ]
+            },
+            {
+                "section": "permanent",
+                "isActive": true,
+                "name": "Tome of Metal Crafting",
+                "stats": [
+                    {
+                        "statistic": "craft_metal",
+                        "value": 2
+                    }
+                ]
+            },
+            {
+                "section": "permanent",
+                "isActive": true,
+                "name": "Covenant of Bloodforging",
+                "stats": [
+                    {
+                        "statistic": "fortitude",
+                        "value": 1
+                    }
+                ],
+                "immune": "Bleed"
+            },
+            {
+                "section": "permanent",
+                "isActive": true,
+                "name": "Pact Magic 2",
+                "stats": [
+                    {
+                        "statistic": "spells_known",
+                        "value": 1
+                    }
+                ]
+            },
+            {
+                "section": "permanent",
+                "isActive": true,
+                "name": "Gestalt 6 - Devices + Craft (metal)",
+                "stats": [
+                    {
+                        "statistic": "devices",
+                        "value": 2
+                    },
+                    {
+                        "statistic": "nonclass_skill_count",
+                        "value": 1
+                    }
+                ]
+            },
+            {
+                "section": "permanent",
+                "isActive": true,
+                "name": "Soulforged 2",
+                "stats": [
+                    {
+                        "statistic": "spells_known",
+                        "value": 1
+                    }
+                ]
+            },
+            {
+                "section": "permanent",
+                "isActive": true,
+                "name": "Covenant Keeper 2",
+                "stats": [
+                    {
+                        "statistic": "maximum_stamina",
+                        "value": 2
+                    }
+                ]
+            },
+            {
+                "section": "permanent",
+                "isActive": true,
+                "name": "Ghost Shroud",
+                "stats": [
+                    {
+                        "statistic": "durability",
+                        "value": 4
+                    }
+                ]
+            }
+        ],
+        "calculations": {
+            "combat_styles_known": {
+                "value": 1,
+                "explanation": "+1 (Pactbound Warrior)"
+            },
+            "maneuvers_known": {
+                "value": 2,
+                "explanation": "+2 (Pactbound Warrior)"
+            },
+            "mystic_spheres_known": {
+                "value": 2,
+                "explanation": "+2 (Pact Magic 1)"
+            },
+            "spells_known": {
+                "value": 5,
+                "explanation": "+2 (Pact Magic 1)  +1 (Insight points spent)  +1 (Pact Magic 2)  +1 (Soulforged 2)"
+            },
+            "attunement_points": {
+                "value": 5,
+                "explanation": "+5 (votive)"
+            },
+            "initiative": {
+                "value": 0
+            },
+            "speed": {
+                "value": 30,
+                "explanation": "+30 (base speed)"
+            },
+            "vital_rolls": {
+                "value": 1,
+                "explanation": "+1 (body armor)"
+            },
+            "weapon_dice_increment": {
+                "value": 0
+            },
+            "brawling_accuracy": {
+                "value": 6,
+                "explanation": "+5 (level)  -0.5 (Str)  +2 (general accuracy)"
+            },
+            "brawn": {
+                "value": 7,
+                "explanation": "+5 (level)  -1 (Str)  +3 (votive)"
+            },
+            "mundane_power": {
+                "value": 5,
+                "explanation": "+5 (half level)  -1 (Str)  +1 (Kobold 2)"
+            },
+            "horizontal_jump_distance": {
+                "value": 5,
+                "explanation": "+5 (base speed / 4)"
+            },
+            "carrying_strength": {
+                "value": -1,
+                "explanation": "-1 (strength)"
+            },
+            "push_drag_strength": {
+                "value": 2,
+                "explanation": "+3 (push/drag)  -1 (strength)"
+            },
+            "armor_defense": {
+                "value": 15,
+                "explanation": "+5 (level)  +6 (Dex)  +2 (body armor)  +2 (Icy Shell)"
+            },
+            "reflex": {
+                "value": 14,
+                "explanation": "+5 (level)  +6 (Dex)  +3 (votive)"
+            },
+            "durability": {
+                "value": 15,
+                "explanation": "+6 (level scaling)  +3 (body armor)  +1 (Kobold)  +1 (Pact Magic 1)  +4 (Ghost Shroud)"
+            },
+            "maximum_stamina": {
+                "value": 4,
+                "explanation": "+2 (votive)  +2 (Covenant Keeper 2)"
+            },
+            "fortitude": {
+                "value": 9,
+                "explanation": "+5 (level)  +1 (Covenant of Bloodforging)  +3 (votive)"
+            },
+            "injury_point": {
+                "value": 25,
+                "explanation": "+5 (base)  +20 (half (4 * level))"
+            },
+            "hit_points_max": {
+                "value": 70,
+                "explanation": "+10 (base)  +60 (4 * durability)"
+            },
+            "insight_points": {
+                "value": 0,
+                "explanation": "+1 (Int)  -2 (Insight points spent)  +1 (votive)"
+            },
+            "trained_skills": {
+                "value": 5,
+                "explanation": "+3 (votive class skills)  +1 (Int)  +1 (Gestalt 6 - Devices + Craft (metal))"
+            },
+            "accuracy": {
+                "value": 8,
+                "explanation": "+5 (level)  +1 (Per)  +2 (Soulforged (Moirai))"
+            },
+            "accuracy_with_strikes": {
+                "value": 0
+            },
+            "mental": {
+                "value": 12,
+                "explanation": "+5 (level)  +4 (Wil)  +3 (votive)"
+            },
+            "magical_power": {
+                "value": 10,
+                "explanation": "+5 (half level)  +4 (Wil)  +1 (Kobold 2)"
+            }
+        },
+        "abilityRows": [
+            {
+                "section": "strikeattacks",
+                "name": "🤺 Lunge",
+                "effect": "Make a melee strike against up to two creatures or objects in a 10 ft. long, 5 ft. wide line from you. The line must point directly away from you. Only one of the spaces in the line can be adjacent to you.",
+                "attackDefense": "Armor",
+                "isMagical": true,
+                "isTargeted": true,
+                "weaponResults": [
+                    {
+                        "slot": 0,
+                        "name": "Scythe",
+                        "totalAccuracy": "+8",
+                        "totalDamage": "1d6+10"
+                    },
+                    {
+                        "slot": 1,
+                        "name": "Freezing Battleaxe (versatile)",
+                        "totalAccuracy": "+8",
+                        "totalDamage": "1d6+10+1"
+                    },
+                    {
+                        "slot": 2,
+                        "name": "Diamondsteel Greataxe",
+                        "totalAccuracy": "+8",
+                        "totalDamage": "1d8+10"
+                    },
+                    {
+                        "slot": 3,
+                        "name": "Dagger",
+                        "totalAccuracy": "+8",
+                        "totalDamage": "1d3+5"
+                    }
+                ]
+            },
+            {
+                "section": "strikeattacks",
+                "name": "🎯 Mighty Called Shot",
+                "effect": "+5 accuracy on a [[8+@{accuracy}]]",
+                "attackDefense": "Armor",
+                "attackExtraDamage": "4",
+                "isMagical": true,
+                "isTargeted": true,
+                "weaponResults": [
+                    {
+                        "slot": 0,
+                        "name": "Scythe",
+                        "totalAccuracy": "+8",
+                        "totalDamage": "1d6+10+4"
+                    },
+                    {
+                        "slot": 1,
+                        "name": "Freezing Battleaxe (versatile)",
+                        "totalAccuracy": "+8",
+                        "totalDamage": "1d6+10+1+4"
+                    },
+                    {
+                        "slot": 2,
+                        "name": "Diamondsteel Greataxe",
+                        "totalAccuracy": "+8",
+                        "totalDamage": "1d8+10+4"
+                    },
+                    {
+                        "slot": 3,
+                        "name": "Dagger",
+                        "totalAccuracy": "+8",
+                        "totalDamage": "1d3+5+4"
+                    }
+                ]
+            },
+            {
+                "section": "strikeattacks",
+                "name": "Spectral Slice",
+                "effect": "Make a melee strike. The attack is made against the target’s Reflex defense instead of its Armor defense. You use the higher of your magical power and your mundane power to determine your damage with this ability (see Power).\n\nHit: If your attack also hits the target’s Fortitude defense, it is briefly slowed (half speed, -2 Armor and Ref).\n\nInjury: If your attack also hits the target’s Fortitude defense, it is slowed (half speed, -2 Armor and Ref) as a condition.",
+                "attackDefense": "Reflex",
+                "weaponDamageMultiplier": "2",
+                "isTargeted": true,
+                "weaponResults": [
+                    {
+                        "slot": 0,
+                        "name": "Scythe",
+                        "totalAccuracy": "+8",
+                        "totalDamage": "2*(1d6)+5"
+                    },
+                    {
+                        "slot": 1,
+                        "name": "Freezing Battleaxe (versatile)",
+                        "totalAccuracy": "+8",
+                        "totalDamage": "2*(1d6)+5+1"
+                    },
+                    {
+                        "slot": 2,
+                        "name": "Diamondsteel Greataxe",
+                        "totalAccuracy": "+8",
+                        "totalDamage": "2*(1d8)+5"
+                    },
+                    {
+                        "slot": 3,
+                        "name": "Dagger",
+                        "totalAccuracy": "+8",
+                        "totalDamage": "2*(1d3)+2"
+                    }
+                ]
+            },
+            {
+                "section": "otherdamagingattacks",
+                "name": "👑🔥 Crown of Flame",
+                "effect": "This crown constantly burns harmlessly, emitting bright illumination in a Small (15 ft.) radius. You can touch the crown as a standard action to activate it. When you do, a burst of flame erupts around you. Make an attack vs. Reflex against everything in a Small (15 ft.) radius from you. Your minimum accuracy is +5.\nHit: 5d6 damage.\nMiss: Half damage.",
+                "attackDefense": "Reflex",
+                "attackDamageDice": "3d10",
+                "tags": "Fire",
+                "calculatedAccuracy": "+8",
+                "calculatedDicePool": "3d10"
+            },
+            {
+                "section": "otherdamagingattacks",
+                "name": "🪤 Fireburst Trap",
+                "effect": "You can deploy this trap on a space on the ground adjacent to you as a standard action. While this trap is deployed, a creature can notice it with a difficulty value 13 Awareness check. A creature that notices the trap can avoid triggering it while moving. The first time something enters the trap’s space without avoiding the trap, the trap activates. When the trap is activated, it makes a +4 reactive attack vs. Reflex against everything in a Small (15 ft.) radius of it. After the trap triggers, it must be repaired with a DV 13 Devices check before it can be deployed again. Hit: 3d8 damage.",
+                "attackAccuracy": -2,
+                "attackDefense": "Reflex",
+                "attackDamageDice": "2d10",
+                "calculatedAccuracy": "+6",
+                "calculatedDicePool": "2d10"
+            },
+            {
+                "section": "otherdamagingattacks",
+                "name": "🧊 Icicle",
+                "effect": "Make an attack vs. Armor and Fortitude against something within Short (30 ft.) range. If you spent an ice crystal, the range increases to Medium (60 ft.) range.\nWhenever you would make an attack roll, you can instead determine if an attack result of [[8+@{accuracy}]] would result in a hit. If it does, you hit the target without making an attack roll. Otherwise, you roll the attack roll normally.\nHit: 1d8 damage + power.",
+                "attackDefense": "Armor and Fort",
+                "attackDamageDice": "1d8+3d6+@{magical_power}",
+                "tags": "Cold, Manifestation, Physical",
+                "calculatedAccuracy": "+8",
+                "calculatedDicePool": "1d8+3d6+@{magical_power}"
+            },
+            {
+                "section": "otherdamagingattacks",
+                "name": "🧊 Icicle (Spellfused Maneuver)",
+                "effect": "Make an attack vs. Armor and Fortitude against something within Short (30 ft.) range. If you spent an ice crystal, the range increases to Medium (60 ft.) range.\nWhenever you would make an attack roll, you can instead determine if an attack result of [[8+@{accuracy}]] would result in a hit. If it does, you hit the target without making an attack roll. Otherwise, you roll the attack roll normally.\nHit: 1d8 damage + power.",
+                "attackDefense": "Armor and Fort",
+                "attackDamageDice": "1d8+1d6+@{magical_power}",
+                "tags": "Cold, Manifestation, Physical",
+                "calculatedAccuracy": "+8",
+                "calculatedDicePool": "1d8+1d6+@{magical_power}"
+            },
+            {
+                "section": "otherdamagingattacks",
+                "name": "🧱 Blade Perimeter",
+                "effect": "You create a wall of whirling blades within Medium (60 ft.) range. The area can be a Small (15 ft.) or Medium (30 ft.) radius wall.\n\nThe wall provides cover against attacks made through it, though it takes no damage from attacks that hit it. When you cast this spell, and during each of your subsequent actions, make an attack vs. Armor against any creature sharing space with it. Generally, this is only possible for Large or larger creatures. In addition, whenever something passes through the the wall, you make a reactive attack vs. Armor against it. You can only attack a given target with this spell once per turn.\nHit: 3d8 damage.\nMiss: Half damage.",
+                "attackDefense": "Armor",
+                "attackDamageDice": "4d8",
+                "tags": "Barrier, Manifestation, Physical, Sustain (minor)",
+                "calculatedAccuracy": "+8",
+                "calculatedDicePool": "4d8"
+            },
+            {
+                "section": "otherdamagingattacks",
+                "name": "💣 Powderkeg",
+                "effect": "When the powderkeg explodes, make an attack vs. Armor and Reflex against everything within a Small (15 ft.) radius of it.\nHit: 3d8 damage.\nInjury: The target briefly burns for 3d8 damage.\nMiss: Half damage.",
+                "attackDefense": "Armor and Reflex",
+                "attackDamageDice": "4d8",
+                "tags": "Fire, Manifestation, Sustain (minor)",
+                "calculatedAccuracy": "+8",
+                "calculatedDicePool": "4d8"
+            },
+            {
+                "section": "otherdamagingattacks",
+                "name": "⚡ Lightning Bolt (Wand)",
+                "effect": "Make an attack vs. Reflex against everything in a Large (60 ft. long), 5 ft. wide line from you.\nHit: 1d6 damage + half power.\nMiss: Half damage.",
+                "attackDefense": "Reflex",
+                "attackDamageDice": "1d6+@{half_magical_power}",
+                "tags": "Electricity",
+                "calculatedAccuracy": "+8",
+                "calculatedDicePool": "1d6+@{half_magical_power}"
+            },
+            {
+                "section": "otherdamagingattacks",
+                "name": "Shockstone x2",
+                "effect": "You can throw this item as a standard action. When you do, make an attack vs. Fortitude against something within Short (30 ft.) range.\nHit: 3d10 damage.\nInjury: The target is dazed (-2 defenses) as a condition.",
+                "attackDefense": "Fort",
+                "attackDamageDice": "3d10",
+                "tags": "Electricity",
+                "calculatedAccuracy": "+8",
+                "calculatedDicePool": "3d10"
+            },
+            {
+                "section": "otherdamagingattacks",
+                "name": "Garotte",
+                "attackDefense": "Brawn and Reflex",
+                "attackDamageDice": "7d6",
+                "calculatedAccuracy": "+8",
+                "calculatedDicePool": "7d6"
+            },
+            {
+                "section": "nondamagingattacks",
+                "name": "🔮 Fateseal",
+                "effect": "Make an attack vs. Mental against one creature within Medium (60 ft.) range.\n\nHit: The target is fatesealed as a condition. Whenever a creature makes an attack roll against it, their minimum attack result is equal to 5 + their accuracy with the attack, as if they had rolled a 5 on the die.\n\nCritical hit: The minimum attack result increases to 7 + accuracy.",
+                "attackDefense": "Ment",
+                "isTargeted": true,
+                "calculatedAccuracy": "+8"
+            },
+            {
+                "section": "nondamagingattacks",
+                "name": "☃️ Snowball+",
+                "effect": "You can throw this item as a standard action. When you do, make an attack vs. Fortitude against something within Long (90 ft.) range.\nHit: If the target is injured, it becomes slowed (half speed, -2 Armor and Ref) as a condition.",
+                "attackDefense": "Fort",
+                "calculatedAccuracy": "+8"
+            },
+            {
+                "section": "nondamagingattacks",
+                "name": "Acid Flask+ x2",
+                "effect": "You can throw this item as a standard action. When you do, make an attack vs. Reflex and Fortitude against something within Short (30 ft.) range. Hit: 6d10 damage. The target also briefly corrodes for 6d10 damage.\n\nAlso has an attachment to destroy locks",
+                "attackDefense": "Fort",
+                "tags": "Acid",
+                "isTargeted": true,
+                "calculatedAccuracy": "+8"
+            },
+            {
+                "section": "abilities",
+                "name": "🧼 Ring of Cleansing",
+                "effect": "One fatigue: remove one condition"
+            },
+            {
+                "section": "abilities",
+                "name": "🩹 Belt of Healing+",
+                "effect": "One fatigue: [[7d6]] hit points"
+            },
+            {
+                "section": "abilities",
+                "name": "Instant Copy",
+                "effect": "Sustain (attunable, minor)\nChoose one Small or smaller object within Medium (60 ft.) range. The item’s rank cannot exceed your spellcasting rank with this spell. You create a nonmagical copy of that item that appears in your hands or at your feet. Make a Craft check with a +5 bonus to determine how closely the appearance and function of the copy matches the original. The difficulty value of this check is equal to the difficulty of crafting the item, which is normally 5 + three times its rank.\n\nThe copy is always mundane, even if the original was magical. Permanent tools, such as traps, function normally. Consumable alchemical items, such as potions and alchemist’s fire, are not reactive and have no effect."
+            },
+            {
+                "section": "abilities",
+                "name": "🥶 Crystal Growth",
+                "effect": "If you have no ice crystals, you gain one ice crystal. Whenever you sustain this spell, if you have exactly one ice crystal, it does not melt this turn.",
+                "tags": "Cold, Sustain (standard)"
+            },
+            {
+                "section": "abilities",
+                "name": "💣 Powderkeg (Prep)",
+                "effect": "You create a Small powderkeg on the ground within Short (30 ft.) range. The powderkeg has 10 hit points, and it automatically takes 5 damage whenever you sustain this spell. It explodes when it reaches 0 hit points, or when it takes any damage from a Fire attack. When it explodes, make an attack vs. Armor and Reflex against everything within a Small (15 ft.) radius of it.\n\nWhen you cast this spell, any other powderkegs you have created with it are immediately dismissed.",
+                "tags": "Fire, Manifestation, Sustain (minor)"
+            },
+            {
+                "section": "abilities",
+                "name": "🛠️ Fabricate Trinket",
+                "effect": "Sustain (attunable, minor)\nYou make a Craft check to create an object of Tiny size or smaller. The object appears in your hand or at your feet. It must be made of nonliving, nonmagical, nonreactive vegetable matter, such as wood or cloth. The maximum rank of an item created in this cannot exceed 0. Consumable items created in this way have no effect. At the end of your turn, this ability is dismissed if you are not within Medium (60 ft.) range of the item."
+            },
+            {
+                "section": "abilities",
+                "name": "Potion of Healing+ x2",
+                "effect": "[[5d8]] hit points, improve vital roll of 0 or -1 to be 1"
+            },
+            {
+                "section": "abilities",
+                "name": "Ghost Shroud",
+                "effect": "When you use the run or sprint abilities, you can become invisible until the end of your turn. This generally means creatures will be at least partially unaware (-2 defenses) of your attacks."
+            },
+            {
+                "section": "abilities",
+                "name": "Blindfold of the Third Eye",
+                "effect": "While you wear this blindfold covering your eyes, you gain blindsight with a 15 foot range and blindsense with a 60 foot range. You are also blind, as normal for wearing a blindfold. Shifting this blindfold to cover or stop covering your eyes requires a free hand (see Manipulating Objects)."
+            },
+            {
+                "section": "passiveabilities",
+                "name": "Icy Shell",
+                "effect": "At the end of your turn, if you took damage since your last turn, this effect is dismissed unless you spend an ice crystal."
+            }
+        ],
+        "attackDie": "{1d8,0d0+5}kh1",
+        "checkDie": "d10"
+    }
+}
