@@ -235,3 +235,41 @@ All four new modules are **pure Layer 3** (`src/compiler/lower/` — zero `src/c
 - **Worker Gate:** `Set-Location typescript; npx.cmd prettier --write src/compiler/lower/embedded_action_lower.ts src/compiler/lower/archetype_passive_lower.ts src/compiler/lower/embedded_action_lower.test.ts src/compiler/lower/archetype_passive_lower.test.ts; npm.cmd run verify`
 - **Wave / Final Gate:** Full `npm.cmd run verify` + negative `rg` gate (0 matches in `typescript/src/`).
 - **Model:** `inherit`
+
+---
+
+## §4 Retrospective
+
+### What Went Well
+- **Clean 4-wave split and worker scoping:** Step 1 (inline IR/runtime), Step 2 (inline move-only split), Step 3 (`plan-worker` subagent), and Step 4 (inline cutover) stayed cleanly separated. The Step 3 worker classified/implemented all 54 slugs (`53` deferred + `quarry`) and wrote `embedded_overrides.test.ts` in one pass from a self-contained brief without re-reading the full plan or reference ledger.
+- **Domain-module decomposition:** Splitting `embedded_action_lower.ts` into `embedded_action_classifications.ts`, `embedded_strike_overrides.ts`, `embedded_support_overrides.ts`, and `embedded_form_overrides.ts` produced focused, pure Layer 3 modules verified by `skill_map.test.ts` and ESLint purity rules.
+- **Complete retirement of deferred sets:** The negative `rg` gate confirmed **0** remaining references to `DEFERRED_POST_5FB_SLUGS`, `STAGE_5G2A_DEFERRED_SLUGS`, `STAGE_5G2B_DEFERRED_SLUGS`, or `STAGE_5G3_DEFERRED_SLUGS` in `typescript/src/`.
+- **Clean static verification:** `npm.cmd run verify` passed `eol` (594 LF), `armor-lock`, `feats-lock`, `materials-lock`, `typecheck` (0 errors), `lint` (0 errors, 0 warnings), `prettier-check`, `validate:stamina`, `validate:monsters`, and `lint:latex` on the first run.
+
+### What Went Poorly / Friction Points
+- **Baseline `HEAD` drift & stale `weapons-lock`:** The plan recorded baseline `HEAD` as `4905eac6a` with a clean verify baseline, but actual `HEAD` was `02442b176` (`fire/lightning arrows are alchemical`), which left `weapons-lock` and `src/scripts/extract_weapons.test.ts` failing (`lock 731d096cd1a0 != current 250fe44130f9`).
+- **Small contract/type mismatches caught during execution:**
+  - `ModifierEntry['sourceKind']` has no `'buff'` member (used `'ability'` for `quarry_mark`).
+  - `getAttackerReactiveModifiers` was unexported in `action_economy.ts`, requiring an export for direct unit testing.
+  - `AreaSizeCode` uses `'med'` (not `'M'`), and `ActionVariantChoiceIR.addTag` only permits `'keen' | 'impact' | 'subdual' | 'sweeping'` (so `elemental_infusion` omitted `addTag`).
+  - `skill_map.test.ts` had a hardcoded `toHaveLength(63)` check (updated to `67`) omitted from Step 2's checklist.
+  - `archetype_passive_lower.test.ts` asserted `Dragon:1:Dragon Breath` was an `embedded_action_ref` (`unsupported_engine_gap`), which Step 4's checklist missed updating.
+- **Duplicated power helper & thin hybrid-power test coverage:** `getRelevantPower` is duplicated and unexported across `action_economy.ts`, `combat_turn.ts`, and `action_ai.ts`. Step 1 tests verified IR forwarding and `quarry_mark` accuracy matching, but did not directly assert the hybrid formula (`magicalPower + floor(strength * factor)`) across those three call sites.
+- **Repeated `read_file` slices on large files:** Reading `combat_types.ts` across 4 slices triggered a budget-guard warning; a single `rg -n` lookup before targeted slicing would have saved turns.
+
+### Opportunities for Future Work
+
+#### Rise Combat Simulation
+- **Consolidate `getRelevantPower`:** Extract one shared, exported helper in `src/combat/` used by `action_economy.ts`, `combat_turn.ts`, and `action_ai.ts`, and add direct tests for `hybridPowerStrengthFactor` (`0.5`, `1`, and omitted `strength` fallback).
+- **End-to-end Quarry test:** Add a `combat_turn` integration test verifying `setsQuarry: 1 | 2` sets `attackerState.quarry` on an enemy target, applies the accuracy bonus on subsequent attacks, and ignores non-marked targets.
+- **Elemental tag variants:** Extend `ActionVariantChoiceIR` so `elemental_infusion` can express Air/Earth/Fire/Water damage tags rather than label-only variants.
+- **Remaining engine gaps (if prioritized later):** `ancestral_battlecry`, `fateseal` (min-roll floor), `countermagic` (ability negation), and meta-spell delegation (`spellstrike`, `twinspell`, `imbue_projectile`).
+- **Refresh `weapons-lock`:** Run `npm.cmd run extract:weapons` in `typescript/` to bring `weapons-lock` and `extract_weapons.test.ts` back to green after commit `02442b176`.
+
+#### Rules, Skills & Planning Workflow
+- **`rules-compiler` / `skill_map.test.ts`:** Either remove the brittle hardcoded `toHaveLength(67)` check in `skill_map.test.ts` (relying on `expect(documentedFiles).toEqual(actualFiles)`) or note it explicitly in `rules-compiler/SKILL.md` whenever modules are added/moved.
+- **`create-project-plan` grounding checks:**
+  - Verify literal union values (`sourceKind`, `AreaSizeCode`, `ActionVariantChoiceIR.addTag`) in `§2` contracts against the real TypeScript definitions before locking a plan.
+  - When a plan compiles previously deferred slugs, include an `rg` step for existing tests asserting `embedded_action_ref` / `unsupported_engine_gap` on those slugs (e.g., `dragon_breath`).
+  - Include lockfile health (`verify --gates eol,feats-lock,weapons-lock,typecheck,lint`) in the `§0` baseline check so unrelated stale locks are caught immediately.
+- **Tool hygiene on large files:** Always run `rg -n` to gather exact line numbers before slicing files >500 lines (`combat_types.ts`, `combat_turn.ts`) to prevent repeated `read_file` churn.
