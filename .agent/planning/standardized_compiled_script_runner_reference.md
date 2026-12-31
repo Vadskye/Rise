@@ -2,6 +2,7 @@
 
 - **Status:** Completed (uncommitted; pre-existing syntax error in `src/scripts/audit_rules_coverage.test.ts:133` from `7857c03b2`)
 - **Plan Date:** 2026-12-30
+- **Execution `HEAD`:** `Rise` `7857c03b2` (`remove slow tests`, one commit past baseline `5f8f3d757674afb6d9697293b6c4d3bc05b7fb6c`); pre-existing syntax error in `typescript/src/scripts/audit_rules_coverage.test.ts:133` (extra `});`).
 - **Baseline `HEAD`:** `Rise` `5f8f3d757674afb6d9697293b6c4d3bc05b7fb6c` (`fix balance diagnostic tests`); Node `v24.13.0`; pre-existing dirty files (unrelated): `M typescript/src/character_sheet/stock_characters.test.ts`, `M typescript/src/scripts/audit_rules.test.ts`, `M typescript/src/scripts/audit_rules_coverage.test.ts`.
 - **Summary:** Replaces the single-script `typescript/scripts/run_benchmark_combats.mjs` wrapper with one generic, stamp-cached, linted, JSDoc-documented, and unit-tested launcher (`typescript/scripts/run_compiled.mjs`), adds `npm run build` / `npm run run:compiled`, replaces raw `tsc --incremental` in `bin/rtgen:8` with `npm run build`, removes duplicate `balance:matrix`, migrates 13 CPU-heavy or repeated `package.json` scripts off `tsx` (leaving 24 quick/source-reading CLIs on `tsx`), and extends `lint`, `prettier`, `prettier:check`, and `verify.ts` (`eol`, `lint`, `prettier-check`) to cover `scripts/**/*.mjs`. Retain permanently even if the paired plan is later deleted.
 
@@ -48,7 +49,7 @@
 
 - `rg -n "run_benchmark_combats\.mjs" typescript .agent/rules .agent/skills` → matches `typescript/package.json:36` (expected `0` after migration).
 - `rg -n "balance:matrix" typescript .agent/rules .agent/skills bin` → matches `typescript/package.json:35` (expected `0` after removal).
-- `rg -n "tsc --incremental" bin/rtgen` → matches `bin/rtgen:8` (expected `0` after replacing with `npm run build`).
+- `rg -n "tsc --incremental" bin/rtgen` → matched line 6 (`monster_ui`) and line 8 (`typescript/`). After updating line 8 to `npm run build`, only line 6 remains (expected; `monster_ui` was out of scope).
 
 ### `package.json` Script Partition (`47` total → `48` total)
 

@@ -273,3 +273,25 @@ export function runCompiled(options: RunCompiledOptions): number;
 - [x] Add one concise bullet line to `.agent/rules/system_prompt.md` under **Canonical Commands** documenting `npm.cmd run build` and `npm.cmd run run:compiled -- <script>` (and note that CPU-heavy/repeated scripts already run compiled). Keep the rule lean.
 - [x] Record the final measured timing delta (optional spot-check of `validate_spells` / `generate_latex` / `benchmark_combats`) and update `Status:` in `standardized_compiled_script_runner_reference.md` to `Completed (<commit>)` once committed.
 - [x] Mark all plan checkboxes complete with `npm.cmd run plan:check -- --all ../.agent/planning/standardized_compiled_script_runner.md`.
+
+---
+
+## §4 Implementation Retrospective & Future Work
+
+### What Went Well
+- **Clean first-pass implementation:** `run_compiled.mjs` and its 20 unit tests (`run_compiled.test.ts`) passed `prettier`, `eslint`, and `vitest` on the first run; `verify.test.ts` (22 tests) passed immediately after the 3-site `verify.ts` update.
+- **Exact contract alignment:** Every stamp invalidation path (`missing-or-corrupt-stamp`, `missing-entry`, `source-file-count-decreased`, `source-file-count-increased`, `source-modified` rollback, `tsconfig-modified`), `dist/` layout (`sheet_worker.js`, `balance_cell_worker.js`), and CLI flag passthrough worked as specified.
+- **Source maps verified in practice:** `npm.cmd run benchmark_combats -- --iterations 0` exited `1` with a source-mapped `.ts` stack trace (`src/scripts/run_benchmark_combats.ts:26:11`), confirming `--enable-source-maps` works on real compiled failures.
+- **All migrated validators passed:** `validate_spells -- --all`, `validate_roles`, `validate_scaling`, `validate_stamina`, `validate_monsters`, `generate_latex -- -t modules`, and `run:compiled -- generate_latex -t modules` all ran from `dist/` and exited `0` (warm `benchmark_combats` ran in `2.75s`).
+
+### What Went Poorly / Plan Discrepancies
+- **Baseline drift & pre-existing syntax error:** `HEAD` had moved one commit past the plan baseline (`5f8f3d757` → `7857c03b2 remove slow tests`), and `typescript/src/scripts/audit_rules_coverage.test.ts:133` contains a pre-existing extra `});` syntax error committed in `7857c03b2`. That blocked the repo-wide `typecheck`, `lint`, and `prettier-check` gates inside `npm.cmd run verify` even though all files touched by this plan were clean.
+- **Negative grep scope on `bin/rtgen`:** The plan expected `rg -n "tsc --incremental" bin/rtgen` to return `0` matches after updating line 8, but line 6 (`cd monster_ui; ... tsc --incremental; or exit 1`) also contains `tsc --incremental`. Only line 8 was in scope for `npm run build`.
+- **PowerShell pipeline quirk during smoke tests:** Piping `simulate_fight -- --help` and `identify_outliers -- --help` into `Select-Object -First 3` produced `$LASTEXITCODE = -1` due to early stdout pipe closure in Windows PowerShell 5.1; future Windows smoke commands should capture output or avoid truncating with `Select-Object -First`.
+
+### Opportunities for Future Work
+- **Fix `audit_rules_coverage.test.ts:133`:** Remove the stray `});` (separate commit) so full `npm.cmd run verify` (`typecheck`, `lint`, `prettier-check`) returns green again.
+- **Batch `bin/rtgen` and `bin/rtgen.ps1` `generate_latex` loops:** Both scripts still invoke `npm run generate_latex` ~27 times sequentially, paying Node + `npm` startup and a `src/` mtime scan on every iteration. Calling `node dist/scripts/generate_latex.js` directly after the initial `npm run build` (or adding a `--batch` mode to `generate_latex.ts`) would cut rulebook generation time substantially.
+- **Check `monster_ui` build (`bin/rtgen:6`):** Decide whether `monster_ui` should adopt the same stamp-cached `--noEmitOnError` wrapper or stay on raw `tsc --incremental`.
+- **Optional `verify.ts` gate alignment:** Re-evaluate whether `runValidateStaminaGate` and `runValidateMonstersGate` should opportunistically use compiled JS when `dist/.build-stamp` is fresh while falling back to `tsx` when stale or absent (preserving read-only `dist/` semantics).
+- **Avoid double-check on `vitest.config.ts` warning:** Vitest 5 emits a native `configLoader` warning about ESM syntax in `vitest.config.ts`; converting it to `.mjs` is a small standalone cleanup.
