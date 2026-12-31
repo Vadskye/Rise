@@ -103,6 +103,9 @@ export function buildCellFromResult(params: {
     ...(result.damageVarianceByTeam?.[teamName] !== undefined
       ? { damageVariance: result.damageVarianceByTeam[teamName] }
       : {}),
+    ...(result.standardActionHitRates?.[teamName] !== undefined
+      ? { standardActionHitRate: result.standardActionHitRates[teamName] }
+      : {}),
     topAbilities,
     standardActions,
     flags: [],

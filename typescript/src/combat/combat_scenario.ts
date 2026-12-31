@@ -1,3 +1,5 @@
+import { expandActionIrVariants, mergeCompiledActions } from '@src/builds/compiler_adapter';
+import { bindWeaponIndicesOnSnapshot } from '@src/builds/material_augment_adapter';
 import { Creature } from '@src/character_sheet/creature';
 import { createCharacterSheet } from '@src/character_sheet/current_character_sheet';
 import { RiseBaseClass } from '@src/character_sheet/rise_data';
@@ -73,7 +75,23 @@ export function buildSnapshotForCreature(
     actions.push(adaptDefaultAttackToActionSpec(getDefaultEliteAttack(creature), creature));
   }
 
-  return snapshotCreature(creature, teamName, actions, simHints);
+  let snapshot = snapshotCreature(creature, teamName, actions, simHints);
+  const compiledArchetypeActions = creature.compiledArchetypeActions;
+  if (compiledArchetypeActions && compiledArchetypeActions.length > 0) {
+    const actionCtx = {
+      magicalPower: snapshot.magicalPower,
+      mundanePower: snapshot.mundanePower,
+      defaultRank: snapshot.rank,
+    };
+    const expanded = compiledArchetypeActions.flatMap((ir) =>
+      expandActionIrVariants(ir, actionCtx),
+    );
+    snapshot = bindWeaponIndicesOnSnapshot({
+      ...snapshot,
+      actions: mergeCompiledActions(snapshot.actions, expanded),
+    });
+  }
+  return snapshot;
 }
 
 export interface Debuff {
@@ -278,6 +296,8 @@ export class CombatScenario {
     const totalAttacks: Record<string, number> = {};
     const totalTargetAttempts: Record<string, number> = {};
     const totalActionHits: Record<string, number> = {};
+    const totalStandardTargetAttempts: Record<string, number> = {};
+    const totalStandardHits: Record<string, number> = {};
     const totalDprByTeam: Record<string, DprAttribution> = {};
     const totalDprByCombatant: Record<string, Record<string, DprAttribution>> = {};
     const totalDprByAbility: Record<string, Record<string, DprAttribution>> = {};
@@ -292,6 +312,8 @@ export class CombatScenario {
       totalAttacks[t.name] = 0;
       totalTargetAttempts[t.name] = 0;
       totalActionHits[t.name] = 0;
+      totalStandardTargetAttempts[t.name] = 0;
+      totalStandardHits[t.name] = 0;
       totalDprByTeam[t.name] = emptyDprAttribution();
       totalDprByCombatant[t.name] = {};
       totalDprByAbility[t.name] = {};
@@ -316,6 +338,8 @@ export class CombatScenario {
         totalAttacks[name] += stats.attacks;
         totalTargetAttempts[name] += stats.targetAttempts;
         totalActionHits[name] += stats.actionHits;
+        totalStandardTargetAttempts[name] += stats.standardTargetAttempts ?? 0;
+        totalStandardHits[name] += stats.standardHits ?? 0;
         addDprAttribution(totalDprByTeam[name], stats.dpr);
         for (const [combatantId, combatantDpr] of Object.entries(stats.dprByCombatant)) {
           if (!totalDprByCombatant[name][combatantId]) {
@@ -351,6 +375,7 @@ export class CombatScenario {
     const averageHitRates: Record<string, number> = {};
     const actionHitRates: Record<string, number> = {};
     const targetHitRates: Record<string, number> = {};
+    const standardActionHitRates: Record<string, number> = {};
     const averageDprByTeam: Record<string, DprAttribution> = {};
     const averageDprByCombatant: Record<string, Record<string, DprAttribution>> = {};
     const averageDprByAbility: Record<string, Record<string, DprAttribution>> = {};
@@ -366,6 +391,10 @@ export class CombatScenario {
       targetHitRates[name] =
         totalTargetAttempts[name] > 0 ? (totalHits[name] / totalTargetAttempts[name]) * 100 : 0;
       averageHitRates[name] = targetHitRates[name];
+      if (totalStandardTargetAttempts[name] > 0) {
+        standardActionHitRates[name] =
+          (totalStandardHits[name] / totalStandardTargetAttempts[name]) * 100;
+      }
       averageDprByTeam[name] = scaleDprAttribution(totalDprByTeam[name], turnDivisor);
       averageDprByCombatant[name] = {};
       for (const [combatantId, dpr] of Object.entries(totalDprByCombatant[name])) {
@@ -396,6 +425,7 @@ export class CombatScenario {
       averageHitRates,
       actionHitRates,
       targetHitRates,
+      standardActionHitRates,
       averageDprByTeam,
       averageDprByCombatant,
       averageDprByAbility,
@@ -529,6 +559,8 @@ export class CombatScenario {
         hits: 0,
         targetAttempts: 0,
         actionHits: 0,
+        standardTargetAttempts: 0,
+        standardHits: 0,
         dpr: emptyDprAttribution(),
         dprByCombatant: {},
         dprByAbility: {},

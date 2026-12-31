@@ -72,6 +72,7 @@ export interface BalanceCellResult {
   turns: TurnsPercentiles & { average: number };
   dpr: DprAttribution;
   damageVariance?: CombatantTurnDamageStats;
+  standardActionHitRate?: number;
   topAbilities: Array<{ ability: string; dpr: number; sharePct: number }>;
   standardActions?: Array<{ ability: string; count: number; usagePct: number }>;
   dprRatioVsBaseline?: number;
@@ -781,6 +782,10 @@ function fmtCvPct(variance: CombatantTurnDamageStats | undefined): string {
   return variance === undefined ? '-' : `${variance.cvPct.toFixed(0)}%`;
 }
 
+function fmtAccPct(hitRate: number | undefined): string {
+  return hitRate === undefined ? '-' : `${hitRate.toFixed(1)}%`;
+}
+
 const MAX_ABILITIES_COLUMN_WIDTH = 80;
 
 function fmtStandardActions(
@@ -882,6 +887,7 @@ export function buildMarkdownSummary(report: BalanceMatrixReport): string {
     { header: 'Avg Turns', align: 'right' },
     { header: 'DPR', align: 'right' },
     { header: 'CV%', align: 'right' },
+    { header: 'Acc%', align: 'right' },
     { header: 'Abilities', align: 'left' },
   ];
 
@@ -893,6 +899,7 @@ export function buildMarkdownSummary(report: BalanceMatrixReport): string {
     cell.turns.average.toFixed(2),
     cell.dpr.totalDamage.toFixed(2),
     fmtCvPct(cell.damageVariance),
+    fmtAccPct(cell.standardActionHitRate),
     fmtStandardActions(cell.standardActions),
   ]);
 

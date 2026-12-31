@@ -547,4 +547,26 @@ it('tracks per-combatant-turn damage variance (CV%) and standard action counts',
   expect(actionsA).toBeDefined();
   const totalActions = Object.values(actionsA!).reduce((sum, count) => sum + count, 0);
   expect(totalActions).toBeGreaterThan(0);
+
+  const accA = result.standardActionHitRates?.['Team A'];
+  expect(accA).toBeDefined();
+  expect(accA!).toBeGreaterThanOrEqual(0);
+  expect(accA!).toBeLessThanOrEqual(100);
+});
+
+it('merges compiled archetype Sneak Attack onto Rogue 11 with unaware_or_ally extra dice and no unconditional 2x globalMult', () => {
+  const rogue = stock.getCharacter('Rogue 11');
+  expect(rogue).not.toBeNull();
+  const snap = buildSnapshotForCreature(rogue!, 'Party');
+  const sneak = snap.actions.find((a) => a.name === 'Sneak Attack');
+  expect(sneak?.kind).toBe('attack');
+  if (sneak?.kind === 'attack') {
+    expect(sneak.rank).toBe(4);
+    expect(sneak.provenance).toBe('compiled');
+    expect(sneak.powerMultiplier).toBe(0.5);
+    expect(sneak.weaponMultiplier).toBe(2);
+    expect(sneak.globalMultiplier).toBe(1);
+    expect(sneak.extraDamageDice.toString()).toBe('1d10');
+    expect(sneak.extraDamageRequires).toBe('unaware_or_ally');
+  }
 });

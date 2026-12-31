@@ -133,6 +133,9 @@ export function applyCompiledArchetypeToCreature(
       featUnits: [],
       actionUnits: [],
     });
+    if (compiled.actions.length > 0) {
+      creature.compiledArchetypeActions = compiled.actions;
+    }
 
     const specStub = buildEquipmentSpecStub(creature);
     const preMods: CreaturePassiveMod[] = [];

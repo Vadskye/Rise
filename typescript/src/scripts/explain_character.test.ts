@@ -308,6 +308,20 @@ describe('formatCombatantActions', () => {
     expect(lines[0]).toContain('impact>=5');
   });
 
+  it('displays extraDamageDice and extraDamageRequires in formatCombatantActions', () => {
+    const snap = makeSnapshot([
+      makeAttack({
+        name: 'Sneak Attack',
+        weaponMultiplier: 2,
+        extraDamageDice: DicePool.xdy(1, 10),
+        extraDamageRequires: 'unaware_or_ally',
+      }),
+    ]);
+
+    const lines = formatCombatantActions(snap);
+    expect(lines[0]).toContain('extraDice=1d10 (if unaware_or_ally)');
+  });
+
   it('formats ranked AI scoring preview lines for non-elite attacks', () => {
     const snap = makeSnapshot([
       makeAttack({

@@ -1,3 +1,4 @@
+import type { CompiledActionIR } from '@src/compiler/lower/ir';
 import { CharacterSheet } from '@src/character_sheet/character_sheet';
 import {
   getCurrentCharacterSheet,
@@ -285,6 +286,7 @@ export class Creature implements CreaturePropertyMap {
   // Only used by CombatScenario
   public targetPreference: TargetSelectionLogic = 'Ordered';
   public simulatorAttacks?: SimulatorReadyAttack[];
+  public compiledArchetypeActions?: readonly CompiledActionIR[];
   private cachedProperties: Partial<CreaturePropertyMap> = {};
 
   constructor(sheet: CharacterSheet) {
@@ -301,6 +303,9 @@ export class Creature implements CreaturePropertyMap {
     const newCreature = new Creature(newSheet);
     newCreature.activeAbilities = { ...this.activeAbilities };
     newCreature.targetPreference = this.targetPreference;
+    if (this.compiledArchetypeActions) {
+      newCreature.compiledArchetypeActions = [...this.compiledArchetypeActions];
+    }
     return newCreature;
   }
 

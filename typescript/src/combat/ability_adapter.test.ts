@@ -425,4 +425,20 @@ describe('adaptActiveAbilityToActionSpec', () => {
     expect(spec!.weaponAccuracy).toBe(snap.weapons[0].accuracy);
     expect(spec!.damageDice.toString()).toBe(snap.weapons[0].damageDice.toString());
   });
+
+  it('does not treat conditional double-damage clauses as an unconditional globalMultiplier', () => {
+    const rogue = makePc('rogue', 11);
+    rogue.addWeapon('smallswords');
+    const snap = snapshotCreature(rogue, 'Party', []);
+    const sneak = standardizeManeuver({
+      name: 'Sneak Attack',
+      rank: 1,
+      roles: ['burst'],
+      effect:
+        "Make a strike against a creature within Short range. If the target didn't know you were present in the combat at the start of your turn, the strike deals double damage.",
+    });
+    const spec = adaptActiveAbilityToActionSpec(sneak, rogue, snap.weapons);
+    expect(spec).not.toBeNull();
+    expect(spec!.globalMultiplier).toBe(1);
+  });
 });

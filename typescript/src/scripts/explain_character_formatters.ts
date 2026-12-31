@@ -360,6 +360,10 @@ export function formatCombatantActions(
         `power=${action.powerMultiplier}x ${powerSource} (${formatSigned(resolvedPower)})`,
       );
     }
+    if (action.extraDamageDice.dice.length > 0 || action.extraDamageDice.flatModifier !== 0) {
+      const reqSuffix = action.extraDamageRequires ? ` (if ${action.extraDamageRequires})` : '';
+      dmgParts.push(`extraDice=${action.extraDamageDice.toString()}${reqSuffix}`);
+    }
     if (action.extraDamageFlat !== 0) {
       dmgParts.push(`extraFlat=${formatSigned(action.extraDamageFlat)}`);
     }

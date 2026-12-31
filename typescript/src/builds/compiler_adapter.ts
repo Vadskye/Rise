@@ -1135,6 +1135,7 @@ function mergeAttackActionSpec(
   const hasCompiledDice =
     compiled.damageDice.dice.length > 0 || compiled.damageDice.flatModifier !== 0;
   const keepExistingDice = hasExistingDice || !hasCompiledDice;
+  const keepExistingPowerMultiplier = existing.isStrike && existing.powerMultiplier > 0;
   const hasCompiledExtraDice =
     compiled.extraDamageDice.dice.length > 0 || compiled.extraDamageDice.flatModifier !== 0;
   return {
@@ -1144,6 +1145,8 @@ function mergeAttackActionSpec(
       : existing.unitKey
         ? { unitKey: existing.unitKey }
         : {}),
+    ...(compiled.provenance ? { provenance: compiled.provenance } : {}),
+    ...(compiled.rank !== undefined ? { rank: compiled.rank } : {}),
     name: compiled.name,
     defenses: compiled.defenses,
     usageTime: compiled.usageTime,
@@ -1158,7 +1161,9 @@ function mergeAttackActionSpec(
     isSubdual: compiled.isSubdual || existing.isSubdual,
     weaponMultiplier: compiled.weaponMultiplier,
     globalMultiplier: compiled.globalMultiplier,
-    ...(compiled.powerMultiplier > 0 ? { powerMultiplier: compiled.powerMultiplier } : {}),
+    ...(!keepExistingPowerMultiplier && compiled.powerMultiplier > 0
+      ? { powerMultiplier: compiled.powerMultiplier }
+      : {}),
     hooks: compiled.hooks.length > 0 ? compiled.hooks : existing.hooks,
     ...(keepExistingDice ? {} : { damageDice: compiled.damageDice }),
     ...(hasCompiledExtraDice ? { extraDamageDice: compiled.extraDamageDice } : {}),

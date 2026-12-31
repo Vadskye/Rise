@@ -326,8 +326,29 @@ describe('compiler_adapter', () => {
     expect(merged.extraDamageFlat).toBe(3);
     expect(merged.extraDamagePowerFactor).toBe(1);
     expect(merged.extraDamagePowerPerDie).toEqual({ dieSize: 6, powerDivisor: 4 });
-    expect(merged.powerMultiplier).toBe(1);
+    // Strikes preserve the weapon's resolved powerMultiplier (just like damageDice).
+    expect(merged.powerMultiplier).toBe(0.5);
     expect(merged.conditionalMultiplier).toEqual({ requires: 'prone', multiplier: 3 });
+
+    const nonStrikeExisting = makeAttackSpec({
+      name: 'Arcane Bolt',
+      isStrike: false,
+      powerMultiplier: 0.5,
+    });
+    const nonStrikeCompiled = makeAttackSpec({
+      name: 'Arcane Bolt',
+      isStrike: false,
+      powerMultiplier: 1,
+      rank: 4,
+      provenance: 'compiled',
+    });
+    const [mergedNonStrike] = mergeCompiledActions(
+      [nonStrikeExisting],
+      [nonStrikeCompiled],
+    ) as AttackActionSpec[];
+    expect(mergedNonStrike.powerMultiplier).toBe(1);
+    expect(mergedNonStrike.rank).toBe(4);
+    expect(mergedNonStrike.provenance).toBe('compiled');
   });
 
   it('propagates unitKey through translateActionIr, expandActionIrVariants, and mergeAttackActionSpec', () => {

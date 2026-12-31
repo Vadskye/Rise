@@ -1165,6 +1165,9 @@ export function resolveAttack(
       }
 
       teamStats.targetAttempts++;
+      if (action.usageTime === 'standard') {
+        teamStats.standardTargetAttempts = (teamStats.standardTargetAttempts ?? 0) + 1;
+      }
 
       // Apply any runtime explosion expansions from onAttackRoll hooks.
       const explosionPredicate: ExplosionPredicate =
@@ -1386,6 +1389,9 @@ export function resolveAttack(
 
       if (hit) {
         teamStats.hits++;
+        if (action.usageTime === 'standard') {
+          teamStats.standardHits = (teamStats.standardHits ?? 0) + 1;
+        }
         actionHit = true;
       }
 

@@ -423,6 +423,7 @@ describe('buildMarkdownSummary', () => {
           turns: { average: 2.92, min: 1, median: 3, p90: 4, max: 5 },
           dpr: { ...emptyDprAttribution(), baseDamage: 20.95, totalDamage: 20.95 },
           damageVariance: { turns: 584, mean: 20.95, stdDev: 12.57, cvPct: 60 },
+          standardActionHitRate: 62.5,
           standardActions: [
             { ability: 'Aggravated Violence', count: 400, usagePct: 80 },
             { ability: 'Banestrike', count: 100, usagePct: 20 },
@@ -454,16 +455,16 @@ describe('buildMarkdownSummary', () => {
       expect(pipePositions(line)).toEqual(expectedPipes);
     }
     expect(tableLines[0]).toBe(
-      '| Build    | Lvl | Encounter  |  Win% | Avg Turns |   DPR |  CV% | Abilities                                   |',
+      '| Build    | Lvl | Encounter  |  Win% | Avg Turns |   DPR |  CV% |  Acc% | Abilities                                   |',
     );
     expect(tableLines[1]).toBe(
-      '| :------- | --: | :--------- | ----: | --------: | ----: | ---: | :------------------------------------------ |',
+      '| :------- | --: | :--------- | ----: | --------: | ----: | ---: | ----: | :------------------------------------------ |',
     );
     expect(tableLines[2]).toBe(
-      '| Loonette |  10 | evil_twins | 46.0% |      2.92 | 20.95 |  60% | Aggravated Violence (80%), Banestrike (20%) |',
+      '| Loonette |  10 | evil_twins | 46.0% |      2.92 | 20.95 |  60% | 62.5% | Aggravated Violence (80%), Banestrike (20%) |',
     );
     expect(tableLines[3]).toBe(
-      '| Stanky   |  10 | evil_twins | 44.5% |     57.16 |  1.70 | 150% | Strike (99%), Rare Buff (1%)                |',
+      '| Stanky   |  10 | evil_twins | 44.5% |     57.16 |  1.70 | 150% |     - | Strike (99%), Rare Buff (1%)                |',
     );
   });
 

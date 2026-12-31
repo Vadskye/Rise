@@ -236,7 +236,11 @@ function parseWeaponMultiplier(effect: string): number {
 function parseGlobalMultiplier(effect: string): number {
   const sentences = effect.split(/[.\n]/);
   for (const sentence of sentences) {
-    const match = sentence.trim().match(/deals (double|triple|quadruple) damage/i);
+    const trimmed = sentence.trim();
+    if (/\b(if|unless|when|whenever|while)\b/i.test(trimmed)) {
+      continue;
+    }
+    const match = trimmed.match(/deals (double|triple|quadruple) damage/i);
     if (match) {
       return (
         {

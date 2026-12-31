@@ -310,6 +310,8 @@ export interface TeamFightStats {
   hits: number;
   targetAttempts: number;
   actionHits: number;
+  standardTargetAttempts?: number;
+  standardHits?: number;
   dpr: DprAttribution;
   dprByCombatant: Record<string, DprAttribution>;
   dprByAbility: Record<string, DprAttribution>;
@@ -328,6 +330,7 @@ export interface CombatSimulationResult {
   averageHitRates: Record<string, number>;
   actionHitRates: Record<string, number>;
   targetHitRates: Record<string, number>;
+  standardActionHitRates?: Record<string, number>;
   averageDprByTeam?: Record<string, DprAttribution>;
   averageDprByCombatant?: Record<string, Record<string, DprAttribution>>;
   averageDprByAbility?: Record<string, Record<string, DprAttribution>>;
