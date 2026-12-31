@@ -194,10 +194,23 @@ export function applyDamageToCombatant(
   return applyPcDamageWithVitalWounds(combatant, snapshot, damage, isSubdual, rng);
 }
 
+const EMPTY_VITAL_WOUND_MODIFIERS: Readonly<VitalWoundModifiers> = Object.freeze({
+  accuracy: 0,
+  defenses: 0,
+  speed: 0,
+  brawn: 0,
+  fortitude: 0,
+  reflex: 0,
+  mental: 0,
+});
+
 /**
  * Computes stacked stat penalties from a combatant's accumulated vital wounds.
  */
 export function getVitalWoundModifiers(wounds: readonly VitalWoundEffect[]): VitalWoundModifiers {
+  if (wounds.length === 0) {
+    return EMPTY_VITAL_WOUND_MODIFIERS;
+  }
   const mods: VitalWoundModifiers = {
     accuracy: 0,
     defenses: 0,

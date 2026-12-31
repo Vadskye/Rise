@@ -1,4 +1,7 @@
-import { evaluateConditionalMultiplierPredicate } from '@src/combat/ability_behaviors';
+import {
+  EMPTY_DICE_POOL,
+  evaluateConditionalMultiplierPredicate,
+} from '@src/combat/ability_behaviors';
 import type {
   AttackActionSpec,
   CombatantRuntimeState,
@@ -48,6 +51,91 @@ export function sumUnroundedHalves(...values: number[]): number {
  * 4. Apply minTotal last (if any).
  */
 export function resolveModifiers(entries: readonly ModifierEntry[]): number {
+  const len = entries.length;
+  if (len === 0) {
+    return 0;
+  }
+  if (len === 1) {
+    const entry = entries[0];
+    let total = entry.value;
+    if (entry.value > 0 && entry.maxTotal !== undefined) {
+      total = 0 < entry.maxTotal ? Math.min(entry.value, entry.maxTotal) : 0;
+    }
+    if (entry.minTotal !== undefined && entry.minTotal > total) {
+      total = entry.minTotal;
+    }
+    return total === 0 ? 0 : total;
+  }
+  if (len === 2) {
+    const a = entries[0];
+    const b = entries[1];
+    const keyA = a.sourceKind === 'enhancement' ? 'enhancement' : a.sourceKey;
+    const keyB = b.sourceKind === 'enhancement' ? 'enhancement' : b.sourceKey;
+    if (keyA === keyB && ((a.value > 0 && b.value > 0) || (a.value < 0 && b.value < 0))) {
+      let win = a;
+      if (a.value > 0) {
+        if (
+          b.value > a.value ||
+          (b.value === a.value &&
+            (b.maxTotal === undefined || (a.maxTotal !== undefined && b.maxTotal < a.maxTotal)))
+        ) {
+          win = b;
+        }
+      } else if (
+        b.value < a.value ||
+        (b.value === a.value &&
+          b.minTotal !== undefined &&
+          (a.minTotal === undefined || b.minTotal > a.minTotal))
+      ) {
+        win = b;
+      }
+      let total =
+        win.value > 0 && win.maxTotal !== undefined
+          ? 0 < win.maxTotal
+            ? Math.min(win.value, win.maxTotal)
+            : 0
+          : win.value;
+      if (a.minTotal !== undefined && a.minTotal > total) {
+        total = a.minTotal;
+      }
+      if (b.minTotal !== undefined && b.minTotal > total) {
+        total = b.minTotal;
+      }
+      return total === 0 ? 0 : total;
+    }
+    let uncappedTotal = 0;
+    let capA: number | undefined;
+    let capB: number | undefined;
+    if (a.value > 0 && a.maxTotal !== undefined) {
+      capA = a.maxTotal;
+    } else {
+      uncappedTotal += a.value;
+    }
+    if (b.value > 0 && b.maxTotal !== undefined) {
+      capB = b.maxTotal;
+    } else {
+      uncappedTotal += b.value;
+    }
+    let total = uncappedTotal;
+    const appA = capA !== undefined && uncappedTotal < capA;
+    const appB = capB !== undefined && uncappedTotal < capB;
+    if (appA && appB) {
+      const lowestCap = capA! < capB! ? capA! : capB!;
+      total = Math.min(uncappedTotal + a.value + b.value, lowestCap);
+    } else if (appA) {
+      total = Math.min(uncappedTotal + a.value, capA!);
+    } else if (appB) {
+      total = Math.min(uncappedTotal + b.value, capB!);
+    }
+    if (a.minTotal !== undefined && a.minTotal > total) {
+      total = a.minTotal;
+    }
+    if (b.minTotal !== undefined && b.minTotal > total) {
+      total = b.minTotal;
+    }
+    return total === 0 ? 0 : total;
+  }
+
   const bestBonusByKey = new Map<string, ModifierEntry>();
   const worstPenaltyByKey = new Map<string, ModifierEntry>();
   const minTotals: number[] = [];
@@ -226,13 +314,25 @@ export function resolveDefense(input: DefenseResolutionInput): DefenseResolution
   const sharedMods = input.defenseModifiers ?? [];
 
   let maxDefense = -Infinity;
-  for (const defense of defensesToCheck) {
-    const specificMods = input.perDefenseModifiers?.[defense] ?? [];
-    const combinedMods = specificMods.length > 0 ? [...sharedMods, ...specificMods] : sharedMods;
-    const modTotal = combinedMods.length > 0 ? resolveModifiers(combinedMods) : 0;
-    const value = input.targetDefenses[defense] + modTotal;
-    if (value > maxDefense) {
-      maxDefense = value;
+  if (defensesToCheck.length === 1) {
+    const defense = defensesToCheck[0];
+    const specificMods = input.perDefenseModifiers?.[defense];
+    if (!specificMods || specificMods.length === 0) {
+      const modTotal = sharedMods.length > 0 ? resolveModifiers(sharedMods) : 0;
+      maxDefense = input.targetDefenses[defense] + modTotal;
+    } else {
+      const combinedMods = sharedMods.length > 0 ? [...sharedMods, ...specificMods] : specificMods;
+      maxDefense = input.targetDefenses[defense] + resolveModifiers(combinedMods);
+    }
+  } else {
+    for (const defense of defensesToCheck) {
+      const specificMods = input.perDefenseModifiers?.[defense] ?? [];
+      const combinedMods = specificMods.length > 0 ? [...sharedMods, ...specificMods] : sharedMods;
+      const modTotal = combinedMods.length > 0 ? resolveModifiers(combinedMods) : 0;
+      const value = input.targetDefenses[defense] + modTotal;
+      if (value > maxDefense) {
+        maxDefense = value;
+      }
     }
   }
 
@@ -700,6 +800,12 @@ export function combineDualStrike(
   };
 }
 
+const EMPTY_UNCONDITIONAL_EXTRA: Readonly<{ flatBonus: number; extraDice: DicePool }> =
+  Object.freeze({
+    flatBonus: 0,
+    extraDice: EMPTY_DICE_POOL,
+  });
+
 /**
  * Shared AI/resolution helper: evaluates unconditional extra damage derived from power
  * (`extraDamagePowerFactor` and `extraDamagePowerPerDie`) without mutating `powerMultiplier`.
@@ -708,11 +814,14 @@ export function evaluateUnconditionalExtraDamage(
   power: number,
   action: Pick<AttackActionSpec, 'extraDamagePowerFactor' | 'extraDamagePowerPerDie'>,
 ): { flatBonus: number; extraDice: DicePool } {
+  if (action.extraDamagePowerFactor === undefined && action.extraDamagePowerPerDie === undefined) {
+    return EMPTY_UNCONDITIONAL_EXTRA;
+  }
   const flatBonus =
     action.extraDamagePowerFactor !== undefined
       ? floorAwayFromZero(power * action.extraDamagePowerFactor)
       : 0;
-  let extraDice = DicePool.empty();
+  let extraDice = EMPTY_DICE_POOL;
   if (action.extraDamagePowerPerDie && action.extraDamagePowerPerDie.powerDivisor > 0) {
     const count = Math.floor(power / action.extraDamagePowerPerDie.powerDivisor);
     if (count > 0) {

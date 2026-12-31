@@ -11,6 +11,9 @@ export interface ExplosionPredicate {
   bonusDie(roll: number): boolean;
   maxExplosions?: number;
   suppressed?: boolean;
+  /** Optional 10-bit roll masks (bit r-1 = roll r in 1..10) for zero-closure PMF keying. */
+  readonly firstMask?: number;
+  readonly bonusMask?: number;
 }
 
 export interface D10RollResult {
@@ -59,11 +62,13 @@ export interface DamageBreakdown {
   finalDamage: number;
 }
 
-const DEFAULT_EXPLOSION_PREDICATE: ExplosionPredicate = {
-  firstDie: (roll) => roll === 10,
-  bonusDie: (roll) => roll === 10,
+export const DEFAULT_EXPLOSION_PREDICATE: ExplosionPredicate = Object.freeze({
+  firstDie: (roll: number) => roll === 10,
+  bonusDie: (roll: number) => roll === 10,
   maxExplosions: 2,
-};
+  firstMask: 512,
+  bonusMask: 512,
+});
 
 const MATH_RANDOM_RNG: SeededRng = {
   // eslint-disable-next-line no-restricted-syntax -- Fallback RNG only when caller omits seed.

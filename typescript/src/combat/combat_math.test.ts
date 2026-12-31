@@ -119,6 +119,62 @@ describe('resolveModifiers', () => {
       ]),
     ).toBe(0);
   });
+
+  it('handles length 1 and 2 fast paths identically to general non-stacking and cap/floor rules', () => {
+    // Length 1: uncapped, capped above 0, capped at/below 0, and minTotal floor
+    expect(resolveModifiers([{ sourceKey: 'a', sourceKind: 'ability', value: 3 }])).toBe(3);
+    expect(
+      resolveModifiers([{ sourceKey: 'a', sourceKind: 'ability', value: 5, maxTotal: 4 }]),
+    ).toBe(4);
+    expect(
+      resolveModifiers([{ sourceKey: 'a', sourceKind: 'ability', value: 2, maxTotal: 0 }]),
+    ).toBe(0);
+    expect(
+      resolveModifiers([{ sourceKey: 'a', sourceKind: 'condition', value: -3, minTotal: -1 }]),
+    ).toBe(-1);
+
+    // Length 2: same sourceKey non-stacking (bonuses & penalties)
+    expect(
+      resolveModifiers([
+        { sourceKey: 'bless', sourceKind: 'ability', value: 2 },
+        { sourceKey: 'bless', sourceKind: 'ability', value: 4 },
+      ]),
+    ).toBe(4);
+    expect(
+      resolveModifiers([
+        { sourceKey: 'fear', sourceKind: 'condition', value: -2 },
+        { sourceKey: 'fear', sourceKind: 'condition', value: -5 },
+      ]),
+    ).toBe(-5);
+
+    // Length 2: enhancement key sharing
+    expect(
+      resolveModifiers([
+        { sourceKey: 'sword', sourceKind: 'enhancement', value: 2 },
+        { sourceKey: 'spell', sourceKind: 'enhancement', value: 3 },
+      ]),
+    ).toBe(3);
+
+    // Length 2: distinct keys with maxTotal and minTotal
+    expect(
+      resolveModifiers([
+        { sourceKey: 'a', sourceKind: 'misc', value: 2 },
+        { sourceKey: 'b', sourceKind: 'ability', value: 4, maxTotal: 5 },
+      ]),
+    ).toBe(5);
+    expect(
+      resolveModifiers([
+        { sourceKey: 'a', sourceKind: 'misc', value: 6 },
+        { sourceKey: 'b', sourceKind: 'ability', value: 2, maxTotal: 5 },
+      ]),
+    ).toBe(6);
+    expect(
+      resolveModifiers([
+        { sourceKey: 'pen', sourceKind: 'condition', value: -4 },
+        { sourceKey: 'floor', sourceKind: 'ability', value: 1, minTotal: -2 },
+      ]),
+    ).toBe(-2);
+  });
 });
 
 describe('accuracy, defenses, and outcome precedence', () => {

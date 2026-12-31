@@ -3,6 +3,7 @@ import { tryEngageMeleeTarget } from '@src/combat/action_economy';
 import {
   computeContextAccuracy,
   deriveAttackContext,
+  getCachedExplosionPredicate,
   isHalfOnMissSuppressed,
   resolveContextDefense,
 } from '@src/combat/combat_context';
@@ -765,5 +766,67 @@ describe('deriveAttackContext', () => {
     const mentalDef = resolveContextDefense(ctx, target, ['mental']).effectiveDefense;
     const baseMental = target.defenses.mental;
     expect(mentalDef - baseMental).toBe(-6);
+  });
+
+  it('caches frozen ExplosionPredicates with exact 10-bit masks', () => {
+    const p1 = getCachedExplosionPredicate(10, 10, false, false);
+    const p2 = getCachedExplosionPredicate(10, 10, false, false);
+    expect(p1).toBe(p2);
+    expect(Object.isFrozen(p1)).toBe(true);
+    expect(p1.firstMask).toBe(512);
+    expect(p1.bonusMask).toBe(512);
+    expect(p1.firstDie(10)).toBe(true);
+    expect(p1.firstDie(9)).toBe(false);
+
+    const pPrimed = getCachedExplosionPredicate(8, 9, true, true);
+    expect(pPrimed.firstMask).toBe(0x3ff);
+    expect(pPrimed.bonusMask).toBe((0x3ff << 8) & 0x3ff);
+    expect(pPrimed.suppressed).toBe(true);
+    expect(pPrimed.firstDie(1)).toBe(true);
+    expect(pPrimed.bonusDie(9)).toBe(true);
+    expect(pPrimed.bonusDie(8)).toBe(false);
+  });
+
+  it('still honors resistantAll, vulnerableAll, and isTargetImmuneByEffect when action has no tags', () => {
+    const attacker = makeSnapshot({ id: 'a1' });
+    const target = makeSnapshot({ id: 't1' });
+    const state = makeFightState(
+      { a1: attacker, t1: target },
+      { a1: makeRuntime(), t1: makeRuntime() },
+    );
+
+    applyEffect(state, 't1', {
+      instanceId: 'eff_res_all',
+      sourceId: 'a1',
+      sourceKey: 'res_all',
+      effectId: 'resistant',
+      duration: 'fixed',
+      durationRemaining: 2,
+    });
+    expect(deriveAttackContext(state, 'a1', 't1', makeAction({ tags: [] })).isResistant).toBe(true);
+
+    applyEffect(state, 't1', {
+      instanceId: 'eff_vuln_all',
+      sourceId: 'a1',
+      sourceKey: 'vuln_all',
+      effectId: 'vulnerable',
+      duration: 'fixed',
+      durationRemaining: 2,
+    });
+    expect(deriveAttackContext(state, 'a1', 't1', makeAction({ tags: [] })).isVulnerable).toBe(
+      true,
+    );
+
+    applyEffect(state, 't1', {
+      instanceId: 'eff_stasis',
+      sourceId: 'a1',
+      sourceKey: 'stasis',
+      effectId: 'stasis',
+      duration: 'fixed',
+      durationRemaining: 2,
+    });
+    const stasisCtx = deriveAttackContext(state, 'a1', 't1', makeAction({ tags: [] }));
+    expect(stasisCtx.isTargetImmuneByEffect).toBe(true);
+    expect(stasisCtx.isImmune).toBe(true);
   });
 });

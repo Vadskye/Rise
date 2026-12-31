@@ -33,7 +33,7 @@
     "clean": "node -e \"['dist', 'tsconfig.tsbuildinfo'].forEach(d => require('fs').rmSync(d, { recursive: true, force: true }))\"",
     "audit:rules": "tsx src/scripts/audit_rules_corpus.ts",
     "balance:matrix": "tsx src/scripts/run_benchmark_combats.ts",
-    "benchmark_combats": "tsx src/scripts/run_benchmark_combats.ts",
+    "benchmark_combats": "node scripts/run_benchmark_combats.mjs",
     "check:patterns": "tsx src/scripts/check_patterns.ts",
     "explain_monster": "tsx src/scripts/explain_monster.ts",
     "extract:armor": "tsx src/scripts/extract_armor.ts",

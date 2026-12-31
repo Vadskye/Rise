@@ -1058,4 +1058,88 @@ describe('scoreActionForTargets', () => {
     expect(proneEv).toBeGreaterThan(standingEv);
     expect(unawareEv).toBeGreaterThan(steeledEv);
   });
+
+  it('matches closure predicates when buildD10Pmf receives precomputed masks', () => {
+    const closurePred: ExplosionPredicate = {
+      firstDie: (r) => r >= 9,
+      bonusDie: (r) => r >= 10,
+      maxExplosions: 2,
+    };
+    const maskedPred: ExplosionPredicate = {
+      ...closurePred,
+      firstMask: (0x3ff << 8) & 0x3ff,
+      bonusMask: 512,
+    };
+    expect(buildD10Pmf(maskedPred, 'normal')).toBe(buildD10Pmf(closurePred, 'normal'));
+    expect(buildD10Pmf(maskedPred, 'focused')).toBe(buildD10Pmf(closurePred, 'focused'));
+    expect(buildD10Pmf(maskedPred, 'distracted', 3)).toBe(
+      buildD10Pmf(closurePred, 'distracted', 3),
+    );
+  });
+
+  it('preserves evaluateTargetEv behavior for halfOnMiss, impactMissThreshold, damageMultiplierTaken, and cannotCrit', () => {
+    const attacker = makeSnapshot({ id: 'hero', baseAccuracy: 6, mundanePower: 4 });
+    const target = makeSnapshot({
+      id: 'e1',
+      defenses: {
+        armor_defense: 15,
+        brawn: 15,
+        fortitude: 15,
+        reflex: 15,
+        mental: 15,
+      },
+    });
+    const baseState = makeFightState(
+      { hero: attacker, e1: target },
+      { hero: makeRuntime(), e1: makeRuntime() },
+    );
+    const halfState = makeFightState(
+      { hero: attacker, e1: target },
+      {
+        hero: makeRuntime(),
+        e1: makeRuntime({
+          effects: [
+            {
+              instanceId: 'dr1',
+              effectId: 'braced',
+              sourceKey: 'half_dmg',
+              sourceId: 'e1',
+              order: 1,
+              duration: 'fixed',
+              durationRemaining: 2,
+              damageMultiplierTaken: 0.5,
+            },
+          ],
+        }),
+      },
+    );
+
+    const plain = makeAction({ damageDice: DicePool.xdy(2, 6), powerMultiplier: 1 });
+    const halfOnMiss = makeAction({
+      damageDice: DicePool.xdy(2, 6),
+      powerMultiplier: 1,
+      halfOnMiss: true,
+    });
+    const impact = makeAction({
+      damageDice: DicePool.xdy(2, 6),
+      powerMultiplier: 1,
+      impactMissThreshold: 5,
+    });
+    const noCrit = makeAction({
+      damageDice: DicePool.xdy(2, 6),
+      powerMultiplier: 1,
+      cannotCrit: true,
+    });
+
+    const plainEv = scoreActionForTargets(baseState, 'hero', plain, ['e1']).expectedValue;
+    const halfEv = scoreActionForTargets(baseState, 'hero', halfOnMiss, ['e1']).expectedValue;
+    const impactEv = scoreActionForTargets(baseState, 'hero', impact, ['e1']).expectedValue;
+    const noCritEv = scoreActionForTargets(baseState, 'hero', noCrit, ['e1']).expectedValue;
+    const drEv = scoreActionForTargets(halfState, 'hero', plain, ['e1']).expectedValue;
+
+    expect(halfEv).toBeGreaterThan(impactEv);
+    expect(impactEv).toBeGreaterThan(plainEv);
+    expect(noCritEv).toBeLessThan(plainEv);
+    expect(drEv).toBeLessThan(plainEv);
+  });
 });

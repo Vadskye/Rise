@@ -1,12 +1,8 @@
 import { normalizeTagString } from '@src/core_mechanics/tag_utils';
-import { evaluateTargetLegality } from '@src/combat/ability_behaviors';
+import { EMPTY_DICE_POOL, evaluateTargetLegality } from '@src/combat/ability_behaviors';
 import { isProjectilePenaltyActive, isProneRangedBonusActive } from '@src/combat/action_economy';
-import {
-  computeTotalAccuracy,
-  DefenseResolutionResult,
-  evaluateTagDefenses,
-  resolveDefense,
-} from '@src/combat/combat_math';
+import { evaluateTagDefenses, resolveDefense, computeTotalAccuracy } from '@src/combat/combat_math';
+import type { DefenseResolutionResult } from '@src/combat/combat_math';
 import type {
   AttackActionSpec,
   CombatantSnapshot,
@@ -111,11 +107,47 @@ function clonePerDefenseModifiers(
   return cloned;
 }
 
+const explosionPredicateCache = new Map<number, ExplosionPredicate>();
+
+/**
+ * Returns a frozen, cached ExplosionPredicate for (firstMin, bonusMin, primed, suppressed)
+ * with precomputed 10-bit masks. Avoids allocating closures on hot paths.
+ */
+export function getCachedExplosionPredicate(
+  firstMin: number,
+  bonusMin: number,
+  primed: boolean,
+  suppressed: boolean,
+): ExplosionPredicate {
+  const fMin = Math.max(1, Math.min(10, Math.floor(firstMin)));
+  const bMin = Math.max(1, Math.min(10, Math.floor(bonusMin)));
+  const key = (((primed ? 1 : 0) * 2 + (suppressed ? 1 : 0)) * 11 + fMin) * 11 + bMin;
+  const cached = explosionPredicateCache.get(key);
+  if (cached) {
+    return cached;
+  }
+  const firstMask = primed ? 0x3ff : (0x3ff << (fMin - 1)) & 0x3ff;
+  const bonusMask = (0x3ff << (bMin - 1)) & 0x3ff;
+  const predicate: ExplosionPredicate = Object.freeze({
+    firstDie: primed ? () => true : (roll: number) => roll >= fMin,
+    bonusDie: (roll: number) => roll >= bMin,
+    maxExplosions: 2,
+    suppressed,
+    firstMask,
+    bonusMask,
+  });
+  explosionPredicateCache.set(key, predicate);
+  return predicate;
+}
+
 function buildExplosionPredicate(
   action: AttackActionSpec,
   primed: boolean,
   suppressed: boolean,
 ): ExplosionPredicate {
+  if (action.hooks.length === 0) {
+    return getCachedExplosionPredicate(10, 10, primed, suppressed);
+  }
   let firstMin = 10;
   let bonusMin = 10;
 
@@ -130,12 +162,7 @@ function buildExplosionPredicate(
     }
   }
 
-  return {
-    firstDie: primed ? () => true : (roll) => roll >= firstMin,
-    bonusDie: (roll) => roll >= bonusMin,
-    maxExplosions: 2,
-    suppressed,
-  };
+  return getCachedExplosionPredicate(firstMin, bonusMin, primed, suppressed);
 }
 
 /**
@@ -162,8 +189,11 @@ export function deriveAttackContext(
     throw new Error(`Unknown target ID in FightState: "${targetId}"`);
   }
 
-  const normalizedTags = action.tags.map((tag) => normalizeTagString(String(tag)));
-  const tagResult = evaluateTagDefenses(normalizedTags, targetSnapshot.tagDefenses);
+  const hasTags = action.tags.length > 0;
+  const normalizedTags = hasTags ? action.tags.map((tag) => normalizeTagString(String(tag))) : [];
+  const tagResult = hasTags
+    ? evaluateTagDefenses(normalizedTags, targetSnapshot.tagDefenses)
+    : undefined;
 
   // Derive attacker effects against targetId (isReactive suppresses empowered/focused/maximized/primed).
   // Pass isRangedNonAdjacent = false for attacker since prone ranged cover only applies to the target.
@@ -186,14 +216,17 @@ export function deriveAttackContext(
     false,
   );
 
-  const accuracyModifiers: ModifierEntry[] = [...attackerEffects.accuracyModifiers];
-  const attackerVw = getVitalWoundModifiers(attackerState.vitalWounds.wounds);
-  if (attackerVw.accuracy !== 0) {
-    accuracyModifiers.push({
-      sourceKey: 'vital_wounds_accuracy',
-      sourceKind: 'vital_wound',
-      value: attackerVw.accuracy,
-    });
+  const accuracyModifiers: ModifierEntry[] =
+    attackerEffects.accuracyModifiers.length > 0 ? [...attackerEffects.accuracyModifiers] : [];
+  if (attackerState.vitalWounds.wounds.length > 0) {
+    const attackerVw = getVitalWoundModifiers(attackerState.vitalWounds.wounds);
+    if (attackerVw.accuracy !== 0) {
+      accuracyModifiers.push({
+        sourceKey: 'vital_wounds_accuracy',
+        sourceKind: 'vital_wound',
+        value: attackerVw.accuracy,
+      });
+    }
   }
   if (attackerState.stamina.penalty < 0) {
     accuracyModifiers.push({
@@ -212,6 +245,7 @@ export function deriveAttackContext(
   // Sympathetic Link: +2 enhancement bonus to accuracy on Compulsion/Emotion attacks
   // when the attacker is not immune to the ability's tags.
   if (
+    hasTags &&
     attackerState.sympatheticLink &&
     (normalizedTags.includes('compulsion') || normalizedTags.includes('emotion'))
   ) {
@@ -230,44 +264,50 @@ export function deriveAttackContext(
     }
   }
 
-  const defenseModifiers: ModifierEntry[] = [...targetEffects.defenseModifiers];
-  const perDefenseModifiers = clonePerDefenseModifiers(targetEffects.perDefenseModifiers);
+  const defenseModifiers: ModifierEntry[] =
+    targetEffects.defenseModifiers.length > 0 ? [...targetEffects.defenseModifiers] : [];
+  const perDefenseModifiers: Partial<Record<RiseDefense, ModifierEntry[]>> =
+    targetState.effects.length > 0
+      ? clonePerDefenseModifiers(targetEffects.perDefenseModifiers)
+      : {};
 
-  const targetVw = getVitalWoundModifiers(targetState.vitalWounds.wounds);
-  if (targetVw.defenses !== 0) {
-    defenseModifiers.push({
-      sourceKey: 'vital_wounds_defenses',
-      sourceKind: 'vital_wound',
-      value: targetVw.defenses,
-    });
-  }
-  if (targetVw.brawn !== 0) {
-    pushPerDefense(perDefenseModifiers, 'brawn', {
-      sourceKey: 'vital_wounds_brawn',
-      sourceKind: 'vital_wound',
-      value: targetVw.brawn,
-    });
-  }
-  if (targetVw.fortitude !== 0) {
-    pushPerDefense(perDefenseModifiers, 'fortitude', {
-      sourceKey: 'vital_wounds_fortitude',
-      sourceKind: 'vital_wound',
-      value: targetVw.fortitude,
-    });
-  }
-  if (targetVw.reflex !== 0) {
-    pushPerDefense(perDefenseModifiers, 'reflex', {
-      sourceKey: 'vital_wounds_reflex',
-      sourceKind: 'vital_wound',
-      value: targetVw.reflex,
-    });
-  }
-  if (targetVw.mental !== 0) {
-    pushPerDefense(perDefenseModifiers, 'mental', {
-      sourceKey: 'vital_wounds_mental',
-      sourceKind: 'vital_wound',
-      value: targetVw.mental,
-    });
+  if (targetState.vitalWounds.wounds.length > 0) {
+    const targetVw = getVitalWoundModifiers(targetState.vitalWounds.wounds);
+    if (targetVw.defenses !== 0) {
+      defenseModifiers.push({
+        sourceKey: 'vital_wounds_defenses',
+        sourceKind: 'vital_wound',
+        value: targetVw.defenses,
+      });
+    }
+    if (targetVw.brawn !== 0) {
+      pushPerDefense(perDefenseModifiers, 'brawn', {
+        sourceKey: 'vital_wounds_brawn',
+        sourceKind: 'vital_wound',
+        value: targetVw.brawn,
+      });
+    }
+    if (targetVw.fortitude !== 0) {
+      pushPerDefense(perDefenseModifiers, 'fortitude', {
+        sourceKey: 'vital_wounds_fortitude',
+        sourceKind: 'vital_wound',
+        value: targetVw.fortitude,
+      });
+    }
+    if (targetVw.reflex !== 0) {
+      pushPerDefense(perDefenseModifiers, 'reflex', {
+        sourceKey: 'vital_wounds_reflex',
+        sourceKind: 'vital_wound',
+        value: targetVw.reflex,
+      });
+    }
+    if (targetVw.mental !== 0) {
+      pushPerDefense(perDefenseModifiers, 'mental', {
+        sourceKey: 'vital_wounds_mental',
+        sourceKind: 'vital_wound',
+        value: targetVw.mental,
+      });
+    }
   }
   // Demotivate: stacking penalty to Mental defense (clamped at -10).
   if (targetState.stackingMentalPenalty && targetState.stackingMentalPenalty < 0) {
@@ -359,23 +399,23 @@ export function deriveAttackContext(
 
   // Deafened grants immunity to Auditory-tagged attacks; stasis/frozen grant full immunity;
   // active tagImmunities (e.g. Unwavering Faith) block matching attack tags.
-  const isAuditoryImmune = targetEffects.deafened && normalizedTags.includes('auditory');
+  const isAuditoryImmune = hasTags && targetEffects.deafened && normalizedTags.includes('auditory');
   const isTargetImmuneByEffect = targetEffects.isImmuneByEffect;
-  const activeTagImmunitySet =
-    targetState.tagImmunities && targetState.tagImmunities.length > 0
-      ? new Set(targetState.tagImmunities.map((t) => t.toLowerCase()))
-      : undefined;
-  const isImmuneByTagImmunities = activeTagImmunitySet
-    ? normalizedTags.some((tag) => activeTagImmunitySet.has(tag))
-    : false;
+  let isImmuneByTagImmunities = false;
+  if (hasTags && targetState.tagImmunities && targetState.tagImmunities.length > 0) {
+    const activeTagImmunitySet = new Set(targetState.tagImmunities.map((t) => t.toLowerCase()));
+    isImmuneByTagImmunities = normalizedTags.some((tag) => activeTagImmunitySet.has(tag));
+  }
 
   const effectResistant =
     targetEffects.resistantAll ||
-    normalizedTags.some((tag) => targetEffects.resistantTags.has(tag));
+    (hasTags && normalizedTags.some((tag) => targetEffects.resistantTags.has(tag)));
   const effectVulnerable =
     targetEffects.vulnerableAll ||
-    normalizedTags.some((tag) => targetEffects.vulnerableTags.has(tag));
-  const targetLegality = evaluateTargetLegality(state, attackerId, targetId, action);
+    (hasTags && normalizedTags.some((tag) => targetEffects.vulnerableTags.has(tag)));
+  const targetLegalityAllowed = action.unitKey
+    ? evaluateTargetLegality(state, attackerId, targetId, action).allowed
+    : true;
 
   return {
     accuracyModifiers,
@@ -384,19 +424,22 @@ export function deriveAttackContext(
     explosionPredicate,
     rollMode: attackerEffects.rollMode,
     extraDamageFlat: attackerEffects.extraDamageFlat,
-    extraDamageDice: DicePool.empty(),
+    extraDamageDice: EMPTY_DICE_POOL,
     damagePenalties: attackerEffects.damagePenalties,
     isMaximized: attackerEffects.isMaximized,
     isSteeled: targetEffects.isSteeled,
     isImmune:
-      tagResult.isImmune || isAuditoryImmune || isTargetImmuneByEffect || isImmuneByTagImmunities,
-    isResistant: tagResult.isResistant || effectResistant,
-    isVulnerable: tagResult.isVulnerable || effectVulnerable,
+      Boolean(tagResult?.isImmune) ||
+      isAuditoryImmune ||
+      isTargetImmuneByEffect ||
+      isImmuneByTagImmunities,
+    isResistant: Boolean(tagResult?.isResistant) || effectResistant,
+    isVulnerable: Boolean(tagResult?.isVulnerable) || effectVulnerable,
     isTargetImmuneByEffect,
     dazzledMissChance,
     missChance,
     failureChance,
-    cannotTarget: attackerEffects.cannotTargetIds.has(targetId) || !targetLegality.allowed,
+    cannotTarget: attackerEffects.cannotTargetIds.has(targetId) || !targetLegalityAllowed,
     perDefenseModifiers,
     blocksHeavyAndDualStrikes: attackerEffects.blocksHeavyAndDualStrikes,
     damageMultiplierTaken: targetEffects.damageMultiplierTaken,

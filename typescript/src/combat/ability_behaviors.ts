@@ -561,6 +561,12 @@ export function getBehaviorCapabilities(unitKey: string | undefined): number {
   return CAPABILITY_MASKS.get(unitKey) ?? 0;
 }
 
+export const EMPTY_DICE_POOL: DicePool = Object.freeze(
+  new DicePool(Object.freeze([]) as unknown as { size: number }[]),
+) as unknown as DicePool;
+
+const ALLOWED_LEGALITY: AttackLegalityResult = Object.freeze({ allowed: true });
+
 export function evaluateActionLegality(
   state: FightState,
   actorId: string,
@@ -568,11 +574,11 @@ export function evaluateActionLegality(
 ): AttackLegalityResult {
   const unitKey = action.unitKey;
   if (!unitKey || (getBehaviorCapabilities(unitKey) & BEHAVIOR_CAP_LEGALITY) === 0) {
-    return { allowed: true };
+    return ALLOWED_LEGALITY;
   }
   const behavior = getAbilityBehavior(unitKey);
   if (!behavior?.canUseAction) {
-    return { allowed: true };
+    return ALLOWED_LEGALITY;
   }
   return behavior.canUseAction({ state, actorId, action });
 }
@@ -585,11 +591,11 @@ export function evaluateTargetLegality(
 ): AttackLegalityResult {
   const unitKey = action.unitKey;
   if (!unitKey || (getBehaviorCapabilities(unitKey) & BEHAVIOR_CAP_TARGET) === 0) {
-    return { allowed: true };
+    return ALLOWED_LEGALITY;
   }
   const behavior = getAbilityBehavior(unitKey);
   if (!behavior?.canTargetDefender) {
-    return { allowed: true };
+    return ALLOWED_LEGALITY;
   }
   return behavior.canTargetDefender({ state, actorId, targetId, action });
 }
@@ -610,14 +616,14 @@ export function evaluateAttackAdjustments(
 
   if (action.noExtraIfCritImmune && isCritImmune) {
     suppressExtraDamage = true;
-    extraDamageDice = DicePool.empty();
+    extraDamageDice = EMPTY_DICE_POOL;
     extraDamageFlat = 0;
   } else if (
     action.extraDamageRequires !== undefined &&
     !PREDICATE_BEHAVIORS.extraDamage[action.extraDamageRequires](state, actorId, targetId)
   ) {
     suppressExtraDamage = true;
-    extraDamageDice = DicePool.empty();
+    extraDamageDice = EMPTY_DICE_POOL;
     extraDamageFlat = 0;
   } else if (
     action.doubleExtraIfFullyUnaware &&
@@ -651,7 +657,7 @@ export function evaluateAttackAdjustments(
     ...patch,
     accuracyBonus: defaults.accuracyBonus + (patch.accuracyBonus ?? 0),
     extraDamageDice:
-      patch.extraDamageDice ?? (mergedSuppress ? DicePool.empty() : defaults.extraDamageDice),
+      patch.extraDamageDice ?? (mergedSuppress ? EMPTY_DICE_POOL : defaults.extraDamageDice),
     extraDamageFlat: patch.extraDamageFlat ?? (mergedSuppress ? 0 : defaults.extraDamageFlat),
     ...(mergedSuppress !== undefined ? { suppressExtraDamage: mergedSuppress } : {}),
   };

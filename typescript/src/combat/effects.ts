@@ -281,6 +281,42 @@ export function clearExposedOnAttack(combatant: CombatantRuntimeState): number {
   return before - combatant.effects.length;
 }
 
+/** Shared empty singleton; callers must not mutate returned arrays or Sets. */
+const EMPTY_EFFECT_MODIFIERS: Readonly<DerivedEffectModifiers> = Object.freeze({
+  accuracyModifiers: Object.freeze([]) as unknown as ModifierEntry[],
+  defenseModifiers: Object.freeze([]) as unknown as ModifierEntry[],
+  perDefenseModifiers: Object.freeze({}),
+  critOnlyBonus: 0,
+  extraDamageFlat: 0,
+  damagePenalties: 0,
+  rollMode: 'normal',
+  primed: false,
+  suppressExplosions: false,
+  isMaximized: false,
+  isSteeled: false,
+  dazzled: false,
+  blinded: false,
+  invisible: false,
+  deafened: false,
+  failureChance: 0,
+  blocksActions: false,
+  isImmuneByEffect: false,
+  mustAttack: false,
+  resistantTags: new Set<string>(),
+  vulnerableTags: new Set<string>(),
+  resistantAll: false,
+  vulnerableAll: false,
+  handsOccupied: false,
+  blocksHeavyAndDualStrikes: false,
+  cannotTargetIds: new Set<string>(),
+  damageMultiplierTaken: 1,
+  missChanceAllAttacks: 0,
+  missChanceTargetedOnly: 0,
+  missChanceTargetedVisual: 0,
+  evasionNoMissDamage: 'none',
+  hasCover: false,
+});
+
 /**
  * Derives canonical combat modifiers from a combatant's active effects (Reference.tex).
  * Note: For `frightened`, `panicked`, and `goaded`, source comparison uses
@@ -293,6 +329,9 @@ export function deriveEffectModifiers(
   isReactive: boolean,
   isRangedNonAdjacent: boolean,
 ): DerivedEffectModifiers {
+  if (combatant.effects.length === 0) {
+    return EMPTY_EFFECT_MODIFIERS as DerivedEffectModifiers;
+  }
   const accuracyModifiers: ModifierEntry[] = [];
   const defenseModifiers: ModifierEntry[] = [];
   const perDefenseModifiers: Partial<Record<RiseDefense, ModifierEntry[]>> = {};
