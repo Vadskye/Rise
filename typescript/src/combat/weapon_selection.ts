@@ -5,6 +5,7 @@ import { SHIELDS, type Shield } from '@src/equipment/armor';
 export interface SelectBestWeaponOptions {
   readonly mundanePower?: number;
   readonly excludeProjectile?: boolean;
+  readonly onlyShield?: boolean;
 }
 
 function isShieldName(name: string): boolean {
@@ -29,6 +30,7 @@ export function selectBestWeaponIndex(
 ): number {
   const mundanePower = options.mundanePower ?? 0;
   const excludeProjectile = options.excludeProjectile ?? false;
+  const onlyShield = options.onlyShield ?? false;
 
   let bestIndex = -1;
   let bestScore = -Infinity;
@@ -36,11 +38,14 @@ export function selectBestWeaponIndex(
 
   for (let i = 0; i < weapons.length; i += 1) {
     const weapon = weapons[i];
+    const shield = isShieldName(weapon.name);
+    if (onlyShield && !shield) {
+      continue;
+    }
     if (excludeProjectile && weapon.isProjectile) {
       continue;
     }
     const score = scoreWeaponSnapshot(weapon, mundanePower);
-    const shield = isShieldName(weapon.name);
     if (bestIndex === -1 || score > bestScore || (score === bestScore && bestIsShield && !shield)) {
       bestIndex = i;
       bestScore = score;
@@ -52,21 +57,38 @@ export function selectBestWeaponIndex(
 }
 
 export function rebindUnboundStrikeActions(snapshot: CombatantSnapshot): CombatantSnapshot {
-  const bestIdx = selectBestWeaponIndex(snapshot.weapons, {
-    mundanePower: snapshot.mundanePower,
-    excludeProjectile: false,
-  });
-  if (bestIdx < 0) {
+  if (snapshot.weapons.length === 0) {
     return snapshot;
   }
 
-  const weapon = snapshot.weapons[bestIdx];
+  const defaultIdx = selectBestWeaponIndex(snapshot.weapons, {
+    mundanePower: snapshot.mundanePower,
+    excludeProjectile: false,
+  });
+  const meleeIdx = selectBestWeaponIndex(snapshot.weapons, {
+    mundanePower: snapshot.mundanePower,
+    excludeProjectile: true,
+  });
+  const shieldIdx = selectBestWeaponIndex(snapshot.weapons, {
+    mundanePower: snapshot.mundanePower,
+    onlyShield: true,
+  });
+
   let matched = false;
 
   const actions = snapshot.actions.map((action) => {
     if (action.kind !== 'attack' || !action.isStrike || action.weaponBinding !== 'auto') {
       return action;
     }
+    const chosenIdx = action.requireShield
+      ? shieldIdx
+      : action.requireMelee
+        ? meleeIdx
+        : defaultIdx;
+    if (chosenIdx < 0) {
+      return action;
+    }
+    const weapon = snapshot.weapons[chosenIdx];
     matched = true;
     const hasKeen = action.critAccuracyBonus > 0 || hasAbilityTag(action, 'keen');
     const hasImpact = action.impactMissThreshold > 0 || hasAbilityTag(action, 'impact');
@@ -74,7 +96,7 @@ export function rebindUnboundStrikeActions(snapshot: CombatantSnapshot): Combata
     const hasSweeping = action.sweepingCount > 0;
     return {
       ...action,
-      weaponIndex: bestIdx,
+      weaponIndex: chosenIdx,
       weaponAccuracy: weapon.accuracy,
       damageDice: weapon.damageDice,
       powerMultiplier: weapon.powerMultiplier,

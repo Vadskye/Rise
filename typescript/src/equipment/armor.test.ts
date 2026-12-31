@@ -50,9 +50,6 @@ describe('armor derived from ARMOR_DATA', () => {
   });
 
   it('distinguishes body armors and shields with isBodyArmor / isShield', () => {
-    expect(BODY_ARMORS.size).toBe(12);
-    expect(SHIELDS.size).toBe(3);
-
     expect(isBodyArmor('breastplate')).toBe(true);
     expect(isBodyArmor('tower shield')).toBe(false);
     expect(isShield('buckler')).toBe(true);

@@ -451,20 +451,20 @@ describe('species registry, Winged Agility+, and barding', () => {
       archetypes: [{ archetype: 'Harpy' as const, rank: 3 }],
     };
 
-    const humanAttrs = withBuiltCreature(baseHuman, { actionMode: 'fallback' }, ({ creature }) => ({
+    const humanAttrs = withBuiltCreature(baseHuman, {}, ({ creature }) => ({
       dex: creature.dexterity,
       int: creature.intelligence,
       armor: creature.armor_defense,
     }));
-    const r1Attrs = withBuiltCreature(harpyR1, { actionMode: 'fallback' }, ({ creature }) => ({
+    const r1Attrs = withBuiltCreature(harpyR1, {}, ({ creature }) => ({
       dex: creature.dexterity,
       int: creature.intelligence,
       armor: creature.armor_defense,
     }));
-    const r2Attrs = withBuiltCreature(harpyR2, { actionMode: 'fallback' }, ({ creature }) => ({
+    const r2Attrs = withBuiltCreature(harpyR2, {}, ({ creature }) => ({
       armor: creature.armor_defense,
     }));
-    const r3Attrs = withBuiltCreature(harpyR3, { actionMode: 'fallback' }, ({ creature }) => ({
+    const r3Attrs = withBuiltCreature(harpyR3, {}, ({ creature }) => ({
       armor: creature.armor_defense,
     }));
 
@@ -494,22 +494,18 @@ describe('species registry, Winged Agility+, and barding', () => {
 
     const noSpeciesArmor = withBuiltCreature(
       armoredNoSpecies,
-      { actionMode: 'fallback' },
+      {},
       ({ creature }) => creature.armor_defense,
     );
     const harpyArmored = withBuiltCreature(
       armoredHarpy,
-      { actionMode: 'fallback' },
+      {},
       ({ creature }) => creature.armor_defense,
     );
-    const harpyUnarmored = withBuiltCreature(
-      unarmoredHarpy,
-      { actionMode: 'fallback' },
-      ({ creature }) => ({
-        armor: creature.armor_defense,
-        bodyArmorDef: creature.body_armor_defense,
-      }),
-    );
+    const harpyUnarmored = withBuiltCreature(unarmoredHarpy, {}, ({ creature }) => ({
+      armor: creature.armor_defense,
+      bodyArmorDef: creature.body_armor_defense,
+    }));
 
     // Armored Harpy (mail shirt, light armor) gets +1 (Dex 2 -> 3) + 2 (Winged Agility) - 1 (barding) = +2.
     expect(harpyArmored).toBe(noSpeciesArmor + 2);
@@ -528,18 +524,14 @@ describe('species registry, Winged Agility+, and barding', () => {
       identity: { ...baseNoSpecies.identity, species: 'dwarf' },
     };
 
-    const baseStats = withBuiltCreature(
-      baseNoSpecies,
-      { actionMode: 'fallback' },
-      ({ creature }) => ({
-        con: creature.constitution,
-        wil: creature.willpower,
-        dex: creature.dexterity,
-        speed: creature.speed,
-        bodyArmorSpeed: creature.body_armor_speed ?? 0,
-      }),
-    );
-    const dwarfStats = withBuiltCreature(dwarfSpec, { actionMode: 'fallback' }, ({ creature }) => ({
+    const baseStats = withBuiltCreature(baseNoSpecies, {}, ({ creature }) => ({
+      con: creature.constitution,
+      wil: creature.willpower,
+      dex: creature.dexterity,
+      speed: creature.speed,
+      bodyArmorSpeed: creature.body_armor_speed ?? 0,
+    }));
+    const dwarfStats = withBuiltCreature(dwarfSpec, {}, ({ creature }) => ({
       con: creature.constitution,
       wil: creature.willpower,
       dex: creature.dexterity,
@@ -562,7 +554,7 @@ describe('species registry, Winged Agility+, and barding', () => {
       equipment: { bodyArmor: 'mail shirt', weapons: ['greatsword'] },
     });
     const readStats = (spec: CharacterBuildSpec) =>
-      withBuiltCreature(spec, { actionMode: 'fallback' }, ({ creature }) => ({
+      withBuiltCreature(spec, {}, ({ creature }) => ({
         str: creature.strength,
         dex: creature.dexterity,
         con: creature.constitution,
@@ -659,8 +651,8 @@ describe('species registry, Winged Agility+, and barding', () => {
       equipment: { bodyArmor: 'mail shirt', weapons: ['greatsword'] },
     });
     const readStats = (spec: CharacterBuildSpec) => {
-      const loaded = loadBuildSpec(spec, { actionMode: 'fallback' });
-      const stats = withBuiltCreature(spec, { actionMode: 'fallback' }, ({ creature }) => ({
+      const loaded = loadBuildSpec(spec);
+      const stats = withBuiltCreature(spec, {}, ({ creature }) => ({
         str: creature.strength,
         dex: creature.dexterity,
         con: creature.constitution,

@@ -367,7 +367,6 @@ describe('runBalanceMatrix', () => {
     // Verify per-character DPR scaling (team total / 4) for duplicated player builds
     const firstStockEntry = readBuildGroup('stock', { throwOnError: true })[0];
     const loadedFirstStock = loadBuildSpec(firstStockEntry.spec!, {
-      actionMode: 'fallback',
       teamName: 'Party',
       initialDiagnostics: firstStockEntry.diagnostics,
     });

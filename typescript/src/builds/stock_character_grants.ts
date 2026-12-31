@@ -132,7 +132,6 @@ export function applyCompiledArchetypeToCreature(
       archetypeUnits,
       featUnits: [],
       actionUnits: [],
-      actionMode: 'fallback',
     });
 
     const specStub = buildEquipmentSpecStub(creature);

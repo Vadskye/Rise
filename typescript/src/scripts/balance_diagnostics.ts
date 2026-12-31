@@ -693,7 +693,6 @@ function collectLevelBasedCellJobs(options: LevelBasedBalanceMatrixOptions): Sna
       (spec) =>
         loadRawBuild(spec, {
           teamName: options.partyTeamName,
-          actionMode: 'fallback',
           combatState: 'in_combat',
         }).snapshot,
     );
@@ -721,7 +720,6 @@ function collectBuildGroupCellJobs(options: BuildGroupBalanceMatrixOptions): Sna
   const jobs: SnapshotCellJob[] = [];
 
   const builds = loadBuildsFromBuildGroup(options.buildGroup, {
-    actionMode: 'fallback',
     teamName: options.partyTeamName,
     combatState: 'in_combat',
   });

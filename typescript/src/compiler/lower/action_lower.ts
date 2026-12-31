@@ -50,6 +50,15 @@ function combineDamageDice(formula: ParsedDamageFormula): DicePool {
   return formula.dice.addDice(formula.extraDice.dice).addModifier(formula.extraDice.flatModifier);
 }
 
+/** Explicit allowlist of unmodeled utility cantrips excluded from strict action compilation. */
+export const EXCLUDED_UNMODELED_CANTRIP_KEYS: ReadonlySet<string> = new Set([
+  'cantrip:aquatic freedom',
+  'cantrip:feather fall',
+  'cantrip:natural weapon',
+  'cantrip:crystal growth',
+  'cantrip:bramblepatch',
+]);
+
 /** Explicit metadata required to lower a `ParsedAbility` into `CompiledActionIR`. */
 export interface ActionLowerMeta {
   readonly corpus: CorpusKind;

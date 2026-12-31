@@ -225,6 +225,7 @@ export interface ConditionalSecondaryDefenseIR {
 export interface AttackClauseOptions {
   readonly isStrike?: boolean;
   readonly isMelee?: boolean;
+  readonly isShield?: boolean;
   readonly isDualStrike?: boolean;
   readonly strikeCount?: number;
   readonly accuracyModifier?: number;

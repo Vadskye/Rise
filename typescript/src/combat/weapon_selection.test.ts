@@ -347,4 +347,51 @@ describe('weapon_selection', () => {
     expect(onPlain[1].impactMissThreshold).toBe(5);
     expect(onPlain[2].isSubdual).toBe(true);
   });
+
+  it('filters unbound strikes by requireMelee and requireShield', () => {
+    const heavyCrossbow = makeWeapon({
+      name: 'heavy crossbow',
+      accuracy: 2,
+      damageDice: DicePool.xdy(2, 8),
+      powerMultiplier: 0.5,
+      isRanged: true,
+      isProjectile: true,
+    });
+    const longsword = makeWeapon({
+      name: 'longsword',
+      accuracy: 0,
+      damageDice: DicePool.xdy(1, 8),
+      powerMultiplier: 1,
+    });
+    const shield = makeWeapon({
+      name: 'standard shield',
+      accuracy: 0,
+      damageDice: DicePool.xdy(1, 6),
+      powerMultiplier: 0.5,
+    });
+
+    const actions = [
+      makeStrikeAction({ name: 'Any Strike', weaponBinding: 'auto' }),
+      makeStrikeAction({ name: 'Melee Strike', weaponBinding: 'auto', requireMelee: true }),
+      makeStrikeAction({ name: 'Shield Slam', weaponBinding: 'auto', requireShield: true }),
+    ];
+
+    const rebound = rebindUnboundStrikeActions(
+      makeSnapshot([heavyCrossbow, longsword, shield], actions, 2),
+    ).actions as AttackActionSpec[];
+
+    expect(rebound[0].weaponIndex).toBe(0); // highest score overall (heavy crossbow)
+    expect(rebound[1].weaponIndex).toBe(1); // excludes projectile (longsword)
+    expect(rebound[2].weaponIndex).toBe(2); // shield only (heavy shield)
+
+    // Without a shield equipped, requireShield leaves the action unbound.
+    const noShield = rebindUnboundStrikeActions(
+      makeSnapshot(
+        [heavyCrossbow, longsword],
+        [makeStrikeAction({ name: 'Shield Slam', weaponBinding: 'auto', requireShield: true })],
+        2,
+      ),
+    ).actions as AttackActionSpec[];
+    expect(noShield[0].weaponIndex).toBeUndefined();
+  });
 });

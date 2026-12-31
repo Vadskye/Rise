@@ -108,7 +108,9 @@ function isActiveAbilityCorpus(corpus: CorpusKind): corpus is ActiveAbilityCorpu
   return corpus === 'maneuver' || corpus === 'cantrip' || corpus === 'spell';
 }
 
-function toIntermediateUnit(unit: ClassifiedUnit): IntermediateUnit {
+function toIntermediateUnit(
+  unit: ClassifiedUnit,
+): IntermediateUnit & { readonly embeddedAbilities?: ClassifiedUnit['embeddedAbilities'] } {
   return {
     corpus: unit.corpus,
     unitKey: unit.unitKey,
@@ -117,6 +119,8 @@ function toIntermediateUnit(unit: ClassifiedUnit): IntermediateUnit {
     normalizedText: unit.normalizedText,
     ...(unit.sourcePath !== undefined ? { sourcePath: unit.sourcePath } : {}),
     ...(unit.metadata !== undefined ? { metadata: unit.metadata } : {}),
+    ...(unit.level !== undefined ? { level: unit.level } : {}),
+    ...(unit.embeddedAbilities !== undefined ? { embeddedAbilities: unit.embeddedAbilities } : {}),
   };
 }
 

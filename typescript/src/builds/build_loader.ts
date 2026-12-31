@@ -46,7 +46,6 @@ export interface LoadBuildOptions {
   teamName?: string;
   throwOnError?: boolean;
   strict?: boolean;
-  actionMode?: 'strict' | 'fallback';
   combatState?: BuildCombatState;
   creaturePassives?: readonly CreaturePassiveMod[];
   snapshotPassives?: readonly SnapshotPassiveMod[];
@@ -199,7 +198,6 @@ export function withBuiltCreature<T>(
   options: LoadBuildOptions,
   fn: (ctx: BuiltCreatureContext) => T,
 ): T {
-  const actionMode = options.actionMode ?? 'strict';
   const diagnostics: BuildDiagnostic[] = [...(options.initialDiagnostics ?? [])];
   const stagingId = nextStagingSheetId();
   try {
@@ -314,7 +312,7 @@ export function withBuiltCreature<T>(
       }
     }
 
-    const compiled = compileBuildUnits({ ...extractBuildCompileInput(spec), actionMode });
+    const compiled = compileBuildUnits(extractBuildCompileInput(spec));
     const preMods = collectPreRecalcCompiledPassives(spec, compiled);
     if (preMods.length > 0) {
       applyStaticPassivesToCreature(creature, preMods);
@@ -419,159 +417,124 @@ export function withLoadedBuild<T>(
   const throwOnError = options.throwOnError ?? true;
   const strict = options.strict ?? false;
 
-  return withBuiltCreature(
-    spec,
-    { ...options, actionMode: options.actionMode ?? 'fallback' },
-    ({ spec, creature, diagnostics, compiled }) => {
-      const activeAttunementCost = (spec.equipment.attunements ?? [])
-        .filter((entry) => entry.active)
-        .reduce((sum, entry) => sum + (entry.deep ? 2 : 1), 0);
-      const maxAttunements = creature.attunement_points || 0;
-      if (activeAttunementCost > maxAttunements) {
-        const overflowDiagnostic: BuildDiagnostic = {
-          severity: 'error',
-          code: 'ATTUNEMENT_OVERFLOW',
-          path: 'equipment.attunements',
-          message: `Active attunement cost (${activeAttunementCost}) exceeds attunement points (${maxAttunements}).`,
-        };
-        diagnostics.push(overflowDiagnostic);
-      }
-
-      let snapshot = bindWeaponIndicesOnSnapshot(
-        buildSnapshotForCreature(creature, teamName, spec.simHints),
-      );
-      let compileSummary: BuildCompileSummary | undefined;
-      let augmentMetadata: AugmentRuntimeMetadata[] = [];
-      if (compiled) {
-        const legacyActionNames = new Set(
-          snapshot.actions
-            .filter(
-              (a) =>
-                a.sourceKind !== 'default' &&
-                a.sourceKind !== 'elite_default' &&
-                a.sourceKind !== 'weapon',
-            )
-            .map((a) => a.name.trim().toLowerCase()),
-        );
-        let fallbackActions = 0;
-        let droppedActions = 0;
-        for (const fb of compiled.actionFallbacks ?? []) {
-          if (legacyActionNames.has(fb.name.trim().toLowerCase())) {
-            fallbackActions += 1;
-            diagnostics.push({
-              severity: 'warning',
-              code: 'COMPILER_ACTION_FALLBACK',
-              path: fb.unitKey,
-              message: `${fb.name} fell back to legacy parser (${fb.status}: ${fb.reasonCode}): ${fb.message}`,
-            });
-          } else {
-            droppedActions += 1;
-            diagnostics.push({
-              severity: 'warning',
-              code: 'COMPILER_ACTION_DROPPED',
-              path: fb.unitKey,
-              message: `${fb.name} dropped (no compiler or legacy action; ${fb.status}: ${fb.reasonCode}): ${fb.message}`,
-            });
-          }
-        }
-        compileSummary = {
-          compiledActions: compiled.actions.length,
-          fallbackActions,
-          droppedActions,
-          escapeHatchUnitKeys: compiled.escapeHatchUnitKeys,
-          excludedUnitKeys: compiled.excludedUnitKeys,
-        };
-
-        const actionCtx = {
-          magicalPower: snapshot.magicalPower,
-          mundanePower: snapshot.mundanePower,
-          defaultRank: snapshot.rank,
-        };
-        const compiledActions = compiled.actions.flatMap((ir) =>
-          expandActionIrVariants(ir, actionCtx),
-        );
-        snapshot = {
-          ...snapshot,
-          actions: mergeCompiledActions(snapshot.actions, compiledActions),
-        };
-        const compiledSnapshotPassives = collectCompiledSnapshotPassives(
-          spec,
-          compiled,
-          snapshot.weapons,
-        );
-        if (compiledSnapshotPassives.length > 0) {
-          snapshot = applySnapshotPassives(snapshot, compiledSnapshotPassives);
-        }
-        if (compiled.materials && compiled.materials.length > 0) {
-          snapshot = applyCompiledMaterialsToSnapshot(
-            snapshot,
-            spec,
-            compiled.materials,
-            translateActionIr,
-            actionCtx,
-          ).snapshot;
-        }
-        // Rebind auto-bound strikes after passives (e.g. Weapon Focus) and material upgrades,
-        // before augments so best-weapon selection and weapon-derived stats reflect both.
-        snapshot = rebindUnboundStrikeActions(snapshot);
-        for (const action of snapshot.actions) {
-          if (
-            action.kind === 'attack' &&
-            action.isStrike &&
-            action.weaponIndex === undefined &&
-            action.damageDice.dice.length === 0 &&
-            action.damageDice.flatModifier === 0
-          ) {
-            diagnostics.push({
-              severity: 'warning',
-              code: 'UNBOUND_STRIKE_ACTION',
-              path: action.unitKey ?? action.name,
-              message: `Strike action "${action.name}" is not bound to any weapon and has no damage dice.`,
-            });
-          }
-        }
-        if (compiled.augments && compiled.augments.length > 0) {
-          const augmentResult = applyCompiledAugmentsToSnapshot(snapshot, spec, compiled.augments);
-          snapshot = augmentResult.snapshot;
-          augmentMetadata = augmentResult.metadata;
-        }
-      }
-
-      if (options.snapshotPassives && options.snapshotPassives.length > 0) {
-        snapshot = applySnapshotPassives(snapshot, options.snapshotPassives);
-      }
-      // Keep baseAccuracy/brawlingAccuracy at baseline so Rage never leaks into magical or projectile attacks.
-      const combatState = options.combatState ?? 'baseline';
-      const hasBattleragerRage =
-        combatState === 'in_combat' &&
-        spec.archetypes.some((choice) => choice.archetype === 'Battlerager' && choice.rank >= 1);
-      if (hasBattleragerRage) {
-        snapshot = {
-          ...snapshot,
-          mundaneNonProjectileAccuracy: (snapshot.mundaneNonProjectileAccuracy ?? 0) + 2,
-        };
-      }
-      const { parityDiffs, diagnostics: parityDiagnostics } = diffSheetSnapshot(
-        creature,
-        spec.sheetSnapshot,
-      );
-      diagnostics.push(...parityDiagnostics);
-
-      if (throwOnError) {
-        assertValidBuildSpec(diagnostics, strict);
-      }
-
-      const loaded: LoadedBuild = {
-        ...(compileSummary ? { compileSummary } : {}),
-        ...(augmentMetadata.length > 0 ? { augmentMetadata } : {}),
-        diagnostics,
-        parityDiffs,
-        snapshot,
-        spec,
+  return withBuiltCreature(spec, options, ({ spec, creature, diagnostics, compiled }) => {
+    const activeAttunementCost = (spec.equipment.attunements ?? [])
+      .filter((entry) => entry.active)
+      .reduce((sum, entry) => sum + (entry.deep ? 2 : 1), 0);
+    const maxAttunements = creature.attunement_points || 0;
+    if (activeAttunementCost > maxAttunements) {
+      const overflowDiagnostic: BuildDiagnostic = {
+        severity: 'error',
+        code: 'ATTUNEMENT_OVERFLOW',
+        path: 'equipment.attunements',
+        message: `Active attunement cost (${activeAttunementCost}) exceeds attunement points (${maxAttunements}).`,
       };
-      return fn({ creature, loaded, compiled });
-    },
-  );
+      diagnostics.push(overflowDiagnostic);
+    }
+
+    let snapshot = bindWeaponIndicesOnSnapshot(
+      buildSnapshotForCreature(creature, teamName, spec.simHints),
+    );
+    let compileSummary: BuildCompileSummary | undefined;
+    let augmentMetadata: AugmentRuntimeMetadata[] = [];
+    if (compiled) {
+      compileSummary = {
+        compiledActions: compiled.actions.length,
+        fallbackActions: 0,
+        droppedActions: 0,
+        escapeHatchUnitKeys: compiled.escapeHatchUnitKeys,
+        excludedUnitKeys: compiled.excludedUnitKeys,
+      };
+
+      const actionCtx = {
+        magicalPower: snapshot.magicalPower,
+        mundanePower: snapshot.mundanePower,
+        defaultRank: snapshot.rank,
+      };
+      const compiledActions = compiled.actions.flatMap((ir) =>
+        expandActionIrVariants(ir, actionCtx),
+      );
+      snapshot = {
+        ...snapshot,
+        actions: mergeCompiledActions(snapshot.actions, compiledActions),
+      };
+      const compiledSnapshotPassives = collectCompiledSnapshotPassives(
+        spec,
+        compiled,
+        snapshot.weapons,
+      );
+      if (compiledSnapshotPassives.length > 0) {
+        snapshot = applySnapshotPassives(snapshot, compiledSnapshotPassives);
+      }
+      if (compiled.materials && compiled.materials.length > 0) {
+        snapshot = applyCompiledMaterialsToSnapshot(
+          snapshot,
+          spec,
+          compiled.materials,
+          translateActionIr,
+          actionCtx,
+        ).snapshot;
+      }
+      // Rebind auto-bound strikes after passives (e.g. Weapon Focus) and material upgrades,
+      // before augments so best-weapon selection and weapon-derived stats reflect both.
+      snapshot = rebindUnboundStrikeActions(snapshot);
+      for (const action of snapshot.actions) {
+        if (
+          action.kind === 'attack' &&
+          action.isStrike &&
+          action.weaponIndex === undefined &&
+          action.damageDice.dice.length === 0 &&
+          action.damageDice.flatModifier === 0
+        ) {
+          diagnostics.push({
+            severity: 'warning',
+            code: 'UNBOUND_STRIKE_ACTION',
+            path: action.unitKey ?? action.name,
+            message: `Strike action "${action.name}" is not bound to any weapon and has no damage dice.`,
+          });
+        }
+      }
+      if (compiled.augments && compiled.augments.length > 0) {
+        const augmentResult = applyCompiledAugmentsToSnapshot(snapshot, spec, compiled.augments);
+        snapshot = augmentResult.snapshot;
+        augmentMetadata = augmentResult.metadata;
+      }
+    }
+
+    if (options.snapshotPassives && options.snapshotPassives.length > 0) {
+      snapshot = applySnapshotPassives(snapshot, options.snapshotPassives);
+    }
+    // Keep baseAccuracy/brawlingAccuracy at baseline so Rage never leaks into magical or projectile attacks.
+    const combatState = options.combatState ?? 'baseline';
+    const hasBattleragerRage =
+      combatState === 'in_combat' &&
+      spec.archetypes.some((choice) => choice.archetype === 'Battlerager' && choice.rank >= 1);
+    if (hasBattleragerRage) {
+      snapshot = {
+        ...snapshot,
+        mundaneNonProjectileAccuracy: (snapshot.mundaneNonProjectileAccuracy ?? 0) + 2,
+      };
+    }
+    const { parityDiffs, diagnostics: parityDiagnostics } = diffSheetSnapshot(
+      creature,
+      spec.sheetSnapshot,
+    );
+    diagnostics.push(...parityDiagnostics);
+
+    if (throwOnError) {
+      assertValidBuildSpec(diagnostics, strict);
+    }
+
+    const loaded: LoadedBuild = {
+      ...(compileSummary ? { compileSummary } : {}),
+      ...(augmentMetadata.length > 0 ? { augmentMetadata } : {}),
+      diagnostics,
+      parityDiffs,
+      snapshot,
+      spec,
+    };
+    return fn({ creature, loaded, compiled });
+  });
 }
 
 /**

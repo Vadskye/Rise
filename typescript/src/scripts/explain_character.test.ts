@@ -271,7 +271,6 @@ describe('formatSnapshotActions', () => {
       compiled: {
         passives: [],
         actions: [],
-        actionFallbacks: [],
         escapeHatchUnitKeys: [],
         excludedUnitKeys: [],
       },

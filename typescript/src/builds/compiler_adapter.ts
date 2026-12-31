@@ -981,6 +981,8 @@ export function translateActionIr(
     isBrawling: false,
     isStrike: Boolean(opts.isStrike),
     ...(opts.isStrike ? { weaponBinding: 'auto' as const } : {}),
+    ...(opts.isStrike && opts.isMelee ? { requireMelee: true } : {}),
+    ...(opts.isStrike && opts.isShield ? { requireShield: true } : {}),
     isRanged: ir.range !== undefined && ir.range !== 'adjacent',
     isProjectile: false,
     ...(ir.useHigherPower ? { useHigherPower: true } : {}),
@@ -1216,9 +1218,6 @@ export function mergeCompiledActions(
 
   const compiledExactKeys = new Set(compiledActions.map((a) => a.name.trim().toLowerCase()));
   const variantParentsToRemove = new Set<string>();
-  const primaryStrike = snapshotActions.find(
-    (a): a is AttackActionSpec => a.kind === 'attack' && a.isStrike && a.weaponIndex === 0,
-  );
 
   for (const compiled of compiledActions) {
     const key = compiled.name.trim().toLowerCase();
@@ -1239,16 +1238,7 @@ export function mergeCompiledActions(
         }
       }
       indexByName.set(key, merged.length);
-      if (
-        primaryStrike &&
-        compiled.kind === 'attack' &&
-        compiled.isStrike &&
-        compiled.weaponIndex === undefined
-      ) {
-        merged.push(mergeAttackActionSpec(primaryStrike, compiled));
-      } else {
-        merged.push(compiled);
-      }
+      merged.push(compiled);
       continue;
     }
 

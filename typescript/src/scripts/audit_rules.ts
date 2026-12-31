@@ -89,6 +89,13 @@ export interface ClassifiedUnit {
   readonly normalizedText: string;
   readonly sourcePath?: string;
   readonly metadata?: Readonly<Record<string, UnitMetadataValue>>;
+  readonly level?: number;
+  readonly embeddedAbilities?: readonly {
+    readonly env?: string;
+    readonly name: string;
+    readonly rawText: string;
+    readonly actionTypeRaw?: string;
+  }[];
 }
 
 export interface CorpusSummary {
@@ -1288,10 +1295,6 @@ export function runRulesAudit(options: AuditOptions = {}): RulesAuditReport {
         reason: `Feat tag "${featTag}" defaults to excluded_non_combat.`,
       };
     });
-    const combinedRaw = [
-      f.rawText,
-      ...f.embeddedAbilities.map((e) => `${e.name}: ${e.rawText}`),
-    ].join('\n');
     classified.push({
       corpus: 'feat_feature',
       unitKey: f.unitKey,
@@ -1299,8 +1302,10 @@ export function runRulesAudit(options: AuditOptions = {}): RulesAuditReport {
       owner: cls.owner,
       classificationSource: cls.source,
       reason: cls.reason,
-      rawText: combinedRaw,
-      normalizedText: normalizeUnitText(combinedRaw),
+      rawText: f.rawText,
+      normalizedText: normalizeUnitText(f.rawText),
+      ...(f.level !== undefined ? { level: f.level } : {}),
+      ...(f.embeddedAbilities.length > 0 ? { embeddedAbilities: f.embeddedAbilities } : {}),
     });
   }
 

@@ -153,7 +153,6 @@ describe('material & augment outlier build fixtures', () => {
   for (const filename of OUTLIER_FILES) {
     it(`${filename} loads cleanly with 0 errors and legal maneuver/augment ranks`, () => {
       const loaded = loadBuildFile(filename, {
-        actionMode: 'fallback',
         throwOnError: false,
         teamName: filename,
       });
@@ -184,12 +183,10 @@ describe('material & augment outlier build fixtures', () => {
 
   it('Pure Diamondsteel increases critAccuracyBonus on outlier_diamondsteel_crit_striker', () => {
     const baseLoaded = loadBuildFile('outliers/crit_explosion_striker.json', {
-      actionMode: 'fallback',
       throwOnError: false,
       teamName: 'Base',
     });
     const diamondLoaded = loadBuildFile('outliers/diamondsteel_crit_striker.json', {
-      actionMode: 'fallback',
       throwOnError: false,
       teamName: 'Diamond',
     });
@@ -203,7 +200,6 @@ describe('material & augment outlier build fixtures', () => {
 
   it('verifies additive DprAttribution invariants and material/augment bonuses in 20-fight seeded sims', () => {
     const sparring = loadBuildFile('stock/fighter_11.json', {
-      actionMode: 'fallback',
       throwOnError: false,
       teamName: 'Sparring',
     });
@@ -244,7 +240,6 @@ describe('material & augment outlier build fixtures', () => {
 
     for (const testCase of cases) {
       const outlier = loadBuildFile(testCase.filename, {
-        actionMode: 'fallback',
         throwOnError: false,
         teamName: testCase.filename,
       });

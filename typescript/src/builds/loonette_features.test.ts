@@ -282,7 +282,7 @@ describe('loonette.json integration', () => {
 
     const baseline = withLoadedBuild(
       entry.spec!,
-      { combatState: 'baseline', actionMode: 'fallback', throwOnError: false },
+      { combatState: 'baseline', throwOnError: false },
       ({ creature, loaded }) => ({
         dexterity: creature.dexterity,
         intelligence: creature.intelligence,
@@ -384,7 +384,7 @@ describe('loonette.json integration', () => {
 
     const inCombat = withLoadedBuild(
       entry.spec!,
-      { combatState: 'in_combat', actionMode: 'fallback', throwOnError: false },
+      { combatState: 'in_combat', throwOnError: false },
       ({ creature, loaded }) => ({
         armor_defense: creature.armor_defense,
         reflex: creature.reflex,

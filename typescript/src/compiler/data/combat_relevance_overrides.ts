@@ -451,4 +451,26 @@ export const COMBAT_RELEVANCE_OVERRIDES: Readonly<Record<string, RelevanceOverri
       owner: 'excluded_non_combat',
       reason: 'Out-of-combat crafting/forging utility.',
     },
+
+    // Unmodeled utility cantrips -> excluded_non_combat.
+    'cantrip:aquatic freedom': {
+      owner: 'excluded_non_combat',
+      reason: 'Slow swim speed movement-mode utility.',
+    },
+    'cantrip:feather fall': {
+      owner: 'excluded_non_combat',
+      reason: 'Falling-damage reduction utility.',
+    },
+    'cantrip:natural weapon': {
+      owner: 'excluded_non_combat',
+      reason: 'Natural weapon polymorph form (no polymorph hook).',
+    },
+    'cantrip:crystal growth': {
+      owner: 'excluded_non_combat',
+      reason: 'Cryomancy ice-crystal resource economy utility.',
+    },
+    'cantrip:bramblepatch': {
+      owner: 'excluded_non_combat',
+      reason: 'Undergrowth terrain zone utility.',
+    },
   });

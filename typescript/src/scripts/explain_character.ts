@@ -647,7 +647,6 @@ export function formatCompilerSummaryLines(ctx: BuildExplainContext, verbose = f
     return [];
   }
 
-  const fallbacks = compiled.actionFallbacks ?? [];
   const activePassives: string[] = [];
   const droppedSubChoicePassives: string[] = [];
   const skippedPassives: string[] = [];
@@ -680,7 +679,7 @@ export function formatCompilerSummaryLines(ctx: BuildExplainContext, verbose = f
   const out: string[] = [
     '\n--- Compiler Summary ---',
     `  Passives: ${compiled.passives.length} (${activePassives.length} active, ${droppedSubChoicePassives.length} missing subChoice, ${skippedPassives.length} non-static/pending)`,
-    `  Actions: ${compiled.actions.length} | Fallbacks: ${fallbacks.length} | Escape hatches: ${compiled.escapeHatchUnitKeys.length} | Excluded: ${compiled.excludedUnitKeys.length}`,
+    `  Actions: ${compiled.actions.length} | Escape hatches: ${compiled.escapeHatchUnitKeys.length} | Excluded: ${compiled.excludedUnitKeys.length}`,
   ];
 
   const hasLegacyActions =
@@ -721,13 +720,6 @@ export function formatCompilerSummaryLines(ctx: BuildExplainContext, verbose = f
     out.push('  Compiled Actions:');
     for (const action of compiled.actions) {
       out.push(`    - ${action.name} (${action.unitKey})`);
-    }
-  }
-
-  if (fallbacks.length > 0) {
-    out.push('  Action Fallbacks:');
-    for (const fb of fallbacks) {
-      out.push(`    - ${fb.name} (${fb.status}: ${fb.reasonCode}): ${fb.message}`);
     }
   }
 
@@ -960,7 +952,6 @@ export function explainBuildFile(
   withLoadedBuild(
     entry.spec,
     {
-      actionMode: 'fallback',
       combatState,
       throwOnError: false,
       initialDiagnostics: entry.diagnostics,

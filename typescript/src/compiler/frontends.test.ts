@@ -13,6 +13,7 @@ import {
   buildFeatFeatureUnitKey,
   buildMaterialUnitKey,
   extractAbilityUnit,
+  extractArchetypeEmbeddedAbilityNames,
   extractArchetypeFeatureUnits,
   extractFeatUnits,
   extractMaterialUnits,
@@ -164,5 +165,23 @@ describe('frontends', () => {
     ]);
     expect(materials.map((m) => m.unitKey)).toEqual(['material:adamantine', 'material:red dragon']);
     expect(materials[1].normalizedText).toContain('Fire');
+  });
+
+  it('extracts raw embedded activeability and magicalactiveability names including pre-\\rank blocks', () => {
+    const raw = `
+      Preamble text.
+      \\begin{activeability}{Pre-Rank Slam}
+        Make a melee strike.
+      \\end{activeability}
+      \\rank{1} You gain a spell:
+      \\begin{magicalactiveability}{  Radiant Bolt  }
+        Deal radiant damage.
+      \\end{magicalactiveability}
+      \\begin{activeability}{   }
+        Ignored blank title.
+      \\end{activeability}
+    `;
+    expect(extractArchetypeEmbeddedAbilityNames(raw)).toEqual(['Pre-Rank Slam', 'Radiant Bolt']);
+    expect(extractArchetypeEmbeddedAbilityNames('No embedded blocks here.')).toEqual([]);
   });
 });

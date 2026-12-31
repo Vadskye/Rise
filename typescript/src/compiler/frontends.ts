@@ -440,6 +440,23 @@ export interface MaterialRowInput {
   readonly sourcePath?: string;
 }
 
+/**
+ * Extracts raw `{Name}` titles from `\begin{activeability}{Name}` and
+ * `\begin{magicalactiveability}{Name}` blocks in an archetype feature description,
+ * preserving pre-`\rank{...}` blocks before LaTeX normalization strips braces.
+ */
+export function extractArchetypeEmbeddedAbilityNames(rawText: string): readonly string[] {
+  const names: string[] = [];
+  const re = /\\begin\{(?:activeability|magicalactiveability)\}\{([^}]+)\}/g;
+  for (const match of rawText.matchAll(re)) {
+    const trimmed = match[1].trim();
+    if (trimmed.length > 0) {
+      names.push(trimmed);
+    }
+  }
+  return names;
+}
+
 /** Stub front-end accepting parsed `Equipment.tex` and `Dragon Types` material rows. */
 export function extractMaterialUnits(
   rows: readonly MaterialRowInput[],

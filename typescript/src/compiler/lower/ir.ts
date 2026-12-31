@@ -412,7 +412,6 @@ export interface CompiledBuildIR {
   readonly augments?: readonly CompiledAugmentIR[];
   readonly escapeHatchUnitKeys: readonly string[];
   readonly excludedUnitKeys: readonly string[];
-  readonly actionFallbacks?: readonly ActionFallbackIR[];
 }
 
 /** Extra damage payload attached to a compiled weapon special material. */

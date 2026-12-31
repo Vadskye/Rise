@@ -413,6 +413,7 @@ const embeddedCompiledOverrideMap: Readonly<Record<string, EmbeddedOverrideBuild
       usageTime: 'standard',
       options: {
         isStrike: true,
+        isShield: true,
         ...(level >= 15 ? { accuracyModifier: 2 } : level >= 9 ? { accuracyModifier: 1 } : {}),
         weaponMultiplier: level >= 12 ? 2 : 1,
       },

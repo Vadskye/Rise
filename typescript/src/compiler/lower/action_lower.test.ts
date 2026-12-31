@@ -771,8 +771,8 @@ describe('Stage 5f-d Step 1: deterministic routing for all 15 previously UNPARSE
   });
 });
 
-describe('Stage 5h-a Step 1: compileActiveAbilityResult & compileBuildUnits actionMode', () => {
-  it('returns ok: true for complete ability and ok: false fallbacks for gap and unparsed spells', () => {
+describe('compileActiveAbilityResult & compileBuildUnits strict compilation', () => {
+  it('returns ok: true for complete ability and ok: false fallback for unmodeled allowlisted cantrip', () => {
     const complete = compileActiveAbilityResult(getUnit('spell:fireball'));
     expect(complete.ok).toBe(true);
     if (complete.ok) {
@@ -790,9 +790,15 @@ describe('Stage 5h-a Step 1: compileActiveAbilityResult & compileBuildUnits acti
     if (unparsed.ok) {
       expect(unparsed.action.kind).toBe('attack');
     }
+
+    const cantrip = compileActiveAbilityResult(getUnit('cantrip:bramblepatch'));
+    expect(cantrip.ok).toBe(false);
+    if (!cantrip.ok) {
+      expect(cantrip.fallback.status).toBe('unsupported_engine_gap');
+    }
   });
 
-  it('throws StrictCompileError in default/strict mode and collects actionFallbacks in fallback mode', () => {
+  it('excludes allowlisted unmodeled cantrips into excludedUnitKeys and throws on unknown failures', () => {
     const actionUnits = [
       getUnit('spell:fireball'),
       getUnit('spell:delayed fireball'),
@@ -800,28 +806,10 @@ describe('Stage 5h-a Step 1: compileActiveAbilityResult & compileBuildUnits acti
       getUnit('cantrip:bramblepatch'),
     ];
 
-    expect(() =>
-      compileBuildUnits({
-        archetypeUnits: [],
-        featUnits: [],
-        actionUnits,
-      }),
-    ).toThrow(StrictCompileError);
-
-    expect(() =>
-      compileBuildUnits({
-        archetypeUnits: [],
-        featUnits: [],
-        actionUnits,
-        actionMode: 'strict',
-      }),
-    ).toThrow(StrictCompileError);
-
     const compiled = compileBuildUnits({
       archetypeUnits: [],
       featUnits: [],
       actionUnits,
-      actionMode: 'fallback',
     });
 
     expect(compiled.actions.map((a) => a.unitKey)).toEqual([
@@ -830,11 +818,23 @@ describe('Stage 5h-a Step 1: compileActiveAbilityResult & compileBuildUnits acti
       'spell:acidic blood',
     ]);
     expect(compiled.escapeHatchUnitKeys).toEqual([]);
-    expect(compiled.actionFallbacks?.map((f) => f.unitKey)).toEqual(['cantrip:bramblepatch']);
-    expect(compiled.actionFallbacks?.map((f) => f.status)).toEqual(['unsupported_engine_gap']);
+    expect(compiled.excludedUnitKeys).toEqual(['cantrip:bramblepatch']);
+
+    const unknownUnit = {
+      ...getUnit('cantrip:bramblepatch'),
+      unitKey: 'spell:unknown_unmodeled_test',
+      name: 'Unknown Unmodeled Test',
+    };
+    expect(() =>
+      compileBuildUnits({
+        archetypeUnits: [],
+        featUnits: [],
+        actionUnits: [unknownUnit],
+      }),
+    ).toThrow(StrictCompileError);
   });
 
-  it('omits actionFallbacks when every active ability compiles cleanly', () => {
+  it('leaves excludedUnitKeys empty when every active ability compiles cleanly', () => {
     const delayedRes = compileActiveAbilityResult(getUnit('spell:delayed fireball'));
     expect(delayedRes.ok).toBe(true);
     if (delayedRes.ok && delayedRes.action.kind === 'attack') {
@@ -845,9 +845,8 @@ describe('Stage 5h-a Step 1: compileActiveAbilityResult & compileBuildUnits acti
       archetypeUnits: [],
       featUnits: [],
       actionUnits: [getUnit('spell:fireball'), getUnit('spell:delayed fireball')],
-      actionMode: 'fallback',
     });
-    expect(compiled.actionFallbacks).toBeUndefined();
+    expect(compiled.excludedUnitKeys).toEqual([]);
     expect(compiled.escapeHatchUnitKeys).toEqual([]);
   });
 

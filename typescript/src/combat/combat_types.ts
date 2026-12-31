@@ -670,6 +670,8 @@ export interface AttackActionSpec extends BaseActionSpec {
   /** 0-based index into `CombatantSnapshot.weapons` for dual-wield isolation. */
   weaponIndex?: number;
   weaponBinding?: 'explicit' | 'auto';
+  requireMelee?: boolean;
+  requireShield?: boolean;
   isBrawling: boolean;
   isStrike: boolean;
   isRanged: boolean;
