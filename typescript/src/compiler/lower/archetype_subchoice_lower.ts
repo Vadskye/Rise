@@ -70,12 +70,11 @@ const ARCHETYPE_SUBCHOICE_SPECS: Readonly<Record<string, SubChoiceSpec>> = {
     archetypeId: 'CovenantKeeper',
     title: 'Covenant of Bloodforging',
     kind: 'covenant_upgrade',
-    // Rank 7 prose says +3/+5 verbatim while rank 1 medium armor grants +4/+5 at votive.ts:137-139.
     mods: [
-      { kind: 'derived_stat', stat: 'armor_defense', value: 3 },
-      { kind: 'derived_stat', stat: 'durability', value: 5 },
+      { kind: 'derived_stat', stat: 'armor_defense', value: 1 },
+      { kind: 'derived_stat', stat: 'durability', value: 2 },
     ],
-    note: 'Verbatim rank 7 prose (note: rank 1 medium armor already grants +4/+5 at votive.ts:137-139).',
+    note: 'Rank 7 upgrade: +1 Armor defense and +2 durability over rank 1 carapace.',
   },
   'augment:CovenantKeeper:Covenant of Bloodsharing': {
     archetypeId: 'CovenantKeeper',

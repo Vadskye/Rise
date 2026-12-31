@@ -129,8 +129,8 @@ describe('archetype_subchoice_lower (Stage 5g-2a)', () => {
       buildSubChoiceUnit(expectedCases.find((c) => c.title === 'Covenant of Bloodforging')!),
     );
     expect(bloodforging.ast?.mods).toEqual([
-      { kind: 'derived_stat', stat: 'armor_defense', value: 3 },
-      { kind: 'derived_stat', stat: 'durability', value: 5 },
+      { kind: 'derived_stat', stat: 'armor_defense', value: 1 },
+      { kind: 'derived_stat', stat: 'durability', value: 2 },
     ]);
 
     const expandedSphere = compileArchetypeSubChoice(

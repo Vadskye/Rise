@@ -200,7 +200,7 @@ export function covenantKeeper(): RankAbility[] {
       description: `
         The effect of your chosen covenant improves.
         {
-        \\subcf{Covenant of Bloodforging} The Fortitude defense and vital roll bonuses from the armor increase to \\plus2.
+        \\subcf{Covenant of Bloodforging} The Fortitude defense and vital roll bonuses from the armor increase by 1.
 
         \\subcf{Covenant of Bloodsharing} The healing increases to \\hprankthree.
 
@@ -243,7 +243,7 @@ export function covenantKeeper(): RankAbility[] {
       description: `
         Your understanding of your chosen covenant reaches its full potential.
         {
-        \\parhead{Covenant of Bloodforging} The Armor defense bonus increases to \\plus3, and the durability bonus increases to \\plus5.
+        \\parhead{Covenant of Bloodforging} The Armor defense bonus increases by 1, and the durability bonus increases by 2.
 
         \\parhead{Covenant of Bloodsharing} The healing increases to \\hprankseven.
 
