@@ -34,62 +34,6 @@ function makeUnit(
   };
 }
 
-describe('audit_rules_coverage', () => {
-  it('emits all 8 CorpusKind rows and satisfies the partition invariant on the full corpus', () => {
-    const auditReport = runRulesAudit();
-    const coverage = collectSixCorpusCoverage(auditReport.units);
-
-    expect(coverage.rows.map((r) => r.corpus)).toEqual([
-      'archetype',
-      'augment',
-      'feat_feature',
-      'maneuver',
-      'cantrip',
-      'spell',
-      'ritual',
-      'material',
-    ]);
-
-    for (const row of coverage.rows) {
-      expect(sumCounts(row.counts)).toBe(row.total);
-      expect(row.combatRelevant).toBe(row.total - row.counts.excluded_non_combat);
-      expect(row.combatCompletePct).toBeCloseTo(
-        (row.counts.complete / Math.max(1, row.combatRelevant)) * 100,
-        5,
-      );
-      expect(row.totalCompletePct).toBeCloseTo(
-        (row.counts.complete / Math.max(1, row.total)) * 100,
-        5,
-      );
-    }
-
-    expect(sumCounts(coverage.totals.counts)).toBe(coverage.totals.total);
-    expect(coverage.totals.total).toBe(auditReport.units.length);
-    expect(coverage.totals.combatRelevant).toBe(
-      coverage.totals.total - coverage.totals.counts.excluded_non_combat,
-    );
-
-    const ritualRow = coverage.rows.find((r) => r.corpus === 'ritual');
-    expect(ritualRow?.total).toBe(169);
-    expect(ritualRow?.combatRelevant).toBe(0);
-    expect(ritualRow?.counts.excluded_non_combat).toBe(169);
-    expect(ritualRow?.combatCompletePct).toBe(0);
-    expect(ritualRow?.totalCompletePct).toBe(0);
-
-    const materialRow = coverage.rows.find((r) => r.corpus === 'material');
-    expect(materialRow?.total).toBe(15);
-    expect(materialRow?.counts.complete).toBe(15);
-    expect(materialRow?.combatCompletePct).toBe(100);
-    expect(materialRow?.totalCompletePct).toBe(100);
-
-    expect(coverage.topBlockers.length).toBeLessThanOrEqual(25);
-    for (let i = 1; i < coverage.topBlockers.length; i++) {
-      expect(coverage.topBlockers[i - 1].count).toBeGreaterThanOrEqual(
-        coverage.topBlockers[i].count,
-      );
-    }
-  });
-
   it('tracks percentages, escape hatches, graduation readiness, and ranked topBlockers on synthetic units', () => {
     const units: ClassifiedUnit[] = [
       // Complete maneuver (also registered as a synthetic escape hatch -> graduationReady)

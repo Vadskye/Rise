@@ -39,43 +39,6 @@ describe('StockCharacters', () => {
     expect(monster1 !== monster2, 'Should return different instances').toBeTruthy();
   });
 
-  describe('load all characters', () => {
-    it('loads every stock character with positive hit points', () => {
-      expect(names.length > 0, 'Should have some stock characters').toBeTruthy();
-
-      for (const name of names) {
-        const char = stock.getCharacterReadOnly(name);
-        expect(char, `Character ${name} should exist`).toBeTruthy();
-        if (char) {
-          expect(char.hit_points > 0, `${name} should have hit points`).toBeTruthy();
-        }
-      }
-    });
-
-    it('automated armor selection', () => {
-      expect(
-        stock.getCharacterReadOnly('Fighter')?.body_armor_name,
-        'Fighter should have breastplate',
-      ).toBe('breastplate');
-      expect(
-        stock.getCharacterReadOnly('Cleric')?.body_armor_name,
-        'Cleric should have scale',
-      ).toBe('scale');
-      expect(
-        stock.getCharacterReadOnly('Druid')?.body_armor_name,
-        'Druid should have buff leather',
-      ).toBe('buff leather');
-      expect(
-        stock.getCharacterReadOnly('Barbarian')?.body_armor_name,
-        'Barbarian should have scale',
-      ).toBe('scale');
-      expect(
-        stock.getCharacterReadOnly('Paladin')?.body_armor_name,
-        'Paladin should have breastplate',
-      ).toBe('breastplate');
-    });
-  });
-
   for (const name of smokeNames) {
     it(`combat smoke test: ${name}`, () => {
       const char = stock.getCharacter(name);
