@@ -439,8 +439,8 @@ describe('buildMarkdownSummary', () => {
           dpr: { ...emptyDprAttribution(), baseDamage: 1.7, totalDamage: 1.7 },
           damageVariance: { turns: 1000, mean: 1.7, stdDev: 2.55, cvPct: 150 },
           standardActions: [
-            { ability: 'Strike', count: 997, usagePct: 99.7 },
-            { ability: 'Rare Buff', count: 3, usagePct: 0.3 },
+            { ability: 'Strike', count: 997, usagePct: 98.7 },
+            { ability: 'Rare Buff', count: 3, usagePct: 1.3 },
           ],
         }),
       ],
@@ -464,7 +464,7 @@ describe('buildMarkdownSummary', () => {
       '| Loonette |  10 | evil_twins | 46.0% |      2.92 | 20.95 |  60% | Aggravated Violence (80%), Banestrike (20%) |',
     );
     expect(tableLines[3]).toBe(
-      '| Stanky   |  10 | evil_twins | 44.5% |     57.16 |  1.70 | 150% | Strike (100%), Rare Buff (<1%)              |',
+      '| Stanky   |  10 | evil_twins | 44.5% |     57.16 |  1.70 | 150% | Strike (99%), Rare Buff (1%)                |',
     );
   });
 });
