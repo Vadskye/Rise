@@ -989,7 +989,7 @@ async function main() {
     .option(
       '--combat-state <state>',
       'Combat state for build evaluation (baseline or in_combat)',
-      'baseline',
+      'in_combat',
     )
     .option(
       '-v, --verbose',
@@ -1003,7 +1003,7 @@ async function main() {
     .parse(process.argv);
 
   if (cli.build) {
-    const rawState = String(cli.combatState ?? 'baseline').trim();
+    const rawState = String(cli.combatState).trim();
     if (rawState !== 'baseline' && rawState !== 'in_combat') {
       console.error(`Invalid --combat-state "${rawState}". Expected "baseline" or "in_combat".`);
       process.exit(1);
