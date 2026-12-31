@@ -29,6 +29,7 @@ import {
   type AbilityTypeSpec,
 } from '@src/compiler/parser/sentence_segmenter';
 import { applyPart1SpellSpec } from '@src/compiler/parser/spell_part1_specs';
+import { applyPart2SpellSpec } from '@src/compiler/parser/spell_part2_specs';
 import type { IntermediateUnit } from '@src/compiler/types';
 import { classifyEffectId, type EngineEffectId } from '@src/core_mechanics/effect_ids';
 
@@ -1158,7 +1159,10 @@ export function parseAbilityFromUnit(unit: IntermediateUnit): AbilityParseResult
     if (!parsed.ok) {
       return parsed;
     }
-    return { ok: true, ability: applyPart1SpellSpec(parsed.ability, unit.unitKey) };
+    return {
+      ok: true,
+      ability: applyPart2SpellSpec(applyPart1SpellSpec(parsed.ability, unit.unitKey), unit.unitKey),
+    };
   }
 
   const baseParsed = parseActiveAbility(baseNormalizedText, functionsLikeBase);
@@ -1192,5 +1196,8 @@ export function parseAbilityFromUnit(unit: IntermediateUnit): AbilityParseResult
   if (!merged.ok) {
     return merged;
   }
-  return { ok: true, ability: applyPart1SpellSpec(merged.ability, unit.unitKey) };
+  return {
+    ok: true,
+    ability: applyPart2SpellSpec(applyPart1SpellSpec(merged.ability, unit.unitKey), unit.unitKey),
+  };
 }

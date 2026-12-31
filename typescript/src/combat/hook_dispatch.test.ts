@@ -572,4 +572,81 @@ describe('hook_dispatch', () => {
     expect(state.aliveIdsByTeam.team1).toEqual([]);
     expect(state.combatants.foe.effects).toHaveLength(0);
   });
+
+  it('acidic blood onDamageTaken fires at most once per turn on defender HP loss (not attacker hit)', () => {
+    const heroSnap = makeSnapshot('hero', {
+      maxHp: 200,
+      injuryPoint: 100,
+      hooks: [
+        {
+          trigger: 'onDamageTaken',
+          effect: {
+            kind: 'retaliate',
+            damageDice: DicePool.flat(6),
+            isMagical: true,
+            defenses: ['fortitude', 'reflex'],
+            halfOnMiss: true,
+            oncePerTurn: true,
+            sourceKey: 'spell:acidic blood',
+          },
+        },
+      ],
+    });
+    const foeSnap = makeSnapshot('foe', {
+      teamName: 'team2',
+      isMonster: true,
+      baseAccuracy: 10,
+      maxHp: 100,
+      defenses: {
+        armor_defense: 10,
+        brawn: 10,
+        fortitude: 10,
+        reflex: 10,
+        mental: 10,
+      },
+    });
+    const state = makeState([heroSnap, foeSnap], 17);
+
+    // 1. Hero attacks foe (attacker hit): acidic blood on hero must NOT trigger.
+    resolveAttack(
+      'hero',
+      ['foe'],
+      makeAttackAction({ accuracyModifier: 5, damageDice: DicePool.flat(4) }),
+      state,
+      'team1',
+    );
+    expect(state.combatants.hero.triggeredThisTurnSourceKeys ?? []).toHaveLength(0);
+
+    // 2. Foe attacks hero twice for HP loss: acidic blood triggers ONCE on first hit, not second.
+    resolveAttack(
+      'foe',
+      ['hero'],
+      makeAttackAction({ accuracyModifier: 5, damageDice: DicePool.flat(5) }),
+      state,
+      'team2',
+    );
+    const foeHpAfterFirst = state.combatants.foe.hp;
+    expect(foeHpAfterFirst).toBeLessThan(96);
+    expect(state.combatants.hero.triggeredThisTurnSourceKeys).toEqual(['spell:acidic blood']);
+
+    resolveAttack(
+      'foe',
+      ['hero'],
+      makeAttackAction({ accuracyModifier: 5, damageDice: DicePool.flat(5) }),
+      state,
+      'team2',
+    );
+    expect(state.combatants.foe.hp).toBe(foeHpAfterFirst);
+
+    // 3. Clearing triggeredThisTurnSourceKeys (start of next turn) lets it trigger again.
+    state.combatants.hero.triggeredThisTurnSourceKeys = [];
+    resolveAttack(
+      'foe',
+      ['hero'],
+      makeAttackAction({ accuracyModifier: 5, damageDice: DicePool.flat(5) }),
+      state,
+      'team2',
+    );
+    expect(state.combatants.foe.hp).toBeLessThan(foeHpAfterFirst);
+  });
 });

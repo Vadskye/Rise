@@ -1,6 +1,6 @@
 # Rules Compiler Module Map
 
-### Module Map (58 Pure Non-Test `.ts` Files)
+### Module Map (59 Pure Non-Test `.ts` Files)
 
 1:1 parity with `typescript/src/compiler/` is enforced by `skill_map.test.ts`.
 
@@ -51,6 +51,7 @@
 |`parser/ability_parser.ts`|3|Orchestrator re-exporting active-ability parser types/helpers|
 |`parser/functions_like_delta.ts`|3|`functionsLike` + `exceptThat` merger; fails closed on unknown deltas|
 |`parser/spell_part1_specs.ts`|3|Pure structured specs for Part 1 modifier-rule, buff, and granted-action spells|
+|`parser/spell_part2_specs.ts`|3|Pure structured specs for Part 2 delayed reactive attack spells and Step 2+ specs|
 |`parser/passive_parser.ts`|3|Orchestrator invoking corpus-local passive classifier hooks|
 |`parser/passive_embedded.ts`|3|Extracts embedded ability blocks from passive text|
 |`parser/passive_stat_rules.ts`|3|Stat/defense/armor-expertise parsers and archetype passive hook|

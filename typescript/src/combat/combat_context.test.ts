@@ -707,4 +707,63 @@ describe('deriveAttackContext', () => {
     ).toBe(false);
     expect(rangedDef - baseDef).toBe(2);
   });
+
+  it('blocks compulsion and emotion attacks via tagImmunities (Unwavering Faith)', () => {
+    const attacker = makeSnapshot({ id: 'a1' });
+    const target = makeSnapshot({ id: 't1' });
+    const state = makeFightState(
+      { a1: attacker, t1: target },
+      { a1: makeRuntime(), t1: makeRuntime({ tagImmunities: ['compulsion', 'emotion'] }) },
+    );
+
+    const compCtx = deriveAttackContext(state, 'a1', 't1', makeAction({ tags: ['Compulsion'] }));
+    const emoCtx = deriveAttackContext(state, 'a1', 't1', makeAction({ tags: ['Emotion'] }));
+    const fireCtx = deriveAttackContext(state, 'a1', 't1', makeAction({ tags: ['Fire'] }));
+
+    expect(compCtx.isImmune).toBe(true);
+    expect(emoCtx.isImmune).toBe(true);
+    expect(fireCtx.isImmune).toBe(false);
+  });
+
+  it('grants +2 accuracy on compulsion/emotion attacks via sympatheticLink unless attacker is immune', () => {
+    const attacker = makeSnapshot({ id: 'a1' });
+    const target = makeSnapshot({ id: 't1' });
+    const state = makeFightState(
+      { a1: attacker, t1: target },
+      { a1: makeRuntime({ sympatheticLink: true }), t1: makeRuntime() },
+    );
+
+    const compCtx = deriveAttackContext(state, 'a1', 't1', makeAction({ tags: ['Compulsion'] }));
+    expect(
+      compCtx.accuracyModifiers.some(
+        (m) => m.sourceKey === 'effect:sympathetic_link' && m.value === 2,
+      ),
+    ).toBe(true);
+
+    const fireCtx = deriveAttackContext(state, 'a1', 't1', makeAction({ tags: ['Fire'] }));
+    expect(fireCtx.accuracyModifiers.some((m) => m.sourceKey === 'effect:sympathetic_link')).toBe(
+      false,
+    );
+
+    // Suppressed if attacker is immune to the tag.
+    state.combatants.a1.tagImmunities = ['compulsion'];
+    const immCtx = deriveAttackContext(state, 'a1', 't1', makeAction({ tags: ['Compulsion'] }));
+    expect(immCtx.accuracyModifiers.some((m) => m.sourceKey === 'effect:sympathetic_link')).toBe(
+      false,
+    );
+  });
+
+  it('applies stackingMentalPenalty to Mental defense only (Demotivate)', () => {
+    const attacker = makeSnapshot({ id: 'a1' });
+    const target = makeSnapshot({ id: 't1' });
+    const state = makeFightState(
+      { a1: attacker, t1: target },
+      { a1: makeRuntime(), t1: makeRuntime({ stackingMentalPenalty: -6 }) },
+    );
+
+    const ctx = deriveAttackContext(state, 'a1', 't1', makeAction());
+    const mentalDef = resolveContextDefense(ctx, target, ['mental']).effectiveDefense;
+    const baseMental = target.defenses.mental;
+    expect(mentalDef - baseMental).toBe(-6);
+  });
 });

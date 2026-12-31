@@ -450,18 +450,17 @@ describe('Stage 5h-a Step 2: default useCompiler: true and fallback diagnostics'
     );
     const droppedWarnings = loaded.diagnostics.filter((d) => d.code === 'COMPILER_ACTION_DROPPED');
 
-    expect(fallbackWarnings).toHaveLength(1);
-    expect(fallbackWarnings[0].path).toBe('spell:acidic blood');
+    expect(fallbackWarnings).toHaveLength(0);
     expect(droppedWarnings).toHaveLength(0);
 
     expect(loaded.compileSummary).toMatchObject({
-      compiledActions: 4, // Steady Slam, Fireball, Delayed Fireball (escape hatch), Amnesiac Charm
-      fallbackActions: 1, // Acidic Blood (MISSING_HOOK_RETALIATION)
+      compiledActions: 5, // Steady Slam, Fireball, Delayed Fireball, Amnesiac Charm, Acidic Blood
+      fallbackActions: 0,
       droppedActions: 0,
-      escapeHatchUnitKeys: ['spell:delayed fireball'],
+      escapeHatchUnitKeys: [],
     });
 
-    expect(() => loadBuildSpec(spec, { strict: true })).toThrow(/COMPILER_ACTION_FALLBACK/);
+    expect(() => loadBuildSpec(spec, { strict: true })).not.toThrow();
   });
 
   it('keeps withBuiltCreature fail-closed by default when actionMode is omitted', () => {
@@ -470,7 +469,7 @@ describe('Stage 5h-a Step 2: default useCompiler: true and fallback diagnostics'
     const spec = makeBaseFighterSpec({
       abilities: {
         maneuvers: [],
-        spells: ['Acidic Blood'],
+        spells: ['Icecraft'],
       },
     });
 

@@ -111,14 +111,9 @@ beforeAll(() => {
 });
 
 describe('ESCAPE_HATCH_REGISTRY production invariants', () => {
-  it('registers only the Rule-of-Two-clean delayed fireball escape hatch', () => {
-    expect(Object.keys(ESCAPE_HATCH_REGISTRY).sort()).toEqual(['spell:delayed fireball']);
+  it('is empty and frozen after graduating delayed fireball in Part 2', () => {
+    expect(Object.keys(ESCAPE_HATCH_REGISTRY)).toEqual([]);
     expect(Object.isFrozen(ESCAPE_HATCH_REGISTRY)).toBe(true);
-    expect(ESCAPE_HATCH_REGISTRY['spell:delayed fireball']).toMatchObject({
-      corpus: 'spell',
-      category: 'delayed_damage',
-      reasonCode: 'MISSING_HOOK_DELAYED_DMG',
-    });
     expect(findRuleOfTwoCandidates(ESCAPE_HATCH_REGISTRY)).toEqual([]);
   });
 });
@@ -183,11 +178,11 @@ describe('lowerActiveAbility: all 27 active abilities', () => {
     }
   });
 
-  it('lowers escape-hatch abilities with escapeHatch: true and core action preserved', () => {
+  it('lowers graduated delayed fireball without escapeHatch flag and core action preserved', () => {
     const delayed = mustLower('spell:delayed fireball');
     expect(delayed.kind).toBe('attack');
     if (delayed.kind === 'attack') {
-      expect(delayed.escapeHatch).toBe(true);
+      expect(delayed.escapeHatch).toBeUndefined();
       expect(delayed.isMagical).toBe(true);
       expect(delayed.defenses).toEqual(['armor_defense', 'reflex']);
       expect(delayed.areaShape).toBe('radius');
@@ -285,8 +280,8 @@ describe('lowerActiveAbility: fail-closed and parameter invariance', () => {
         { corpus: 'spell', unitKey: delayed.unitKey, name: delayed.name },
         Object.freeze({}),
       );
-      expect(result.status).toBe('unsupported_engine_gap');
-      expect(() => assertStrictCompileResult(result)).toThrow(StrictCompileError);
+      // Delayed fireball now lowers via standard delayed_damage IR without requiring a hatch.
+      expect(result.status).toBe('complete');
     }
 
     const rend = getUnit('maneuver:two-weapon rend');
@@ -595,16 +590,28 @@ describe('lowerActiveAbility: Stage 5f-b §2.2 fail-closed engine-gap routing', 
     expect(() => assertStrictCompileResult(result)).toThrow(StrictCompileError);
   });
 
-  it('emits MISSING_HOOK_DELAYED_DMG for delayed_form and next_turn_repeat hazards', () => {
-    for (const mode of ['delayed_form', 'next_turn_repeat'] as const) {
+  it('lowers delayed_form and next_turn_repeat hazards to complete delayed_damage IR', () => {
+    for (const [mode, expectedTickOn] of [
+      ['delayed_form', 'source_turn_start'],
+      ['next_turn_repeat', 'source_turn_end'],
+    ] as const) {
       const unitKey = `spell:test_${mode}`;
       const result = lowerActiveAbility(
         { ...emptyParsed(unitKey), hazardRepeatSpec: { mode } },
         { corpus: 'spell', unitKey, name: `Test ${mode}` },
       );
-      expect(result.status).toBe('unsupported_engine_gap');
-      expect(result.diagnostics[0]?.reasonCode).toBe('MISSING_HOOK_DELAYED_DMG');
-      expect(() => assertStrictCompileResult(result)).toThrow(StrictCompileError);
+      expect(result.status).toBe('complete');
+      expect(result.output?.kind).toBe('attack');
+      if (result.output?.kind === 'attack') {
+        expect(result.output.hooks).toEqual([
+          expect.objectContaining({
+            trigger: 'onHit',
+            kind: 'delayed_damage',
+            delayTurns: 1,
+            tickOn: expectedTickOn,
+          }),
+        ]);
+      }
     }
   });
 
@@ -626,7 +633,7 @@ describe('lowerActiveAbility: Stage 5f-b §2.2 fail-closed engine-gap routing', 
     expect(() => assertStrictCompileResult(withAccuracy)).toThrow(StrictCompileError);
   });
 
-  it('emits MISSING_HOOK_RETALIATION for on_attack_roll or dismissOnUse trigger rerolls', () => {
+  it('lowers on_attack_roll or dismissOnUse trigger specs as complete self_buff IR', () => {
     const onAttackRoll = lowerActiveAbility(
       {
         ...emptyParsed('spell:instant_reversal'),
@@ -634,9 +641,8 @@ describe('lowerActiveAbility: Stage 5f-b §2.2 fail-closed engine-gap routing', 
       },
       { corpus: 'spell', unitKey: 'spell:instant_reversal', name: 'Instant Reversal' },
     );
-    expect(onAttackRoll.status).toBe('unsupported_engine_gap');
-    expect(onAttackRoll.diagnostics[0]?.reasonCode).toBe('MISSING_HOOK_RETALIATION');
-    expect(() => assertStrictCompileResult(onAttackRoll)).toThrow(StrictCompileError);
+    expect(onAttackRoll.status).toBe('complete');
+    expect(onAttackRoll.output?.kind).toBe('self_buff');
 
     const dismissOnUse = lowerActiveAbility(
       {
@@ -649,9 +655,34 @@ describe('lowerActiveAbility: Stage 5f-b §2.2 fail-closed engine-gap routing', 
         name: 'Instant Reversal Dismiss',
       },
     );
-    expect(dismissOnUse.status).toBe('unsupported_engine_gap');
-    expect(dismissOnUse.diagnostics[0]?.reasonCode).toBe('MISSING_HOOK_RETALIATION');
-    expect(() => assertStrictCompileResult(dismissOnUse)).toThrow(StrictCompileError);
+    expect(dismissOnUse.status).toBe('complete');
+    expect(dismissOnUse.output?.kind).toBe('self_buff');
+  });
+
+  it('re-tags spell:icecraft to MISSING_HOOK_SUMMON and spell:time lock -- location to MISSING_HOOK_MOVEMENT_MODE', () => {
+    const icecraft = parseAbilityFromUnit(getUnit('spell:icecraft'));
+    expect(icecraft.ok).toBe(true);
+    if (icecraft.ok) {
+      const result = lowerActiveAbility(icecraft.ability, {
+        corpus: 'spell',
+        unitKey: 'spell:icecraft',
+        name: 'Icecraft',
+      });
+      expect(result.status).toBe('unsupported_engine_gap');
+      expect(result.diagnostics[0]?.reasonCode).toBe('MISSING_HOOK_SUMMON');
+    }
+
+    const timeLockLoc = parseAbilityFromUnit(getUnit('spell:time lock -- location'));
+    expect(timeLockLoc.ok).toBe(true);
+    if (timeLockLoc.ok) {
+      const result = lowerActiveAbility(timeLockLoc.ability, {
+        corpus: 'spell',
+        unitKey: 'spell:time lock -- location',
+        name: 'Time Lock -- Location',
+      });
+      expect(result.status).toBe('unsupported_engine_gap');
+      expect(result.diagnostics[0]?.reasonCode).toBe('MISSING_HOOK_MOVEMENT_MODE');
+    }
   });
 
   it('keeps modeled attack spells complete when carrying secondary zone/repeat/poison riders', () => {
@@ -742,10 +773,9 @@ describe('Stage 5h-a Step 1: compileActiveAbilityResult & compileBuildUnits acti
     }
 
     const gap = compileActiveAbilityResult(getUnit('spell:acidic blood'));
-    expect(gap.ok).toBe(false);
-    if (!gap.ok) {
-      expect(gap.fallback.unitKey).toBe('spell:acidic blood');
-      expect(gap.fallback.status).toBe('unsupported_engine_gap');
+    expect(gap.ok).toBe(true);
+    if (gap.ok) {
+      expect(gap.action.kind).toBe('self_buff');
     }
 
     const unparsed = compileActiveAbilityResult(getUnit('spell:amnesiac charm'));
@@ -760,6 +790,7 @@ describe('Stage 5h-a Step 1: compileActiveAbilityResult & compileBuildUnits acti
       getUnit('spell:fireball'),
       getUnit('spell:delayed fireball'),
       getUnit('spell:acidic blood'),
+      getUnit('spell:icecraft'),
     ];
 
     expect(() =>
@@ -789,17 +820,18 @@ describe('Stage 5h-a Step 1: compileActiveAbilityResult & compileBuildUnits acti
     expect(compiled.actions.map((a) => a.unitKey)).toEqual([
       'spell:fireball',
       'spell:delayed fireball',
+      'spell:acidic blood',
     ]);
-    expect(compiled.escapeHatchUnitKeys).toEqual(['spell:delayed fireball']);
-    expect(compiled.actionFallbacks?.map((f) => f.unitKey)).toEqual(['spell:acidic blood']);
+    expect(compiled.escapeHatchUnitKeys).toEqual([]);
+    expect(compiled.actionFallbacks?.map((f) => f.unitKey)).toEqual(['spell:icecraft']);
     expect(compiled.actionFallbacks?.map((f) => f.status)).toEqual(['unsupported_engine_gap']);
   });
 
-  it('omits actionFallbacks when every active ability compiles cleanly (including escape hatches)', () => {
-    const escapeHatchRes = compileActiveAbilityResult(getUnit('spell:delayed fireball'));
-    expect(escapeHatchRes.ok).toBe(true);
-    if (escapeHatchRes.ok && escapeHatchRes.action.kind === 'attack') {
-      expect(escapeHatchRes.action.escapeHatch).toBe(true);
+  it('omits actionFallbacks when every active ability compiles cleanly', () => {
+    const delayedRes = compileActiveAbilityResult(getUnit('spell:delayed fireball'));
+    expect(delayedRes.ok).toBe(true);
+    if (delayedRes.ok && delayedRes.action.kind === 'attack') {
+      expect(delayedRes.action.escapeHatch).toBeUndefined();
     }
 
     const compiled = compileBuildUnits({
@@ -809,7 +841,7 @@ describe('Stage 5h-a Step 1: compileActiveAbilityResult & compileBuildUnits acti
       actionMode: 'fallback',
     });
     expect(compiled.actionFallbacks).toBeUndefined();
-    expect(compiled.escapeHatchUnitKeys).toEqual(['spell:delayed fireball']);
+    expect(compiled.escapeHatchUnitKeys).toEqual([]);
   });
 
   it('applies rank upgrades using meta.rank for archetype corpus and supports extended upgrade kinds', () => {

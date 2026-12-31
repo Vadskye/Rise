@@ -4,7 +4,10 @@ import { createCreature, createScenario, createTeam } from '@src/combat/combat_s
 import {
   applyDamageAndEffects,
   calculateHitDegree,
+  checkVictory,
+  CombatStepStatus,
   executeAttackerAction,
+  executeTeamTurn,
   handleCreatureDeath,
   handleEndOfTurn,
   removeDebuffs,
@@ -1063,5 +1066,338 @@ describe('starter-build mini-slice extensions', () => {
     expect(state.combatants[caster.id].usedMagicalActionLastTurn).toBe(true);
     handleEndOfTurn(caster.id, state);
     expect(state.combatants[caster.id].usedMagicalActionLastTurn).toBe(false);
+  });
+});
+
+describe('Step 3: Negation, Reroll & Phoenix Hooks', () => {
+  it('absorb magic decrements 2->1->0 before hit/miss while greater absorb magic only on defense-beating hits', () => {
+    const caster = createCreature('Caster', (c) => {
+      c.setProperties({ accuracy: 5, hit_points: 40, armor_defense: 15, mental: 15 });
+    });
+    const mage = createCreature('Mage', (c) => {
+      c.setProperties({ accuracy: 5, hit_points: 40, armor_defense: 15, mental: 15 });
+    });
+    const state = makeSimpleState([caster], [mage]);
+    const magicAttack = makeAction({
+      name: 'Arcane Bolt',
+      isMagical: true,
+      damageDice: DicePool.flat(10),
+    });
+
+    // Absorb Magic (onHitOnly: false): consumes charge even on a low roll that would miss.
+    state.combatants[mage.id].negateMagicAttacks = {
+      remaining: 2,
+      sourceKey: 'spell:absorb magic',
+      onHitOnly: false,
+    };
+    state.rng = makeFixedRollRng([1]);
+    resolveAttack(caster.id, [mage.id], magicAttack, state, 'Team A');
+    expect(state.combatants[mage.id].negateMagicAttacks?.remaining).toBe(1);
+    expect(state.combatants[mage.id].hp).toBe(state.snapshots[mage.id].maxHp);
+
+    state.rng = makeFixedRollRng([1]);
+    resolveAttack(caster.id, [mage.id], magicAttack, state, 'Team A');
+    expect(state.combatants[mage.id].negateMagicAttacks).toBeUndefined();
+    expect(state.combatants[mage.id].hp).toBe(state.snapshots[mage.id].maxHp);
+
+    // Greater Absorb Magic (onHitOnly: true): miss does NOT consume charge; hit consumes charge & negates damage.
+    state.combatants[mage.id].negateMagicAttacks = {
+      remaining: 2,
+      sourceKey: 'spell:greater absorb magic',
+      onHitOnly: true,
+    };
+    state.rng = makeFixedRollRng([2]); // 2+5=7 < 15 (Miss)
+    resolveAttack(caster.id, [mage.id], magicAttack, state, 'Team A');
+    expect(state.combatants[mage.id].negateMagicAttacks?.remaining).toBe(2);
+
+    state.rng = makeFixedRollRng([10, 5]); // explodes to beat defense 15 (Hit)
+    resolveAttack(caster.id, [mage.id], magicAttack, state, 'Team A');
+    expect(state.combatants[mage.id].negateMagicAttacks?.remaining).toBe(1);
+    expect(state.combatants[mage.id].hp).toBe(state.snapshots[mage.id].maxHp);
+  });
+
+  it('blessing of precision rerolls on miss and dismisses only on hit/crit', () => {
+    const hero = createCreature('Hero', (c) => {
+      c.setProperties({ accuracy: 5, hit_points: 40 });
+    });
+    const foe = createCreature('Foe', (c) => {
+      c.setProperties({ armor_defense: 12, hit_points: 40 });
+    });
+    const state = makeSimpleState([hero], [foe]);
+    state.combatants[hero.id].rerollOnMiss = {
+      sourceKey: 'spell:blessing of precision',
+      dismissOnHit: true,
+    };
+
+    // Miss then reroll misses again -> remains armed.
+    state.rng = makeFixedRollRng([2, 3]);
+    resolveAttack(hero.id, [foe.id], makeAction({ damageDice: DicePool.flat(6) }), state, 'Team A');
+    expect(state.combatants[hero.id].rerollOnMiss).toBeDefined();
+    expect(state.combatants[foe.id].hp).toBe(state.snapshots[foe.id].maxHp);
+
+    // Miss then reroll hits -> deals damage and dismisses.
+    state.rng = makeFixedRollRng([2, 8]); // 8+5=13 >= 12 (Hit)
+    resolveAttack(hero.id, [foe.id], makeAction({ damageDice: DicePool.flat(6) }), state, 'Team A');
+    expect(state.combatants[hero.id].rerollOnMiss).toBeUndefined();
+    expect(state.combatants[foe.id].hp).toBe(state.snapshots[foe.id].maxHp - 6);
+  });
+
+  it('soul of the phoenix resurrects even when last standing ally (clamps vital rolls <=0 to 1, -3 stamina)', () => {
+    const phoenix = createCreature('Phoenix', (c) => {
+      c.setProperties({ hit_points: 30, armor_defense: 10 });
+    });
+    const foe = createCreature('Foe', (c) => {
+      c.setProperties({ hit_points: 30, armor_defense: 10 });
+    });
+    const state = makeSimpleState([phoenix], [foe]);
+    const pState = state.combatants[phoenix.id];
+    const startStamina = pState.stamina.current;
+    pState.phoenixResurrect = {
+      sourceKey: 'spell:soul of the phoenix',
+      staminaCost: 3,
+    };
+    pState.vitalWounds.wounds = ['immediate_death', 'dying', 'accuracy_minus_1'];
+    pState.vitalWounds.isDead = true;
+    pState.vitalWounds.isDying = true;
+
+    // Kill the sole ally on Team A.
+    handleCreatureDeath(phoenix.id, state);
+    expect(pState.defeated).toBe(true);
+    expect(pState.phoenixResurrect?.pending).toBe(true);
+    expect(state.aliveIdsByTeam['Team A']).toContain(phoenix.id);
+    expect(checkVictory(state).status).toBe(CombatStepStatus.Ongoing);
+
+    // Start of Team A's next turn resurrects the phoenix before any defeated skip.
+    executeTeamTurn('Team A', state);
+    expect(pState.defeated).toBe(false);
+    expect(pState.hp).toBe(state.snapshots[phoenix.id].maxHp);
+    expect(pState.phoenixResurrect).toBeUndefined();
+    expect(pState.stamina.current).toBe(startStamina - 3);
+    expect(pState.vitalWounds.isDead).toBe(false);
+    expect(pState.vitalWounds.isDying).toBe(false);
+    expect(pState.vitalWounds.wounds).toEqual([
+      'unconscious_while_injured',
+      'unconscious_while_injured',
+      'accuracy_minus_1',
+    ]);
+  });
+});
+
+describe('Step 4: One-Shot Enhancements (R4) & Misc R6', () => {
+  it('bloodfuel adds +1d8 extra damage, strips Life tag, costs 2 HP, and dismisses', () => {
+    const caster = createCreature('Caster', (c) => {
+      c.setProperties({ accuracy: 10, hit_points: 40 });
+    });
+    const foe = createCreature('Foe', (c) => {
+      c.setProperties({ armor_defense: 10, hit_points: 40 });
+    });
+    const state = makeSimpleState([caster], [foe]);
+    const cState = state.combatants[caster.id];
+    cState.attunements.push({
+      abilityName: 'spell:bloodfuel',
+      points: 1,
+      deep: false,
+      lockedUntilShortRest: false,
+    });
+    cState.pendingOneShotEnhancements = [
+      {
+        sourceKey: 'spell:bloodfuel',
+        appliesTo: 'non_attunable_spell',
+        extraDamageDice: DicePool.xdyPlus(1, 8, 0),
+        stripTag: 'Life',
+        selfHpLoss: 2,
+        dismissOnUse: true,
+      },
+    ];
+    const lifeSpell = makeAction({
+      name: 'Life Lance',
+      isMagical: true,
+      tags: ['Life'],
+      damageDice: DicePool.flat(4),
+    });
+
+    state.rng = makeFixedRollRng([5, 6]); // d20=5 (hits 10), 1d8=6
+    resolveAttack(caster.id, [foe.id], lifeSpell, state, 'Team A');
+
+    expect(cState.pendingOneShotEnhancements).toBeUndefined();
+    expect(cState.attunements.map((a) => a.abilityName)).not.toContain('spell:bloodfuel');
+    expect(cState.hp).toBe(state.snapshots[caster.id].maxHp - 2);
+    expect(lifeSpell.tags).toEqual(['Life']); // caller's spec is not mutated
+    expect(state.combatants[foe.id].hp).toBeLessThan(state.snapshots[foe.id].maxHp - 4);
+  });
+
+  it('charged blade + unerring blade stack and consume together on a strike, ignored by non-strike', () => {
+    const hero = createCreature('Hero', (c) => {
+      c.setProperties({ accuracy: 5, hit_points: 40 });
+    });
+    const foe = createCreature('Foe', (c) => {
+      c.setProperties({ armor_defense: 15, hit_points: 40 });
+    });
+    const state = makeSimpleState([hero], [foe]);
+    const hState = state.combatants[hero.id];
+    hState.attunements.push(
+      {
+        abilityName: 'spell:charged blade',
+        points: 1,
+        deep: false,
+        lockedUntilShortRest: false,
+      },
+      {
+        abilityName: 'spell:unerring blade',
+        points: 1,
+        deep: false,
+        lockedUntilShortRest: false,
+      },
+    );
+    hState.pendingOneShotEnhancements = [
+      {
+        sourceKey: 'spell:charged blade',
+        appliesTo: 'strike',
+        extraDamageDice: DicePool.xdyPlus(1, 6, 0),
+        addTag: 'Electricity',
+        dismissOnUse: true,
+      },
+      {
+        sourceKey: 'spell:unerring blade',
+        appliesTo: 'strike',
+        accuracyBonus: 4,
+        dismissOnUse: true,
+      },
+    ];
+
+    // Non-strike attack leaves both armed.
+    state.rng = makeFixedRollRng([2]);
+    resolveAttack(
+      hero.id,
+      [foe.id],
+      makeAction({ name: 'Shove', tags: [], damageDice: DicePool.flat(4) }),
+      state,
+      'Team A',
+    );
+    expect(hState.pendingOneShotEnhancements).toHaveLength(2);
+
+    // Strike: rollSharedBaseDamage rolls 1d6 extra damage (5) first, then d10 attack roll (6) + acc 5 + unerring 4 = 15 (hits def 15!).
+    state.rng = makeFixedRollRng([5, 6]);
+    resolveAttack(
+      hero.id,
+      [foe.id],
+      makeAction({
+        name: 'Slash',
+        tags: ['strike' as unknown as AttackActionSpec['tags'][number]],
+        damageDice: DicePool.flat(4),
+      }),
+      state,
+      'Team A',
+    );
+    expect(hState.pendingOneShotEnhancements).toBeUndefined();
+    expect(hState.attunements.map((a) => a.abilityName)).not.toContain('spell:charged blade');
+    expect(hState.attunements.map((a) => a.abilityName)).not.toContain('spell:unerring blade');
+    expect(state.combatants[foe.id].hp).toBe(state.snapshots[foe.id].maxHp - 9);
+  });
+
+  it('enhance magic -- echo queues a source_turn_start repeat', () => {
+    const caster = createCreature('Caster', (c) => {
+      c.setProperties({ accuracy: 8, hit_points: 40 });
+    });
+    const foe = createCreature('Foe', (c) => {
+      c.setProperties({ armor_defense: 10, hit_points: 40 });
+    });
+    const state = makeSimpleState([caster], [foe]);
+    const cState = state.combatants[caster.id];
+    cState.attunements.push({
+      abilityName: 'spell:enhance magic -- echo',
+      points: 1,
+      deep: false,
+      lockedUntilShortRest: false,
+    });
+    cState.pendingOneShotEnhancements = [
+      {
+        sourceKey: 'spell:enhance magic -- echo',
+        appliesTo: 'non_attunable_spell',
+        repeatNextTurn: true,
+        dismissOnUse: true,
+      },
+    ];
+
+    state.rng = makeFixedRollRng([5]);
+    resolveAttack(
+      caster.id,
+      [foe.id],
+      makeAction({ name: 'Arcane Dart', isMagical: true, damageDice: DicePool.flat(5) }),
+      state,
+      'Team A',
+    );
+
+    expect(cState.pendingOneShotEnhancements).toBeUndefined();
+    expect(state.delayedEffects).toHaveLength(1);
+    expect(state.delayedEffects[0]).toMatchObject({
+      sourceId: caster.id,
+      targetId: foe.id,
+      turnsRemaining: 1,
+      tickOn: 'source_turn_start',
+    });
+    expect(state.delayedEffects[0].reactiveAttack).toBeDefined();
+  });
+
+  it('illusory twin intercepts exactly 1 targeted attack then dismisses', () => {
+    const attacker = createCreature('Attacker', (c) => {
+      c.setProperties({ accuracy: 10, hit_points: 40 });
+    });
+    const illusionist = createCreature('Illusionist', (c) => {
+      c.setProperties({ armor_defense: 10, hit_points: 40 });
+    });
+    const state = makeSimpleState([attacker], [illusionist]);
+    const iState = state.combatants[illusionist.id];
+    iState.attunements.push({
+      abilityName: 'spell:illusory twin',
+      points: 1,
+      deep: false,
+      lockedUntilShortRest: false,
+    });
+    iState.illusoryTwinActive = { sourceKey: 'spell:illusory twin' };
+
+    const strike = makeAction({ name: 'Slash', damageDice: DicePool.flat(8) });
+
+    // First targeted attack is intercepted and destroys the twin.
+    state.rng = makeFixedRollRng([8]);
+    resolveAttack(attacker.id, [illusionist.id], strike, state, 'Team A');
+    expect(iState.illusoryTwinActive).toBeUndefined();
+    expect(iState.attunements.map((a) => a.abilityName)).not.toContain('spell:illusory twin');
+    expect(iState.hp).toBe(state.snapshots[illusionist.id].maxHp);
+
+    // Second targeted attack hits normally.
+    state.rng = makeFixedRollRng([8]);
+    resolveAttack(attacker.id, [illusionist.id], strike, state, 'Team A');
+    expect(iState.hp).toBe(state.snapshots[illusionist.id].maxHp - 8);
+  });
+
+  it('handleEndOfTurn clears unspent expiresEndOfTurn enhancements', () => {
+    const hero = createCreature('Hero', (c) => {
+      c.setProperties({ hit_points: 40 });
+    });
+    const foe = createCreature('Foe', (c) => {
+      c.setProperties({ hit_points: 40 });
+    });
+    const state = makeSimpleState([hero], [foe]);
+    const hState = state.combatants[hero.id];
+    hState.pendingOneShotEnhancements = [
+      {
+        sourceKey: 'spell:divine power',
+        appliesTo: 'any_attack',
+        extraDamageDice: DicePool.xdyPlus(1, 6, 0),
+        expiresEndOfTurn: true,
+        dismissOnUse: true,
+      },
+      {
+        sourceKey: 'spell:unerring blade',
+        appliesTo: 'strike',
+        accuracyBonus: 4,
+        dismissOnUse: true,
+      },
+    ];
+
+    handleEndOfTurn(hero.id, state);
+    expect(hState.pendingOneShotEnhancements).toHaveLength(1);
+    expect(hState.pendingOneShotEnhancements?.[0]?.sourceKey).toBe('spell:unerring blade');
   });
 });

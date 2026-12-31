@@ -209,6 +209,26 @@ export function deriveAttackContext(
       value: -4,
     });
   }
+  // Sympathetic Link: +2 enhancement bonus to accuracy on Compulsion/Emotion attacks
+  // when the attacker is not immune to the ability's tags.
+  if (
+    attackerState.sympatheticLink &&
+    (normalizedTags.includes('compulsion') || normalizedTags.includes('emotion'))
+  ) {
+    const attackerTagImmunities = new Set(
+      (attackerState.tagImmunities ?? []).map((t) => t.toLowerCase()),
+    );
+    const immuneToAttackTag = normalizedTags.some(
+      (tag) => attackerSnapshot.tagDefenses.immune.has(tag) || attackerTagImmunities.has(tag),
+    );
+    if (!immuneToAttackTag) {
+      accuracyModifiers.push({
+        sourceKey: 'effect:sympathetic_link',
+        sourceKind: 'enhancement',
+        value: 2,
+      });
+    }
+  }
 
   const defenseModifiers: ModifierEntry[] = [...targetEffects.defenseModifiers];
   const perDefenseModifiers = clonePerDefenseModifiers(targetEffects.perDefenseModifiers);
@@ -247,6 +267,14 @@ export function deriveAttackContext(
       sourceKey: 'vital_wounds_mental',
       sourceKind: 'vital_wound',
       value: targetVw.mental,
+    });
+  }
+  // Demotivate: stacking penalty to Mental defense (clamped at -10).
+  if (targetState.stackingMentalPenalty && targetState.stackingMentalPenalty < 0) {
+    pushPerDefense(perDefenseModifiers, 'mental', {
+      sourceKey: 'effect:stacking_mental_penalty',
+      sourceKind: 'condition',
+      value: targetState.stackingMentalPenalty,
     });
   }
 
@@ -329,9 +357,17 @@ export function deriveAttackContext(
       : 0;
   const failureChance = Math.max(deafenedFailureChance, attackerEffects.failureChance);
 
-  // Deafened grants immunity to Auditory-tagged attacks; stasis/frozen grant full immunity.
+  // Deafened grants immunity to Auditory-tagged attacks; stasis/frozen grant full immunity;
+  // active tagImmunities (e.g. Unwavering Faith) block matching attack tags.
   const isAuditoryImmune = targetEffects.deafened && normalizedTags.includes('auditory');
   const isTargetImmuneByEffect = targetEffects.isImmuneByEffect;
+  const activeTagImmunitySet =
+    targetState.tagImmunities && targetState.tagImmunities.length > 0
+      ? new Set(targetState.tagImmunities.map((t) => t.toLowerCase()))
+      : undefined;
+  const isImmuneByTagImmunities = activeTagImmunitySet
+    ? normalizedTags.some((tag) => activeTagImmunitySet.has(tag))
+    : false;
 
   const effectResistant =
     targetEffects.resistantAll ||
@@ -352,7 +388,8 @@ export function deriveAttackContext(
     damagePenalties: attackerEffects.damagePenalties,
     isMaximized: attackerEffects.isMaximized,
     isSteeled: targetEffects.isSteeled,
-    isImmune: tagResult.isImmune || isAuditoryImmune || isTargetImmuneByEffect,
+    isImmune:
+      tagResult.isImmune || isAuditoryImmune || isTargetImmuneByEffect || isImmuneByTagImmunities,
     isResistant: tagResult.isResistant || effectResistant,
     isVulnerable: tagResult.isVulnerable || effectVulnerable,
     isTargetImmuneByEffect,

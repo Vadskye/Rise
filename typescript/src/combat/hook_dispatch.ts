@@ -6,6 +6,7 @@ import type {
   CombatHookEffect,
   CombatHookKind,
   DamageSourceBucket,
+  DelayedReactiveAttackSpec,
   EffectId,
   FightState,
   ModifierEntry,
@@ -33,11 +34,12 @@ export interface DelayedDamageHookPayload {
   sourceId: string;
   targetId: string;
   turns: number;
-  tickOn: 'source_turn_end' | 'target_turn_end';
+  tickOn: 'source_turn_start' | 'source_turn_end' | 'target_turn_end';
   dice?: DicePool;
   flat?: number;
   isSubdual?: boolean;
   sourceBucket: DamageSourceBucket;
+  reactiveAttack?: DelayedReactiveAttackSpec;
 }
 
 export interface SpawnZoneHookPayload {
@@ -79,6 +81,17 @@ export interface RetaliationHookPayload {
   damageFlat?: number;
   isMagical?: boolean;
   defenses?: RiseDefense[];
+  halfOnMiss?: boolean;
+}
+
+export interface DelayedActionBuffHookPayload {
+  combatantId: string;
+  triggerOn: 'after_stasis' | 'source_turn_start';
+  extraMinor?: number;
+  extraStandard?: number;
+  addSpeedToMovement?: boolean;
+  disableMoveActions?: boolean;
+  zeroMovement?: boolean;
 }
 
 export interface HookDispatchResult {
@@ -91,12 +104,79 @@ export interface HookDispatchResult {
   repeatAttacks: { accuracyPenalty: number }[];
   staminaChanges: { combatantId: string; delta: number; isCost: boolean }[];
   delayedDamages: DelayedDamageHookPayload[];
+  delayedActionBuffs?: DelayedActionBuffHookPayload[];
   spawnZones: SpawnZoneHookPayload[];
   heals: HealHookPayload[];
   vitalWoundRemovals: VitalWoundRemovalHookPayload[];
   grantedActions: GrantedActionHookPayload[];
   speedChanges: SpeedChangeHookPayload[];
   retaliations: RetaliationHookPayload[];
+}
+
+/**
+ * Arms pure runtime counter/flag hooks (negateMagicAttacks, autoProtectUnaware,
+ * negateNextVitalWound, rerollOnMiss, rewindActionOnMiss, phoenixResurrect) directly
+ * onto a combatant when a self-buff is applied.
+ */
+export function armCombatantFlagsFromHooks(
+  state: FightState,
+  combatantId: string,
+  hooks: readonly { trigger: CombatHookKind; effect: CombatHookEffect }[],
+): void {
+  const actor = getCombatantOrThrow(state, combatantId);
+  for (const entry of hooks) {
+    const effect = entry.effect;
+    switch (effect.kind) {
+      case 'arm_negate_magic_attacks':
+        actor.negateMagicAttacks = {
+          remaining: effect.charges,
+          sourceKey: effect.sourceKey,
+          ...(effect.onHitOnly !== undefined ? { onHitOnly: effect.onHitOnly } : {}),
+        };
+        break;
+      case 'arm_auto_protect_unaware':
+        actor.autoProtectUnaware = {
+          sourceKey: effect.sourceKey,
+          ...(effect.grantBraced !== undefined ? { grantBraced: effect.grantBraced } : {}),
+        };
+        break;
+      case 'arm_negate_next_vital_wound':
+        actor.negateNextVitalWound = { sourceKey: effect.sourceKey };
+        break;
+      case 'arm_reroll_on_miss':
+        actor.rerollOnMiss = {
+          sourceKey: effect.sourceKey,
+          dismissOnHit: effect.dismissOnHit,
+        };
+        break;
+      case 'arm_rewind_action_on_miss':
+        actor.rewindActionOnMiss = { sourceKey: effect.sourceKey };
+        break;
+      case 'arm_phoenix_resurrect':
+        actor.phoenixResurrect = {
+          sourceKey: effect.sourceKey,
+          staminaCost: effect.staminaCost,
+        };
+        break;
+      case 'arm_one_shot_enhancement': {
+        actor.pendingOneShotEnhancements ??= [];
+        const { kind: _kind, ...enh } = effect;
+        actor.pendingOneShotEnhancements.push(enh);
+        break;
+      }
+      case 'arm_illusory_twin':
+        actor.illusoryTwinActive = { sourceKey: effect.sourceKey };
+        break;
+      case 'arm_free_sprint':
+        actor.freeSprint = { sourceKey: effect.sourceKey };
+        break;
+      case 'arm_auto_sustain':
+        actor.autoSustain = { sourceKey: effect.sourceKey };
+        break;
+      default:
+        break;
+    }
+  }
 }
 
 /**
@@ -128,6 +208,7 @@ export function dispatchHooks(
   const repeatAttacks: { accuracyPenalty: number }[] = [];
   const staminaChanges: { combatantId: string; delta: number; isCost: boolean }[] = [];
   const delayedDamages: DelayedDamageHookPayload[] = [];
+  const delayedActionBuffs: DelayedActionBuffHookPayload[] = [];
   const spawnZones: SpawnZoneHookPayload[] = [];
   const heals: HealHookPayload[] = [];
   const vitalWoundRemovals: VitalWoundRemovalHookPayload[] = [];
@@ -241,6 +322,22 @@ export function dispatchHooks(
           flat: effect.flat,
           isSubdual: effect.isSubdual,
           sourceBucket: effect.sourceBucket,
+          ...(effect.reactiveAttack ? { reactiveAttack: effect.reactiveAttack } : {}),
+        });
+        break;
+      case 'delayed_action_buff':
+        delayedActionBuffs.push({
+          combatantId: actorId,
+          triggerOn: effect.triggerOn,
+          ...(effect.extraMinor !== undefined ? { extraMinor: effect.extraMinor } : {}),
+          ...(effect.extraStandard !== undefined ? { extraStandard: effect.extraStandard } : {}),
+          ...(effect.addSpeedToMovement !== undefined
+            ? { addSpeedToMovement: effect.addSpeedToMovement }
+            : {}),
+          ...(effect.disableMoveActions !== undefined
+            ? { disableMoveActions: effect.disableMoveActions }
+            : {}),
+          ...(effect.zeroMovement !== undefined ? { zeroMovement: effect.zeroMovement } : {}),
         });
         break;
       case 'spawn_zone': {
@@ -282,7 +379,19 @@ export function dispatchHooks(
           turns: effect.turns,
         });
         break;
-      case 'retaliate':
+      case 'retaliate': {
+        if (effect.oncePerTurn) {
+          const dedupKey = effect.sourceKey ?? entry.sourceKey;
+          if (dedupKey) {
+            const actor = getCombatantOrThrow(state, actorId);
+            const triggered = actor.triggeredThisTurnSourceKeys ?? [];
+            if (triggered.includes(dedupKey)) {
+              break;
+            }
+            triggered.push(dedupKey);
+            actor.triggeredThisTurnSourceKeys = triggered;
+          }
+        }
         retaliations.push({
           actorId,
           targetId,
@@ -290,8 +399,75 @@ export function dispatchHooks(
           damageFlat: effect.damageFlat,
           isMagical: effect.isMagical,
           defenses: effect.defenses,
+          ...(effect.halfOnMiss !== undefined ? { halfOnMiss: effect.halfOnMiss } : {}),
         });
         break;
+      }
+      case 'arm_negate_magic_attacks': {
+        const actor = getCombatantOrThrow(state, actorId);
+        actor.negateMagicAttacks = {
+          remaining: effect.charges,
+          sourceKey: effect.sourceKey,
+          ...(effect.onHitOnly !== undefined ? { onHitOnly: effect.onHitOnly } : {}),
+        };
+        break;
+      }
+      case 'arm_auto_protect_unaware': {
+        const actor = getCombatantOrThrow(state, actorId);
+        actor.autoProtectUnaware = {
+          sourceKey: effect.sourceKey,
+          ...(effect.grantBraced !== undefined ? { grantBraced: effect.grantBraced } : {}),
+        };
+        break;
+      }
+      case 'arm_negate_next_vital_wound': {
+        const actor = getCombatantOrThrow(state, actorId);
+        actor.negateNextVitalWound = { sourceKey: effect.sourceKey };
+        break;
+      }
+      case 'arm_reroll_on_miss': {
+        const actor = getCombatantOrThrow(state, actorId);
+        actor.rerollOnMiss = {
+          sourceKey: effect.sourceKey,
+          dismissOnHit: effect.dismissOnHit,
+        };
+        break;
+      }
+      case 'arm_rewind_action_on_miss': {
+        const actor = getCombatantOrThrow(state, actorId);
+        actor.rewindActionOnMiss = { sourceKey: effect.sourceKey };
+        break;
+      }
+      case 'arm_phoenix_resurrect': {
+        const actor = getCombatantOrThrow(state, actorId);
+        actor.phoenixResurrect = {
+          sourceKey: effect.sourceKey,
+          staminaCost: effect.staminaCost,
+        };
+        break;
+      }
+      case 'arm_one_shot_enhancement': {
+        const actor = getCombatantOrThrow(state, actorId);
+        actor.pendingOneShotEnhancements ??= [];
+        const { kind: _kind, ...enh } = effect;
+        actor.pendingOneShotEnhancements.push(enh);
+        break;
+      }
+      case 'arm_illusory_twin': {
+        const actor = getCombatantOrThrow(state, actorId);
+        actor.illusoryTwinActive = { sourceKey: effect.sourceKey };
+        break;
+      }
+      case 'arm_free_sprint': {
+        const actor = getCombatantOrThrow(state, actorId);
+        actor.freeSprint = { sourceKey: effect.sourceKey };
+        break;
+      }
+      case 'arm_auto_sustain': {
+        const actor = getCombatantOrThrow(state, actorId);
+        actor.autoSustain = { sourceKey: effect.sourceKey };
+        break;
+      }
       case 'conditional_cleanse': {
         if (!evaluateDefenseEligibility(state, actorId, entry.sourceKey, 'onTurnEnd').canTrigger) {
           break;
@@ -382,6 +558,7 @@ export function dispatchHooks(
     repeatAttacks,
     staminaChanges,
     delayedDamages,
+    ...(delayedActionBuffs.length > 0 ? { delayedActionBuffs } : {}),
     spawnZones,
     heals,
     vitalWoundRemovals,

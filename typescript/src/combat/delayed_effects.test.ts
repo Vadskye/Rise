@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { handleEndOfTurn } from '@src/combat/combat_turn';
 import type {
   CombatantRuntimeState,
   CombatantSnapshot,
@@ -252,5 +253,133 @@ describe('delayed_effects', () => {
     const removed = clearDelayedEffectsForTarget(state, 'm1');
     expect(removed.map((e) => e.entryId)).toEqual([e1.entryId]);
     expect(state.delayedEffects.map((e) => e.entryId)).toEqual([e2.entryId]);
+  });
+
+  it('ticks source_turn_start only in start phase and keeps source_turn_end for end phase', () => {
+    const hero = makeSnapshot({ id: 'h1', teamName: 'Heroes' });
+    const monster = makeSnapshot({ id: 'm1', teamName: 'Monsters', isMonster: true });
+    const state = makeFightState([{ snapshot: hero }, { snapshot: monster }]);
+
+    const onStart = queueDelayedDamage(state, {
+      sourceId: 'h1',
+      sourceTeamName: 'Heroes',
+      targetId: 'm1',
+      turnsRemaining: 1,
+      tickOn: 'source_turn_start',
+      flat: 5,
+      sourceBucket: 'misc',
+      reactiveAttack: {
+        defenses: ['fortitude'],
+        isArea: true,
+        enemiesOnly: true,
+      },
+    });
+    const onEnd = queueDelayedDamage(state, {
+      sourceId: 'h1',
+      sourceTeamName: 'Heroes',
+      targetId: 'm1',
+      turnsRemaining: 1,
+      tickOn: 'source_turn_end',
+      flat: 5,
+      sourceBucket: 'misc',
+    });
+
+    // End phase must NOT tick source_turn_start
+    const endTriggered = tickDelayedEffects(state, 'h1', undefined, 'end');
+    expect(endTriggered.map((e) => e.entryId)).toEqual([onEnd.entryId]);
+    expect(state.delayedEffects.map((e) => e.entryId)).toEqual([onStart.entryId]);
+
+    // Start phase ticks source_turn_start
+    const startTriggered = tickDelayedEffects(state, 'h1', undefined, 'start');
+    expect(startTriggered.map((e) => e.entryId)).toEqual([onStart.entryId]);
+    expect(state.delayedEffects).toHaveLength(0);
+  });
+
+  it('drops expired reactiveAttack entry when source is defeated', () => {
+    const hero = makeSnapshot({ id: 'h1', teamName: 'Heroes' });
+    const monster = makeSnapshot({ id: 'm1', teamName: 'Monsters', isMonster: true });
+    const state = makeFightState([
+      { snapshot: hero, runtime: { defeated: true } },
+      { snapshot: monster },
+    ]);
+
+    queueDelayedDamage(state, {
+      sourceId: 'h1',
+      sourceTeamName: 'Heroes',
+      targetId: 'm1',
+      turnsRemaining: 1,
+      tickOn: 'source_turn_start',
+      flat: 10,
+      sourceBucket: 'misc',
+      reactiveAttack: {
+        defenses: ['armor_defense'],
+        isArea: true,
+      },
+    });
+
+    expect(tickDelayedEffects(state, 'h1', undefined, 'start')).toEqual([]);
+    expect(state.delayedEffects).toHaveLength(0);
+  });
+
+  it('executes reactiveAttack with fullHpAccuracyBonus, enemiesOnly, doubleExtraDamage, and injuryEffectId', () => {
+    const hero = makeSnapshot({
+      id: 'h1',
+      teamName: 'Heroes',
+      baseAccuracy: 10,
+      maxHp: 20,
+    });
+    const ally = makeSnapshot({
+      id: 'a1',
+      teamName: 'Heroes',
+      maxHp: 20,
+      defenses: { armor_defense: 10, brawn: 10, fortitude: 10, reflex: 10, mental: 10 },
+    });
+    const enemy = makeSnapshot({
+      id: 'm1',
+      teamName: 'Monsters',
+      isMonster: true,
+      maxHp: 20,
+      injuryPoint: 10,
+      defenses: { armor_defense: 10, brawn: 10, fortitude: 10, reflex: 10, mental: 10 },
+    });
+    const state = makeFightState([
+      { snapshot: hero, runtime: { hp: 20 } },
+      { snapshot: ally, runtime: { hp: 20 } },
+      { snapshot: enemy, runtime: { hp: 20 } },
+    ]);
+    state.rng = {
+      next: () => 0.5,
+      rollDie: () => 5,
+      getState: () => 1,
+    };
+    state.teamStats = {};
+
+    // Hit with baseAccuracy 10 + roll 5 + fullHpAccuracyBonus 4 = 19 vs fort 10 (Crit).
+    // flat 6 doubled by doubleExtraDamage => 12 damage, triggering injury (20 -> <=8 <= 10)
+    // and applying 'dazzled' only to enemy (not ally).
+    queueDelayedDamage(state, {
+      sourceId: 'h1',
+      sourceTeamName: 'Heroes',
+      targetId: 'm1',
+      turnsRemaining: 1,
+      tickOn: 'source_turn_end',
+      flat: 6,
+      sourceBucket: 'misc',
+      reactiveAttack: {
+        defenses: ['fortitude'],
+        isArea: true,
+        enemiesOnly: true,
+        fullHpAccuracyBonus: 4,
+        doubleExtraDamage: true,
+        injuryEffectId: 'dazzled',
+      },
+    });
+
+    handleEndOfTurn('h1', state);
+
+    expect(state.combatants.a1.hp).toBe(20);
+    expect(state.combatants.m1.hp).toBeLessThanOrEqual(8);
+    expect(state.combatants.m1.effects.some((e) => e.effectId === 'dazzled')).toBe(true);
+    expect(state.combatants.a1.effects).toHaveLength(0);
   });
 });

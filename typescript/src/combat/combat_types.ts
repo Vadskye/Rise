@@ -175,6 +175,70 @@ export interface CombatantRuntimeState {
   gainedVitalWoundSinceLastTurn?: boolean;
   /** Environmental lighting flag: true when combatant is shadowed (defaults false). */
   shadowed?: boolean;
+  /** Queued turn buffs applied during `resetTurnActions` (e.g. Pour Time Sideways after stasis ends). */
+  pendingTurnBuffs?: PendingTurnBuff[];
+  /** Post-expiry immunity to `stasis` until short rest (Temporal Stasis). */
+  stasisImmuneUntilShortRest?: boolean;
+  /** Stacking penalty to Mental defense clamped at -10 (Demotivate: -2 hit / -4 crit). */
+  stackingMentalPenalty?: number;
+  /** Active tag immunities granted by buffs (e.g. Unwavering Faith: ['compulsion', 'emotion']). */
+  tagImmunities?: readonly string[];
+  /** True when Sympathetic Link is active (+2 enhancement accuracy on compulsion/emotion attacks). */
+  sympatheticLink?: boolean;
+  /** Source keys of defender hooks already triggered this turn (cleared at start of turn). */
+  triggeredThisTurnSourceKeys?: string[];
+  /** Absorb Magic / Greater Absorb Magic negation counter. */
+  negateMagicAttacks?: { remaining: number; sourceKey: string; onHitOnly?: boolean };
+  /** Precognitive Defense / Greater Precognitive Defense auto-protection when unaware. */
+  autoProtectUnaware?: { sourceKey: string; grantBraced?: boolean };
+  /** Blessing of Vitality: intercept 1 vital wound and dismiss. */
+  negateNextVitalWound?: { sourceKey: string };
+  /** Blessing of Precision: reroll missed attack d20 keeping higher; dismiss on hit/crit. */
+  rerollOnMiss?: { sourceKey: string; dismissOnHit: boolean };
+  /** Instant Reversal -- Decision: rewind missed attack once (stamina stays spent) and dismiss. */
+  rewindActionOnMiss?: { sourceKey: string };
+  /** Soul of the Phoenix: resurrect at start of next turn after death. */
+  phoenixResurrect?: { sourceKey: string; staminaCost: number; pending?: boolean };
+  /** Armed one-shot attack enhancements (R4); all matching entries stack and consume together. */
+  pendingOneShotEnhancements?: OneShotEnhancement[];
+  /** Illusory Twin: 1-charge 0-defense intercept on a targeted attack, then destroys twin & dismisses. */
+  illusoryTwinActive?: { sourceKey: string };
+  /** Burst of Speed: waives next sprint stamina cost and dismisses. */
+  freeSprint?: { sourceKey: string };
+  /** Second Mind: skips manual action slot cost for 1 free/minor sustained ability. */
+  autoSustain?: { sourceKey: string };
+  /** Distant Chain: non-grid range annotation (+15/+30 ft) for chain abilities. */
+  chainRangeBonusFt?: number;
+}
+
+export type OneShotEnhancementAppliesTo =
+  | 'strike'
+  | 'non_attunable_spell'
+  | 'fire_ability'
+  | 'magical_ability'
+  | 'any_attack';
+
+export interface OneShotEnhancement {
+  readonly sourceKey: string;
+  readonly appliesTo: OneShotEnhancementAppliesTo;
+  readonly accuracyBonus?: number;
+  readonly extraDamageDice?: DicePool;
+  readonly addTag?: string;
+  readonly stripTag?: string;
+  readonly selfHpLoss?: number;
+  readonly selfHpLossHalfMax?: boolean;
+  readonly repeatNextTurn?: boolean;
+  readonly expiresEndOfTurn?: boolean;
+  readonly dismissOnUse: boolean;
+}
+
+export interface PendingTurnBuff {
+  triggerOn?: 'after_stasis' | 'source_turn_start';
+  extraMinor?: number;
+  extraStandard?: number;
+  addSpeedToMovement?: boolean;
+  disableMoveActions?: boolean;
+  zeroMovement?: boolean;
 }
 
 export interface DprAttribution {
@@ -347,17 +411,31 @@ export interface ActiveZone {
   hooks: readonly CombatHookEntry[];
 }
 
+export interface DelayedReactiveAttackSpec {
+  readonly defenses: readonly RiseDefense[];
+  readonly accuracyModifier?: number;
+  readonly isArea?: boolean;
+  readonly targetLimit?: number;
+  readonly fullHpAccuracyBonus?: number;
+  readonly doubleExtraDamage?: boolean;
+  readonly isMagical?: boolean;
+  readonly injuryEffectId?: EffectId;
+  readonly halfOnMiss?: boolean;
+  readonly enemiesOnly?: boolean;
+}
+
 export interface DelayedDamageEntry {
   entryId: string;
   sourceId: string;
   sourceTeamName: string;
   targetId: string;
   turnsRemaining: number;
-  tickOn: 'source_turn_end' | 'target_turn_end';
+  tickOn: 'source_turn_start' | 'source_turn_end' | 'target_turn_end';
   dice?: DicePool;
   flat?: number;
   isSubdual?: boolean;
   sourceBucket: DamageSourceBucket;
+  reactiveAttack?: DelayedReactiveAttackSpec;
   effectsToApply?: readonly {
     effectId: EffectId;
     duration: ActiveEffectDuration;
@@ -397,11 +475,21 @@ export type CombatHookEffect =
   | {
       kind: 'delayed_damage';
       turns: number;
-      tickOn: 'source_turn_end' | 'target_turn_end';
+      tickOn: 'source_turn_start' | 'source_turn_end' | 'target_turn_end';
       dice?: DicePool;
       flat?: number;
       isSubdual?: boolean;
       sourceBucket: DamageSourceBucket;
+      reactiveAttack?: DelayedReactiveAttackSpec;
+    }
+  | {
+      kind: 'delayed_action_buff';
+      triggerOn: 'after_stasis' | 'source_turn_start';
+      extraMinor?: number;
+      extraStandard?: number;
+      addSpeedToMovement?: boolean;
+      disableMoveActions?: boolean;
+      zeroMovement?: boolean;
     }
   | { kind: 'spawn_zone'; zone: Omit<ActiveZone, 'zoneId' | 'sourceId' | 'teamName'> }
   | { kind: 'heal'; dice?: DicePool; flat?: number; self?: boolean }
@@ -414,7 +502,43 @@ export type CombatHookEffect =
       damageFlat?: number;
       isMagical?: boolean;
       defenses?: RiseDefense[];
+      halfOnMiss?: boolean;
+      oncePerTurn?: boolean;
+      sourceKey?: string;
     }
+  | {
+      kind: 'arm_negate_magic_attacks';
+      charges: number;
+      sourceKey: string;
+      onHitOnly?: boolean;
+    }
+  | {
+      kind: 'arm_auto_protect_unaware';
+      sourceKey: string;
+      grantBraced?: boolean;
+    }
+  | {
+      kind: 'arm_negate_next_vital_wound';
+      sourceKey: string;
+    }
+  | {
+      kind: 'arm_reroll_on_miss';
+      sourceKey: string;
+      dismissOnHit: boolean;
+    }
+  | {
+      kind: 'arm_rewind_action_on_miss';
+      sourceKey: string;
+    }
+  | {
+      kind: 'arm_phoenix_resurrect';
+      sourceKey: string;
+      staminaCost: number;
+    }
+  | ({ kind: 'arm_one_shot_enhancement' } & OneShotEnhancement)
+  | { kind: 'arm_illusory_twin'; sourceKey: string }
+  | { kind: 'arm_free_sprint'; sourceKey: string }
+  | { kind: 'arm_auto_sustain'; sourceKey: string }
   | {
       kind: 'conditional_cleanse';
       mode: 'roll_d10' | 'auto_by_tag';
@@ -575,6 +699,7 @@ export interface SelfBuffActionSpec extends BaseActionSpec {
   magicDefenseBonus?: number;
   weaponTagGrant?: readonly string[];
   spellRangeBonusFt?: number;
+  chainRangeBonusFt?: number;
   chainBonus?: number;
   dualChoiceBuff?: readonly [EffectId, EffectId];
   ignoreVitalWoundEffect?: boolean;

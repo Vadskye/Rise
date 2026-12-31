@@ -390,12 +390,7 @@ describe('feat_passive_lower (Stage 5c, 8 feats / 23 level <= 11 rows)', () => {
         escapeHatches: ESCAPE_HATCH_REGISTRY,
       });
 
-      const expectedHatches = [...buildActionKeys]
-        .filter((k) => k === 'spell:delayed fireball')
-        .sort();
-      expect([...compiled.escapeHatchUnitKeys].sort(), `hatches for ${build.name}`).toEqual(
-        expectedHatches,
-      );
+      expect([...compiled.escapeHatchUnitKeys].sort(), `hatches for ${build.name}`).toEqual([]);
       if (buildFeatNames.has('Toughness')) {
         expect(compiled.excludedUnitKeys).toEqual(['feat_feature:Toughness:6:1']);
       } else {
@@ -424,7 +419,7 @@ describe('feat_passive_lower (Stage 5c, 8 feats / 23 level <= 11 rows)', () => {
     expect(unionCompiled.actions).toHaveLength(32);
     expect(unionCompiled.passives.length + unionCompiled.actions.length).toBe(105);
     expect(unionCompiled.excludedUnitKeys).toEqual(['feat_feature:Toughness:6:1']);
-    expect([...unionCompiled.escapeHatchUnitKeys].sort()).toEqual(['spell:delayed fireball']);
+    expect([...unionCompiled.escapeHatchUnitKeys].sort()).toEqual([]);
   });
 
   it('rejects malformed, unsupported, and wrong-corpus inputs fail-closed', () => {

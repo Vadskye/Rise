@@ -752,9 +752,6 @@ describe('audit_rules', () => {
       ...(overrides.metadata !== undefined ? { metadata: overrides.metadata } : {}),
     });
 
-    const delayedFireball = auditReport.units.find((u) => u.unitKey === 'spell:delayed fireball');
-    expect(delayedFireball).toBeDefined();
-
     const units: ClassifiedUnit[] = [
       // complete
       makeUnit({
@@ -762,8 +759,12 @@ describe('audit_rules', () => {
         unitKey: 'maneuver:complete strike',
         normalizedText: 'Make a strike with a +1 accuracy bonus.',
       }),
-      // escapeHatch (real registered unit)
-      delayedFireball!,
+      // second complete spell (delayed fireball graduated in Part 2; ESCAPE_HATCH_REGISTRY is empty)
+      makeUnit({
+        corpus: 'spell',
+        unitKey: 'spell:sample strike',
+        normalizedText: 'Make a strike with a +1 accuracy bonus.',
+      }),
       // unsupportedEngineGap (fallback domain in action_lower.ts)
       makeUnit({
         corpus: 'cantrip',
@@ -814,8 +815,8 @@ describe('audit_rules', () => {
       totalChecked: 7,
       totalParsed: 4,
       totalFailed: 3,
-      complete: 1,
-      escapeHatch: 1,
+      complete: 2,
+      escapeHatch: 0,
       unsupportedEngineGap: 1,
       unsupportedUnparsedClause: 1,
       otherStatus: 0,
@@ -846,7 +847,8 @@ describe('audit_rules', () => {
       totalChecked: 4,
       totalParsed: 2,
       totalFailed: 2,
-      escapeHatch: 1,
+      complete: 1,
+      escapeHatch: 0,
       unsupportedUnparsedClause: 1,
       latexListTokenFailures: 2,
     });

@@ -114,6 +114,23 @@ export function applyPcDamageWithVitalWounds(
           continue;
         }
 
+        if (combatant.negateNextVitalWound) {
+          const { sourceKey } = combatant.negateNextVitalWound;
+          combatant.negateNextVitalWound = undefined;
+          const bareName = sourceKey.includes(':')
+            ? sourceKey.slice(sourceKey.indexOf(':') + 1)
+            : sourceKey;
+          combatant.effects = combatant.effects.filter(
+            (e) => e.sourceKey !== sourceKey && !e.sourceKey.startsWith(`${sourceKey}:`),
+          );
+          combatant.attunements = combatant.attunements.filter(
+            (a) =>
+              a.abilityName.toLowerCase() !== sourceKey.toLowerCase() &&
+              a.abilityName.toLowerCase() !== bareName.toLowerCase(),
+          );
+          continue;
+        }
+
         // Vital roll: 1d10 - 2 * priorVitalWounds + vitalRollsBonus (no explosion, no Desperate Exertion).
         const priorWoundCount = combatant.vitalWounds.wounds.length;
         const roll = rng.rollDie(10) - 2 * priorWoundCount + snapshot.vitalRollsBonus;

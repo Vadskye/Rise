@@ -84,6 +84,20 @@ export interface DamageReductionFlags {
   readonly defenseModifiers?: readonly DefenseModifierSpec[];
 }
 
+/** Serialized reactive attack payload carried by a `delayed_damage` hook IR entry. */
+export interface CompiledDelayedReactiveAttackIR {
+  readonly defenses: readonly RiseDefense[];
+  readonly accuracyModifier?: number;
+  readonly isArea?: boolean;
+  readonly targetLimit?: number;
+  readonly fullHpAccuracyBonus?: number;
+  readonly doubleExtraDamage?: boolean;
+  readonly isMagical?: boolean;
+  readonly injuryEffectId?: EngineEffectId;
+  readonly halfOnMiss?: boolean;
+  readonly enemiesOnly?: boolean;
+}
+
 /** Serialized combat hook attached to a compiled attack, self-buff, or heal action. */
 export interface CompiledHookIR extends DamageReductionFlags {
   readonly trigger:
@@ -94,19 +108,32 @@ export interface CompiledHookIR extends DamageReductionFlags {
     | 'onAttacked'
     | 'onBeingHit'
     | 'onMissAgainstSelf'
-    | 'onTurnEnd';
+    | 'onTurnStart'
+    | 'onTurnEnd'
+    | 'onDamageTaken';
   readonly kind:
     | 'dot'
     | 'apply_effect'
     | 'retaliate'
     | 'delayed_damage'
+    | 'delayed_action_buff'
     | 'multihit_crit'
     | 'heal'
     | 'conditional_cleanse'
     | 'prevent_next_condition'
     | 'bleed_equal_to_damage'
     | 'dispel_effect'
-    | 'damage_reduction';
+    | 'damage_reduction'
+    | 'arm_negate_magic_attacks'
+    | 'arm_auto_protect_unaware'
+    | 'arm_negate_next_vital_wound'
+    | 'arm_reroll_on_miss'
+    | 'arm_rewind_action_on_miss'
+    | 'arm_phoenix_resurrect'
+    | 'arm_one_shot_enhancement'
+    | 'arm_illusory_twin'
+    | 'arm_free_sprint'
+    | 'arm_auto_sustain';
   readonly effectId?: EngineEffectId;
   readonly dice?: DicePool;
   readonly flat?: number;
@@ -115,6 +142,8 @@ export interface CompiledHookIR extends DamageReductionFlags {
   readonly isMagical?: boolean;
   readonly defenses?: readonly RiseDefense[];
   readonly delayTurns?: number;
+  readonly tickOn?: 'source_turn_start' | 'source_turn_end' | 'target_turn_end';
+  readonly reactiveAttack?: CompiledDelayedReactiveAttackIR;
   readonly areaShape?: 'cone' | 'radius' | 'line' | 'burst';
   readonly areaSize?: AreaSizeCode;
   readonly cleanseMode?: 'roll_d10' | 'auto_by_tag';
@@ -125,6 +154,35 @@ export interface CompiledHookIR extends DamageReductionFlags {
   readonly dispelMode?: 'suppress' | 'end';
   readonly affectsCurses?: boolean;
   readonly affectsTargetScope?: 'random_active_magic' | 'all_sustained';
+  readonly triggerOn?: 'after_stasis' | 'source_turn_start';
+  readonly extraMinor?: number;
+  readonly extraStandard?: number;
+  readonly addSpeedToMovement?: boolean;
+  readonly disableMoveActions?: boolean;
+  readonly zeroMovement?: boolean;
+  readonly oncePerTurn?: boolean;
+  readonly sourceKey?: string;
+  readonly halfOnMiss?: boolean;
+  readonly charges?: number;
+  readonly onHitOnly?: boolean;
+  readonly grantBraced?: boolean;
+  readonly dismissOnHit?: boolean;
+  readonly staminaCost?: number;
+  readonly appliesTo?:
+    | 'strike'
+    | 'non_attunable_spell'
+    | 'fire_ability'
+    | 'magical_ability'
+    | 'any_attack';
+  readonly accuracyBonus?: number;
+  readonly extraDamageDice?: DicePool;
+  readonly addTag?: string;
+  readonly stripTag?: string;
+  readonly selfHpLoss?: number;
+  readonly selfHpLossHalfMax?: boolean;
+  readonly repeatNextTurn?: boolean;
+  readonly expiresEndOfTurn?: boolean;
+  readonly dismissOnUse?: boolean;
 }
 
 /** Closed discriminated union of compiled active combat actions. */
@@ -199,6 +257,7 @@ export type CompiledActionIR =
       readonly magicDefenseBonus?: number;
       readonly weaponTagGrant?: readonly string[];
       readonly spellRangeBonusFt?: number;
+      readonly chainRangeBonusFt?: number;
       readonly chainBonus?: number;
       readonly dualChoiceBuff?: readonly [EngineEffectId, EngineEffectId];
       readonly ignoreVitalWoundEffect?: boolean;

@@ -32,7 +32,7 @@ import {
   PreRolledBaseDamage,
   rollSharedBaseDamage,
 } from '@src/combat/combat_math';
-import { isAttackAction } from '@src/combat/combat_types';
+import { type CombatantRuntimeState, isAttackAction } from '@src/combat/combat_types';
 import type {
   ActiveEffect,
   AttackActionSpec,
@@ -65,11 +65,16 @@ import {
 } from '@src/combat/effects';
 import { applyHealing, removeVitalWounds } from '@src/combat/healing';
 import {
+  armCombatantFlagsFromHooks,
   dispatchHooks,
   type HookDispatchResult,
   type RetaliationHookPayload,
 } from '@src/combat/hook_dispatch';
-import { applyDamageToCombatant, resetNegativeHpAtTurnStart } from '@src/combat/vital_wounds';
+import {
+  applyDamageToCombatant,
+  resetNegativeHpAtTurnStart,
+  updateStaminaPenalty,
+} from '@src/combat/vital_wounds';
 import {
   absorbDamageWithBarriers,
   clearSourceZones,
@@ -391,6 +396,27 @@ function applyHookPayloads(
       flat: delayed.flat,
       isSubdual: delayed.isSubdual,
       sourceBucket: delayed.sourceBucket,
+      ...(delayed.reactiveAttack ? { reactiveAttack: delayed.reactiveAttack } : {}),
+    });
+  }
+
+  for (const buff of result.delayedActionBuffs ?? []) {
+    const combatant = state.combatants[buff.combatantId];
+    if (!combatant) {
+      continue;
+    }
+    combatant.pendingTurnBuffs ??= [];
+    combatant.pendingTurnBuffs.push({
+      triggerOn: buff.triggerOn,
+      ...(buff.extraMinor !== undefined ? { extraMinor: buff.extraMinor } : {}),
+      ...(buff.extraStandard !== undefined ? { extraStandard: buff.extraStandard } : {}),
+      ...(buff.addSpeedToMovement !== undefined
+        ? { addSpeedToMovement: buff.addSpeedToMovement }
+        : {}),
+      ...(buff.disableMoveActions !== undefined
+        ? { disableMoveActions: buff.disableMoveActions }
+        : {}),
+      ...(buff.zeroMovement !== undefined ? { zeroMovement: buff.zeroMovement } : {}),
     });
   }
 
@@ -445,10 +471,27 @@ function applyHookPayloads(
 export function triggerShortRestHooks(state: FightState, combatantId: string): HookDispatchResult {
   const snapshot = state.snapshots[combatantId];
   const combatant = state.combatants[combatantId];
+  if (combatant) {
+    combatant.stasisImmuneUntilShortRest = false;
+  }
   const hooks = combatant ? getCombatantHooks(combatant, snapshot) : snapshot.hooks;
   const result = dispatchHooks(state, combatantId, combatantId, 'onShortRest', hooks);
   applyHookPayloads(state, result);
   return result;
+}
+
+function dismissSourceAttunement(combatant: CombatantRuntimeState, sourceKey: string): void {
+  const lowerKey = sourceKey.toLowerCase();
+  const bareName = sourceKey.includes(':')
+    ? sourceKey.slice(sourceKey.indexOf(':') + 1)
+    : sourceKey;
+  const lowerBare = bareName.toLowerCase();
+  combatant.effects = combatant.effects.filter(
+    (e) => e.sourceKey !== sourceKey && !e.sourceKey.startsWith(`${sourceKey}:`),
+  );
+  combatant.attunements = combatant.attunements.filter(
+    (a) => a.abilityName.toLowerCase() !== lowerKey && a.abilityName.toLowerCase() !== lowerBare,
+  );
 }
 
 export function executeTeamTurn(teamName: string, state: FightState): CombatStepResult {
@@ -456,6 +499,23 @@ export function executeTeamTurn(teamName: string, state: FightState): CombatStep
   for (const attackerId of attackers) {
     const combatant = state.combatants[attackerId];
     const snapshot = state.snapshots[attackerId];
+    // Soul of the Phoenix: resurrect BEFORE any defeated skip at start of next turn.
+    if (combatant.defeated && combatant.phoenixResurrect?.pending) {
+      const { sourceKey, staminaCost } = combatant.phoenixResurrect;
+      combatant.defeated = false;
+      combatant.hp = snapshot.maxHp;
+      combatant.vitalWounds.isDead = false;
+      combatant.vitalWounds.isDying = false;
+      combatant.vitalWounds.priorNegativeThresholdCount = 0;
+      combatant.vitalWounds.wounds = combatant.vitalWounds.wounds.map((w) =>
+        w === 'immediate_death' || w === 'dying' ? 'unconscious_while_injured' : w,
+      );
+      combatant.effects = combatant.effects.filter((e) => e.duration !== 'condition');
+      combatant.stamina.current -= staminaCost;
+      updateStaminaPenalty(combatant);
+      combatant.phoenixResurrect = undefined;
+      dismissSourceAttunement(combatant, sourceKey);
+    }
     if (combatant.defeated) {
       continue;
     }
@@ -466,6 +526,7 @@ export function executeTeamTurn(teamName: string, state: FightState): CombatStep
     }
 
     // 1. Start-of-turn lifecycle
+    combatant.triggeredThisTurnSourceKeys = [];
     resetNegativeHpAtTurnStart(combatant);
     resetTurnActions(combatant, snapshot.elite);
 
@@ -480,6 +541,7 @@ export function executeTeamTurn(teamName: string, state: FightState): CombatStep
     }
 
     tickStartOfTurnEffects(state, attackerId);
+    resolveTriggeredDelayedEffects(state, attackerId, 'start');
 
     const startHooks = getCombatantHooks(combatant, snapshot);
     if (startHooks.length > 0) {
@@ -726,6 +788,9 @@ function selectAndExecuteAction(
           ...drFields,
         });
       }
+      if (action.hooks.length > 0) {
+        armCombatantFlagsFromHooks(state, attackerId, action.hooks);
+      }
     }
     if (action.speedBonus) {
       attackerState.speedDelta += action.speedBonus;
@@ -803,7 +868,7 @@ function executeRetaliations(
       extraDamageFlat: ret.damageFlat ?? 0,
       isIndirectDamage: false,
       isSubdual: false,
-      halfOnMiss: false,
+      halfOnMiss: ret.halfOnMiss ?? false,
       impactMissThreshold: 0,
       sweepingCount: 0,
       isReactive: true,
@@ -832,6 +897,24 @@ function executeRetaliations(
  * Resolves a single attack action against one or more targets using the unified
  * deriveAttackContext() pipeline (0% math drift with action_ai.ts).
  */
+function matchesOneShotEnhancement(
+  action: AttackActionSpec,
+  enh: NonNullable<CombatantRuntimeState['pendingOneShotEnhancements']>[number],
+): boolean {
+  switch (enh.appliesTo) {
+    case 'any_attack':
+      return true;
+    case 'strike':
+      return action.tags.some((t) => t.toLowerCase() === 'strike');
+    case 'magical_ability':
+      return action.isMagical;
+    case 'non_attunable_spell':
+      return action.isMagical && !action.tags.some((t) => t.toLowerCase() === 'attune');
+    case 'fire_ability':
+      return action.tags.some((t) => t.toLowerCase() === 'fire');
+  }
+}
+
 export function resolveAttack(
   attackerId: string,
   targets: readonly string[],
@@ -843,6 +926,81 @@ export function resolveAttack(
   const attackerSnapshot = state.snapshots[attackerId];
   const attackerState = state.combatants[attackerId];
   const teamStats = state.teamStats[teamName];
+
+  // Consume all matching armed one-shot enhancements together before rolling;
+  // non-matching attacks leave them armed, and expiresEndOfTurn clears unspent buffs at turn end.
+  let oneShotAccBonus = 0;
+  let oneShotExtraDice = DicePool.empty();
+  let oneShotRepeatNextTurn = false;
+  if (attackerState.pendingOneShotEnhancements?.length) {
+    const remaining: NonNullable<CombatantRuntimeState['pendingOneShotEnhancements']> = [];
+    const matched: NonNullable<CombatantRuntimeState['pendingOneShotEnhancements']> = [];
+    for (const enh of attackerState.pendingOneShotEnhancements) {
+      if (matchesOneShotEnhancement(action, enh)) {
+        matched.push(enh);
+      } else {
+        remaining.push(enh);
+      }
+    }
+    if (matched.length > 0) {
+      attackerState.pendingOneShotEnhancements = remaining.length > 0 ? remaining : undefined;
+      let nextTags = [...action.tags];
+      for (const enh of matched) {
+        if (enh.accuracyBonus) {
+          oneShotAccBonus += enh.accuracyBonus;
+        }
+        if (enh.extraDamageDice) {
+          oneShotExtraDice = combineDicePools(oneShotExtraDice, enh.extraDamageDice);
+        }
+        if (enh.addTag) {
+          const lower = enh.addTag.toLowerCase();
+          if (!nextTags.some((t) => t.toLowerCase() === lower)) {
+            nextTags.push(enh.addTag as (typeof nextTags)[number]);
+          }
+        }
+        if (enh.stripTag) {
+          const lower = enh.stripTag.toLowerCase();
+          nextTags = nextTags.filter((t) => t.toLowerCase() !== lower);
+        }
+        if (enh.selfHpLossHalfMax) {
+          const loss = Math.floor(attackerSnapshot.maxHp / 2);
+          attackerState.hp = Math.max(0, attackerState.hp - loss);
+        } else if (enh.selfHpLoss && enh.selfHpLoss > 0) {
+          attackerState.hp = Math.max(0, attackerState.hp - enh.selfHpLoss);
+        }
+        if (enh.repeatNextTurn) {
+          oneShotRepeatNextTurn = true;
+        }
+        if (enh.dismissOnUse) {
+          dismissSourceAttunement(attackerState, enh.sourceKey);
+        }
+      }
+      action = { ...action, tags: nextTags };
+    }
+  }
+
+  if (oneShotRepeatNextTurn) {
+    for (const targetId of targets) {
+      const targetState = state.combatants[targetId];
+      if (!targetState || targetState.defeated) {
+        continue;
+      }
+      queueDelayedDamage(state, {
+        sourceId: attackerId,
+        sourceTeamName: attackerSnapshot.teamName,
+        targetId,
+        turnsRemaining: 1,
+        tickOn: 'source_turn_start',
+        dice: action.damageDice,
+        flat: action.extraDamageFlat,
+        sourceBucket: 'misc',
+        reactiveAttack: {
+          defenses: [...action.defenses],
+          isMagical: action.isMagical,
+        },
+      });
+    }
+  }
 
   const attackerHooks = getCombatantHooks(attackerState, attackerSnapshot);
   const combinedAttackerHooks =
@@ -893,10 +1051,14 @@ export function resolveAttack(
       ? combineDicePools(action.extraDamageDice, unconditionalExtra.extraDice)
       : action.extraDamageDice;
 
-  const effectiveExtraDice =
+  const baseEffectiveExtraDice =
     hookExtraDice.dice.length > 0 || hookExtraDice.flatModifier !== 0
       ? combineDicePools(basePlusUnconditionalExtraDice, hookExtraDice)
       : basePlusUnconditionalExtraDice;
+  const effectiveExtraDice =
+    oneShotExtraDice.dice.length > 0 || oneShotExtraDice.flatModifier !== 0
+      ? combineDicePools(baseEffectiveExtraDice, oneShotExtraDice)
+      : baseEffectiveExtraDice;
 
   const hasConditionalExtraDamage =
     action.extraDamageRequires !== undefined ||
@@ -919,6 +1081,13 @@ export function resolveAttack(
       sourceKey: 'desperate_exertion',
       sourceKind: 'misc',
       value: 2,
+    });
+  }
+  if (oneShotAccBonus !== 0) {
+    extraAccMods.push({
+      sourceKey: 'one_shot_enhancement',
+      sourceKind: 'enhancement',
+      value: oneShotAccBonus,
     });
   }
   const hookCritAccTotal = hookCritAccMods.reduce((sum, entry) => sum + entry.value, 0);
@@ -1018,6 +1187,70 @@ export function resolveAttack(
       // Exposed applies to this attack and clears immediately when attacked (Reference.tex L221-222).
       clearExposedOnAttack(targetState);
 
+      // Illusory Twin: 1-charge 0-defense intercept on a targeted attack, then destroys twin & dismisses.
+      if (action.areaRank === null && targetState.illusoryTwinActive) {
+        const { sourceKey } = targetState.illusoryTwinActive;
+        targetState.illusoryTwinActive = undefined;
+        dismissSourceAttunement(targetState, sourceKey);
+        continue;
+      }
+
+      // Precognitive Defense / Greater Precognitive Defense: auto-activate when targeted while unaware.
+      if (targetState.autoProtectUnaware) {
+        const isUnaware = targetState.effects.some(
+          (e) => e.effectId === 'unaware' || e.targetTag?.toLowerCase() === 'partially unaware',
+        );
+        if (isUnaware) {
+          const { sourceKey, grantBraced } = targetState.autoProtectUnaware;
+          targetState.autoProtectUnaware = undefined;
+          dismissSourceAttunement(targetState, sourceKey);
+          targetState.effects = targetState.effects.filter(
+            (e) =>
+              e.effectId !== 'dazed' &&
+              e.effectId !== 'unaware' &&
+              e.targetTag?.toLowerCase() !== 'partially unaware',
+          );
+          applyEffect(state, targetId, {
+            instanceId: `${sourceKey}:immunity:${state.nextEffectOrder}`,
+            effectId: 'failure chance',
+            sourceKey: `${sourceKey}:immunity`,
+            sourceId: targetId,
+            duration: 'fixed',
+            durationRemaining: 1,
+            magnitude: 0,
+            conditionImmunity: ['dazed', 'unaware'],
+            immunePartiallyUnaware: true,
+          });
+          if (grantBraced) {
+            applyEffect(state, targetId, {
+              instanceId: `${sourceKey}:braced:${state.nextEffectOrder}`,
+              effectId: 'braced',
+              sourceKey: `${sourceKey}:braced`,
+              sourceId: targetId,
+              duration: 'fixed',
+              durationRemaining: 1,
+            });
+          }
+          continue;
+        }
+      }
+
+      // Absorb Magic (onHitOnly: false): consumes 1 charge before hit/miss/effect application.
+      if (
+        action.isMagical &&
+        targetState.negateMagicAttacks &&
+        !targetState.negateMagicAttacks.onHitOnly &&
+        targetState.negateMagicAttacks.remaining > 0
+      ) {
+        targetState.negateMagicAttacks.remaining -= 1;
+        if (targetState.negateMagicAttacks.remaining <= 0) {
+          const { sourceKey } = targetState.negateMagicAttacks;
+          targetState.negateMagicAttacks = undefined;
+          dismissSourceAttunement(targetState, sourceKey);
+        }
+        continue;
+      }
+
       const perTargetAccMods = [
         ...extraAccMods,
         ...getTargetScopedPenaltyMods(attackerState, targetId),
@@ -1045,14 +1278,79 @@ export function resolveAttack(
       );
       const defResult = resolveContextDefense(ctx, targetSnapshot, action.defenses);
       const critOnlyBonus = action.critAccuracyBonus + ctx.critOnlyBonus + hookCritAccTotal;
-      const total = roll.total + totalAccuracy;
+      let total = roll.total + totalAccuracy;
 
-      const rawOutcome = missChanceFailed
+      let rawOutcome = missChanceFailed
         ? { degree: 'Miss' as const, critCount: 0 }
         : evaluateOutcome(total, defResult.effectiveDefense, critOnlyBonus);
-      const outcome = capOutcomeForCannotCrit(rawOutcome, action.cannotCrit);
+      let outcome = capOutcomeForCannotCrit(rawOutcome, action.cannotCrit);
 
-      const hit = outcome.degree !== 'Miss';
+      let hit = outcome.degree !== 'Miss';
+
+      // Blessing of Precision: on missed attack, reroll d20 keeping higher; dismiss on hit/crit.
+      if (!hit && !missChanceFailed && attackerState.rerollOnMiss) {
+        const { sourceKey, dismissOnHit } = attackerState.rerollOnMiss;
+        const rerolled = rollAttackWithReroll(
+          state,
+          attackerState,
+          attackerSnapshot,
+          action,
+          explosionPredicate,
+          ctx.rollMode,
+          targetAdj.minimumDieRoll,
+        );
+        const keptTotal = Math.max(roll.total, rerolled.roll.total) + totalAccuracy;
+        const keptRaw = evaluateOutcome(keptTotal, defResult.effectiveDefense, critOnlyBonus);
+        const keptOutcome = capOutcomeForCannotCrit(keptRaw, action.cannotCrit);
+        if (keptTotal >= total) {
+          total = keptTotal;
+          rawOutcome = keptRaw;
+          outcome = keptOutcome;
+          hit = outcome.degree !== 'Miss';
+        }
+        if (hit && dismissOnHit) {
+          attackerState.rerollOnMiss = undefined;
+          dismissSourceAttunement(attackerState, sourceKey);
+        }
+      }
+
+      // Instant Reversal -- Decision: rewind missed attack once (stamina stays spent) and dismiss.
+      if (!hit && !missChanceFailed && attackerState.rewindActionOnMiss) {
+        const { sourceKey } = attackerState.rewindActionOnMiss;
+        attackerState.rewindActionOnMiss = undefined;
+        dismissSourceAttunement(attackerState, sourceKey);
+        const rewound = rollAttackWithReroll(
+          state,
+          attackerState,
+          attackerSnapshot,
+          action,
+          explosionPredicate,
+          ctx.rollMode,
+          targetAdj.minimumDieRoll,
+        );
+        total = rewound.roll.total + totalAccuracy;
+        rawOutcome = evaluateOutcome(total, defResult.effectiveDefense, critOnlyBonus);
+        outcome = capOutcomeForCannotCrit(rawOutcome, action.cannotCrit);
+        hit = outcome.degree !== 'Miss';
+      }
+
+      // Greater Absorb Magic (onHitOnly: true): consumes 1 charge only when a magical attack beats defenses.
+      if (
+        hit &&
+        action.isMagical &&
+        targetState.negateMagicAttacks &&
+        targetState.negateMagicAttacks.onHitOnly &&
+        targetState.negateMagicAttacks.remaining > 0
+      ) {
+        targetState.negateMagicAttacks.remaining -= 1;
+        if (targetState.negateMagicAttacks.remaining <= 0) {
+          const { sourceKey } = targetState.negateMagicAttacks;
+          targetState.negateMagicAttacks = undefined;
+          dismissSourceAttunement(targetState, sourceKey);
+        }
+        continue;
+      }
+
       if (hit) {
         teamStats.hits++;
         actionHit = true;
@@ -1288,27 +1586,23 @@ export function resolveAttack(
       }
 
       if (hasHooks) {
-        if (bd.finalDamage > 0) {
-          const dmgTakenHooks = dispatchHooks(
-            state,
-            attackerId,
-            targetId,
-            'onDamageTaken',
-            combinedAttackerHooks,
-            { isCrit: outcome.degree === 'Crit' },
-          );
-          applyHookPayloads(state, dmgTakenHooks);
-        }
         if (triggeredInjury) {
-          const injuryHooks = dispatchHooks(
-            state,
-            attackerId,
-            targetId,
-            'onInjury',
-            combinedAttackerHooks,
-            { isCrit: outcome.degree === 'Crit' },
+          // Attacker-side onInjury only runs offensive hooks (e.g. apply_effect/dot on injured
+          // target); defender retaliation hooks (e.g. Retributive Lifebond) run on targetHooks.
+          const offensiveInjuryHooks = combinedAttackerHooks.filter(
+            (h) => h.effect.kind !== 'retaliate',
           );
-          applyHookPayloads(state, injuryHooks);
+          if (offensiveInjuryHooks.length > 0) {
+            const injuryHooks = dispatchHooks(
+              state,
+              attackerId,
+              targetId,
+              'onInjury',
+              offensiveInjuryHooks,
+              { isCrit: outcome.degree === 'Crit' },
+            );
+            applyHookPayloads(state, injuryHooks);
+          }
         }
         if (outcome.degree === 'Crit') {
           const critHooks = dispatchHooks(
@@ -1365,6 +1659,34 @@ export function resolveAttack(
         );
         applyHookPayloads(state, attackedResult);
         defenderRetaliations.push(...attackedResult.retaliations);
+
+        // Hook polarity invariant: attacker hooks dispatch with (actorId=attackerId, targetId=targetId);
+        // defender hooks (onAttacked, onDamageTaken, onInjury, etc.) dispatch with (actorId=targetId, targetId=attackerId).
+        if (bd.finalDamage > 0) {
+          const defDmgResult = dispatchHooks(
+            state,
+            targetId,
+            attackerId,
+            'onDamageTaken',
+            targetHooks,
+            { isCrit: outcome.degree === 'Crit', damageDealt: bd.finalDamage },
+          );
+          applyHookPayloads(state, defDmgResult);
+          defenderRetaliations.push(...defDmgResult.retaliations);
+        }
+
+        if (triggeredInjury) {
+          const defInjuryResult = dispatchHooks(
+            state,
+            targetId,
+            attackerId,
+            'onInjury',
+            targetHooks,
+            { isCrit: outcome.degree === 'Crit' },
+          );
+          applyHookPayloads(state, defInjuryResult);
+          defenderRetaliations.push(...defInjuryResult.retaliations);
+        }
 
         if (outcome.degree !== 'Miss') {
           const beingHitResult = dispatchHooks(
@@ -1442,7 +1764,13 @@ function getPotentialTargets(teamName: string, state: FightState): string[] {
   const potentialTargets: string[] = [];
   for (const otherTeamName in state.aliveIdsByTeam) {
     if (otherTeamName !== teamName) {
-      potentialTargets.push(...state.aliveIdsByTeam[otherTeamName]);
+      for (const id of state.aliveIdsByTeam[otherTeamName]) {
+        const c = state.combatants[id];
+        if (c && c.defeated && c.phoenixResurrect?.pending) {
+          continue;
+        }
+        potentialTargets.push(id);
+      }
     }
   }
   return potentialTargets;
@@ -1512,6 +1840,13 @@ export function handleCreatureDeath(combatantId: string, state: FightState): voi
   const snapshot = state.snapshots[combatantId];
   const combatant = state.combatants[combatantId];
   combatant.defeated = true;
+
+  // Soul of the Phoenix: keep combatantId inside aliveIdsByTeam so checkVictory does not
+  // end the fight prematurely and the turn loop still visits it to resurrect next turn.
+  if (combatant.phoenixResurrect && !combatant.phoenixResurrect.pending) {
+    combatant.phoenixResurrect.pending = true;
+    return;
+  }
 
   const teamAlive = state.aliveIdsByTeam[snapshot.teamName];
   const index = teamAlive.indexOf(combatantId);
@@ -1736,21 +2071,115 @@ export function applyDamageAndEffects(
   return { woundsTaken, triggeredInjury };
 }
 
-export function handleEndOfTurn(attackerId: string, state: FightState): void {
-  const attackerSnapshot = state.snapshots[attackerId];
-  const attackerState = state.combatants[attackerId];
-  attackerState.lastDamagedByIds = [];
-  attackerState.gainedVitalWoundSinceLastTurn = false;
-
-  const endHooks = getCombatantHooks(attackerState, attackerSnapshot);
-  if (endHooks.length > 0) {
-    const endResult = dispatchHooks(state, attackerId, attackerId, 'onTurnEnd', endHooks);
-    applyHookPayloads(state, endResult);
-  }
-
-  // 0. Tick delayed damage effects triggered by this combatant's turn end.
-  const triggeredDelayed = tickDelayedEffects(state, attackerId, state.rng);
+function resolveTriggeredDelayedEffects(
+  state: FightState,
+  combatantId: string,
+  phase: 'start' | 'end',
+): void {
+  const triggeredDelayed = tickDelayedEffects(state, combatantId, state.rng, phase);
   for (const entry of triggeredDelayed) {
+    if (entry.reactiveAttack) {
+      const sourceState = state.combatants[entry.sourceId];
+      const sourceSnapshot = state.snapshots[entry.sourceId];
+      if (!sourceState || !sourceSnapshot || sourceState.defeated) {
+        continue;
+      }
+      const ra = entry.reactiveAttack;
+      const aliveIds = state.teamOrder.flatMap((team) => state.aliveIdsByTeam[team] ?? []);
+      const rawTargets = ra.enemiesOnly
+        ? aliveIds.filter((id) => {
+            const snap = state.snapshots[id];
+            const rt = state.combatants[id];
+            return Boolean(snap && rt && !rt.defeated && snap.teamName !== sourceSnapshot.teamName);
+          })
+        : ra.isArea
+          ? aliveIds.filter((id) => {
+              const snap = state.snapshots[id];
+              const rt = state.combatants[id];
+              return Boolean(
+                snap &&
+                rt &&
+                !rt.defeated &&
+                (id === entry.targetId || snap.teamName !== sourceSnapshot.teamName),
+              );
+            })
+          : [entry.targetId];
+      const targetIds =
+        ra.targetLimit !== undefined ? rawTargets.slice(0, ra.targetLimit) : rawTargets;
+      if (targetIds.length === 0) {
+        continue;
+      }
+      const fullHpBonus =
+        ra.fullHpAccuracyBonus && sourceState.hp >= sourceSnapshot.maxHp
+          ? ra.fullHpAccuracyBonus
+          : 0;
+      const reactiveAction: AttackActionSpec = {
+        name: 'Delayed Reactive Attack',
+        kind: 'attack',
+        sourceKind: 'spell',
+        rank: sourceSnapshot.rank,
+        usageTime: 'triggered',
+        cooldown: 0,
+        staminaCost: 0,
+        isMagical: ra.isMagical ?? true,
+        isBrawling: false,
+        isStrike: false,
+        isRanged: false,
+        isProjectile: false,
+        defenses: [...ra.defenses],
+        areaRank: ra.isArea ? sourceSnapshot.rank : null,
+        weaponAccuracy: 0,
+        scalingAccuracyBonus: 0,
+        accuracyModifier: (ra.accuracyModifier ?? 0) + fullHpBonus,
+        critAccuracyBonus: 0,
+        damageDice: entry.dice ?? DicePool.empty(),
+        weaponMultiplier: 1,
+        globalMultiplier: 1,
+        powerMultiplier: 0,
+        extraDamageDice: DicePool.empty(),
+        extraDamageFlat: entry.flat ? (ra.doubleExtraDamage ? entry.flat * 2 : entry.flat) : 0,
+        isIndirectDamage: false,
+        isSubdual: entry.isSubdual ?? false,
+        halfOnMiss: ra.halfOnMiss ?? false,
+        impactMissThreshold: 0,
+        sweepingCount: 0,
+        isReactive: true,
+        debuffsToApply: [],
+        hooks: [],
+        tags: [],
+      };
+      const reactiveResult = executeReactiveAttack(
+        state,
+        entry.sourceId,
+        targetIds,
+        reactiveAction,
+        { isReactive: true, depth: 1 },
+      );
+      if (!reactiveResult.blockedByChaining) {
+        for (const [tid, res] of Object.entries(reactiveResult.resolutions)) {
+          recordSourceDpr(state, entry.sourceTeamName, entry.sourceId, 'delayed', (dpr) =>
+            applyBreakdownToDpr(dpr, res.breakdown),
+          );
+          if (ra.injuryEffectId && res.triggeredInjury) {
+            const targetState = state.combatants[tid];
+            if (targetState && !targetState.defeated) {
+              applyEffect(state, tid, {
+                instanceId: `delayed:${entry.entryId}:${ra.injuryEffectId}:${state.nextEffectOrder}`,
+                effectId: ra.injuryEffectId,
+                sourceKey: `delayed:${entry.entryId}:${ra.injuryEffectId}`,
+                sourceId: entry.sourceId,
+                duration: 'fixed',
+              });
+            }
+          }
+        }
+      }
+      for (const defeatedId of reactiveResult.defeatedIds) {
+        handleCreatureDeath(defeatedId, state);
+      }
+      continue;
+    }
+
     const targetState = state.combatants[entry.targetId];
     const targetSnapshot = state.snapshots[entry.targetId];
     if (!targetState || !targetSnapshot || targetState.defeated) {
@@ -1789,6 +2218,22 @@ export function handleEndOfTurn(attackerId: string, state: FightState): void {
       handleCreatureDeath(entry.targetId, state);
     }
   }
+}
+
+export function handleEndOfTurn(attackerId: string, state: FightState): void {
+  const attackerSnapshot = state.snapshots[attackerId];
+  const attackerState = state.combatants[attackerId];
+  attackerState.lastDamagedByIds = [];
+  attackerState.gainedVitalWoundSinceLastTurn = false;
+
+  const endHooks = getCombatantHooks(attackerState, attackerSnapshot);
+  if (endHooks.length > 0) {
+    const endResult = dispatchHooks(state, attackerId, attackerId, 'onTurnEnd', endHooks);
+    applyHookPayloads(state, endResult);
+  }
+
+  // 0. Tick delayed damage effects triggered by this combatant's turn end.
+  resolveTriggeredDelayedEffects(state, attackerId, 'end');
 
   // 0b. Tick active zones owned by this combatant and apply DoTs/effects to zone targets.
   const zoneResult = tickZones(state, attackerId);
@@ -1907,6 +2352,9 @@ export function handleEndOfTurn(attackerId: string, state: FightState): void {
       ) {
         effect.durationRemaining--;
         if (effect.durationRemaining <= 0) {
+          if (effect.effectId === 'stasis') {
+            targetState.stasisImmuneUntilShortRest = true;
+          }
           effects.splice(i, 1);
           if (state.verbose) {
             const targetName = state.snapshots[targetId].name;
@@ -1919,6 +2367,19 @@ export function handleEndOfTurn(attackerId: string, state: FightState): void {
 
   attackerState.usedMagicalActionLastTurn = usedMagicalActionThisTurn.get(attackerState) ?? false;
   usedMagicalActionThisTurn.delete(attackerState);
+  if (attackerState.pendingOneShotEnhancements?.length) {
+    const kept: NonNullable<CombatantRuntimeState['pendingOneShotEnhancements']> = [];
+    for (const enh of attackerState.pendingOneShotEnhancements) {
+      if (enh.expiresEndOfTurn) {
+        if (enh.dismissOnUse) {
+          dismissSourceAttunement(attackerState, enh.sourceKey);
+        }
+      } else {
+        kept.push(enh);
+      }
+    }
+    attackerState.pendingOneShotEnhancements = kept.length > 0 ? kept : undefined;
+  }
   updateFrenzyPointsAtTurnEnd(attackerState, Boolean(attackerState.lastTurnAttacked));
 }
 

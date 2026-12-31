@@ -84,12 +84,83 @@ export interface ParsedReactiveAttack {
 
 /** Structured retaliate hook specification for parry/counter maneuvers and reactive strikes. */
 export interface ParsedRetaliateSpec {
-  readonly trigger: 'onAttacked' | 'onBeingHit' | 'onMissAgainstSelf';
+  readonly trigger:
+    | 'onAttacked'
+    | 'onBeingHit'
+    | 'onMissAgainstSelf'
+    | 'onDamageTaken'
+    | 'onInjury';
   readonly defenses?: readonly RiseDefense[];
   readonly damageFormula?: ParsedDamageFormula;
   readonly flat?: number;
   readonly isMagical: boolean;
+  readonly halfOnMiss?: boolean;
+  readonly oncePerTurn?: boolean;
+  readonly sourceKey?: string;
 }
+
+/** Structured Part 2 arm-hook specifications carried on `ParsedAbility` for self-buffs. */
+export type ParsedPart2HookSpec =
+  | {
+      readonly kind: 'arm_negate_magic_attacks';
+      readonly charges: number;
+      readonly sourceKey: string;
+      readonly onHitOnly?: boolean;
+    }
+  | {
+      readonly kind: 'arm_auto_protect_unaware';
+      readonly sourceKey: string;
+      readonly grantBraced?: boolean;
+    }
+  | {
+      readonly kind: 'arm_negate_next_vital_wound';
+      readonly sourceKey: string;
+    }
+  | {
+      readonly kind: 'arm_reroll_on_miss';
+      readonly sourceKey: string;
+      readonly dismissOnHit: boolean;
+    }
+  | {
+      readonly kind: 'arm_rewind_action_on_miss';
+      readonly sourceKey: string;
+    }
+  | {
+      readonly kind: 'arm_phoenix_resurrect';
+      readonly sourceKey: string;
+      readonly staminaCost: number;
+    }
+  | {
+      readonly kind: 'arm_one_shot_enhancement';
+      readonly sourceKey: string;
+      readonly appliesTo:
+        | 'strike'
+        | 'non_attunable_spell'
+        | 'fire_ability'
+        | 'magical_ability'
+        | 'any_attack';
+      readonly accuracyBonus?: number;
+      readonly extraDamageDice?: DicePool;
+      readonly addTag?: string;
+      readonly stripTag?: string;
+      readonly selfHpLoss?: number;
+      readonly selfHpLossHalfMax?: boolean;
+      readonly repeatNextTurn?: boolean;
+      readonly expiresEndOfTurn?: boolean;
+      readonly dismissOnUse: boolean;
+    }
+  | {
+      readonly kind: 'arm_illusory_twin';
+      readonly sourceKey: string;
+    }
+  | {
+      readonly kind: 'arm_free_sprint';
+      readonly sourceKey: string;
+    }
+  | {
+      readonly kind: 'arm_auto_sustain';
+      readonly sourceKey: string;
+    };
 
 /** Structured healing specification for standalone heal actions or attack-attached heal hooks. */
 export interface ParsedHealSpec {
@@ -108,6 +179,22 @@ export interface DelayedHookSpec {
   readonly beadSize: 'fine' | AreaSizeCode;
   readonly range: RangeBandCode;
   readonly cancelDamageType?: string;
+}
+
+/** Structured delayed reactive attack spec for Part 2 delayed spells. */
+export interface ParsedDelayedReactiveSpec {
+  readonly delayTurns: number;
+  readonly tickOn: 'source_turn_start' | 'source_turn_end' | 'target_turn_end';
+  readonly defenses: readonly RiseDefense[];
+  readonly accuracyModifier?: number;
+  readonly isArea?: boolean;
+  readonly targetLimit?: number;
+  readonly fullHpAccuracyBonus?: number;
+  readonly doubleExtraDamage?: boolean;
+  readonly isMagical?: boolean;
+  readonly injuryEffectId?: EngineEffectId;
+  readonly halfOnMiss?: boolean;
+  readonly enemiesOnly?: boolean;
 }
 
 /** Structured bespoke rider marker (e.g. `maneuver:two-weapon rend`). */
@@ -219,7 +306,17 @@ export interface ParsedAbility {
   readonly deferExcessHealingToEndOfNextTurn?: boolean;
   readonly reactiveAttack?: ParsedReactiveAttack;
   readonly retaliateSpecs?: readonly ParsedRetaliateSpec[];
+  readonly part2Hooks?: readonly ParsedPart2HookSpec[];
   readonly delayedHook?: DelayedHookSpec;
+  readonly delayedReactiveSpec?: ParsedDelayedReactiveSpec;
+  readonly delayedActionBuff?: {
+    readonly triggerOn: 'after_stasis' | 'source_turn_start';
+    readonly extraMinor?: number;
+    readonly extraStandard?: number;
+    readonly addSpeedToMovement?: boolean;
+    readonly disableMoveActions?: boolean;
+    readonly zeroMovement?: boolean;
+  };
   readonly bespokeRider?: BespokeRiderSpec;
   readonly rankUpgrades: readonly ParsedRankUpgrade[];
   readonly exertionConditions?: readonly ExertionConditionKind[];
@@ -259,12 +356,14 @@ export interface ParsedAbility {
   readonly groundedAnchorImmunity?: boolean;
   readonly groundedOptimal?: boolean;
   readonly conditionImmunity?: readonly EngineEffectId[];
+  readonly tagImmunities?: readonly string[];
   readonly immunePartiallyUnaware?: boolean;
   readonly autoResistPoison?: boolean;
   readonly rangedDefenseBonus?: number;
   readonly magicDefenseBonus?: number;
   readonly weaponTagGrant?: readonly string[];
   readonly spellRangeBonusFt?: number;
+  readonly chainRangeBonusFt?: number;
   readonly chainBonus?: number;
   readonly dualChoiceBuff?: readonly [EngineEffectId, EngineEffectId];
   readonly ignoreVitalWoundEffect?: boolean;

@@ -42,22 +42,10 @@ export interface RuleOfTwoCandidate {
 }
 
 /**
- * Production escape-hatch registry. Immutable and Rule-of-Two clean (max 1 entry per category).
- * Only `'spell:delayed fireball'` remains: its core delayed detonation executes via
- * `delayed_damage` hook; only the Cold-destroy bead and midair coordinate anchor are deferred.
+ * Production escape-hatch registry. Empty after graduating the final entry
+ * in Spell Coverage Part 2; kept frozen and typed for future Rule-of-Two audits.
  */
-export const ESCAPE_HATCH_REGISTRY: EscapeHatchRegistry = Object.freeze({
-  'spell:delayed fireball': {
-    unitKey: 'spell:delayed fireball',
-    corpus: 'spell',
-    category: 'delayed_damage',
-    reasonCode: 'MISSING_HOOK_DELAYED_DMG',
-    rationale:
-      'Core delayed detonation executes via delayed_damage hook; Cold-destroy bead and midair coordinate anchor are deferred as a 1-of-1 escape hatch.',
-    sourceClause:
-      'It is immune to most forms of damage, but if it takes damage from a Cold ability, it is destroyed and this spell has no further effect.',
-  },
-});
+export const ESCAPE_HATCH_REGISTRY: EscapeHatchRegistry = Object.freeze({});
 
 function assertNamespacedEntry(key: string, entry: EscapeHatchEntry): void {
   const colonIdx = key.indexOf(':');

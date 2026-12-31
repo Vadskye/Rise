@@ -190,6 +190,27 @@ export function resetTurnActions(combatant: CombatantRuntimeState, elite: boolea
     minor: true,
     elite,
   };
+  if (combatant.pendingTurnBuffs && combatant.pendingTurnBuffs.length > 0) {
+    const inStasis = combatant.effects.some((e) => e.effectId === 'stasis');
+    const remaining = [];
+    for (const buff of combatant.pendingTurnBuffs) {
+      if (buff.triggerOn === 'after_stasis' && inStasis) {
+        remaining.push(buff);
+        continue;
+      }
+      if (buff.extraMinor && buff.extraMinor > 0) {
+        combatant.turnActions.minor = true;
+      }
+      if (buff.extraStandard && buff.extraStandard > 0) {
+        combatant.turnActions.standard = true;
+        combatant.bonusAttacksRemaining += buff.extraStandard;
+      }
+      if (buff.disableMoveActions) {
+        combatant.turnActions.move = false;
+      }
+    }
+    combatant.pendingTurnBuffs = remaining.length > 0 ? remaining : undefined;
+  }
 }
 
 /**
@@ -433,11 +454,21 @@ export function processSustainAtTurnStart(
 ): string[] {
   const kept: string[] = [];
   const dismissed: string[] = [];
+  let usedAutoSustain = false;
 
   for (const abilityName of combatant.sustainedAbilityNames) {
     const usage = sustainedUsage[abilityName];
     const wantsKeep = shouldKeep ? shouldKeep(abilityName) : true;
-    if (!usage || !wantsKeep || !consumeTurnAction(combatant, usage)) {
+    if (!usage || !wantsKeep) {
+      dismissed.push(abilityName);
+      continue;
+    }
+    if (combatant.autoSustain && !usedAutoSustain && usage === 'minor') {
+      usedAutoSustain = true;
+      kept.push(abilityName);
+      continue;
+    }
+    if (!consumeTurnAction(combatant, usage)) {
       dismissed.push(abilityName);
       continue;
     }
@@ -453,6 +484,31 @@ export function processSustainAtTurnStart(
   }
 
   return dismissed;
+}
+
+/**
+ * Waives the stamina cost of the next `sprint` when `freeSprint` (Burst of Speed) is armed,
+ * consuming and dismissing the source attunement.
+ */
+export function consumeFreeSprintIfArmed(combatant: CombatantRuntimeState): boolean {
+  if (!combatant.freeSprint) {
+    return false;
+  }
+  const { sourceKey } = combatant.freeSprint;
+  const lowerKey = sourceKey.toLowerCase();
+  const bareName = sourceKey.includes(':')
+    ? sourceKey.slice(sourceKey.indexOf(':') + 1)
+    : sourceKey;
+  const lowerBare = bareName.toLowerCase();
+  combatant.freeSprint = undefined;
+  combatant.attunements = combatant.attunements.filter(
+    (a) => a.abilityName.toLowerCase() !== lowerKey && a.abilityName.toLowerCase() !== lowerBare,
+  );
+  combatant.sustainedAbilityNames = combatant.sustainedAbilityNames.filter((n) => n !== sourceKey);
+  combatant.effects = combatant.effects.filter(
+    (e) => e.sourceKey !== sourceKey && !e.sourceKey.startsWith(`${sourceKey}:`),
+  );
+  return true;
 }
 
 /**

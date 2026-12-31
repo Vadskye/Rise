@@ -75,8 +75,17 @@ export const MANEUVER_SPATIAL_EXCLUSIONS: Readonly<
   'maneuver:ricochet+': Object.freeze(['target_bounce'] as const),
 });
 
+export const SPELL_SPATIAL_EXCLUSIONS: Readonly<Record<string, readonly SpatialExclusionKind[]>> =
+  Object.freeze({
+    'spell:call dust devil': Object.freeze(['vertical_height'] as const),
+    'spell:call tornado': Object.freeze(['vertical_height'] as const),
+    'spell:call massive tornado': Object.freeze(['vertical_height'] as const),
+    'spell:rain of arrows': Object.freeze(['vertical_height'] as const),
+    'spell:mighty rain of arrows': Object.freeze(['vertical_height'] as const),
+  });
+
 function getSpatialExclusions(unitKey: string): readonly SpatialExclusionKind[] | undefined {
-  return MANEUVER_SPATIAL_EXCLUSIONS[unitKey];
+  return MANEUVER_SPATIAL_EXCLUSIONS[unitKey] ?? SPELL_SPATIAL_EXCLUSIONS[unitKey];
 }
 
 type AttackSourceKind = 'maneuver' | 'spell' | 'cantrip' | 'feat_feature' | 'archetype';
@@ -163,13 +172,44 @@ function extractAttackHooks(
     }
   }
 
-  if (parsed.delayedHook) {
+  if (parsed.delayedReactiveSpec) {
+    const spec = parsed.delayedReactiveSpec;
+    hooks.push({
+      trigger: 'onHit',
+      kind: 'delayed_damage',
+      delayTurns: spec.delayTurns,
+      tickOn: spec.tickOn,
+      isMagical: spec.isMagical ?? isMagical,
+      defenses: spec.defenses,
+      ...(parsed.damageFormula ? { dice: combineDamageDice(parsed.damageFormula) } : {}),
+      powerMultiplier,
+      ...(parsed.areaSpec ? { areaShape: parsed.areaSpec.shape } : {}),
+      ...(parsed.areaSpec ? { areaSize: parsed.areaSpec.size } : {}),
+      reactiveAttack: {
+        defenses: spec.defenses,
+        ...(spec.accuracyModifier !== undefined ? { accuracyModifier: spec.accuracyModifier } : {}),
+        ...(spec.isArea !== undefined ? { isArea: spec.isArea } : {}),
+        ...(spec.targetLimit !== undefined ? { targetLimit: spec.targetLimit } : {}),
+        ...(spec.fullHpAccuracyBonus !== undefined
+          ? { fullHpAccuracyBonus: spec.fullHpAccuracyBonus }
+          : {}),
+        ...(spec.doubleExtraDamage !== undefined
+          ? { doubleExtraDamage: spec.doubleExtraDamage }
+          : {}),
+        ...(spec.isMagical !== undefined ? { isMagical: spec.isMagical } : {}),
+        ...(spec.injuryEffectId !== undefined ? { injuryEffectId: spec.injuryEffectId } : {}),
+        ...(spec.halfOnMiss !== undefined ? { halfOnMiss: spec.halfOnMiss } : {}),
+        ...(spec.enemiesOnly !== undefined ? { enemiesOnly: spec.enemiesOnly } : {}),
+      },
+    });
+  } else if (parsed.delayedHook) {
     // Core detonation lowers to a delayed_damage hook; Cold-destroy bead and coordinate
-    // anchor are deferred as the registered `spell:delayed fireball` escape hatch.
+    // anchor are deferred until Step 5 removes the escape hatch entry.
     hooks.push({
       trigger: 'onHit',
       kind: 'delayed_damage',
       delayTurns: parsed.delayedHook.delayTurns,
+      tickOn: 'source_turn_end',
       isMagical,
       defenses,
       ...(parsed.damageFormula ? { dice: combineDamageDice(parsed.damageFormula) } : {}),
@@ -181,6 +221,12 @@ function extractAttackHooks(
 
   hooks.push(...extractHealHooks(parsed));
   hooks.push(...extractRetaliateHooks(parsed));
+  for (const spec of parsed.part2Hooks ?? []) {
+    hooks.push({
+      trigger: 'onTurnStart',
+      ...spec,
+    });
+  }
 
   return hooks;
 }
@@ -321,14 +367,6 @@ function lowerAttackAbility(
   }
 
   const hatch = escapeHatches[meta.unitKey];
-  if (parsed.delayedHook && !hatch) {
-    return failActionResult(
-      meta,
-      'unsupported_engine_gap',
-      'MISSING_HOOK_DELAYED_DMG',
-      `Delayed detonation in "${meta.unitKey}" requires a registered escape hatch.`,
-    );
-  }
   if (parsed.bespokeRider && !hatch) {
     return failActionResult(
       meta,
@@ -494,6 +532,12 @@ function lowerSelfBuffAbility(
     });
   }
   hooks.push(...extractRetaliateHooks(parsed));
+  for (const spec of parsed.part2Hooks ?? []) {
+    hooks.push({
+      trigger: 'onTurnStart',
+      ...spec,
+    });
+  }
   for (const spec of parsed.conditionalCleanseSpecs ?? []) {
     hooks.push({
       trigger: 'onTurnEnd',
@@ -508,6 +552,28 @@ function lowerSelfBuffAbility(
       trigger: 'onTurnEnd',
       kind: 'prevent_next_condition',
       dismissSourceKey: meta.unitKey,
+    });
+  }
+  if (parsed.delayedActionBuff) {
+    hooks.push({
+      trigger: 'onTurnStart',
+      kind: 'delayed_action_buff',
+      triggerOn: parsed.delayedActionBuff.triggerOn,
+      ...(parsed.delayedActionBuff.extraMinor !== undefined
+        ? { extraMinor: parsed.delayedActionBuff.extraMinor }
+        : {}),
+      ...(parsed.delayedActionBuff.extraStandard !== undefined
+        ? { extraStandard: parsed.delayedActionBuff.extraStandard }
+        : {}),
+      ...(parsed.delayedActionBuff.addSpeedToMovement !== undefined
+        ? { addSpeedToMovement: parsed.delayedActionBuff.addSpeedToMovement }
+        : {}),
+      ...(parsed.delayedActionBuff.disableMoveActions !== undefined
+        ? { disableMoveActions: parsed.delayedActionBuff.disableMoveActions }
+        : {}),
+      ...(parsed.delayedActionBuff.zeroMovement !== undefined
+        ? { zeroMovement: parsed.delayedActionBuff.zeroMovement }
+        : {}),
     });
   }
 
@@ -573,6 +639,9 @@ function lowerSelfBuffAbility(
       : {}),
     ...(parsed.spellRangeBonusFt !== undefined
       ? { spellRangeBonusFt: parsed.spellRangeBonusFt }
+      : {}),
+    ...(parsed.chainRangeBonusFt !== undefined
+      ? { chainRangeBonusFt: parsed.chainRangeBonusFt }
       : {}),
     ...(parsed.chainBonus !== undefined ? { chainBonus: parsed.chainBonus } : {}),
     ...(parsed.dualChoiceBuff ? { dualChoiceBuff: parsed.dualChoiceBuff } : {}),
@@ -697,6 +766,7 @@ export function lowerActiveAbility(
     parsed.speedBonus !== undefined ||
     parsed.reactiveAttack !== undefined ||
     Boolean(parsed.retaliateSpecs?.length) ||
+    Boolean(parsed.part2Hooks?.length) ||
     parsed.selfHpLossFraction !== undefined ||
     parsed.removeConditions !== undefined ||
     Boolean(parsed.conditionalCleanseSpecs?.length) ||
@@ -704,12 +774,14 @@ export function lowerActiveAbility(
     parsed.groundedAnchorImmunity ||
     parsed.groundedOptimal ||
     Boolean(parsed.conditionImmunity?.length) ||
+    Boolean(parsed.tagImmunities?.length) ||
     parsed.immunePartiallyUnaware ||
     parsed.autoResistPoison ||
     parsed.rangedDefenseBonus !== undefined ||
     parsed.magicDefenseBonus !== undefined ||
     Boolean(parsed.weaponTagGrant?.length) ||
     parsed.spellRangeBonusFt !== undefined ||
+    parsed.chainRangeBonusFt !== undefined ||
     parsed.chainBonus !== undefined ||
     parsed.dualChoiceBuff !== undefined ||
     parsed.ignoreVitalWoundEffect ||
@@ -729,16 +801,101 @@ export function lowerActiveAbility(
     );
   }
   if (
-    parsed.hazardRepeatSpec &&
-    (parsed.hazardRepeatSpec.mode === 'delayed_form' ||
-      parsed.hazardRepeatSpec.mode === 'next_turn_repeat')
+    parsed.delayedReactiveSpec !== undefined ||
+    (parsed.hazardRepeatSpec &&
+      (parsed.hazardRepeatSpec.mode === 'delayed_form' ||
+        parsed.hazardRepeatSpec.mode === 'next_turn_repeat'))
   ) {
-    return failActionResult(
-      meta,
-      'unsupported_engine_gap',
-      'MISSING_HOOK_DELAYED_DMG',
-      `Delayed or repeating hazard (${parsed.hazardRepeatSpec.mode}) in "${meta.unitKey}" has no combat simulation hook.`,
-    );
+    const duration = resolveDurationType(parsed.abilityType);
+    if (!duration.ok) {
+      return failActionResult(meta, 'unsupported', 'UNPARSED_CLAUSE', duration.reason);
+    }
+    const usage = resolveUsageTime(meta.usageTime);
+    if (!usage.ok) {
+      return failActionResult(meta, 'unsupported', 'UNPARSED_CLAUSE', usage.reason);
+    }
+    const defenses: readonly RiseDefense[] = parsed.delayedReactiveSpec?.defenses ??
+      parsed.defenses ?? ['armor_defense'];
+    const isMagical = meta.corpus === 'spell' || meta.corpus === 'cantrip';
+    const powerMultiplier = resolvePowerMultiplier(parsed);
+    const damageFormula = parsed.damageFormula ?? parsed.hazardRepeatSpec?.repeatFormula;
+    const tickOn =
+      parsed.delayedReactiveSpec?.tickOn ??
+      (parsed.hazardRepeatSpec?.mode === 'delayed_form' ? 'source_turn_start' : 'source_turn_end');
+    const spatialExclusions = getSpatialExclusions(meta.unitKey);
+    const output: CompiledActionIR = {
+      kind: 'attack',
+      unitKey: meta.unitKey,
+      name: meta.name,
+      sourceKind: isAttackSourceKind(meta.corpus) ? meta.corpus : 'spell',
+      rank: meta.rank ?? 1,
+      isMagical,
+      defenses,
+      ...(damageFormula ? { damageDice: combineDamageDice(damageFormula) } : {}),
+      powerMultiplier,
+      ...(parsed.areaSpec ? { areaShape: parsed.areaSpec.shape } : {}),
+      ...(parsed.areaSpec ? { areaSize: parsed.areaSpec.size } : {}),
+      ...(parsed.targetRange ? { range: parsed.targetRange } : {}),
+      usageTime: usage.usageTime,
+      ...(duration.durationType ? { durationType: duration.durationType } : {}),
+      options: {},
+      hooks: [
+        {
+          trigger: 'onHit',
+          kind: 'delayed_damage',
+          delayTurns: parsed.delayedReactiveSpec?.delayTurns ?? 1,
+          tickOn,
+          isMagical,
+          defenses,
+          ...(damageFormula ? { dice: combineDamageDice(damageFormula) } : {}),
+          powerMultiplier,
+          ...(parsed.areaSpec ? { areaShape: parsed.areaSpec.shape } : {}),
+          ...(parsed.areaSpec ? { areaSize: parsed.areaSpec.size } : {}),
+          ...(parsed.delayedReactiveSpec
+            ? {
+                reactiveAttack: {
+                  defenses: parsed.delayedReactiveSpec.defenses,
+                  ...(parsed.delayedReactiveSpec.accuracyModifier !== undefined
+                    ? { accuracyModifier: parsed.delayedReactiveSpec.accuracyModifier }
+                    : {}),
+                  ...(parsed.delayedReactiveSpec.isArea !== undefined
+                    ? { isArea: parsed.delayedReactiveSpec.isArea }
+                    : {}),
+                  ...(parsed.delayedReactiveSpec.targetLimit !== undefined
+                    ? { targetLimit: parsed.delayedReactiveSpec.targetLimit }
+                    : {}),
+                  ...(parsed.delayedReactiveSpec.fullHpAccuracyBonus !== undefined
+                    ? { fullHpAccuracyBonus: parsed.delayedReactiveSpec.fullHpAccuracyBonus }
+                    : {}),
+                  ...(parsed.delayedReactiveSpec.doubleExtraDamage !== undefined
+                    ? { doubleExtraDamage: parsed.delayedReactiveSpec.doubleExtraDamage }
+                    : {}),
+                  ...(parsed.delayedReactiveSpec.isMagical !== undefined
+                    ? { isMagical: parsed.delayedReactiveSpec.isMagical }
+                    : {}),
+                  ...(parsed.delayedReactiveSpec.injuryEffectId !== undefined
+                    ? { injuryEffectId: parsed.delayedReactiveSpec.injuryEffectId }
+                    : {}),
+                  ...(parsed.delayedReactiveSpec.halfOnMiss !== undefined
+                    ? { halfOnMiss: parsed.delayedReactiveSpec.halfOnMiss }
+                    : {}),
+                  ...(parsed.delayedReactiveSpec.enemiesOnly !== undefined
+                    ? { enemiesOnly: parsed.delayedReactiveSpec.enemiesOnly }
+                    : {}),
+                },
+              }
+            : {}),
+        },
+      ],
+      ...(spatialExclusions ? { spatialExclusions } : {}),
+    };
+    return {
+      corpus: meta.corpus,
+      unitKey: meta.unitKey,
+      status: 'complete',
+      output,
+      diagnostics: [],
+    };
   }
   if (
     parsed.poisonSpec &&
@@ -749,18 +906,6 @@ export function lowerActiveAbility(
       'unsupported_engine_gap',
       'MISSING_HOOK_POISON_STAGE',
       `Poison stage progression in "${meta.unitKey}" has no combat simulation hook.`,
-    );
-  }
-  if (
-    parsed.sustainTriggerSpec &&
-    (parsed.sustainTriggerSpec.phase === 'on_attack_roll' ||
-      parsed.sustainTriggerSpec.dismissOnUse === true)
-  ) {
-    return failActionResult(
-      meta,
-      'unsupported_engine_gap',
-      'MISSING_HOOK_RETALIATION',
-      `Unmodeled trigger reroll/retaliation in "${meta.unitKey}" has no combat simulation hook.`,
     );
   }
   const fallbackDomain: SpellUnmodeledDomainKind | undefined =
@@ -793,6 +938,16 @@ export function lowerActiveAbility(
       reasonByDomain[fallbackDomain],
       `Unmodeled spell domain (${fallbackDomain}) in "${meta.unitKey}" has no combat simulation hook.`,
     );
+  }
+  if (parsed.hitEffects.length > 0 && parsed.defenses && parsed.defenses.length > 0) {
+    return lowerAttackAbility(parsed, meta, escapeHatches);
+  }
+  if (
+    parsed.sustainTriggerSpec &&
+    (parsed.sustainTriggerSpec.phase === 'on_attack_roll' ||
+      parsed.sustainTriggerSpec.dismissOnUse === true)
+  ) {
+    return lowerSelfBuffAbility(parsed, meta);
   }
   return failActionResult(
     meta,

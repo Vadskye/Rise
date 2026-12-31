@@ -1,3 +1,4 @@
+import { resetTurnActions } from '@src/combat/action_economy';
 import { deriveAttackContext, resolveContextDefense } from '@src/combat/combat_context';
 import { computeDamageBreakdown, resolveDefense, resolveModifiers } from '@src/combat/combat_math';
 import type {
@@ -14,6 +15,7 @@ import type {
 import { createSeededRng } from '@src/combat/dice';
 import {
   applyEffect,
+  applyStackingMentalPenalty,
   clearExposedOnAttack,
   clearSourceBoundEffects,
   deriveEffectModifiers,
@@ -1350,5 +1352,96 @@ describe('effects', () => {
     });
     expect(dazedApplied).toBe(true);
     expect(state.combatants.hero.effects.some((e) => e.effectId === 'dazed')).toBe(true);
+  });
+
+  it('clamps stackingMentalPenalty at -10 (Demotivate: -2 hit / -4 crit)', () => {
+    const heroSnap = makeSnapshot('hero');
+    const state = makeState([heroSnap]);
+    const hero = state.combatants.hero;
+
+    expect(applyStackingMentalPenalty(hero, -2)).toBe(-2);
+    expect(applyStackingMentalPenalty(hero, -4)).toBe(-6);
+    expect(applyStackingMentalPenalty(hero, -4)).toBe(-10);
+    expect(applyStackingMentalPenalty(hero, -2)).toBe(-10);
+    expect(hero.stackingMentalPenalty).toBe(-10);
+  });
+
+  it('grants short-rest stasis immunity after stasis expires (Temporal Stasis)', () => {
+    const heroSnap = makeSnapshot('hero');
+    const state = makeState([heroSnap]);
+
+    expect(
+      applyEffect(state, 'hero', {
+        instanceId: 'st1',
+        effectId: 'stasis',
+        sourceKey: 'spell:temporal stasis',
+        sourceId: 'hero',
+        duration: 'fixed',
+        durationRemaining: 1,
+      }),
+    ).toBe(true);
+
+    tickEndOfTurnEffects(state, 'hero');
+    expect(state.combatants.hero.stasisImmuneUntilShortRest).toBe(true);
+    expect(
+      applyEffect(state, 'hero', {
+        instanceId: 'st2',
+        effectId: 'stasis',
+        sourceKey: 'spell:temporal stasis',
+        sourceId: 'hero',
+        duration: 'fixed',
+        durationRemaining: 2,
+      }),
+    ).toBe(false);
+
+    // Clearing the short-rest flag allows re-application.
+    state.combatants.hero.stasisImmuneUntilShortRest = false;
+    expect(
+      applyEffect(state, 'hero', {
+        instanceId: 'st3',
+        effectId: 'stasis',
+        sourceKey: 'spell:temporal stasis',
+        sourceId: 'hero',
+        duration: 'fixed',
+        durationRemaining: 1,
+      }),
+    ).toBe(true);
+  });
+
+  it('fires after_stasis delayed_action_buff only after stasis ends (Pour Time Sideways)', () => {
+    const heroSnap = makeSnapshot('hero');
+    const state = makeState([heroSnap]);
+    const hero = state.combatants.hero;
+
+    hero.pendingTurnBuffs = [
+      {
+        triggerOn: 'after_stasis',
+        extraStandard: 1,
+        disableMoveActions: true,
+        zeroMovement: true,
+      },
+    ];
+    applyEffect(state, 'hero', {
+      instanceId: 'st1',
+      effectId: 'stasis',
+      sourceKey: 'spell:greater pour time sideways',
+      sourceId: 'hero',
+      duration: 'fixed',
+      durationRemaining: 1,
+    });
+
+    // While in stasis, buff remains queued and turnActions are untouched.
+    resetTurnActions(hero, false);
+    expect(hero.pendingTurnBuffs?.length).toBe(1);
+    expect(hero.turnActions.move).toBe(true);
+    expect(hero.bonusAttacksRemaining).toBe(0);
+
+    // Once stasis ends, buff fires and clears the queue.
+    tickEndOfTurnEffects(state, 'hero');
+    resetTurnActions(hero, false);
+    expect(hero.pendingTurnBuffs).toBeUndefined();
+    expect(hero.turnActions.move).toBe(false);
+    expect(hero.turnActions.standard).toBe(true);
+    expect(hero.bonusAttacksRemaining).toBe(1);
   });
 });

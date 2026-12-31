@@ -530,10 +530,28 @@ function translateHookIr(hook: CompiledHookIR, power: number): CombatHookEntry {
         effect: {
           kind: 'delayed_damage',
           turns: hook.delayTurns ?? 1,
-          tickOn: 'source_turn_end',
+          tickOn: hook.tickOn ?? 'source_turn_end',
           ...(hook.dice ? { dice: hook.dice } : {}),
           ...(flatPower > 0 ? { flat: flatPower } : {}),
           sourceBucket: 'misc',
+          ...(hook.reactiveAttack ? { reactiveAttack: hook.reactiveAttack } : {}),
+        },
+      };
+    case 'delayed_action_buff':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'delayed_action_buff',
+          triggerOn: hook.triggerOn ?? 'after_stasis',
+          ...(hook.extraMinor !== undefined ? { extraMinor: hook.extraMinor } : {}),
+          ...(hook.extraStandard !== undefined ? { extraStandard: hook.extraStandard } : {}),
+          ...(hook.addSpeedToMovement !== undefined
+            ? { addSpeedToMovement: hook.addSpeedToMovement }
+            : {}),
+          ...(hook.disableMoveActions !== undefined
+            ? { disableMoveActions: hook.disableMoveActions }
+            : {}),
+          ...(hook.zeroMovement !== undefined ? { zeroMovement: hook.zeroMovement } : {}),
         },
       };
     case 'retaliate':
@@ -545,6 +563,108 @@ function translateHookIr(hook: CompiledHookIR, power: number): CombatHookEntry {
           ...(flatPower > 0 ? { damageFlat: flatPower } : {}),
           ...(hook.isMagical !== undefined ? { isMagical: hook.isMagical } : {}),
           ...(hook.defenses ? { defenses: [...hook.defenses] } : {}),
+          ...(hook.halfOnMiss !== undefined ? { halfOnMiss: hook.halfOnMiss } : {}),
+          ...(hook.oncePerTurn !== undefined ? { oncePerTurn: hook.oncePerTurn } : {}),
+          ...(hook.sourceKey !== undefined ? { sourceKey: hook.sourceKey } : {}),
+        },
+      };
+    case 'arm_negate_magic_attacks':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'arm_negate_magic_attacks',
+          charges: hook.charges ?? 2,
+          sourceKey: hook.sourceKey ?? '',
+          ...(hook.onHitOnly !== undefined ? { onHitOnly: hook.onHitOnly } : {}),
+        },
+      };
+    case 'arm_auto_protect_unaware':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'arm_auto_protect_unaware',
+          sourceKey: hook.sourceKey ?? '',
+          ...(hook.grantBraced !== undefined ? { grantBraced: hook.grantBraced } : {}),
+        },
+      };
+    case 'arm_negate_next_vital_wound':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'arm_negate_next_vital_wound',
+          sourceKey: hook.sourceKey ?? '',
+        },
+      };
+    case 'arm_reroll_on_miss':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'arm_reroll_on_miss',
+          sourceKey: hook.sourceKey ?? '',
+          dismissOnHit: hook.dismissOnHit ?? true,
+        },
+      };
+    case 'arm_rewind_action_on_miss':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'arm_rewind_action_on_miss',
+          sourceKey: hook.sourceKey ?? '',
+        },
+      };
+    case 'arm_phoenix_resurrect':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'arm_phoenix_resurrect',
+          sourceKey: hook.sourceKey ?? '',
+          staminaCost: hook.staminaCost ?? 3,
+        },
+      };
+    case 'arm_one_shot_enhancement':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'arm_one_shot_enhancement',
+          sourceKey: hook.sourceKey ?? '',
+          appliesTo: hook.appliesTo ?? 'any_attack',
+          ...(hook.accuracyBonus !== undefined ? { accuracyBonus: hook.accuracyBonus } : {}),
+          ...(hook.extraDamageDice !== undefined ? { extraDamageDice: hook.extraDamageDice } : {}),
+          ...(hook.addTag !== undefined ? { addTag: hook.addTag } : {}),
+          ...(hook.stripTag !== undefined ? { stripTag: hook.stripTag } : {}),
+          ...(hook.selfHpLoss !== undefined ? { selfHpLoss: hook.selfHpLoss } : {}),
+          ...(hook.selfHpLossHalfMax !== undefined
+            ? { selfHpLossHalfMax: hook.selfHpLossHalfMax }
+            : {}),
+          ...(hook.repeatNextTurn !== undefined ? { repeatNextTurn: hook.repeatNextTurn } : {}),
+          ...(hook.expiresEndOfTurn !== undefined
+            ? { expiresEndOfTurn: hook.expiresEndOfTurn }
+            : {}),
+          dismissOnUse: hook.dismissOnUse ?? true,
+        },
+      };
+    case 'arm_illusory_twin':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'arm_illusory_twin',
+          sourceKey: hook.sourceKey ?? '',
+        },
+      };
+    case 'arm_free_sprint':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'arm_free_sprint',
+          sourceKey: hook.sourceKey ?? '',
+        },
+      };
+    case 'arm_auto_sustain':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'arm_auto_sustain',
+          sourceKey: hook.sourceKey ?? '',
         },
       };
     case 'heal': {
@@ -685,6 +805,7 @@ export function translateActionIr(
         ? { weaponTagGrant: ir.weaponTagGrant }
         : {}),
       ...(ir.spellRangeBonusFt !== undefined ? { spellRangeBonusFt: ir.spellRangeBonusFt } : {}),
+      ...(ir.chainRangeBonusFt !== undefined ? { chainRangeBonusFt: ir.chainRangeBonusFt } : {}),
       ...(ir.chainBonus !== undefined ? { chainBonus: ir.chainBonus } : {}),
       ...(ir.dualChoiceBuff ? { dualChoiceBuff: ir.dualChoiceBuff } : {}),
       ...(ir.ignoreVitalWoundEffect ? { ignoreVitalWoundEffect: true } : {}),

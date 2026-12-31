@@ -292,6 +292,11 @@ export const COMBAT_RELEVANCE_OVERRIDES: Readonly<Record<string, RelevanceOverri
       owner: 'excluded_non_combat',
       reason: 'Pure Stealth skill bonus/training.',
     },
+    'spell:cryptic spells': {
+      owner: 'excluded_non_combat',
+      reason:
+        'Mimics identifying characteristics only; does not alter the mechanical effects of the spell in any way.',
+    },
     'spell:darkfriend': {
       owner: 'excluded_non_combat',
       reason: 'Darkvision sensory utility.',

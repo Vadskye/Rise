@@ -163,6 +163,11 @@ export function applyEffect(
     return false;
   }
 
+  // Temporal Stasis post-expiry short-rest immunity.
+  if (effect.effectId === 'stasis' && combatant.stasisImmuneUntilShortRest) {
+    return false;
+  }
+
   if (isTargetImmuneToEffect(snapshot, effect)) {
     return false;
   }
@@ -807,6 +812,9 @@ export function tickEndOfTurnEffects(
     if (isTimed && effect.durationRemaining !== undefined && (!isPaused || isStasisOrFrozen)) {
       const nextRemaining = effect.durationRemaining - 1;
       if (nextRemaining <= 0) {
+        if (effect.effectId === 'stasis') {
+          combatant.stasisImmuneUntilShortRest = true;
+        }
         continue;
       }
       remainingEffects.push({ ...effect, durationRemaining: nextRemaining });
@@ -817,6 +825,19 @@ export function tickEndOfTurnEffects(
   combatant.effects = remainingEffects;
 
   return { dotDamage, dotEvents };
+}
+
+/**
+ * Applies a stacking penalty to Mental defense (e.g. Demotivate: -2 hit / -4 crit),
+ * clamped at -10. Negative `delta` worsens the penalty.
+ */
+export function applyStackingMentalPenalty(
+  combatant: CombatantRuntimeState,
+  delta: number,
+): number {
+  const next = Math.max(-10, Math.min(0, (combatant.stackingMentalPenalty ?? 0) + delta));
+  combatant.stackingMentalPenalty = next;
+  return next;
 }
 
 /**

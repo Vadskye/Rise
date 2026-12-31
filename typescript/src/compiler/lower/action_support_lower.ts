@@ -184,6 +184,9 @@ export function extractRetaliateHooks(parsed: ParsedAbility): readonly CompiledH
         }
       : {}),
     ...(spec.flat !== undefined ? { flat: spec.flat } : {}),
+    ...(spec.halfOnMiss !== undefined ? { halfOnMiss: spec.halfOnMiss } : {}),
+    ...(spec.oncePerTurn !== undefined ? { oncePerTurn: spec.oncePerTurn } : {}),
+    ...(spec.sourceKey !== undefined ? { sourceKey: spec.sourceKey } : {}),
   }));
 }
 

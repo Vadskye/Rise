@@ -18,26 +18,29 @@ export function queueDelayedDamage(
 }
 
 /**
- * Ticks delayed damage entries triggered by `combatantId`'s turn end (either
- * `source_turn_end` where `sourceId === combatantId` or `target_turn_end` where
- * `targetId === combatantId`).
+ * Ticks delayed damage entries triggered by `combatantId`'s turn start or turn end:
+ * - `phase === 'start'`: ticks `source_turn_start` where `sourceId === combatantId`.
+ * - `phase === 'end'` (default): ticks `source_turn_end` where `sourceId === combatantId`
+ *   or `target_turn_end` where `targetId === combatantId`.
  *
- * Decrements `turnsRemaining`; when it reaches `<= 0`, removes the entry.
- * If the target is missing or `defeated`, safely drops the entry without
- * returning it as triggered. Otherwise returns the triggered entries.
+ * Invariant: entries whose target is missing/defeated (or whose source is missing/defeated
+ * for `reactiveAttack` entries) are dropped cleanly without triggering.
  */
 export function tickDelayedEffects(
   state: FightState,
   combatantId: string,
   _rng?: SeededRng,
+  phase: 'start' | 'end' = 'end',
 ): DelayedDamageEntry[] {
   const triggered: DelayedDamageEntry[] = [];
   const surviving: DelayedDamageEntry[] = [];
 
   for (const entry of state.delayedEffects) {
     const shouldTick =
-      (entry.tickOn === 'source_turn_end' && entry.sourceId === combatantId) ||
-      (entry.tickOn === 'target_turn_end' && entry.targetId === combatantId);
+      phase === 'start'
+        ? entry.tickOn === 'source_turn_start' && entry.sourceId === combatantId
+        : (entry.tickOn === 'source_turn_end' && entry.sourceId === combatantId) ||
+          (entry.tickOn === 'target_turn_end' && entry.targetId === combatantId);
 
     if (!shouldTick) {
       surviving.push(entry);
@@ -53,6 +56,12 @@ export function tickDelayedEffects(
     const target = state.combatants[entry.targetId];
     if (!target || target.defeated) {
       continue;
+    }
+    if (entry.reactiveAttack) {
+      const source = state.combatants[entry.sourceId];
+      if (!source || source.defeated) {
+        continue;
+      }
     }
 
     triggered.push(entry);
