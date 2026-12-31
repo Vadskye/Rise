@@ -377,4 +377,78 @@ export const COMBAT_RELEVANCE_OVERRIDES: Readonly<Record<string, RelevanceOverri
       owner: 'excluded_non_combat',
       reason: 'Pure Medicine skill bonus/training.',
     },
+
+    // Part 3 verified non-combat exclusions (18 spells).
+    'spell:flourishing grass': {
+      owner: 'excluded_non_combat',
+      reason: 'Purely cosmetic/environmental grass growth utility.',
+    },
+    'spell:intense flourishing grass': {
+      owner: 'excluded_non_combat',
+      reason: 'Purely cosmetic/environmental grass growth utility.',
+    },
+    'spell:massive flourishing grass': {
+      owner: 'excluded_non_combat',
+      reason: 'Purely cosmetic/environmental grass growth utility.',
+    },
+    'spell:mystic bridge': {
+      owner: 'excluded_non_combat',
+      reason: 'Out-of-combat terrain traversal bridge utility.',
+    },
+    'spell:plant growth': {
+      owner: 'excluded_non_combat',
+      reason: 'Long-term agricultural/environmental plant growth utility.',
+    },
+    'spell:suppress light': {
+      owner: 'excluded_non_combat',
+      reason: 'Non-combat illumination suppression utility.',
+    },
+    'spell:instant retrieval': {
+      owner: 'excluded_non_combat',
+      reason: 'Non-combat item summoning/retrieval utility.',
+    },
+    'spell:meld into stone': {
+      owner: 'excluded_non_combat',
+      reason: 'Non-combat stealth/hiding exploration utility.',
+    },
+    'spell:skate': {
+      owner: 'excluded_non_combat',
+      reason: 'Overland travel speed utility.',
+    },
+    'spell:skyskate': {
+      owner: 'excluded_non_combat',
+      reason: 'Overland travel speed utility.',
+    },
+    'spell:floating armament': {
+      owner: 'excluded_non_combat',
+      reason: 'Out-of-combat floating equipment carry utility.',
+    },
+    'spell:heavy floating armament': {
+      owner: 'excluded_non_combat',
+      reason: 'Out-of-combat floating equipment carry utility.',
+    },
+    'spell:instant arrow': {
+      owner: 'excluded_non_combat',
+      reason: 'Ammunition creation utility.',
+    },
+    'spell:earthcraft': {
+      owner: 'excluded_non_combat',
+      reason: 'Out-of-combat earth shaping/construction utility.',
+    },
+    'spell:forge': {
+      owner: 'excluded_non_combat',
+      reason: 'Out-of-combat crafting/forging utility.',
+    },
+    'spell:instant magic weapon': {
+      owner: 'excluded_non_combat',
+      reason: 'Equipment creation/preparation utility.',
+    },
+    'spell:instant weapon': {
+      owner: 'excluded_non_combat',
+      reason: 'Equipment creation/preparation utility.',
+    },
+    'spell:mystic forge': {
+      owner: 'excluded_non_combat',
+      reason: 'Out-of-combat crafting/forging utility.',
+    },
   });

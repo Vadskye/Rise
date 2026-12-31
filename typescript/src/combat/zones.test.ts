@@ -8,11 +8,14 @@ import type {
 } from '@src/combat/combat_types';
 import {
   absorbDamageWithBarriers,
+  buildZoneDetonationAttack,
   clearSourceZones,
+  damageFireVulnerableZones,
   resolveZoneTargets,
   spawnZone,
   tickZones,
 } from '@src/combat/zones';
+import { DicePool } from '@src/core_mechanics/dice_pool';
 
 function makeDummyRng(): SeededRng {
   return {
@@ -355,5 +358,172 @@ describe('zones', () => {
     const removed = clearSourceZones(state, 'h1');
     expect(removed.map((z) => z.zoneId)).toEqual([sustained.zoneId]);
     expect(state.zones.map((z) => z.zoneId)).toEqual([fixedDuration.zoneId, otherSustained.zoneId]);
+  });
+
+  it('damageFireVulnerableZones removes fireDestroys zones and returns only those with detonationAttack', () => {
+    const h1 = makeSnapshot({ id: 'h1', teamName: 'Heroes' });
+    const state = makeFightState([{ snapshot: h1 }]);
+
+    spawnZone(state, h1, {
+      name: 'Plain Web',
+      kind: 'hazard',
+      targetScope: 'all_enemies',
+      sustainedOrAttuned: true,
+      fireDestroys: true,
+      hooks: [],
+    });
+    const detonating = spawnZone(state, h1, {
+      name: 'Gas Cloud',
+      kind: 'hazard',
+      targetScope: 'all_enemies',
+      sustainedOrAttuned: false,
+      fireDestroys: true,
+      detonationAttack: {
+        defenses: ['reflex'],
+        isArea: true,
+        isMagical: true,
+        halfOnMiss: true,
+      },
+      hooks: [],
+    });
+    const sturdy = spawnZone(state, h1, {
+      name: 'Stone Wall',
+      kind: 'barrier',
+      targetScope: 'all_allies',
+      sustainedOrAttuned: false,
+      hp: 20,
+      maxHp: 20,
+      hooks: [],
+    });
+
+    const detonated = damageFireVulnerableZones(state);
+    expect(detonated.map((z) => z.zoneId)).toEqual([detonating.zoneId]);
+    expect(state.zones.map((z) => z.zoneId)).toEqual([sturdy.zoneId]);
+  });
+
+  it('tickZones subtracts selfDamagePerTurn and returns depleted detonation zones', () => {
+    const h1 = makeSnapshot({ id: 'h1', teamName: 'Heroes' });
+    const state = makeFightState([{ snapshot: h1 }]);
+
+    const burning = spawnZone(state, h1, {
+      name: 'Volatile Wall',
+      kind: 'barrier',
+      targetScope: 'all_allies',
+      sustainedOrAttuned: false,
+      hp: 5,
+      maxHp: 10,
+      selfDamagePerTurn: 5,
+      detonationAttack: {
+        defenses: ['armor_defense'],
+        isArea: true,
+        isMagical: true,
+      },
+      hooks: [],
+    });
+    const surviving = spawnZone(state, h1, {
+      name: 'Slow Decay',
+      kind: 'barrier',
+      targetScope: 'all_allies',
+      sustainedOrAttuned: false,
+      hp: 10,
+      maxHp: 10,
+      selfDamagePerTurn: 4,
+      hooks: [],
+    });
+
+    const tick = tickZones(state, 'h1');
+    expect(tick.detonatedZones.map((z) => z.zoneId)).toEqual([burning.zoneId]);
+    expect(tick.expiredZones.map((z) => z.zoneId)).toEqual([burning.zoneId]);
+    expect(tick.activeZones.map((z) => z.zoneId)).toEqual([surviving.zoneId]);
+    expect(surviving.hp).toBe(6);
+    expect(state.zones.map((z) => z.zoneId)).toEqual([surviving.zoneId]);
+  });
+
+  it('resolveZoneTargets filters requiresShadowed and injuredOnly', () => {
+    const h1 = makeSnapshot({ id: 'h1', teamName: 'Heroes' });
+    const eLit = makeSnapshot({
+      id: 'e_lit',
+      teamName: 'Monsters',
+      isMonster: true,
+      maxHp: 20,
+      injuryPoint: 10,
+    });
+    const eShadow = makeSnapshot({
+      id: 'e_shadow',
+      teamName: 'Monsters',
+      isMonster: true,
+      maxHp: 20,
+      injuryPoint: 10,
+    });
+    const eInjured = makeSnapshot({
+      id: 'e_injured',
+      teamName: 'Monsters',
+      isMonster: true,
+      maxHp: 20,
+      injuryPoint: 10,
+    });
+    const state = makeFightState([
+      { snapshot: h1 },
+      { snapshot: eLit, runtime: { shadowed: false, hp: 20 } },
+      { snapshot: eShadow, runtime: { shadowed: true, hp: 15 } },
+      { snapshot: eInjured, runtime: { shadowed: false, hp: 10 } },
+    ]);
+
+    const shadowZone = spawnZone(state, h1, {
+      name: 'The Shadows Bite and Claw',
+      kind: 'hazard',
+      targetScope: 'all_enemies',
+      sustainedOrAttuned: true,
+      requiresShadowed: true,
+      hooks: [],
+    });
+    expect(resolveZoneTargets(state, shadowZone)).toEqual(['e_shadow']);
+
+    const injuredZone = spawnZone(state, h1, {
+      name: 'Slowtime Field',
+      kind: 'hazard',
+      targetScope: 'all_enemies',
+      sustainedOrAttuned: true,
+      injuredOnly: true,
+      hooks: [],
+    });
+    expect(resolveZoneTargets(state, injuredZone)).toEqual(['e_injured']);
+  });
+
+  it('buildZoneDetonationAttack builds reactive AoE for powderkeg detonation', () => {
+    const h1 = makeSnapshot({ id: 'h1', teamName: 'Heroes', rank: 3 });
+    const state = makeFightState([{ snapshot: h1 }]);
+    const powderkeg = spawnZone(state, h1, {
+      name: 'Powderkeg',
+      kind: 'hazard',
+      targetScope: 'all_enemies',
+      sustainedOrAttuned: true,
+      hp: 10,
+      maxHp: 10,
+      selfDamagePerTurn: 5,
+      fireDestroys: true,
+      dotDice: DicePool.xdy(3, 8),
+      detonationAttack: {
+        defenses: ['armor_defense', 'reflex'],
+        isArea: true,
+        isMagical: true,
+        injuryEffectId: 'burn',
+        halfOnMiss: true,
+      },
+      hooks: [],
+    });
+
+    const detonated = damageFireVulnerableZones(state);
+    expect(detonated.map((z) => z.zoneId)).toEqual([powderkeg.zoneId]);
+
+    const action = buildZoneDetonationAttack(detonated[0], h1.rank);
+    expect(action.kind).toBe('attack');
+    expect(action.name).toBe('Powderkeg (Detonation)');
+    expect(action.defenses).toEqual(['armor_defense', 'reflex']);
+    expect(action.areaRank).toBe(3);
+    expect(action.halfOnMiss).toBe(true);
+    expect(action.isReactive).toBe(true);
+    expect(action.tags).toEqual(['Fire']);
+    expect(action.damageDice.dice).toHaveLength(3);
   });
 });

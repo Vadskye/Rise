@@ -77,7 +77,9 @@ import {
 } from '@src/combat/vital_wounds';
 import {
   absorbDamageWithBarriers,
+  buildZoneDetonationAttack,
   clearSourceZones,
+  damageFireVulnerableZones,
   resolveZoneTargets,
   spawnZone,
   tickZones,
@@ -794,6 +796,37 @@ function selectAndExecuteAction(
     }
     if (action.speedBonus) {
       attackerState.speedDelta += action.speedBonus;
+    }
+    if (action.grappleEscapeFree) {
+      attackerState.grappleEscapeFree = true;
+      attackerState.effects = attackerState.effects.filter((e) => e.effectId !== 'grappled');
+    }
+    if (action.movementModes && action.movementModes.length > 0) {
+      attackerState.movementModes = action.movementModes;
+    }
+    if (action.flightUnsteady !== undefined) {
+      attackerState.flightUnsteady = action.flightUnsteady;
+    }
+    if (action.ignoresDifficultTerrain !== undefined) {
+      attackerState.ignoresDifficultTerrain = action.ignoresDifficultTerrain;
+    }
+    if (action.phasing !== undefined) {
+      attackerState.phasing = action.phasing;
+    }
+    if (action.flickerActive !== undefined) {
+      attackerState.flickerActive = action.flickerActive;
+    }
+    if (action.teleportDelayAura !== undefined) {
+      attackerState.teleportDelayAura = action.teleportDelayAura;
+    }
+    if (action.pushDistanceBonusFt !== undefined) {
+      attackerState.pushDistanceBonusFt = action.pushDistanceBonusFt;
+    }
+    if (action.gravityAnchorActive !== undefined) {
+      attackerState.gravityAnchorActive = action.gravityAnchorActive;
+    }
+    if (action.swimDefenseBonus !== undefined) {
+      attackerState.swimDefenseBonus = action.swimDefenseBonus;
     }
     for (const slot of action.grantedActions ?? []) {
       if (slot === 'bonus_attack') {
@@ -1553,6 +1586,9 @@ export function resolveAttack(
         state,
         attackerId,
       );
+      if (bd.finalDamage > 0 && action.tags.some((t) => t.toLowerCase() === 'fire')) {
+        resolveZoneDetonations(state, damageFireVulnerableZones(state));
+      }
 
       if (secondary && !missChanceFailed) {
         if (
@@ -2220,6 +2256,35 @@ function resolveTriggeredDelayedEffects(
   }
 }
 
+function resolveZoneDetonations(
+  state: FightState,
+  detonatedZones: ReturnType<typeof damageFireVulnerableZones>,
+): void {
+  for (const zone of detonatedZones) {
+    const sourceSnapshot = state.snapshots[zone.sourceId];
+    const targetIds =
+      zone.detonationAttack && sourceSnapshot ? resolveZoneTargets(state, zone) : [];
+    if (!zone.detonationAttack || !sourceSnapshot || targetIds.length === 0) {
+      continue;
+    }
+    const action = buildZoneDetonationAttack(zone, sourceSnapshot.rank);
+    const res = executeReactiveAttack(state, zone.sourceId, targetIds, action, {
+      isReactive: true,
+      depth: 1,
+    });
+    if (!res.blockedByChaining) {
+      for (const r of Object.values(res.resolutions)) {
+        recordSourceDpr(state, zone.teamName, zone.sourceId, `zone:${zone.name}`, (d) =>
+          applyBreakdownToDpr(d, r.breakdown),
+        );
+      }
+    }
+    for (const defeatedId of res.defeatedIds) {
+      handleCreatureDeath(defeatedId, state);
+    }
+  }
+}
+
 export function handleEndOfTurn(attackerId: string, state: FightState): void {
   const attackerSnapshot = state.snapshots[attackerId];
   const attackerState = state.combatants[attackerId];
@@ -2237,13 +2302,15 @@ export function handleEndOfTurn(attackerId: string, state: FightState): void {
 
   // 0b. Tick active zones owned by this combatant and apply DoTs/effects to zone targets.
   const zoneResult = tickZones(state, attackerId);
+  resolveZoneDetonations(state, zoneResult.detonatedZones);
   for (const zone of zoneResult.activeZones) {
     const hasDot = Boolean(zone.dotDice) || Boolean(zone.dotFlat);
     const hasEffects = Boolean(zone.effectsToApply && zone.effectsToApply.length > 0);
     if (!hasDot && !hasEffects) {
       continue;
     }
-    const zoneTargets = resolveZoneTargets(state, zone);
+    const rawTargets = resolveZoneTargets(state, zone);
+    const zoneTargets = zone.oncePerTurnPerTarget ? [...new Set(rawTargets)] : rawTargets;
     for (const targetId of zoneTargets) {
       const targetState = state.combatants[targetId];
       const targetSnapshot = state.snapshots[targetId];
@@ -2317,6 +2384,17 @@ export function handleEndOfTurn(attackerId: string, state: FightState): void {
     if (state.verbose) {
       console.log(`Round ${state.round}: ${attackerSnapshot.name} is defeated by ongoing damage`);
     }
+  }
+
+  // 1b. Vital Regeneration: if unpenalized and carrying vital wounds, spend stamina to remove 1.
+  if (
+    !attackerState.defeated &&
+    attackerState.vitalRegen &&
+    attackerState.stamina.penalty === 0 &&
+    attackerState.vitalWounds.wounds.length > 0
+  ) {
+    removeVitalWounds(attackerState, attackerSnapshot, 1);
+    spendStaminaCost(attackerState, attackerState.vitalRegen.staminaCost);
   }
 
   // 2. Elite Cleanse

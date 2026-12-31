@@ -463,7 +463,7 @@ describe('Stage 5h-a Step 2: default useCompiler: true and fallback diagnostics'
     expect(() => loadBuildSpec(spec, { strict: true })).not.toThrow();
   });
 
-  it('keeps withBuiltCreature fail-closed by default when actionMode is omitted', () => {
+  it('compiles spell:icecraft cleanly through withBuiltCreature now that all combat spells are complete', () => {
     clearAllCharacterSheets();
 
     const spec = makeBaseFighterSpec({
@@ -473,11 +473,12 @@ describe('Stage 5h-a Step 2: default useCompiler: true and fallback diagnostics'
       },
     });
 
-    expect(() =>
-      withBuiltCreature(spec, { useCompiler: true, throwOnError: false }, ({ creature }) => {
-        return creature.id;
-      }),
-    ).toThrow(StrictCompileError);
+    const id = withBuiltCreature(
+      spec,
+      { useCompiler: true, throwOnError: false },
+      ({ creature }) => creature.id,
+    );
+    expect(id).toBeTruthy();
   });
 });
 

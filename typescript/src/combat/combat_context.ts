@@ -369,6 +369,47 @@ export function deriveAttackContext(
     attackerEffects.suppressExplosions || Boolean(action.cannotExplode),
   );
 
+  // Read-only scan over active zones for cover, concealment, and ranged strike penalties.
+  let zoneGrantsCover = false;
+  let zoneGrantsConcealment = false;
+  let zoneRangedPenalty = 0;
+  if (state.zones.length > 0) {
+    for (const zone of state.zones) {
+      if (zone.teamName === targetSnapshot.teamName) {
+        if (zone.grantCoverToTeam) {
+          zoneGrantsCover = true;
+        }
+        if (zone.grantConcealmentToTeam) {
+          zoneGrantsConcealment = true;
+        }
+      }
+      if (action.isRanged && zone.rangedStrikePenalty) {
+        zoneRangedPenalty += zone.rangedStrikePenalty;
+      }
+    }
+  }
+  const hasCover = targetEffects.hasCover || zoneGrantsCover;
+  if (zoneGrantsCover && !targetEffects.hasCover) {
+    // Non-stacking +2 to Armor and Brawn only (matches buff:cover in effects.ts).
+    pushPerDefense(perDefenseModifiers, 'armor_defense', {
+      sourceKey: 'zone:cover',
+      sourceKind: 'condition',
+      value: 2,
+    });
+    pushPerDefense(perDefenseModifiers, 'brawn', {
+      sourceKey: 'zone:cover',
+      sourceKind: 'condition',
+      value: 2,
+    });
+  }
+  if (zoneRangedPenalty !== 0) {
+    accuracyModifiers.push({
+      sourceKey: 'zone:ranged_penalty',
+      sourceKind: 'condition',
+      value: zoneRangedPenalty,
+    });
+  }
+
   // Dazzled (0.2), Blinded (0.5), target Invisible (0.5), and Blur (0.2, bypassed by Visual immunity)
   // apply ONLY on targeted (non-area) attacks. `missChanceAllAttacks` (e.g. Blink, Shadow Cloak)
   // applies to both targeted and area attacks.
@@ -377,6 +418,7 @@ export function deriveAttackContext(
   const dazzledMissChance = attackerEffects.dazzled && isTargeted ? DAZZLED_MISS_CHANCE : 0;
   const blurMissChance =
     isTargeted && !attackerImmuneToVisual ? targetEffects.missChanceTargetedVisual : 0;
+  const zoneConcealmentMissChance = isTargeted && zoneGrantsConcealment ? 0.2 : 0;
   const missChance = isTargeted
     ? Math.max(
         dazzledMissChance,
@@ -385,6 +427,7 @@ export function deriveAttackContext(
         targetEffects.missChanceTargetedOnly,
         targetEffects.missChanceAllAttacks,
         blurMissChance,
+        zoneConcealmentMissChance,
       )
     : targetEffects.missChanceAllAttacks;
 
@@ -444,7 +487,7 @@ export function deriveAttackContext(
     blocksHeavyAndDualStrikes: attackerEffects.blocksHeavyAndDualStrikes,
     damageMultiplierTaken: targetEffects.damageMultiplierTaken,
     evasionNoMissDamage: targetEffects.evasionNoMissDamage,
-    hasCover: targetEffects.hasCover,
+    hasCover,
   };
 }
 

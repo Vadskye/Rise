@@ -1,4 +1,10 @@
-import type { ActiveZone, CombatantSnapshot, FightState } from '@src/combat/combat_types';
+import type {
+  ActiveZone,
+  AttackActionSpec,
+  CombatantSnapshot,
+  FightState,
+} from '@src/combat/combat_types';
+import { DicePool } from '@src/core_mechanics/dice_pool';
 
 export type ZoneSpec = Omit<ActiveZone, 'zoneId' | 'sourceId' | 'teamName'>;
 
@@ -11,6 +17,7 @@ export interface BarrierAbsorptionResult {
 export interface ZoneTickResult {
   activeZones: ActiveZone[];
   expiredZones: ActiveZone[];
+  detonatedZones: ActiveZone[];
 }
 
 /**
@@ -43,6 +50,12 @@ export function resolveZoneTargets(state: FightState, zone: ActiveZone): string[
   for (const [id, snapshot] of Object.entries(state.snapshots)) {
     const runtime = state.combatants[id];
     if (!runtime || runtime.defeated) {
+      continue;
+    }
+    if (zone.requiresShadowed && !runtime.shadowed) {
+      continue;
+    }
+    if (zone.injuredOnly && runtime.hp > snapshot.injuryPoint) {
       continue;
     }
 
@@ -146,19 +159,32 @@ export function absorbDamageWithBarriers(
 }
 
 /**
- * Decrements `durationRemaining` (when defined) for zones owned by `activeCombatantId`,
- * removes expired zones (`durationRemaining <= 0`), and returns both remaining active
- * zones and expired zones owned by that combatant.
+ * Decrements `durationRemaining` (when defined) and subtracts `selfDamagePerTurn`
+ * (when both `hp` and `selfDamagePerTurn` are defined) for zones owned by
+ * `activeCombatantId`. Removes expired or depleted (`hp <= 0`) zones and returns
+ * depleted zones carrying `detonationAttack` in `detonatedZones`.
  */
 export function tickZones(state: FightState, activeCombatantId: string): ZoneTickResult {
   const activeZones: ActiveZone[] = [];
   const expiredZones: ActiveZone[] = [];
+  const detonatedZones: ActiveZone[] = [];
   const survivingZones: ActiveZone[] = [];
 
   for (const zone of state.zones) {
     if (zone.sourceId !== activeCombatantId) {
       survivingZones.push(zone);
       continue;
+    }
+
+    if (zone.selfDamagePerTurn !== undefined && zone.hp !== undefined) {
+      zone.hp -= zone.selfDamagePerTurn;
+      if (zone.hp <= 0) {
+        expiredZones.push(zone);
+        if (zone.detonationAttack) {
+          detonatedZones.push(zone);
+        }
+        continue;
+      }
     }
 
     if (zone.durationRemaining !== undefined) {
@@ -174,7 +200,29 @@ export function tickZones(state: FightState, activeCombatantId: string): ZoneTic
   }
 
   state.zones = survivingZones;
-  return { activeZones, expiredZones };
+  return { activeZones, expiredZones, detonatedZones };
+}
+
+/**
+ * Removes all `fireDestroys` zones from `state.zones` when Fire damage occurs.
+ * Returns any removed zones that carry a `detonationAttack` payload.
+ */
+export function damageFireVulnerableZones(state: FightState): ActiveZone[] {
+  const detonated: ActiveZone[] = [];
+  const surviving: ActiveZone[] = [];
+
+  for (const zone of state.zones) {
+    if (zone.fireDestroys) {
+      if (zone.detonationAttack) {
+        detonated.push(zone);
+      }
+    } else {
+      surviving.push(zone);
+    }
+  }
+
+  state.zones = surviving;
+  return detonated;
 }
 
 /**
@@ -195,4 +243,47 @@ export function clearSourceZones(state: FightState, sourceId: string): ActiveZon
 
   state.zones = surviving;
   return removed;
+}
+
+/** Builds the reactive `AttackActionSpec` for a detonated zone (e.g. Powderkeg). */
+export function buildZoneDetonationAttack(
+  zone: ActiveZone,
+  sourceRank: CombatantSnapshot['rank'],
+): AttackActionSpec {
+  const det = zone.detonationAttack!;
+  return {
+    kind: 'attack',
+    name: `${zone.name} (Detonation)`,
+    sourceKind: 'spell',
+    rank: sourceRank,
+    usageTime: 'triggered',
+    cooldown: 0,
+    staminaCost: 0,
+    isMagical: det.isMagical ?? true,
+    isBrawling: false,
+    isStrike: false,
+    isRanged: false,
+    isProjectile: false,
+    defenses: [...det.defenses],
+    areaRank: det.isArea ? sourceRank : null,
+    weaponAccuracy: 0,
+    scalingAccuracyBonus: 0,
+    accuracyModifier: det.accuracyModifier ?? 0,
+    critAccuracyBonus: 0,
+    damageDice: zone.dotDice ?? DicePool.empty(),
+    weaponMultiplier: 1,
+    globalMultiplier: 1,
+    powerMultiplier: 0,
+    extraDamageDice: DicePool.empty(),
+    extraDamageFlat: zone.dotFlat ?? 0,
+    isIndirectDamage: false,
+    isSubdual: false,
+    halfOnMiss: det.halfOnMiss ?? false,
+    impactMissThreshold: 0,
+    sweepingCount: 0,
+    isReactive: true,
+    debuffsToApply: [],
+    hooks: [],
+    tags: ['Fire'],
+  };
 }

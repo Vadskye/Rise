@@ -209,6 +209,35 @@ export interface CombatantRuntimeState {
   autoSustain?: { sourceKey: string };
   /** Distant Chain: non-grid range annotation (+15/+30 ft) for chain abilities. */
   chainRangeBonusFt?: number;
+  /** Part 3 §2.2 movement, phasing, flicker, and teleport-control state. */
+  movementModes?: readonly (
+    | 'fly'
+    | 'hover'
+    | 'swim'
+    | 'climb'
+    | 'burrow'
+    | 'burrow_stone'
+    | 'glide'
+  )[];
+  flightUnsteady?: boolean;
+  ignoresDifficultTerrain?: boolean;
+  phasing?: 'creatures' | 'creatures_and_thin_objects';
+  flickerActive?: boolean;
+  teleportDelayAura?: boolean;
+  pushDistanceBonusFt?: number;
+  gravityAnchorActive?: boolean;
+  swimDefenseBonus?: number;
+  grappleEscapeFree?: boolean;
+  /** Time Lock -- Health / Mind snapshot armed for rewind. */
+  timeLockSnapshot?: {
+    mode: 'health' | 'mind';
+    hp?: number;
+    conditionIds?: readonly EffectId[];
+    staminaCost: number;
+    sourceKey: string;
+  };
+  /** Vital Regeneration: spend stamina at end of turn (when penalty === 0) to remove 1 vital wound. */
+  vitalRegen?: { staminaCost: number; sourceKey: string };
 }
 
 export type OneShotEnhancementAppliesTo =
@@ -409,6 +438,21 @@ export interface ActiveZone {
     magnitude?: number;
   }[];
   hooks: readonly CombatHookEntry[];
+  grantCoverToTeam?: boolean;
+  grantConcealmentToTeam?: boolean;
+  rangedStrikePenalty?: number;
+  fireDestroys?: boolean;
+  growsOverTime?: boolean;
+  blocksMagicAbilities?: boolean;
+  selfDamagePerTurn?: number;
+  detonationAttack?: DelayedReactiveAttackSpec;
+  requiresShadowed?: boolean;
+  injuredOnly?: boolean;
+  oncePerTurnPerTarget?: boolean;
+  defenses?: readonly RiseDefense[];
+  halfOnMiss?: boolean;
+  isMagical?: boolean;
+  accuracyBonus?: number;
 }
 
 export interface DelayedReactiveAttackSpec {
@@ -539,6 +583,17 @@ export type CombatHookEffect =
   | { kind: 'arm_illusory_twin'; sourceKey: string }
   | { kind: 'arm_free_sprint'; sourceKey: string }
   | { kind: 'arm_auto_sustain'; sourceKey: string }
+  | {
+      kind: 'arm_time_lock';
+      mode: 'health' | 'mind';
+      staminaCost: number;
+      sourceKey: string;
+    }
+  | {
+      kind: 'arm_vital_regen';
+      staminaCost: number;
+      sourceKey: string;
+    }
   | {
       kind: 'conditional_cleanse';
       mode: 'roll_d10' | 'auto_by_tag';
@@ -673,6 +728,18 @@ export interface AttackActionSpec extends BaseActionSpec {
   conditionalExtra?: ConditionalSecondaryDefense;
 }
 
+export interface NaturalWeaponOverlaySpec {
+  readonly name: string;
+  readonly damageDice: DicePool;
+  readonly powerMultiplier: 0.5 | 1;
+  readonly tags: readonly string[];
+  readonly sweepingCount?: number;
+  readonly isImpact?: boolean;
+  readonly isLight?: boolean;
+  readonly defenseOverride?: RiseDefense;
+  readonly replacesFreeHand?: boolean;
+}
+
 export interface SelfBuffActionSpec extends BaseActionSpec {
   readonly kind: 'self_buff';
   effectsToApply: readonly {
@@ -717,6 +784,28 @@ export interface SelfBuffActionSpec extends BaseActionSpec {
     readonly value: number;
     readonly sourceKind: 'enhancement' | 'condition' | 'misc';
   }[];
+  /** Part 3 §2.2 movement, phasing, flicker, and teleport-control fields. */
+  movementModes?: readonly (
+    | 'fly'
+    | 'hover'
+    | 'swim'
+    | 'climb'
+    | 'burrow'
+    | 'burrow_stone'
+    | 'glide'
+  )[];
+  flightUnsteady?: boolean;
+  ignoresDifficultTerrain?: boolean;
+  phasing?: 'creatures' | 'creatures_and_thin_objects';
+  flickerActive?: boolean;
+  teleportDelayAura?: boolean;
+  pushDistanceBonusFt?: number;
+  gravityAnchorActive?: boolean;
+  swimDefenseBonus?: number;
+  grappleEscapeFree?: boolean;
+  /** Part 3 §2.3 polymorph, size-delta, and natural-weapon overlay fields. */
+  sizeDelta?: -2 | -1 | 1 | 2;
+  naturalWeaponOverlay?: NaturalWeaponOverlaySpec;
 }
 
 export interface ZoneActionSpec extends BaseActionSpec {

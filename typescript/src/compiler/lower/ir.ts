@@ -72,6 +72,19 @@ export interface DefenseModifierSpec {
   readonly sourceKind: 'enhancement' | 'condition' | 'misc';
 }
 
+/** Pure natural-weapon overlay granted by a polymorph/attune spell (Part 3 §2.3). */
+export interface NaturalWeaponOverlaySpec {
+  readonly name: string;
+  readonly damageDice: DicePool;
+  readonly powerMultiplier: 0.5 | 1;
+  readonly tags: readonly string[];
+  readonly sweepingCount?: number;
+  readonly isImpact?: boolean;
+  readonly isLight?: boolean;
+  readonly defenseOverride?: RiseDefense;
+  readonly replacesFreeHand?: boolean;
+}
+
 /** Pure damage-reduction / miss-chance / evasion / cover flags shared across IR and runtime. */
 export interface DamageReductionFlags {
   readonly damageMultiplierTaken?: 0.5;
@@ -133,7 +146,9 @@ export interface CompiledHookIR extends DamageReductionFlags {
     | 'arm_one_shot_enhancement'
     | 'arm_illusory_twin'
     | 'arm_free_sprint'
-    | 'arm_auto_sustain';
+    | 'arm_auto_sustain'
+    | 'arm_time_lock'
+    | 'arm_vital_regen';
   readonly effectId?: EngineEffectId;
   readonly dice?: DicePool;
   readonly flat?: number;
@@ -183,6 +198,43 @@ export interface CompiledHookIR extends DamageReductionFlags {
   readonly repeatNextTurn?: boolean;
   readonly expiresEndOfTurn?: boolean;
   readonly dismissOnUse?: boolean;
+  readonly timeLockMode?: 'health' | 'mind';
+}
+
+/**
+ * Pure compiled zone/barrier/aura payload carried by `CompiledActionIR` (`kind: 'zone'`).
+ * Zero closures; `hpPowerMultiplier` and `dotPowerMultiplier` are resolved in `compiler_adapter.ts`.
+ */
+export interface CompiledZoneIR {
+  readonly name: string;
+  readonly kind: 'hazard' | 'barrier' | 'aura';
+  readonly targetScope: 'engaged_enemies' | 'all_enemies' | 'all_allies' | 'range_band';
+  readonly sustainedOrAttuned: boolean;
+  readonly fixedHp?: number;
+  readonly hpPowerMultiplier?: number;
+  readonly durationRemaining?: number;
+  readonly dotDice?: DicePool;
+  readonly dotPowerMultiplier?: 0 | 0.5 | 1;
+  readonly effectsToApply?: readonly {
+    readonly effectId: EngineEffectId;
+    readonly duration: 'fixed' | 'attuned' | 'sustained';
+    readonly magnitude?: number;
+  }[];
+  readonly grantCoverToTeam?: boolean;
+  readonly grantConcealmentToTeam?: boolean;
+  readonly rangedStrikePenalty?: number;
+  readonly fireDestroys?: boolean;
+  readonly growsOverTime?: boolean;
+  readonly blocksMagicAbilities?: boolean;
+  readonly selfDamagePerTurn?: number;
+  readonly detonationAttack?: CompiledDelayedReactiveAttackIR;
+  readonly requiresShadowed?: boolean;
+  readonly injuredOnly?: boolean;
+  readonly oncePerTurnPerTarget?: boolean;
+  readonly defenses?: readonly RiseDefense[];
+  readonly halfOnMiss?: boolean;
+  readonly isMagical?: boolean;
+  readonly accuracyBonus?: number;
 }
 
 /** Closed discriminated union of compiled active combat actions. */
@@ -271,6 +323,26 @@ export type CompiledActionIR =
       readonly evasionNoMissDamage?: 'armor_or_reflex' | 'any_defense';
       readonly grantCover?: true;
       readonly defenseModifiers?: readonly DefenseModifierSpec[];
+      readonly movementModes?: readonly (
+        | 'fly'
+        | 'hover'
+        | 'swim'
+        | 'climb'
+        | 'burrow'
+        | 'burrow_stone'
+        | 'glide'
+      )[];
+      readonly flightUnsteady?: boolean;
+      readonly ignoresDifficultTerrain?: boolean;
+      readonly phasing?: 'creatures' | 'creatures_and_thin_objects';
+      readonly flickerActive?: boolean;
+      readonly teleportDelayAura?: boolean;
+      readonly pushDistanceBonusFt?: number;
+      readonly gravityAnchorActive?: boolean;
+      readonly swimDefenseBonus?: number;
+      readonly grappleEscapeFree?: boolean;
+      readonly sizeDelta?: -2 | -1 | 1 | 2;
+      readonly naturalWeaponOverlay?: NaturalWeaponOverlaySpec;
       readonly spatialRiders?: readonly SpatialControlRider[];
       readonly spatialExclusions?: readonly SpatialExclusionKind[];
     }
@@ -295,6 +367,17 @@ export type CompiledActionIR =
       readonly effects?: readonly EngineEffectId[];
       readonly hooks?: readonly CompiledHookIR[];
       readonly spatialRiders?: readonly SpatialControlRider[];
+      readonly spatialExclusions?: readonly SpatialExclusionKind[];
+    }
+  | {
+      readonly kind: 'zone';
+      readonly unitKey: string;
+      readonly name: string;
+      readonly sourceKind: 'maneuver' | 'spell' | 'cantrip' | 'archetype' | 'feat_feature';
+      readonly isMagical: boolean;
+      readonly usageTime: IrUsageTime;
+      readonly durationType?: IrDurationType;
+      readonly zone: CompiledZoneIR;
       readonly spatialExclusions?: readonly SpatialExclusionKind[];
     };
 

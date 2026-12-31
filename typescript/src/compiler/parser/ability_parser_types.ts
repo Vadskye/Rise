@@ -160,6 +160,17 @@ export type ParsedPart2HookSpec =
   | {
       readonly kind: 'arm_auto_sustain';
       readonly sourceKey: string;
+    }
+  | {
+      readonly kind: 'arm_time_lock';
+      readonly timeLockMode: 'health' | 'mind';
+      readonly staminaCost: number;
+      readonly sourceKey: string;
+    }
+  | {
+      readonly kind: 'arm_vital_regen';
+      readonly staminaCost: number;
+      readonly sourceKey: string;
     };
 
 /** Structured healing specification for standalone heal actions or attack-attached heal hooks. */
@@ -235,6 +246,50 @@ export interface ParsedCastingMeta {
   readonly environmentalPrereqs?: readonly string[];
 }
 
+/** Structured zone/barrier/aura action specification for Part 3 compiled zone spells. */
+export interface ParsedZoneActionSpec {
+  readonly name: string;
+  readonly kind: 'hazard' | 'barrier' | 'aura';
+  readonly targetScope: 'engaged_enemies' | 'all_enemies' | 'all_allies' | 'range_band';
+  readonly sustainedOrAttuned: boolean;
+  readonly fixedHp?: number;
+  readonly hpPowerMultiplier?: number;
+  readonly durationRemaining?: number;
+  readonly dotDice?: DicePool;
+  readonly dotPowerMultiplier?: 0 | 0.5 | 1;
+  readonly effectsToApply?: readonly {
+    readonly effectId: EngineEffectId;
+    readonly duration: 'fixed' | 'attuned' | 'sustained';
+    readonly magnitude?: number;
+  }[];
+  readonly grantCoverToTeam?: boolean;
+  readonly grantConcealmentToTeam?: boolean;
+  readonly rangedStrikePenalty?: number;
+  readonly fireDestroys?: boolean;
+  readonly growsOverTime?: boolean;
+  readonly blocksMagicAbilities?: boolean;
+  readonly selfDamagePerTurn?: number;
+  readonly detonationAttack?: {
+    readonly defenses: readonly RiseDefense[];
+    readonly accuracyModifier?: number;
+    readonly isArea?: boolean;
+    readonly targetLimit?: number;
+    readonly fullHpAccuracyBonus?: number;
+    readonly doubleExtraDamage?: boolean;
+    readonly isMagical?: boolean;
+    readonly injuryEffectId?: EngineEffectId;
+    readonly halfOnMiss?: boolean;
+    readonly enemiesOnly?: boolean;
+  };
+  readonly requiresShadowed?: boolean;
+  readonly injuredOnly?: boolean;
+  readonly oncePerTurnPerTarget?: boolean;
+  readonly defenses?: readonly RiseDefense[];
+  readonly halfOnMiss?: boolean;
+  readonly isMagical?: boolean;
+  readonly accuracyBonus?: number;
+}
+
 /** Structured wall, barrier, zone, or undergrowth specification extracted from spell rules text. */
 export interface ParsedZoneBarrierSpec {
   readonly kind: 'wall' | 'barrier' | 'zone' | 'undergrowth';
@@ -279,6 +334,44 @@ export interface ParsedSustainTriggerSpec {
 }
 
 /** Lossless parsed active ability ready for lowering without re-parsing raw prose. */
+/** Declarative movement, phasing, flicker, and teleport-control spec (Part 3 §2.2). */
+export interface ParsedMovementSpec {
+  readonly movementModes?: readonly (
+    | 'fly'
+    | 'hover'
+    | 'swim'
+    | 'climb'
+    | 'burrow'
+    | 'burrow_stone'
+    | 'glide'
+  )[];
+  readonly flightUnsteady?: boolean;
+  readonly ignoresDifficultTerrain?: boolean;
+  readonly phasing?: 'creatures' | 'creatures_and_thin_objects';
+  readonly flickerActive?: boolean;
+  readonly teleportDelayAura?: boolean;
+  readonly pushDistanceBonusFt?: number;
+  readonly gravityAnchorActive?: boolean;
+  readonly swimDefenseBonus?: number;
+  readonly grappleEscapeFree?: boolean;
+}
+
+/** Declarative polymorph, size-delta, and natural-weapon overlay spec (Part 3 §2.3). */
+export interface ParsedPolymorphSpec {
+  readonly sizeDelta?: -2 | -1 | 1 | 2;
+  readonly naturalWeaponOverlay?: {
+    readonly name: string;
+    readonly damageDice: DicePool;
+    readonly powerMultiplier: 0.5 | 1;
+    readonly tags: readonly string[];
+    readonly sweepingCount?: number;
+    readonly isImpact?: boolean;
+    readonly isLight?: boolean;
+    readonly defenseOverride?: RiseDefense;
+    readonly replacesFreeHand?: boolean;
+  };
+}
+
 export interface ParsedAbility {
   readonly sourceKey: string;
   readonly clause: ClauseAst;
@@ -346,6 +439,10 @@ export interface ParsedAbility {
   }[];
   readonly preventNextCondition?: boolean;
   readonly zoneBarrierSpec?: ParsedZoneBarrierSpec;
+  readonly zoneActionSpec?: ParsedZoneActionSpec;
+  readonly movementSpec?: ParsedMovementSpec;
+  readonly polymorphSpec?: ParsedPolymorphSpec;
+  readonly part3HookSpecs?: readonly Readonly<Record<string, unknown>>[];
   readonly hazardRepeatSpec?: ParsedHazardRepeatSpec;
   readonly poisonSpec?: ParsedPoisonSpec;
   readonly sustainTriggerSpec?: ParsedSustainTriggerSpec;

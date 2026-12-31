@@ -829,4 +829,69 @@ describe('deriveAttackContext', () => {
     expect(stasisCtx.isTargetImmuneByEffect).toBe(true);
     expect(stasisCtx.isImmune).toBe(true);
   });
+
+  it('applies zone cover non-stacking (+2 Armor/Brawn), concealment 0.2, and rangedStrikePenalty', () => {
+    const attacker = makeSnapshot({ id: 'a1', teamName: 'PCs' });
+    const target = makeSnapshot({ id: 't1', teamName: 'Foes' });
+    const state = makeFightState(
+      { a1: attacker, t1: target },
+      { a1: makeRuntime(), t1: makeRuntime() },
+    );
+
+    state.zones.push({
+      zoneId: 'zone_1',
+      name: 'Cover Wall',
+      sourceId: 't1',
+      teamName: 'Foes',
+      kind: 'barrier',
+      targetScope: 'all_allies',
+      sustainedOrAttuned: true,
+      grantCoverToTeam: true,
+      grantConcealmentToTeam: true,
+      rangedStrikePenalty: -3,
+      hooks: [],
+    });
+
+    const rangedCtx = deriveAttackContext(
+      state,
+      'a1',
+      't1',
+      makeAction({ isRanged: true, areaRank: null }),
+    );
+    expect(rangedCtx.hasCover).toBe(true);
+    expect(rangedCtx.missChance).toBeGreaterThanOrEqual(0.2);
+    expect(rangedCtx.perDefenseModifiers.armor_defense?.map((m) => m.value)).toEqual([2]);
+    expect(rangedCtx.perDefenseModifiers.brawn?.map((m) => m.value)).toEqual([2]);
+    expect(rangedCtx.perDefenseModifiers.reflex).toBeUndefined();
+    expect(
+      rangedCtx.accuracyModifiers.find((m) => m.sourceKey === 'zone:ranged_penalty')?.value,
+    ).toBe(-3);
+
+    // Non-stacking check when targetEffects.grantCover is already active.
+    applyEffect(state, 't1', {
+      instanceId: 'eff_cover',
+      sourceId: 't1',
+      sourceKey: 'spell:cover',
+      effectId: 'resistant',
+      duration: 'fixed',
+      durationRemaining: 2,
+      grantCover: true,
+    });
+    const stackedCtx = deriveAttackContext(
+      state,
+      'a1',
+      't1',
+      makeAction({ isRanged: false, areaRank: 1 }),
+    );
+    expect(stackedCtx.hasCover).toBe(true);
+    expect(stackedCtx.perDefenseModifiers.armor_defense?.filter((m) => m.value === 2)).toHaveLength(
+      1,
+    );
+    expect(stackedCtx.perDefenseModifiers.brawn?.filter((m) => m.value === 2)).toHaveLength(1);
+    expect(
+      stackedCtx.accuracyModifiers.find((m) => m.sourceKey === 'zone:ranged_penalty'),
+    ).toBeUndefined();
+    // Area attacks ignore targeted concealment miss chance.
+    expect(stackedCtx.missChance).toBe(0);
+  });
 });

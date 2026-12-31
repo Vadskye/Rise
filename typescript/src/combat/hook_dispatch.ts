@@ -468,6 +468,30 @@ export function dispatchHooks(
         actor.autoSustain = { sourceKey: effect.sourceKey };
         break;
       }
+      case 'arm_time_lock': {
+        const actor = getCombatantOrThrow(state, actorId);
+        if (actor.defeated) {
+          break;
+        }
+        actor.timeLockSnapshot = {
+          mode: effect.mode,
+          ...(effect.mode === 'health' ? { hp: actor.hp } : {}),
+          ...(effect.mode === 'mind'
+            ? { conditionIds: actor.effects.map((e) => e.effectId) }
+            : { conditionIds: [] }),
+          staminaCost: effect.staminaCost,
+          sourceKey: effect.sourceKey,
+        };
+        break;
+      }
+      case 'arm_vital_regen': {
+        const actor = getCombatantOrThrow(state, actorId);
+        actor.vitalRegen = {
+          staminaCost: effect.staminaCost,
+          sourceKey: effect.sourceKey,
+        };
+        break;
+      }
       case 'conditional_cleanse': {
         if (!evaluateDefenseEligibility(state, actorId, entry.sourceKey, 'onTurnEnd').canTrigger) {
           break;

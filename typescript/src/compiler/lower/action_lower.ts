@@ -82,6 +82,34 @@ export const SPELL_SPATIAL_EXCLUSIONS: Readonly<Record<string, readonly SpatialE
     'spell:call massive tornado': Object.freeze(['vertical_height'] as const),
     'spell:rain of arrows': Object.freeze(['vertical_height'] as const),
     'spell:mighty rain of arrows': Object.freeze(['vertical_height'] as const),
+    // Part 3 zone/barrier/wall geometry exclusions
+    'spell:caltrops': Object.freeze(['area_square_random'] as const),
+    'spell:mighty caltrops': Object.freeze(['area_square_random'] as const),
+    'spell:geyser': Object.freeze(['vertical_height'] as const),
+    'spell:mighty geyser': Object.freeze(['vertical_height'] as const),
+    'spell:earthen fortification': Object.freeze(['vertical_height'] as const),
+    'spell:raging river': Object.freeze(['movement_path'] as const),
+    'spell:wind tunnel': Object.freeze(['movement_path'] as const),
+    'spell:intense wind tunnel': Object.freeze(['movement_path'] as const),
+    'spell:repulsion field': Object.freeze(['movement_path'] as const),
+    'spell:radiant aura': Object.freeze(['movement_path'] as const),
+    'spell:persistent astral rupture': Object.freeze(['movement_path'] as const),
+    'spell:the shadows bite and claw': Object.freeze(['movement_path'] as const),
+    'spell:the mighty shadows bite and claw': Object.freeze(['movement_path'] as const),
+    'spell:solid fog cloud': Object.freeze(['movement_path'] as const),
+    'spell:web': Object.freeze(['movement_path'] as const),
+    'spell:massive web': Object.freeze(['movement_path'] as const),
+    'spell:blade barrier': Object.freeze(['movement_path'] as const),
+    'spell:blade perimeter': Object.freeze(['movement_path'] as const),
+    'spell:mighty blade barrier': Object.freeze(['movement_path'] as const),
+    'spell:enervating wall': Object.freeze(['movement_path'] as const),
+    'spell:massive enervating wall': Object.freeze(['movement_path'] as const),
+    'spell:wall of fire': Object.freeze(['movement_path'] as const),
+    'spell:mighty wall of fire': Object.freeze(['movement_path'] as const),
+    'spell:wall of thorns': Object.freeze(['movement_path'] as const),
+    'spell:massive wall of thorns': Object.freeze(['movement_path'] as const),
+    'spell:wall of water': Object.freeze(['movement_path'] as const),
+    'spell:massive wall of water': Object.freeze(['movement_path'] as const),
   });
 
 function getSpatialExclusions(unitKey: string): readonly SpatialExclusionKind[] | undefined {
@@ -674,6 +702,44 @@ function lowerSelfBuffAbility(
     parsed.damageReductionSpec.defenseModifiers.length > 0
       ? { defenseModifiers: parsed.damageReductionSpec.defenseModifiers }
       : {}),
+    ...(parsed.movementSpec?.movementModes && parsed.movementSpec.movementModes.length > 0
+      ? { movementModes: parsed.movementSpec.movementModes }
+      : {}),
+    ...(parsed.movementSpec?.flightUnsteady !== undefined
+      ? { flightUnsteady: parsed.movementSpec.flightUnsteady }
+      : {}),
+    ...(parsed.movementSpec?.ignoresDifficultTerrain !== undefined
+      ? { ignoresDifficultTerrain: parsed.movementSpec.ignoresDifficultTerrain }
+      : {}),
+    ...(parsed.movementSpec?.phasing !== undefined ? { phasing: parsed.movementSpec.phasing } : {}),
+    ...(parsed.movementSpec?.flickerActive !== undefined
+      ? { flickerActive: parsed.movementSpec.flickerActive }
+      : {}),
+    ...(parsed.movementSpec?.flickerActive &&
+    parsed.damageReductionSpec?.missChanceValue === undefined
+      ? { missChanceValue: 0.5 as const, missChanceScope: 'targeted_attacks' as const }
+      : {}),
+    ...(parsed.movementSpec?.teleportDelayAura !== undefined
+      ? { teleportDelayAura: parsed.movementSpec.teleportDelayAura }
+      : {}),
+    ...(parsed.movementSpec?.pushDistanceBonusFt !== undefined
+      ? { pushDistanceBonusFt: parsed.movementSpec.pushDistanceBonusFt }
+      : {}),
+    ...(parsed.movementSpec?.gravityAnchorActive !== undefined
+      ? { gravityAnchorActive: parsed.movementSpec.gravityAnchorActive }
+      : {}),
+    ...(parsed.movementSpec?.swimDefenseBonus !== undefined
+      ? { swimDefenseBonus: parsed.movementSpec.swimDefenseBonus }
+      : {}),
+    ...(parsed.movementSpec?.grappleEscapeFree !== undefined
+      ? { grappleEscapeFree: parsed.movementSpec.grappleEscapeFree }
+      : {}),
+    ...(parsed.polymorphSpec?.sizeDelta !== undefined
+      ? { sizeDelta: parsed.polymorphSpec.sizeDelta }
+      : {}),
+    ...(parsed.polymorphSpec?.naturalWeaponOverlay !== undefined
+      ? { naturalWeaponOverlay: parsed.polymorphSpec.naturalWeaponOverlay }
+      : {}),
   };
 
   return {
@@ -788,9 +854,49 @@ export function lowerActiveAbility(
     parsed.grantedStandardAction ||
     parsed.metallicWeaponAndTarget ||
     parsed.damageReductionSpec !== undefined ||
+    parsed.movementSpec !== undefined ||
+    parsed.polymorphSpec !== undefined ||
     parsed.accuracyBonus !== undefined
   ) {
     return lowerSelfBuffAbility(parsed, meta);
+  }
+  if (parsed.zoneActionSpec) {
+    const duration = resolveDurationType(parsed.abilityType);
+    if (!duration.ok) {
+      return failActionResult(meta, 'unsupported', 'UNPARSED_CLAUSE', duration.reason);
+    }
+    const usage = resolveUsageTime(meta.usageTime);
+    if (!usage.ok) {
+      return failActionResult(meta, 'unsupported', 'UNPARSED_CLAUSE', usage.reason);
+    }
+    const isMagical = meta.corpus === 'spell' || meta.corpus === 'cantrip';
+    const spatialExclusions = getSpatialExclusions(meta.unitKey);
+    const sourceKind =
+      meta.corpus === 'maneuver' ||
+      meta.corpus === 'spell' ||
+      meta.corpus === 'cantrip' ||
+      meta.corpus === 'archetype' ||
+      meta.corpus === 'feat_feature'
+        ? meta.corpus
+        : 'spell';
+    const output: CompiledActionIR = {
+      kind: 'zone',
+      unitKey: meta.unitKey,
+      name: meta.name,
+      sourceKind,
+      isMagical,
+      usageTime: usage.usageTime,
+      ...(duration.durationType ? { durationType: duration.durationType } : {}),
+      zone: parsed.zoneActionSpec,
+      ...(spatialExclusions ? { spatialExclusions } : {}),
+    };
+    return {
+      corpus: meta.corpus,
+      unitKey: meta.unitKey,
+      status: 'complete',
+      output,
+      diagnostics: [],
+    };
   }
   if (parsed.zoneBarrierSpec) {
     return failActionResult(

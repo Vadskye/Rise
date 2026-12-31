@@ -34,6 +34,7 @@ import type {
   HealActionSpec,
   SelfBuffActionSpec,
   WeaponSnapshot,
+  ZoneActionSpec,
 } from '@src/combat/combat_types';
 import type { ConditionalSecondaryDefenseIR, PassiveModPayload } from '@src/compiler/ast';
 import type { BuildCompileInput } from '@src/compiler/compile_build';
@@ -667,6 +668,25 @@ function translateHookIr(hook: CompiledHookIR, power: number): CombatHookEntry {
           sourceKey: hook.sourceKey ?? '',
         },
       };
+    case 'arm_time_lock':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'arm_time_lock',
+          mode: hook.timeLockMode ?? 'health',
+          staminaCost: hook.staminaCost ?? 1,
+          sourceKey: hook.sourceKey ?? '',
+        },
+      };
+    case 'arm_vital_regen':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'arm_vital_regen',
+          staminaCost: hook.staminaCost ?? 3,
+          sourceKey: hook.sourceKey ?? '',
+        },
+      };
     case 'heal': {
       const totalFlat = (hook.flat ?? 0) + flatPower;
       return {
@@ -829,6 +849,28 @@ export function translateActionIr(
       ...(ir.defenseModifiers && ir.defenseModifiers.length > 0
         ? { defenseModifiers: ir.defenseModifiers }
         : {}),
+      ...(ir.movementModes && ir.movementModes.length > 0
+        ? { movementModes: ir.movementModes }
+        : {}),
+      ...(ir.flightUnsteady !== undefined ? { flightUnsteady: ir.flightUnsteady } : {}),
+      ...(ir.ignoresDifficultTerrain !== undefined
+        ? { ignoresDifficultTerrain: ir.ignoresDifficultTerrain }
+        : {}),
+      ...(ir.phasing !== undefined ? { phasing: ir.phasing } : {}),
+      ...(ir.flickerActive !== undefined ? { flickerActive: ir.flickerActive } : {}),
+      ...(ir.teleportDelayAura !== undefined ? { teleportDelayAura: ir.teleportDelayAura } : {}),
+      ...(ir.pushDistanceBonusFt !== undefined
+        ? { pushDistanceBonusFt: ir.pushDistanceBonusFt }
+        : {}),
+      ...(ir.gravityAnchorActive !== undefined
+        ? { gravityAnchorActive: ir.gravityAnchorActive }
+        : {}),
+      ...(ir.swimDefenseBonus !== undefined ? { swimDefenseBonus: ir.swimDefenseBonus } : {}),
+      ...(ir.grappleEscapeFree !== undefined ? { grappleEscapeFree: ir.grappleEscapeFree } : {}),
+      ...(ir.sizeDelta !== undefined ? { sizeDelta: ir.sizeDelta } : {}),
+      ...(ir.naturalWeaponOverlay !== undefined
+        ? { naturalWeaponOverlay: ir.naturalWeaponOverlay }
+        : {}),
     };
     return spec;
   }
@@ -855,6 +897,66 @@ export function translateActionIr(
       ...(totalFlat > 0 ? { flat: totalFlat } : {}),
       // HealActionSpec supports 'self' | 'ally' until Stage 5h widens it.
       targetScope: ir.targetScope === 'self' ? 'self' : 'ally',
+    };
+    return spec;
+  }
+
+  if (ir.kind === 'zone') {
+    const z = ir.zone;
+    const hp =
+      z.fixedHp ??
+      (z.hpPowerMultiplier !== undefined ? Math.floor(power * z.hpPowerMultiplier) : undefined);
+    const dotFlat =
+      z.dotPowerMultiplier !== undefined ? Math.floor(power * z.dotPowerMultiplier) : undefined;
+    const spec: ZoneActionSpec = {
+      kind: 'zone',
+      unitKey: ir.unitKey,
+      name: ir.name,
+      usageTime,
+      cooldown: 0,
+      staminaCost: 0,
+      isMagical,
+      tags: [],
+      rank: ctx.defaultRank,
+      ...(durationType ? { durationType } : {}),
+      hooks: [],
+      provenance: 'compiled',
+      sourceKind: ir.sourceKind,
+      zone: {
+        name: z.name,
+        kind: z.kind,
+        targetScope: z.targetScope,
+        sustainedOrAttuned: z.sustainedOrAttuned,
+        ...(hp !== undefined ? { hp, maxHp: hp } : {}),
+        ...(z.durationRemaining !== undefined ? { durationRemaining: z.durationRemaining } : {}),
+        ...(z.dotDice ? { dotDice: z.dotDice } : {}),
+        ...(dotFlat !== undefined ? { dotFlat } : {}),
+        ...(z.effectsToApply ? { effectsToApply: z.effectsToApply } : {}),
+        ...(z.grantCoverToTeam !== undefined ? { grantCoverToTeam: z.grantCoverToTeam } : {}),
+        ...(z.grantConcealmentToTeam !== undefined
+          ? { grantConcealmentToTeam: z.grantConcealmentToTeam }
+          : {}),
+        ...(z.rangedStrikePenalty !== undefined
+          ? { rangedStrikePenalty: z.rangedStrikePenalty }
+          : {}),
+        ...(z.fireDestroys !== undefined ? { fireDestroys: z.fireDestroys } : {}),
+        ...(z.growsOverTime !== undefined ? { growsOverTime: z.growsOverTime } : {}),
+        ...(z.blocksMagicAbilities !== undefined
+          ? { blocksMagicAbilities: z.blocksMagicAbilities }
+          : {}),
+        ...(z.selfDamagePerTurn !== undefined ? { selfDamagePerTurn: z.selfDamagePerTurn } : {}),
+        ...(z.detonationAttack ? { detonationAttack: z.detonationAttack } : {}),
+        ...(z.requiresShadowed !== undefined ? { requiresShadowed: z.requiresShadowed } : {}),
+        ...(z.injuredOnly !== undefined ? { injuredOnly: z.injuredOnly } : {}),
+        ...(z.oncePerTurnPerTarget !== undefined
+          ? { oncePerTurnPerTarget: z.oncePerTurnPerTarget }
+          : {}),
+        ...(z.defenses ? { defenses: z.defenses } : {}),
+        ...(z.halfOnMiss !== undefined ? { halfOnMiss: z.halfOnMiss } : {}),
+        ...(z.isMagical !== undefined ? { isMagical: z.isMagical } : {}),
+        ...(z.accuracyBonus !== undefined ? { accuracyBonus: z.accuracyBonus } : {}),
+        hooks: [],
+      },
     };
     return spec;
   }
@@ -941,6 +1043,47 @@ export function expandActionIrVariants(
   ir: CompiledActionIR,
   ctx: TranslateActionContext,
 ): CombatActionSpec[] {
+  if (ir.kind === 'self_buff' && ir.naturalWeaponOverlay) {
+    const buff = translateActionIr(ir, ctx) as SelfBuffActionSpec;
+    const nw = ir.naturalWeaponOverlay;
+    const grantedAttack: AttackActionSpec = {
+      kind: 'attack',
+      unitKey: `${ir.unitKey}:natural_weapon`,
+      name: nw.name,
+      usageTime: 'standard',
+      cooldown: 0,
+      staminaCost: 0,
+      isMagical: false,
+      tags: [],
+      rank: ctx.defaultRank,
+      hooks: [],
+      provenance: 'compiled',
+      sourceKind: ir.sourceKind,
+      isBrawling: false,
+      isStrike: true,
+      isRanged: false,
+      isProjectile: false,
+      defenses: [nw.defenseOverride ?? 'armor_defense'],
+      areaRank: null,
+      weaponAccuracy: 0,
+      scalingAccuracyBonus: 0,
+      accuracyModifier: 0,
+      critAccuracyBonus: 0,
+      damageDice: nw.damageDice,
+      weaponMultiplier: 1,
+      globalMultiplier: 1,
+      powerMultiplier: nw.powerMultiplier,
+      extraDamageDice: DicePool.empty(),
+      extraDamageFlat: 0,
+      isIndirectDamage: false,
+      isSubdual: false,
+      halfOnMiss: false,
+      impactMissThreshold: nw.isImpact ? 5 : 0,
+      sweepingCount: nw.sweepingCount ?? 0,
+      debuffsToApply: [],
+    };
+    return [buff, grantedAttack];
+  }
   if (
     ir.kind !== 'attack' ||
     !ir.options.variantChoices ||

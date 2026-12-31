@@ -85,8 +85,10 @@ describe('maneuver_parries_effects: retaliate & parry stances', () => {
   it('compiles Redirecting Parry and Reflective Parry with redirect_attack spatial riders', () => {
     const redirecting = mustCompile('maneuver:redirecting parry');
     expect(redirecting.kind).toBe('self_buff');
-    expect(redirecting.spatialRiders).toEqual([{ kind: 'redirect_attack', scope: 'melee_strike' }]);
     if (redirecting.kind === 'self_buff') {
+      expect(redirecting.spatialRiders).toEqual([
+        { kind: 'redirect_attack', scope: 'melee_strike' },
+      ]);
       expect(redirecting.hooks).toEqual([
         { trigger: 'onMissAgainstSelf', kind: 'retaliate', isMagical: false },
       ]);
@@ -94,10 +96,10 @@ describe('maneuver_parries_effects: retaliate & parry stances', () => {
 
     const reflective = mustCompile('maneuver:reflective parry');
     expect(reflective.kind).toBe('self_buff');
-    expect(reflective.spatialRiders).toEqual([
-      { kind: 'redirect_attack', scope: 'targeted_attack' },
-    ]);
     if (reflective.kind === 'self_buff') {
+      expect(reflective.spatialRiders).toEqual([
+        { kind: 'redirect_attack', scope: 'targeted_attack' },
+      ]);
       expect(reflective.hooks).toEqual([
         { trigger: 'onMissAgainstSelf', kind: 'retaliate', isMagical: false },
       ]);

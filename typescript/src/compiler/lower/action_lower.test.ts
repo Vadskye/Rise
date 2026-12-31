@@ -659,7 +659,7 @@ describe('lowerActiveAbility: Stage 5f-b §2.2 fail-closed engine-gap routing', 
     expect(dismissOnUse.output?.kind).toBe('self_buff');
   });
 
-  it('re-tags spell:icecraft to MISSING_HOOK_SUMMON and spell:time lock -- location to MISSING_HOOK_MOVEMENT_MODE', () => {
+  it('lowers spell:icecraft with Cold weapon tag grant and spell:time lock -- location with flickerActive', () => {
     const icecraft = parseAbilityFromUnit(getUnit('spell:icecraft'));
     expect(icecraft.ok).toBe(true);
     if (icecraft.ok) {
@@ -668,8 +668,11 @@ describe('lowerActiveAbility: Stage 5f-b §2.2 fail-closed engine-gap routing', 
         unitKey: 'spell:icecraft',
         name: 'Icecraft',
       });
-      expect(result.status).toBe('unsupported_engine_gap');
-      expect(result.diagnostics[0]?.reasonCode).toBe('MISSING_HOOK_SUMMON');
+      expect(result.status).toBe('complete');
+      expect(result.output?.kind).toBe('self_buff');
+      if (result.output?.kind === 'self_buff') {
+        expect(result.output.weaponTagGrant).toEqual(['Cold']);
+      }
     }
 
     const timeLockLoc = parseAbilityFromUnit(getUnit('spell:time lock -- location'));
@@ -680,8 +683,12 @@ describe('lowerActiveAbility: Stage 5f-b §2.2 fail-closed engine-gap routing', 
         unitKey: 'spell:time lock -- location',
         name: 'Time Lock -- Location',
       });
-      expect(result.status).toBe('unsupported_engine_gap');
-      expect(result.diagnostics[0]?.reasonCode).toBe('MISSING_HOOK_MOVEMENT_MODE');
+      expect(result.status).toBe('complete');
+      expect(result.output?.kind).toBe('self_buff');
+      if (result.output?.kind === 'self_buff') {
+        expect(result.output.flickerActive).toBe(true);
+        expect(result.output.missChanceValue).toBe(0.5);
+      }
     }
   });
 
@@ -790,7 +797,7 @@ describe('Stage 5h-a Step 1: compileActiveAbilityResult & compileBuildUnits acti
       getUnit('spell:fireball'),
       getUnit('spell:delayed fireball'),
       getUnit('spell:acidic blood'),
-      getUnit('spell:icecraft'),
+      getUnit('cantrip:bramblepatch'),
     ];
 
     expect(() =>
@@ -823,7 +830,7 @@ describe('Stage 5h-a Step 1: compileActiveAbilityResult & compileBuildUnits acti
       'spell:acidic blood',
     ]);
     expect(compiled.escapeHatchUnitKeys).toEqual([]);
-    expect(compiled.actionFallbacks?.map((f) => f.unitKey)).toEqual(['spell:icecraft']);
+    expect(compiled.actionFallbacks?.map((f) => f.unitKey)).toEqual(['cantrip:bramblepatch']);
     expect(compiled.actionFallbacks?.map((f) => f.status)).toEqual(['unsupported_engine_gap']);
   });
 

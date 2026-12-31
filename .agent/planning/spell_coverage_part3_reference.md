@@ -1,6 +1,6 @@
 # Spell Coverage Part 3 — Reference Ledger
 
-- **Status:** Draft
+- **Status:** Completed
 - **Plan Date:** 2026-12-30
 - **Baseline `HEAD`:** `25e65e27c0c2edc9c9164167d54b9bf642eb0e05` (4 unrelated pre-existing modified files: `.agent/planning/stock_builds_all_classes.md`, `.agent/planning/stock_builds_all_classes_reference.md`, `typescript/src/scripts/balance_diagnostics.ts`, `typescript/src/scripts/balance_diagnostics.test.ts`).
 - **Baseline Verification (`typescript/`):** `npm.cmd run verify -- --gates eol,feats-lock,typecheck,lint` → **PASS** (`eol` 582 LF, `feats-lock` 89 feats / 428 features / 32 embedded, `sha256=4e5e899e7f5c`, `typecheck` 0 errors, `lint` 0 errors / 0 warnings).
