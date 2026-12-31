@@ -264,7 +264,6 @@ describe('formatSnapshotActions', () => {
       },
       diagnostics: [],
       parityDiffs: [],
-      useCompiler: true,
       compiled: {
         passives: [],
         actions: [],

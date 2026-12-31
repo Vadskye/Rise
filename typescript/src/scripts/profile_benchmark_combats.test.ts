@@ -48,7 +48,6 @@ function makeSnapshot(
     outliers: [],
     seed: 42,
     thresholds: DEFAULT_OUTLIER_THRESHOLDS,
-    useCompiler: true,
     warnings: [],
   };
   return {

@@ -1,7 +1,4 @@
-import { Creature } from '@src/character_sheet/creature';
 import { RankAbility } from '../types';
-
-import { applyArchetypeActiveAbilities } from './apply_archetypes';
 
 export function beastmaster(): RankAbility[] {
   return [
@@ -561,91 +558,4 @@ export function wildernessWarrior(): RankAbility[] {
     },
   ];
   return abilities;
-}
-
-export function beastmasterModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, beastmaster(), rank);
-  if (rank >= 2) {
-    creature.addCustomModifier({
-      name: 'Beast Bond',
-      numericEffects: [{ statistic: 'vital_rolls', modifier: 1 }],
-    });
-  }
-}
-
-export function boundaryWardenModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, boundaryWarden(), rank);
-  if (rank >= 4) {
-    creature.addSimpleModifier({
-      name: 'Know Your Enemy',
-      statistic: 'accuracy',
-      value: rank >= 7 ? 2 : 1,
-    });
-  }
-  if (rank >= 5) {
-    creature.addSimpleModifier({
-      name: 'Steadfast Warden',
-      statistic: 'constitution',
-      value: 1,
-    });
-  }
-}
-
-export function huntmasterModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, huntmaster(), rank);
-  if (rank >= 1) {
-    creature.addSimpleModifier({
-      name: 'Quarry (Accuracy)',
-      statistic: 'accuracy',
-      value: rank >= 6 ? 2 : 1,
-    });
-  }
-
-  if (rank >= 4) {
-    creature.addSimpleModifier({
-      name: 'Agile Hunter',
-      statistic: 'dexterity',
-      value: 1,
-    });
-  }
-}
-
-export function scoutModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, scout(), rank);
-  if (rank >= 2) {
-    creature.addSimpleModifier({
-      name: 'Swift Step',
-      statistic: 'speed',
-      value: rank >= 7 ? 20 : 10,
-    });
-  }
-
-  if (rank >= 4) {
-    creature.addSimpleModifier({
-      name: 'Experienced Scout',
-      statistic: 'perception',
-      value: 1,
-    });
-  }
-}
-
-export function wildernessWarriorModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, wildernessWarrior(), rank);
-
-  // Each class picks a single combat style and chooses maneuvers from it.
-  // Arbitrarily, we pick two maneuvers at rank 1, then one more every two ranks.
-  // We use Mobile Hunter for Ranger.
-  if (rank >= 1) {
-    creature.addManeuver('Charge');
-    creature.addManeuver('Fall Back');
-  }
-  if (rank >= 3) {
-    creature.addManeuver('Momentous Impact');
-  }
-  if (rank >= 5) {
-    creature.addManeuver('Carve the Air+');
-  }
-  if (rank >= 7) {
-    creature.addManeuver('Reaping Harvest+');
-  }
 }

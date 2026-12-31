@@ -3,7 +3,6 @@ import type { RiseAttribute } from '@src/character_sheet/rise_data';
 import type { StockCharacters } from '@src/character_sheet/stock_characters';
 import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
 import type { ClassArchetype } from '@src/classes/types';
-import { parseArchetypeActiveAbility } from '@src/combat/parse_archetype_active_ability';
 import * as format from '@src/latex/format';
 import type { BodyArmor, Shield } from '@src/equipment/armor';
 import { lookupManeuverCanonicalName, lookupSpellCanonicalName } from './ability_index';
@@ -66,6 +65,9 @@ function resolveDefaultArchetypes(baseClass: string, level: number): BuildArchet
   }));
 }
 
+const ARCHETYPE_ACTIVE_ABILITY_ENV_RE =
+  /\\begin\{(?:activeability|magicalactiveability)\}\{([^}]+)\}/g;
+
 function collectArchetypeActiveAbilityNames(
   archetypes: readonly BuildArchetypeChoice[],
 ): Set<string> {
@@ -80,9 +82,8 @@ function collectArchetypeActiveAbilityNames(
     }
     for (const rankAbility of entry.getRankAbilities()) {
       if (rankAbility.rank <= choice.rank) {
-        const parsed = parseArchetypeActiveAbility(rankAbility, choice.rank);
-        if (parsed) {
-          names.add(parsed.name);
+        for (const match of rankAbility.description.matchAll(ARCHETYPE_ACTIVE_ABILITY_ENV_RE)) {
+          names.add(match[1].trim());
         }
       }
     }

@@ -1,4 +1,3 @@
-import { Creature } from '@src/character_sheet/creature';
 import { RankAbility } from '../types';
 
 export function dryad(): RankAbility[] {
@@ -124,8 +123,4 @@ export function dryad(): RankAbility[] {
       `,
     },
   ];
-}
-
-export function dryadModifiers(_creature: Creature, _rank: number) {
-  // Dryad abilities are mostly utility or conditional.
 }

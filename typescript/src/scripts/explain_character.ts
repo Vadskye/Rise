@@ -33,7 +33,6 @@ export interface BuildExplainContext {
   readonly snapshot?: CombatantSnapshot;
   readonly augmentMetadata?: readonly AugmentRuntimeMetadata[];
   readonly compiled?: CompiledBuildIR;
-  readonly useCompiler: boolean;
   readonly combatState?: BuildCombatState;
 }
 
@@ -419,10 +418,6 @@ function formatParityDiffs(
 }
 
 export function formatCompilerSummaryLines(ctx: BuildExplainContext): string[] {
-  if (!ctx.useCompiler) {
-    return ['\n--- Compiler ---', '  (disabled; legacy archetype modifiers used)'];
-  }
-
   const compiled = ctx.compiled;
   if (!compiled) {
     return [];
@@ -743,9 +738,8 @@ export function explainCharacter(creature: Creature, options: ExplainCharacterOp
 
 export function explainBuildFile(
   buildPath: string,
-  options: { useCompiler?: boolean; combatState?: BuildCombatState } = {},
+  options: { combatState?: BuildCombatState } = {},
 ): void {
-  const useCompiler = options.useCompiler ?? true;
   const combatState = options.combatState ?? 'in_combat';
   const entry = readBuildFile(buildPath, { throwOnError: false });
 
@@ -758,7 +752,6 @@ export function explainBuildFile(
   withLoadedBuild(
     entry.spec,
     {
-      useCompiler,
       actionMode: 'fallback',
       combatState,
       throwOnError: false,
@@ -766,9 +759,7 @@ export function explainBuildFile(
     },
     ({ creature, loaded, compiled }) => {
       explainCharacter(creature, {
-        label: useCompiler
-          ? `Compiled Build Character (${combatState})`
-          : `Legacy Build Character (${combatState})`,
+        label: `Compiled Build Character (${combatState})`,
         buildContext: {
           spec: loaded.spec,
           diagnostics: loaded.diagnostics,
@@ -776,7 +767,6 @@ export function explainBuildFile(
           snapshot: loaded.snapshot,
           augmentMetadata: loaded.augmentMetadata,
           compiled,
-          useCompiler,
           combatState,
         },
       });
@@ -787,7 +777,6 @@ export function explainBuildFile(
 async function main() {
   cli
     .option('-b, --build <path>', 'Path to a character build JSON file (e.g. custom/sevrin.json)')
-    .option('--no-compiler', 'Disable the rules compiler when loading a build file')
     .option(
       '--combat-state <state>',
       'Combat state for build evaluation (baseline or in_combat)',
@@ -807,7 +796,6 @@ async function main() {
       process.exit(1);
     }
     explainBuildFile(cli.build, {
-      useCompiler: Boolean(cli.compiler),
       combatState: rawState,
     });
     return;

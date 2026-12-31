@@ -1,11 +1,7 @@
 import type { StockCharacters } from '../stock_characters';
 import { Creature } from '../creature';
+import { applyCompiledArchetypeToCreature } from '@src/builds/stock_character_grants';
 import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
-import {
-  arcaneMagicModifiers,
-  arcaneScholarModifiers,
-  schoolSpecialistModifiers,
-} from '@src/classes/archetypes/wizard';
 
 export function addWizards(stock: StockCharacters) {
   stock.addCharacter('Wizard', (c) => applyWizardBase(c, 1), { baseClass: 'wizard' });
@@ -43,7 +39,23 @@ function applyWizardBase(c: Creature, level: number) {
 
   const [rank1, rank2, rank3] = getArchetypeRanks(level);
 
-  arcaneMagicModifiers(c, rank1);
-  arcaneScholarModifiers(c, rank2);
-  schoolSpecialistModifiers(c, rank3);
+  const spellRank = Math.min(rank1, 7);
+  const spells =
+    rank1 >= 1
+      ? [
+          `Armor Bolt Rank ${spellRank}`,
+          `Fortitude Bolt Rank ${spellRank}`,
+          `Reflex Cone Rank ${spellRank}`,
+        ]
+      : [];
+
+  applyCompiledArchetypeToCreature(
+    c,
+    [
+      { archetype: 'WizardArcaneMagic', rank: rank1 },
+      { archetype: 'ArcaneScholar', rank: rank2 },
+      { archetype: 'SchoolSpecialist', rank: rank3 },
+    ],
+    { spells },
+  );
 }

@@ -1,22 +1,7 @@
 import type { Creature } from '@src/character_sheet/creature';
 import type { RiseAttribute } from '@src/character_sheet/rise_data';
-import { buildSnapshotForCreature } from '@src/combat/combat_scenario';
-import type { CombatActionSpec, CombatantSnapshot } from '@src/combat/combat_types';
-import type { CompiledBuildIR } from '@src/compiler/lower/ir';
-import { withBuiltCreature, type LoadBuildOptions } from './build_loader';
-import type {
-  BuildDiagnostic,
-  CharacterBuildSpec,
-  ParityDiffEntry,
-  SheetSnapshot,
-  SnapshotPassiveMod,
-} from './build_spec_types';
-import {
-  expandActionIrVariants,
-  mergeCompiledActions,
-  translatePassiveMod,
-} from './compiler_adapter';
-import { applySnapshotPassives } from './static_passives';
+import type { CombatActionSpec } from '@src/combat/combat_types';
+import type { BuildDiagnostic, ParityDiffEntry, SheetSnapshot } from './build_spec_types';
 
 type DerivedStatKey = keyof SheetSnapshot['derivedStats'];
 export type CreatureStatKey = RiseAttribute | DerivedStatKey;
@@ -74,17 +59,6 @@ export interface ActionSnapshotDiff {
   readonly added: readonly CombatActionSpec[];
   readonly removed: readonly CombatActionSpec[];
   readonly changed: readonly ActionDiffEntry[];
-}
-
-export interface BuildParityResult {
-  readonly legacySheetId: string;
-  readonly compiledSheetId: string;
-  readonly statDiffs: readonly CreatureStatDiffEntry[];
-  readonly actionDiffs: ActionSnapshotDiff;
-  readonly legacySnapshot: CombatantSnapshot;
-  readonly compiledSnapshot: CombatantSnapshot;
-  readonly legacyDiagnostics: readonly BuildDiagnostic[];
-  readonly compiledDiagnostics: readonly BuildDiagnostic[];
 }
 
 function summarizeHooks(action: CombatActionSpec): string {
@@ -283,107 +257,6 @@ export function diffCreatures(legacy: Creature, compiled: Creature): CreatureSta
   }
 
   return diffs;
-}
-
-function resolveFeatSubChoice(spec: CharacterBuildSpec, unitKey: string): string | undefined {
-  if (!unitKey.startsWith('feat_feature:')) {
-    return undefined;
-  }
-  const rest = unitKey.slice('feat_feature:'.length);
-  for (const feat of spec.feats) {
-    if (rest.startsWith(`${feat.name}:`)) {
-      return feat.subChoice;
-    }
-  }
-  return undefined;
-}
-
-function applyCompiledSnapshotExtras(
-  spec: CharacterBuildSpec,
-  baseSnapshot: CombatantSnapshot,
-  compiled: CompiledBuildIR,
-): CombatantSnapshot {
-  const compiledActions = compiled.actions.flatMap((ir) =>
-    expandActionIrVariants(ir, {
-      magicalPower: baseSnapshot.magicalPower,
-      mundanePower: baseSnapshot.mundanePower,
-      defaultRank: baseSnapshot.rank,
-    }),
-  );
-  let snapshot: CombatantSnapshot = {
-    ...baseSnapshot,
-    actions: mergeCompiledActions(baseSnapshot.actions, compiledActions),
-  };
-
-  const snapshotPassives: SnapshotPassiveMod[] = [];
-  for (const passive of compiled.passives) {
-    const subChoice = resolveFeatSubChoice(spec, passive.unitKey);
-    for (const mod of passive.mods) {
-      snapshotPassives.push(
-        ...translatePassiveMod(mod, {
-          sourceKey: passive.unitKey,
-          spec,
-          weapons: snapshot.weapons,
-          subChoice,
-        }).snapshotPassives,
-      );
-    }
-  }
-  if (snapshotPassives.length > 0) {
-    snapshot = applySnapshotPassives(snapshot, snapshotPassives);
-  }
-  return snapshot;
-}
-
-/**
- * Runs two isolated staging `Creature`s (legacy vs. compiled) using `withBuiltCreature`
- * so each gets a distinct sheet ID and both are cleaned up in `finally`.
- * Returns structured stat and action-snapshot diffs.
- */
-export function diffCompiledVsLegacyBuild(
-  spec: CharacterBuildSpec,
-  options: Omit<LoadBuildOptions, 'useCompiler'> = {},
-): BuildParityResult {
-  const teamName = options.teamName ?? 'Parity';
-  const baseOptions: Omit<LoadBuildOptions, 'useCompiler'> = {
-    ...options,
-    throwOnError: options.throwOnError ?? false,
-  };
-
-  return withBuiltCreature(spec, { ...baseOptions, useCompiler: false }, (legacyCtx) => {
-    return withBuiltCreature(spec, { ...baseOptions, useCompiler: true }, (compiledCtx) => {
-      if (!compiledCtx.compiled) {
-        throw new Error('Compiled build context is missing CompiledBuildIR.');
-      }
-
-      const legacySnapshot = buildSnapshotForCreature(
-        legacyCtx.creature,
-        teamName,
-        legacyCtx.spec.simHints,
-      );
-      const compiledBaseSnapshot = buildSnapshotForCreature(
-        compiledCtx.creature,
-        teamName,
-        compiledCtx.spec.simHints,
-      );
-      const compiledSnapshot = applyCompiledSnapshotExtras(
-        compiledCtx.spec,
-        compiledBaseSnapshot,
-        compiledCtx.compiled,
-      );
-
-      return {
-        legacySheetId: legacyCtx.creature.id,
-        compiledSheetId: compiledCtx.creature.id,
-        statDiffs: diffCreatures(legacyCtx.creature, compiledCtx.creature),
-        actionDiffs: diffSnapshotActions(legacySnapshot.actions, compiledSnapshot.actions),
-        legacySnapshot,
-        compiledSnapshot,
-        legacyDiagnostics: legacyCtx.diagnostics,
-        compiledDiagnostics: compiledCtx.diagnostics,
-      };
-    });
-  });
 }
 
 /**

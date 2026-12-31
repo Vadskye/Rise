@@ -4,7 +4,7 @@
  * and `CombatActionSpec`). Also gathers active `IntermediateUnit[]` inputs for a
  * `CharacterBuildSpec` from canonical archetype, feat, maneuver, and spell registries.
  *
- * Known `.tex`-vs-legacy-code drifts resolved here when `useCompiler: true`:
+ * Known `.tex`-vs-legacy-code drifts resolved here:
  * - Mage Armor (`wizard.ts:614-621`): legacy code grants +2 Armor / +2 durability.
  *   Rules text gives +1 Armor / +1 durability plus an optional buckler (+1 Armor / 0 durability)
  *   when a hand is free (`weapons.length === 0`).
@@ -1215,6 +1215,9 @@ export function mergeCompiledActions(
 
   const compiledExactKeys = new Set(compiledActions.map((a) => a.name.trim().toLowerCase()));
   const variantParentsToRemove = new Set<string>();
+  const primaryStrike = snapshotActions.find(
+    (a): a is AttackActionSpec => a.kind === 'attack' && a.isStrike && a.weaponIndex === 0,
+  );
 
   for (const compiled of compiledActions) {
     const key = compiled.name.trim().toLowerCase();
@@ -1235,7 +1238,16 @@ export function mergeCompiledActions(
         }
       }
       indexByName.set(key, merged.length);
-      merged.push(compiled);
+      if (
+        primaryStrike &&
+        compiled.kind === 'attack' &&
+        compiled.isStrike &&
+        compiled.weaponIndex === undefined
+      ) {
+        merged.push(mergeAttackActionSpec(primaryStrike, compiled));
+      } else {
+        merged.push(compiled);
+      }
       continue;
     }
 

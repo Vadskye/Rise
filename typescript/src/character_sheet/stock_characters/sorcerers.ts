@@ -1,11 +1,7 @@
 import type { StockCharacters } from '../stock_characters';
 import { Creature } from '../creature';
+import { applyCompiledArchetypeToCreature } from '@src/builds/stock_character_grants';
 import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
-import {
-  arcaneMagicModifiers,
-  arcaneSpellIntuitionModifiers,
-  innateArcanistModifiers,
-} from '@src/classes/archetypes/sorcerer';
 
 export function addSorcerers(stock: StockCharacters) {
   stock.addCharacter('Sorcerer', (c) => applySorcererBase(c, 1), { baseClass: 'sorcerer' });
@@ -41,7 +37,23 @@ function applySorcererBase(c: Creature, level: number) {
 
   const [rank1, rank2, rank3] = getArchetypeRanks(level);
 
-  arcaneMagicModifiers(c, rank1);
-  arcaneSpellIntuitionModifiers(c, rank2);
-  innateArcanistModifiers(c, rank3);
+  const spellRank = Math.min(rank1, 7);
+  const spells =
+    rank1 >= 1
+      ? [
+          `Armor Bolt Rank ${spellRank}`,
+          `Fortitude Bolt Rank ${spellRank}`,
+          `Reflex Cone Rank ${spellRank}`,
+        ]
+      : [];
+
+  applyCompiledArchetypeToCreature(
+    c,
+    [
+      { archetype: 'SorcererArcaneMagic', rank: rank1 },
+      { archetype: 'ArcaneSpellIntuition', rank: rank2 },
+      { archetype: 'InnateArcanist', rank: rank3 },
+    ],
+    { spells },
+  );
 }

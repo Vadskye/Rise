@@ -1,6 +1,4 @@
-import { Creature } from '@src/character_sheet/creature';
 import { RankAbility } from '../types';
-import { applyArchetypeActiveAbilities } from './apply_archetypes';
 
 export function pactboundWarrior(): RankAbility[] {
   const abilities: RankAbility[] = [
@@ -573,85 +571,4 @@ export function soulforged(): RankAbility[] {
       `,
     },
   ];
-}
-
-export function pactboundWarriorModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, pactboundWarrior(), rank);
-
-  // Each class picks a single combat style and chooses maneuvers from it.
-  // Arbitrarily, we pick two maneuvers at rank 1, then one more every two ranks.
-  // We use Herald of War for Votive.
-  if (rank >= 1) {
-    creature.addManeuver('Thunderous Shout');
-    creature.addManeuver('Deafening Shout');
-  }
-  if (rank >= 3) {
-    creature.addManeuver('Fearsome Blow');
-  }
-  if (rank >= 5) {
-    creature.addManeuver('Thunderous Shout+');
-  }
-  if (rank >= 7) {
-    creature.addManeuver('Fearsome Blow+');
-  }
-}
-
-export function covenantKeeperModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, covenantKeeper(), rank);
-  if (rank >= 2) {
-    creature.addSimpleModifier({
-      name: 'Covenant of Power (Stamina)',
-      statistic: 'maximum_stamina',
-      value: rank >= 5 ? 4 : 2,
-    });
-  }
-}
-
-export function pactMagicModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, pactMagic(), rank);
-  if (rank >= 1) {
-    creature.addSimpleModifier({
-      name: 'Survival Pact',
-      statistic: 'durability',
-      value: 1,
-    });
-
-    const spellRank = Math.min(rank, 7);
-    creature.addSpell(`Armor Bolt Rank ${spellRank}`);
-    creature.addSpell(`Fortitude Bolt Rank ${spellRank}`);
-    creature.addSpell(`Reflex Cone Rank ${spellRank}`);
-  }
-}
-
-export function pactSpellMasteryModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, pactSpellMastery(), rank);
-  if (rank >= 4) {
-    creature.addSimpleModifier({
-      name: 'Spell-Trained Mind',
-      statistic: 'willpower',
-      value: 1,
-    });
-  }
-
-  if (rank >= 7) {
-    creature.addCustomModifier({
-      name: 'Experienced Spellcaster',
-      numericEffects: [
-        { statistic: 'accuracy', modifier: 1 },
-        { statistic: 'maximum_stamina', modifier: 1 },
-      ],
-    });
-  }
-}
-
-export function soulforgedModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, soulforged(), rank);
-  // Generic modifiers
-  if (rank >= 3) {
-    creature.addSimpleModifier({
-      name: 'Soulbound Resilience',
-      statistic: 'durability',
-      value: rank >= 6 ? 5 : 3,
-    });
-  }
 }

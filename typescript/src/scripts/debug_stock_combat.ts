@@ -1,8 +1,8 @@
 import { StockCharacters } from '@src/character_sheet/stock_characters';
+import { adaptActiveAbilityToActionSpec, buildWeaponSnapshots } from '@src/combat/ability_adapter';
 import { getDefaultAttack } from '@src/combat/combat_turn';
-import { parseAttackEffect } from '@src/combat/parse_attack_effect';
+import type { AttackActionSpec } from '@src/combat/combat_types';
 import { rollDice } from '@src/combat/dice';
-import { SimulatorReadyAttack } from '@src/abilities/active_abilities';
 import cli from 'commander';
 
 async function main({ character, level }: { character?: string; level?: number }) {
@@ -34,10 +34,11 @@ async function main({ character, level }: { character?: string; level?: number }
     console.log(`Mundane Power: ${character.mundane_power}`);
     console.log(`Magical Power: ${character.magical_power}`);
 
+    const weapons = buildWeaponSnapshots(character);
     const abilities = character.getActiveAbilities();
     const parsedAttacks = abilities
-      .map((a) => parseAttackEffect(a, character))
-      .filter((a): a is SimulatorReadyAttack => a !== null);
+      .map((a) => adaptActiveAbilityToActionSpec(a, character, weapons))
+      .filter((a): a is AttackActionSpec => a !== null);
 
     if (parsedAttacks.length === 0) {
       const defaultAttack = getDefaultAttack(character);
@@ -45,9 +46,10 @@ async function main({ character, level }: { character?: string; level?: number }
       console.log(`Standard Damage (No Ability): ~${damage} (random roll)`);
     } else {
       for (const attack of parsedAttacks) {
+        const diceStr = attack.damageDice.toString();
         const samples: number[] = [];
         for (let i = 0; i < 10; i++) {
-          samples.push(rollDice(attack.damage.toString()));
+          samples.push(diceStr ? rollDice(diceStr) : 0);
         }
         console.log(`Generic accuracy: ${character.accuracy}`);
         console.log(`Ability: ${attack.name}`);

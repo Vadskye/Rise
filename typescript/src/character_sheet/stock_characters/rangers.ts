@@ -1,11 +1,7 @@
 import type { StockCharacters } from '../stock_characters';
 import { Creature } from '../creature';
+import { applyCompiledArchetypeToCreature } from '@src/builds/stock_character_grants';
 import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
-import {
-  wildernessWarriorModifiers,
-  huntmasterModifiers,
-  boundaryWardenModifiers,
-} from '@src/classes/archetypes/ranger';
 
 export function addRangers(stock: StockCharacters) {
   stock.addCharacter('Ranger', (c) => applyRangerBase(c, 1), { baseClass: 'ranger' });
@@ -43,7 +39,27 @@ function applyRangerBase(c: Creature, level: number) {
 
   const [rank1, rank2, rank3] = getArchetypeRanks(level);
 
-  wildernessWarriorModifiers(c, rank1);
-  huntmasterModifiers(c, rank2);
-  boundaryWardenModifiers(c, rank3);
+  const maneuvers: string[] = [];
+  if (rank1 >= 1) {
+    maneuvers.push('Charge', 'Fall Back');
+  }
+  if (rank1 >= 3) {
+    maneuvers.push('Momentous Impact');
+  }
+  if (rank1 >= 5) {
+    maneuvers.push('Carve the Air+');
+  }
+  if (rank1 >= 7) {
+    maneuvers.push('Reaping Harvest+');
+  }
+
+  applyCompiledArchetypeToCreature(
+    c,
+    [
+      { archetype: 'WildernessWarrior', rank: rank1 },
+      { archetype: 'Huntmaster', rank: rank2 },
+      { archetype: 'BoundaryWarden', rank: rank3 },
+    ],
+    { maneuvers },
+  );
 }

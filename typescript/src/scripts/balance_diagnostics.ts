@@ -85,14 +85,12 @@ export interface BalanceMatrixReport {
   outliers: BalanceCellResult[];
   seed: number;
   thresholds: OutlierThresholds;
-  useCompiler: boolean;
   warnings: string[];
 }
 
 export interface BalanceMatrixOptions {
   buildGroups?: string[];
   iterations?: number;
-  legacy?: boolean;
   levels?: readonly number[];
   monsterRoles?: readonly RiseMonsterRole[];
   seed: number;
@@ -283,7 +281,6 @@ function collectBalanceCellJobs(options: {
   levels?: readonly number[];
   buildGroups?: string[];
   monsterRoles?: readonly RiseMonsterRole[];
-  useCompiler: boolean;
   iterations: number;
   seed: number;
   verbose: boolean;
@@ -295,45 +292,6 @@ function collectBalanceCellJobs(options: {
   const sharedOptions: SharedBalanceMatrixOptions = {
     stockMonsters,
     monsterRoles: options.monsterRoles,
-    useCompiler: options.useCompiler,
-    partyTeamName,
-    enemyTeamName,
-    iterations: options.iterations,
-    seed: options.seed,
-    warnings: options.warnings,
-    verbose: options.verbose,
-  };
-
-  let jobs: SnapshotCellJob[] = [];
-  if (options.levels) {
-    jobs = jobs.concat(collectLevelBasedCellJobs({ levels: options.levels, ...sharedOptions }));
-  }
-  if (options.buildGroups) {
-    for (const buildGroup of options.buildGroups) {
-      jobs = jobs.concat(collectBuildGroupCellJobs({ buildGroup, ...sharedOptions }));
-    }
-  }
-  return jobs;
-}
-
-/**
- * Runs the balance benchmark matrix against StockMonsters across requested levels
-  levels?: readonly number[];
-  buildGroups?: string[];
-  monsterRoles?: readonly RiseMonsterRole[];
-  useCompiler: boolean;
-  iterations: number;
-  seed: number;
-  verbose: boolean;
-  warnings: string[];
-}): SnapshotCellJob[] {
-  const stockMonsters = getSharedStockMonsters();
-  const partyTeamName = 'Party';
-  const enemyTeamName = 'Enemies';
-  const sharedOptions: SharedBalanceMatrixOptions = {
-    stockMonsters,
-    monsterRoles: options.monsterRoles,
-    useCompiler: options.useCompiler,
     partyTeamName,
     enemyTeamName,
     iterations: options.iterations,
@@ -369,7 +327,6 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
   const seed = options.seed;
   const levels = options.levels;
   const monsterRoles = options.monsterRoles;
-  const useCompiler = !options.legacy;
   const verbose = options.verbose ?? false;
   const thresholds: OutlierThresholds = {
     ...DEFAULT_OUTLIER_THRESHOLDS,
@@ -382,7 +339,6 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
     levels,
     buildGroups: options.buildGroups,
     monsterRoles,
-    useCompiler,
     iterations,
     seed,
     verbose,
@@ -401,7 +357,6 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
     levels,
     monsterRoles,
     thresholds,
-    useCompiler,
     durationMs,
     warnings,
     cells,
@@ -514,7 +469,6 @@ export async function runBalanceMatrixParallel(
   const seed = options.seed;
   const levels = options.levels;
   const monsterRoles = options.monsterRoles;
-  const useCompiler = !options.legacy;
   const verbose = options.verbose ?? false;
   const thresholds: OutlierThresholds = {
     ...DEFAULT_OUTLIER_THRESHOLDS,
@@ -527,7 +481,6 @@ export async function runBalanceMatrixParallel(
     levels,
     buildGroups: options.buildGroups,
     monsterRoles,
-    useCompiler,
     iterations,
     seed,
     verbose,
@@ -560,7 +513,6 @@ export async function runBalanceMatrixParallel(
     levels,
     monsterRoles,
     thresholds,
-    useCompiler,
     durationMs,
     warnings,
     cells,
@@ -575,7 +527,6 @@ interface SharedBalanceMatrixOptions {
   iterations: number;
   partyTeamName: string;
   seed: number;
-  useCompiler: boolean;
   verbose: boolean;
   warnings: string[];
 }
@@ -742,7 +693,6 @@ function collectLevelBasedCellJobs(options: LevelBasedBalanceMatrixOptions): Sna
       (spec) =>
         loadRawBuild(spec, {
           teamName: options.partyTeamName,
-          useCompiler: options.useCompiler,
           actionMode: 'fallback',
           combatState: 'in_combat',
         }).snapshot,
@@ -773,7 +723,6 @@ function collectBuildGroupCellJobs(options: BuildGroupBalanceMatrixOptions): Sna
   const builds = loadBuildsFromBuildGroup(options.buildGroup, {
     actionMode: 'fallback',
     teamName: options.partyTeamName,
-    useCompiler: options.useCompiler,
     combatState: 'in_combat',
   });
 
@@ -888,7 +837,7 @@ export function buildMarkdownSummary(report: BalanceMatrixReport): string {
     report.monsterRoles
       ? `- Monster roles: \`${report.monsterRoles.join(', ')}\``
       : `- Monster roles: \`standard party (${STANDARD_MONSTER_PARTY_ROLES.join(', ')}) + elite ${DEFAULT_ELITE_ROLE}\``,
-    `- Pipeline: \`${report.useCompiler ? 'compiler' : 'legacy'}\``,
+    `- Pipeline: \`compiler\``,
     `- Thresholds: high DPR >= \`${report.thresholds.highDprRatio}\`, severe DPR >= \`${report.thresholds.severeDprRatio}\`, fast kill <= \`${report.thresholds.fastTtkRatio}\``,
     `- Cells: \`${report.cells.length}\` | Flagged outlier cells: \`${report.outliers.length}\``,
     `- Runtime: \`${(report.durationMs / 1000).toFixed(2)}s\``,

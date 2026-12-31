@@ -1,10 +1,6 @@
 import type { StockCharacters } from '../stock_characters';
 import { Creature } from '../creature';
-import {
-  battleforgedResilienceModifiers,
-  outlandSavageModifiers,
-  primalWarriorModifiers,
-} from '@src/classes/archetypes/barbarian';
+import { applyCompiledArchetypeToCreature } from '@src/builds/stock_character_grants';
 import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
 
 export function addBarbarians(stock: StockCharacters) {
@@ -43,7 +39,27 @@ function applyBarbarianBase(c: Creature, level: number) {
 
   const [rank1, rank2, rank3] = getArchetypeRanks(level);
 
-  primalWarriorModifiers(c, rank1);
-  battleforgedResilienceModifiers(c, rank2);
-  outlandSavageModifiers(c, rank3);
+  const maneuvers: string[] = [];
+  if (rank1 >= 1) {
+    maneuvers.push('Ground Slam', 'Steady Slam');
+  }
+  if (rank1 >= 3) {
+    maneuvers.push('Desperate Smash');
+  }
+  if (rank1 >= 5) {
+    maneuvers.push('Heavy Hitter');
+  }
+  if (rank1 >= 7) {
+    maneuvers.push('Boneshatter+');
+  }
+
+  applyCompiledArchetypeToCreature(
+    c,
+    [
+      { archetype: 'PrimalWarrior', rank: rank1 },
+      { archetype: 'BattleforgedResilience', rank: rank2 },
+      { archetype: 'OutlandSavage', rank: rank3 },
+    ],
+    { maneuvers },
+  );
 }

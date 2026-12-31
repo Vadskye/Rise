@@ -1,11 +1,7 @@
 import type { StockCharacters } from '../stock_characters';
 import { Creature } from '../creature';
+import { applyCompiledArchetypeToCreature } from '@src/builds/stock_character_grants';
 import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
-import {
-  esotericWarriorModifiers,
-  airdancerModifiers,
-  kiModifiers,
-} from '@src/classes/archetypes/monk';
 
 export function addMonks(stock: StockCharacters) {
   stock.addCharacter('Monk', (c) => applyMonkBase(c, 1), { baseClass: 'monk' });
@@ -42,7 +38,27 @@ function applyMonkBase(c: Creature, level: number) {
 
   const [rank1, rank2, rank3] = getArchetypeRanks(level);
 
-  esotericWarriorModifiers(c, rank1);
-  kiModifiers(c, rank2);
-  airdancerModifiers(c, rank3);
+  const maneuvers: string[] = [];
+  if (rank1 >= 1) {
+    maneuvers.push('Quickfire', 'Whirlwind');
+  }
+  if (rank1 >= 3) {
+    maneuvers.push('Cascading Crush');
+  }
+  if (rank1 >= 5) {
+    maneuvers.push('Double Flurry');
+  }
+  if (rank1 >= 7) {
+    maneuvers.push('Triple Flurry');
+  }
+
+  applyCompiledArchetypeToCreature(
+    c,
+    [
+      { archetype: 'EsotericWarrior', rank: rank1 },
+      { archetype: 'Ki', rank: rank2 },
+      { archetype: 'Airdancer', rank: rank3 },
+    ],
+    { maneuvers },
+  );
 }

@@ -203,7 +203,7 @@ describe('adaptActiveAbilityToActionSpec', () => {
 
     const spec = adaptActiveAbilityToActionSpec(maneuver, fighter, snap.weapons);
     expect(spec).not.toBeNull();
-    // Original ability must not be mutated by parseAttackEffect.
+    // Original ability must not be mutated by adaptActiveAbilityToActionSpec.
     expect(maneuver.weapon).toBeUndefined();
 
     expect(spec!.isStrike).toBe(true);
@@ -337,5 +337,40 @@ describe('adaptActiveAbilityToActionSpec', () => {
     const explicitSpec = adaptActiveAbilityToActionSpec(explicitStrike, fighter, snap.weapons);
     expect(explicitSpec!.weaponBinding).toBe('explicit');
     expect(snap.weapons[explicitSpec!.weaponIndex!].name).toBe('standard shield');
+  });
+
+  it('parses cooldown hints from ability.cost', () => {
+    const fighter = makePc('fighter', 4);
+    const brieflyAbility = standardizeManeuver({
+      name: 'Cooldown in Cost',
+      rank: 1,
+      roles: ['burst'],
+      cost: 'Briefly cannot use again',
+      effect: 'Hit some things',
+      attack: {
+        hit: '10 damage',
+        targeting: 'Attack vs. Armor',
+      },
+    });
+
+    const brieflySpec = adaptActiveAbilityToActionSpec(brieflyAbility, fighter, []);
+    expect(brieflySpec, 'Ability should be adapted').not.toBeNull();
+    expect(brieflySpec?.cooldown, 'Cooldown should be 2 for "Briefly"').toBe(2);
+
+    const numericAbility = standardizeManeuver({
+      name: 'Numeric Cooldown in Cost',
+      rank: 1,
+      roles: ['burst'],
+      cost: '3-round cooldown',
+      effect: 'Hit some things',
+      attack: {
+        hit: '10 damage',
+        targeting: 'Attack vs. Armor',
+      },
+    });
+
+    const numericSpec = adaptActiveAbilityToActionSpec(numericAbility, fighter, []);
+    expect(numericSpec, 'Ability 2 should be adapted').not.toBeNull();
+    expect(numericSpec?.cooldown, 'Cooldown should be 3').toBe(3);
   });
 });

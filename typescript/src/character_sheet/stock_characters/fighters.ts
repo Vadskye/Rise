@@ -1,10 +1,6 @@
 import { StockCharacters } from '../stock_characters';
 import { Creature } from '../creature';
-import {
-  combatDisciplineModifiers,
-  equipmentTrainingModifiers,
-  martialMasteryModifiers,
-} from '@src/classes/archetypes/fighter';
+import { applyCompiledArchetypeToCreature } from '@src/builds/stock_character_grants';
 import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
 
 export function addFighters(stock: StockCharacters) {
@@ -40,11 +36,29 @@ function applyFighterBase(c: Creature, level: number) {
   c.setEquippedArmorEffects({ bodyArmor: 'breastplate', shield: 'standard shield' });
   c.addWeapon('broadsword');
   c.addWeaponMult('broadsword');
-  c.addManeuver('Steady Slam');
-
   const [rank1, rank2, rank3] = getArchetypeRanks(level);
 
-  martialMasteryModifiers(c, rank1);
-  equipmentTrainingModifiers(c, rank2);
-  combatDisciplineModifiers(c, rank3);
+  const maneuvers: string[] = ['Steady Slam'];
+  if (rank1 >= 1) {
+    maneuvers.push('Heartpiercer', 'Desperate Pierce');
+  }
+  if (rank1 >= 3) {
+    maneuvers.push('Pure Precision');
+  }
+  if (rank1 >= 5) {
+    maneuvers.push('Heartpiercer+');
+  }
+  if (rank1 >= 7) {
+    maneuvers.push('Pure Precision+');
+  }
+
+  applyCompiledArchetypeToCreature(
+    c,
+    [
+      { archetype: 'MartialMastery', rank: rank1 },
+      { archetype: 'EquipmentTraining', rank: rank2 },
+      { archetype: 'CombatDiscipline', rank: rank3 },
+    ],
+    { maneuvers },
+  );
 }

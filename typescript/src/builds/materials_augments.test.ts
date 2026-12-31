@@ -201,7 +201,7 @@ describe('materials & augments end-to-end integration', () => {
   });
 
   it('applies Diamondsteel (+1) and Pure Diamondsteel (+2) crit accuracy respecting Miss -> Crit -> Hit ordering', () => {
-    const base = loadBuildSpec(makeMartialSpec(), { useCompiler: true });
+    const base = loadBuildSpec(makeMartialSpec());
     const diamond = loadBuildSpec(
       makeMartialSpec({
         equipment: {
@@ -210,7 +210,6 @@ describe('materials & augments end-to-end integration', () => {
           specialMaterials: [{ weaponIndex: 0, material: 'Diamondsteel' }],
         },
       }),
-      { useCompiler: true },
     );
     const pureDiamond = loadBuildSpec(
       makeMartialSpec({
@@ -220,7 +219,6 @@ describe('materials & augments end-to-end integration', () => {
           specialMaterials: [{ weaponIndex: 0, material: 'Pure Diamondsteel' }],
         },
       }),
-      { useCompiler: true },
     );
 
     expect(diamond.snapshot.weapons[0].critAccuracyBonus).toBe(
@@ -243,9 +241,7 @@ describe('materials & augments end-to-end integration', () => {
   });
 
   it('routes Adamantine, Starmetal, and Voidstone extra damage to DprAttribution.materialBonus with accuracy, tag flips, and STR warning', () => {
-    const defender = loadBuildSpec(makeMartialSpec({ name: 'Defender' }), {
-      useCompiler: true,
-    }).snapshot;
+    const defender = loadBuildSpec(makeMartialSpec({ name: 'Defender' }), {}).snapshot;
     const lowDefenseDefender: CombatantSnapshot = {
       ...defender,
       id: 'defender',
@@ -260,7 +256,7 @@ describe('materials & augments end-to-end integration', () => {
       },
     };
 
-    const baseSnap = loadBuildSpec(makeMartialSpec(), { useCompiler: true }).snapshot;
+    const baseSnap = loadBuildSpec(makeMartialSpec()).snapshot;
     const baseStrike: AttackActionSpec = {
       ...baseSnap.actions.find((a): a is AttackActionSpec => a.kind === 'attack')!,
       name: 'Broadsword Strike',
@@ -365,7 +361,6 @@ describe('materials & augments end-to-end integration', () => {
           weapons: ['greatsword'],
         },
       }),
-      { useCompiler: true },
     );
     const voidstoneSpec = makeMartialSpec({
       baseAttributes: {
@@ -383,7 +378,7 @@ describe('materials & augments end-to-end integration', () => {
         specialMaterials: [{ weaponIndex: 0, material: 'Voidstone' }],
       },
     });
-    const voidstoneLowStr = loadRawBuild(voidstoneSpec, { useCompiler: true });
+    const voidstoneLowStr = loadRawBuild(voidstoneSpec);
     expect(
       voidstoneLowStr.diagnostics.some(
         (d) => d.code === 'MATERIAL_STRENGTH_WARNING' && d.severity === 'warning',
@@ -441,7 +436,6 @@ describe('materials & augments end-to-end integration', () => {
           specialMaterials: [{ weaponIndex: 0, material: 'Mithral' }],
         },
       }),
-      { useCompiler: true },
     );
     expect(mithralBroadsword.snapshot.weapons[0].isLight).toBe(true);
     expect(mithralBroadsword.snapshot.weapons[0].rawTags).toContain('Light');
@@ -450,7 +444,6 @@ describe('materials & augments end-to-end integration', () => {
       makeMartialSpec({
         equipment: { bodyArmor: 'mail shirt', weapons: ['greatsword'] },
       }),
-      { useCompiler: true },
     );
     const pureMithralGreatsword = loadBuildSpec(
       makeMartialSpec({
@@ -460,7 +453,6 @@ describe('materials & augments end-to-end integration', () => {
           specialMaterials: [{ weaponIndex: 0, material: 'Pure Mithral' }],
         },
       }),
-      { useCompiler: true },
     );
     expect(baseGreatsword.snapshot.weapons[0].isHeavy).toBe(true);
     expect(pureMithralGreatsword.snapshot.weapons[0].isHeavy).toBe(false);
@@ -517,7 +509,6 @@ describe('materials & augments end-to-end integration', () => {
           ],
         },
       }),
-      { useCompiler: true },
     );
     const breath = loaded.snapshot.actions.find(
       (a): a is AttackActionSpec => a.kind === 'attack' && a.name === 'Dragonfang Breath',
@@ -548,7 +539,6 @@ describe('materials & augments end-to-end integration', () => {
           weapons: ['smallswords'],
         },
       }),
-      { useCompiler: true },
     );
     expect(baseLoaded.snapshot.weapons).toHaveLength(2);
     const baseStrike = baseLoaded.snapshot.actions.find(
@@ -613,7 +603,7 @@ describe('materials & augments end-to-end integration', () => {
   });
 
   it('scales maneuver augments by excessRank, routes extra damage to DprAttribution.augmentBonus, and computes Defensive Maneuver floor(x/2) min 1', () => {
-    const baseLoaded = loadBuildSpec(makeMartialSpec(), { useCompiler: true });
+    const baseLoaded = loadBuildSpec(makeMartialSpec());
     const augmentSpec = makeMartialSpec({
       archetypes: [{ archetype: 'MartialMastery', rank: 4 }],
       abilities: {
@@ -707,7 +697,6 @@ describe('materials & augments end-to-end integration', () => {
       makeSpellcasterSpec({
         archetypes: [{ archetype: 'WizardArcaneMagic', rank: 4 }],
       }),
-      { useCompiler: true },
     );
     const baseBolt = baseLoaded.snapshot.actions.find(
       (a): a is AttackActionSpec =>
@@ -817,9 +806,8 @@ describe('materials & augments end-to-end integration', () => {
         ],
         abilities: { maneuvers: ['Ground Slam'], spells: [] },
       }),
-      { useCompiler: true },
     );
-    const loaded = loadBuildSpec(spec, { useCompiler: true });
+    const loaded = loadBuildSpec(spec);
 
     const baseSlam = baseLoaded.snapshot.actions.find(
       (a): a is AttackActionSpec => a.kind === 'attack' && a.name === 'Ground Slam',

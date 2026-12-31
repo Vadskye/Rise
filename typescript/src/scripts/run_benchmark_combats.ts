@@ -69,7 +69,6 @@ async function main() {
       String(DEFAULT_OUTLIER_THRESHOLDS.fastTtkRatio),
     )
     .option('--workers <n>', 'Worker threads for parallel cell simulation (default: auto)')
-    .option('--legacy', 'Disable rules compiler and use legacy adapter pipeline', false)
     .option('-v, --verbose', 'Enable verbose combat logging', false)
     .parse(process.argv);
 
@@ -98,7 +97,6 @@ async function main() {
       severeDprRatio,
       fastTtkRatio,
     },
-    legacy: Boolean(cli.legacy),
     verbose: Boolean(cli.verbose),
     workers,
   });

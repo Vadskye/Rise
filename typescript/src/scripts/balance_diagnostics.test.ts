@@ -369,7 +369,6 @@ describe('runBalanceMatrix', () => {
     const loadedFirstStock = loadBuildSpec(firstStockEntry.spec!, {
       actionMode: 'fallback',
       teamName: 'Party',
-      useCompiler: true,
       initialDiagnostics: firstStockEntry.diagnostics,
     });
     const squadMembers = withUniqueMemberIds(
@@ -409,7 +408,6 @@ describe('buildMarkdownSummary', () => {
     const md = buildMarkdownSummary({
       seed: 1,
       iterations: 200,
-      useCompiler: true,
       thresholds: { highDprRatio: 1.5, severeDprRatio: 2.0, fastTtkRatio: 0.5 },
       durationMs: 1230,
       warnings: [],

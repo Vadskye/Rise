@@ -298,8 +298,9 @@ it('Characters with equipped weapons use weapon stats for accuracy and damage', 
   expect(result.averageHitRates['Barbarian Team'], 'Barbarian should hit 100% of the time').toBe(
     100,
   );
-  // 1.1x hit damage per turn, 3 power, so 1d8+3 damage per hit. That's 8.25 damage per turn, which is 12.1 turns to kill.
-  assertExpectedTurnsCount(result, 10.8);
+  // 1.1x hit damage per turn, 3 power, so 1d8+3 damage per hit (~12.1–14.1 turns depending on seed).
+  // Updated from 10.8 -> 14.12 after removing legacy permanent Rage +2 accuracy_with_strikes (.tex-wins).
+  assertExpectedTurnsCount(result, 14.12);
 });
 
 // This is demonstrating correct behavior. Now that maneuver details are parsed, high level characters

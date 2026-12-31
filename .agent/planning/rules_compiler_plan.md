@@ -9,12 +9,13 @@
 
 ## §0 Baseline, Verified Corpus & Session Protocol
 
-- **Verified `HEAD` (Rise):** `466a59226` (`improve project plan skill`). Working tree: clean except untracked Stage `5b` draft sub-plan (`rules_compiler_engine_hooks.md` + `rules_compiler_engine_hooks_reference.md`).
-- **Verified baseline gate:** `npm.cmd run verify -- --gates eol,feats-lock,typecheck,lint` (in `typescript/`):
-  - `eol`: PASS (`416` checked files use LF)
-  - `feats-lock`: PASS (`89` feats, `428` features, `32` embedded abilities, `sha256=f68c42d9a830`)
-  - `typecheck`: PASS (`0` errors on `tsconfig.json` & `tsconfig.test.json`)
-  - `lint`: PASS (`0` errors, `0` warnings)
+- **Verified `HEAD` (Rise):** `6ab52d648` (`remove completed plans`). Working tree: clean except unrelated roadmap/doc cleanup.
+- **Verified baseline & live 6-corpus coverage (`npm.cmd run audit:rules -- --coverage` on `6ab52d648`):**
+  - Default `npm.cmd run verify` gates: `eol,armor-lock,feats-lock,materials-lock,weapons-lock,typecheck,lint,prettier-check,test,validate:stamina,validate:monsters,lint:latex`
+  - `feats-lock`: `89` feats, `428` features, normalized `sha256=4e5e899e7f5c`
+  - `src/compiler/`: **`63` pure non-test `.ts` modules** (root core + `data/`, `lower/`, `parser/`, `parser/patterns/`)
+  - **Live coverage:** `archetype` **456/456** (`100.0%`), `augment` **59/59** (`100.0%`, `11` excl), `feat_feature` **312/337** (`92.6%`, **`25` `unsup`**, `91` excl), `maneuver` **302/302** (`100.0%`), `cantrip` **6/11** (`54.5%`, **`5` `gap`**, `10` excl), `spell` **866/866** (`100.0%`, `91` excl), `ritual` `0/0` (`169` excl), `material` **15/15** (`100.0%`) → **TOTAL 2016/2046 (`98.5%` combat, `83.4%` total; `0` partial, `25` `unsup`, `5` `gap`, `372` excl, `0` hatch, `0` `gradReady`)**.
+  - `corpus.test.ts` ratchets: `MIN_COMPILED = 2041`, `MIN_MANEUVERS_COMPLETE = 302`, `MIN_CANTRIPS_PARSED = 11`, `MIN_SPELLS_PARSED = 877`, `MAX_ESCAPE_HATCHES = 0`, `MAX_SPELL_GAP = 0`.
 - **Verified corpus inventory on `HEAD`:**
 
 | Corpus                   | Source Path                                                                                         |                        Verified Count | Key Structural Facts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -36,11 +37,11 @@
     2. **Dead hook enum variants:** `onTurnStart`, `onTurnEnd`, and `onTriggered` are already declared (`combat_types.ts:241–244`) with **zero** dispatch sites in `src/combat/`, and `ability_adapter.ts` sets `hooks: []` at all 3 return sites (L462, L500, L542).
   - `typescript/src/builds/build_parity.ts` (68L) & `build_loader.ts` (185L): isolate `sheetSnapshot` parity checks from compiled stats (`build_parity.ts` currently diffs `Creature` vs. `SheetSnapshot.derivedStats` only; `5g` adds a `diffCreatures` / modifier-level helper for dual-staging-`Creature` oracle checks).
   - `typescript/eslint.config.mjs` (closed in `5a`, L75–148): `normalizeTagString` was extracted out of `ability_adapter.ts` into pure leaf `src/core_mechanics/tag_utils.ts`, and `src/compiler/**/*.ts` is now lint-locked pure (including the `JSON.stringify` ban).
-- **Legacy code retained as parity oracle until `5h`:**
-  - `*Modifiers(creature, rank)` functions: called via `ARCHETYPE_REGISTRY[...].applyModifiers` (`archetype_registry.ts` L28, invoked by `build_loader.ts` L122) **and** imported/called directly by all 11 `stock_characters/*.ts` files (33 call sites, e.g., `primalWarriorModifiers(c, rank1)` in `barbarians.ts` L46). Note these functions mix static modifiers, `applyArchetypeActiveAbilities()`, and direct `addManeuver`/`addSpell` grants (e.g., `barbarian.ts:662-663`). **Critical nuance:** `build_loader.ts:122–128` calls `applyModifiers()` **then immediately calls `creature.resetActiveAbilities()`** (`creature.ts:1040–1042`), silently discarding those active-ability grants during `loadBuildSpec()` — unlike `stock_characters/*.ts`, which retain them. _(Note: `typescript/src/character_sheet/stock_equipment.ts` L1–26 is fully block-commented with zero active callers.)_
-  - `parse_attack_effect.ts` (448L; runtime callers: `ability_adapter.ts` L390, `debug_stock_combat.ts` L39; test callers: `parse_attack_effect.test.ts`, `parse_cooldown_repro.test.ts`, `parse_archetype_active_ability.test.ts`, `ability_adapter.test.ts:206`). **Also drops non-attack spells:** returns `null` when no defense/strike/`\hprank` is found (L25–34), so `buildSnapshotForCreature()` (`combat_scenario.ts:59–62`) silently drops pure buffs like `Fire Shield`, `Arcane Surge`, and `Haste`.
-  - `parse_archetype_active_ability.ts` (95L; runtime callers: `apply_archetypes.ts` L23, `creature_to_build_spec.ts` L88; test caller: `parse_archetype_active_ability.test.ts`).
-  - `applyArchetypeActiveAbilities()` in `apply_archetypes.ts` (29L; called by `build_loader.ts` L128 and 54 calls across 11 archetype files). **Important:** `apply_archetypes.ts` also exports `getArchetypeRanks(level)` (used by `creature_to_build_spec.ts`, all 11 `stock_characters/*.ts`, and `apply_archetypes.test.ts`), so `5h` removes only `applyArchetypeActiveAbilities()`, not the file.
+- **Legacy code retained as parity oracle until `5h-b`:**
+  - `*Modifiers(creature, rank)` functions: called via `ARCHETYPE_REGISTRY[...].applyModifiers` **and** imported/called directly by `stock_characters/*.ts`.
+  - `parse_attack_effect.ts` (current runtime caller: `ability_adapter.ts:383`; test callers: `parse_attack_effect.test.ts`, `parse_cooldown_repro.test.ts`, `parse_archetype_active_ability.test.ts`, `ability_adapter.test.ts:206`).
+  - `parse_archetype_active_ability.ts` (current runtime caller: `creature_to_build_spec.ts:83`; test caller: `parse_archetype_active_ability.test.ts`).
+  - `applyArchetypeActiveAbilities()` in `apply_archetypes.ts` (current runtime callers: `build_loader.ts:338` and archetype source files under `src/classes/archetypes/`). **Important:** `apply_archetypes.ts` also exports `getArchetypeRanks(level)` (used by `creature_to_build_spec.ts`, `stock_characters/*.ts`, and `apply_archetypes.test.ts`), so `5h-b` removes only `applyArchetypeActiveAbilities()`, not the file.
 - **Session & stop-and-flag rules:**
   - Start every sub-plan session by re-verifying `git status --short` and `npm.cmd run verify -- --gates eol,feats-lock,typecheck,lint` (in `typescript/`).
   - Never read or rewrite `creature.ts` or `sheet_worker.ts` whole; use `rg -n` + bounded line slices.
@@ -56,10 +57,10 @@
 | `5c`  | Outlier-First & Benchmark Vertical Slice            | `rules_compiler_outlier_slice.md`                        | `5a`, `5b`                   | 1–2           | Own sub-plan session    | **Done** (unlocks `5d`/`6a`)     |
 | `5d`  | Weapon Special Materials & Archetype Augments       | `rules_compiler_materials_augments.md`                   | `5b`, `5c`                   | 1             | Own sub-plan session    | **Done** (`2026-12-27`)          |
 | `5e`  | Broad Active Maneuvers (`302`)                      | `rules_compiler_maneuvers_a.md` + `rules_compiler_maneuvers_b.md` | `5b`, `5c`                   | 2             | 2 sub-plan sessions     | **Done** (`2026-12-27`)          |
-| `5f`  | Broad Active Spells & Cantrips (`978`)              | `rules_compiler_spells_*.md` (split if needed)           | `5b`, `5c`                   | 2–3           | Own sub-plan session(s) | In progress (`2026-12-27`; `5f-d` done: `384/926` parsed = `11/11` cantrips + `373/915` spells, `301` complete, `83` gap, `0` unsupported, `542` unparsed remaining) |
-| `5g`  | Broad Archetypes (`456`) & Feats (`428`)            | `rules_compiler_archetypes_feats_*.md` (`5g-1`/`5g-2a`/`5g-2b`/`5g-3`) | `5b`, `5c`                   | 2–3           | Own sub-plan session(s) | **Done** (`2026-12-27`; `65/65` arch / `456` rows, `8/8` sub-choices, `77/77` feats / `337` rows, `455` parity checks; `53` embedded blocks deferred post-`5f-b`) |
-| `5h-a` | Practical Compiler Cutover & Balance Readiness | `rules_compiler_practical_cutover.md` | `5d`–`5g` | 1 | Own sub-plan session | **Done** (`2026-12-28`; default-on `useCompiler: true` + `actionMode: 'fallback'` + `--legacy` opt-out) |
-| `5h-b` | Legacy Retirement & Full Parity Cutover | `rules_compiler_retirement.md` | `5f` tail, `5h-a` | 1–2 | Own sub-plan session | Pending |
+| `5f`  | Broad Active Spells & Cantrips (`978`)              | `rules_compiler_spells_*.md` + Spell Coverage Parts 1–3  | `5b`, `5c`                   | 2–3           | Completed               | **Done** (`866/866` `100.0%` combat spells, `91` excl, `0` hatch; cantrips `6/11` combat, `5` `gap` out of spell-series scope) |
+| `5g`  | Broad Archetypes (`456`) & Feats (`428`)            | `rules_compiler_archetypes_feats_*.md` (`5g-1`/`5g-2a`/`5g-2b`/`5g-3`) | `5b`, `5c`                   | 2–3           | Own sub-plan session(s) | **Passives Done / Feat Active Tail Open** (`456/456` arch, `59/59` aug, `312/337` combat feat features `92.6%`; `25` `UNPARSED_CLAUSE` remaining) |
+| `5h-a` | Practical Compiler Cutover & Balance Readiness | `rules_compiler_practical_cutover.md` | `5d`–`5g` | 1 | Own sub-plan session | **Done** (`2026-12-28`, `be5b9ed86`; default-on `useCompiler: true` + `actionMode: 'fallback'` + `--legacy` opt-out) |
+| `5h-b` | Legacy Retirement & Full Parity Cutover | `rules_compiler_retirement.md` | `5f`, `5h-a` | 1–2 | Own sub-plan session | **Done** (`2026-12-31`; legacy parsers, `applyArchetypeActiveAbilities`, `applyModifiers`, and 65 `*Modifiers()` removed; `2016/2046` `98.5%` combat-relevant, `0` hatch) |
 
 _(Note: Each sub-plan pins its own `inline` / `subagent` / `parallel` Execution Plan table per `create-project-plan` §0. `5d`–`5g` should run sequentially by default — or parallelize only disjoint sub-steps with an explicit shared-file owner — because they contend on **`ast.ts`, `visitor.ts`, `lower.ts`, `corpus.test.ts` (ratchet ceilings), `SKILL.md`/`skill_map.test.ts`, and `combat_relevance_overrides.ts`**, in addition to `build_loader.ts`/`build_validator.ts` (`5d`+`5g`) and `ability_adapter.ts` (`5e`+`5f`).)_
 
@@ -312,6 +313,7 @@ export interface CompileDiagnostic {
   3. Handle `Attune` / `Attune (deep)` / `Sustain (minor/standard)` durations, `halfOnMiss`, `delays`, DoTs, area ranks, poisons, and `abilities/constants.ts` standardized phrases.
   4. Fix or explicitly triage the latent corpus bugs surfaced in `5a`: the `8` `\damagerankundefined` spells (e.g., `armor/brawn/fortitude bolt rank 8`) and the `2` excluded narrative spells missing `abilityType: 'cantrip'` in `functionsLike` (`Greater Fabricate Trinket`, `Mighty Distant Hand`).
 - **Stage exit gate:** Monotonic coverage report across all `978` cantrips/spells (separating combat-relevant vs. total) + invariance tests + `npm.cmd run verify`.
+- **Verified `5f` / Spell Coverage Parts 1–3 completion counts (`6ab52d648`):** **`866/866` (`100.0%`)** combat-relevant spells strictly `complete` (`91` excluded, `0` `unsup`, `0` `gap`, `0` escape hatches); cantrips at **`6/11` (`54.5%`)** combat-relevant complete (`10` excluded, `5` `gap`: `aquatic freedom`, `bramblepatch`, `crystal growth`, `feather fall`, `natural weapon`).
 
 ### Stage `5g` — Broad Archetypes (`459`), Non-Augment `\parhead` Sub-Choices & Feats (`428`)
 
@@ -322,11 +324,12 @@ export interface CompileDiagnostic {
   2. Resolve same-feat `\plus` / higher-level overrides (e.g., `Sanctified Garb\plus`, `Steady Bolts\plus`, `Multiload\plus`) and `\rank{N}` archetype scaling (`complexity` 0–4).
   3. Add a `diffCreatures` / modifier-level helper to `build_parity.ts` and run an automated **dual isolated staging-`Creature` parity diff suite** comparing compiled static modifiers against every single `*Modifiers(creature, rank)` function across ranks `1..7` for all `65` archetypes! Log and resolve every discrepancy (`.tex` canonical rule wins; expect known legacy omissions like `Battle-Scarred` Con 4/7 and `Rage` strike-accuracy approximations). Note `build_loader.ts` resets `activeAbilities` after `applyModifiers()`, so active-ability grant parity for `stock_characters/*.ts` is checked separately in `5h`.
 - **Stage exit gate:** `65/65` archetype rank-`1..7` parity suite passes (zero unexplained diffs); exact combat-relevant `%` reported for archetypes, non-augment `\parhead` headers, and feats; `corpus.test.ts` ceilings raised; `npm.cmd run verify` passes.
+- **Current `5g` status (`6ab52d648`):** `archetype` **`456/456` (`100.0%`)** and `augment` **`59/59` (`100.0%`)** complete; `feat_feature` **`312/337` (`92.6%`)** combat-relevant complete (`91` excluded, **`25` `UNPARSED_CLAUSE`** embedded/standard-action abilities remaining).
 
-### Stage `5h` — Legacy Retirement, Parity Cutover & Final Audit
+### Stage `5h` — Legacy Retirement, Parity Cutover & Final Audit (`5h-a` Done, `5h-b` Done)
 
-- **Sub-plan required:** `Rise/.agent/planning/rules_compiler_retirement.md`
-- **Depends on:** `5d`, `5e`, `5f`, `5g`.
+- **Sub-plan required:** `Rise/.agent/planning/rules_compiler_retirement.md` (Stage `5h-b`; Stage `5h-a` practical cutover shipped in `be5b9ed86`).
+- **Depends on:** `5d`, `5e`, `5f` (Done), `5g` (decide whether to close the remaining `25` `feat_feature` `UNPARSED_CLAUSE` items and `5` `cantrip` `gap` items before or after `5h-b`), and `5h-a` (Done).
 - **Scope & deliverables:**
   1. Cut over `build_loader.ts`, `archetype_registry.ts` (remove `applyModifiers` from all 65 entries), `creature_to_build_spec.ts`, `ability_adapter.ts`, `debug_stock_combat.ts`, and all 11 `stock_characters/*.ts` callers (explicitly verifying and decoupling `stock_characters` from `*Modifiers()` side effects like `addManeuver`/`addSpell`, which `build_loader.ts` previously discarded via `resetActiveAbilities()`) from hand-written `*Modifiers()` and regex parsers to the compiled pipeline.
   2. Remove `applyArchetypeActiveAbilities()` from `apply_archetypes.ts` (plus its `build_loader.ts` and 54 archetype-file call sites) **without** deleting `apply_archetypes.ts`, because `getArchetypeRanks(level)` remains imported by `creature_to_build_spec.ts`, all 11 `stock_characters/*.ts`, and `apply_archetypes.test.ts`.

@@ -1,6 +1,4 @@
-import { Creature } from '@src/character_sheet/creature';
 import { RankAbility } from '../types';
-import { applyArchetypeActiveAbilities } from './apply_archetypes';
 
 export function elementalist(): RankAbility[] {
   return [
@@ -632,90 +630,4 @@ export function oakheart(): RankAbility[] {
       `,
     },
   ];
-}
-
-export function elementalistModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, elementalist(), rank);
-  if (rank >= 2) {
-    creature.addSimpleModifier({
-      name: 'Elemental Balance (Earth)',
-      statistic: 'fortitude',
-      value: 1,
-    });
-  }
-
-  if (rank >= 3) {
-    const bonus = rank >= 6 ? 2 : 1;
-    creature.addCustomModifier({
-      name: 'Elemental Power',
-      numericEffects: [
-        { statistic: 'magical_power', modifier: bonus },
-        { statistic: 'mundane_power', modifier: bonus },
-      ],
-    });
-  }
-
-  if (rank >= 7) {
-    creature.addSimpleModifier({
-      name: 'Elemental Balance+ (Earth)',
-      statistic: 'brawn',
-      value: 1,
-    });
-  }
-}
-
-export function natureMagicModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, natureMagic(), rank);
-  if (rank >= 1) {
-    const spellRank = Math.min(rank, 7);
-    creature.addSpell(`Armor Bolt Rank ${spellRank}`);
-    creature.addSpell(`Fortitude Bolt Rank ${spellRank}`);
-    creature.addSpell(`Reflex Cone Rank ${spellRank}`);
-  }
-}
-
-export function natureSpellMasteryModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, natureSpellMastery(), rank);
-  if (rank >= 4) {
-    creature.addSimpleModifier({
-      name: 'Spell-Trained Senses',
-      statistic: 'perception',
-      value: 1,
-    });
-  }
-
-  if (rank >= 7) {
-    creature.addCustomModifier({
-      name: 'Experienced Spellcaster',
-      numericEffects: [
-        { statistic: 'accuracy', modifier: 1 },
-        { statistic: 'mental', modifier: 1 },
-      ],
-    });
-  }
-}
-
-export function shifterModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, shifter(), rank);
-  if (rank >= 2) {
-    creature.addSimpleModifier({
-      name: 'Shift Body (Strength)',
-      statistic: 'strength',
-      value: 1,
-    });
-  }
-
-  if (rank >= 6) {
-    creature.addCustomModifier({
-      name: 'Transformative Toughness',
-      numericEffects: [
-        { statistic: 'fortitude', modifier: 2 },
-        { statistic: 'vital_rolls', modifier: 1 },
-      ],
-    });
-  }
-}
-
-export function oakheartModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, oakheart(), rank);
 }

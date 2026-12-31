@@ -4485,14 +4485,14 @@ export const FEATS_DATA: readonly FeatRecord[] = [
         occurrenceIndex: 0,
         isMagical: true,
         descriptionRaw:
-          "\\begin{magicalactiveability}{Twinspell}{Standard action}\n  \\abilitycost One \\glossterm{stamina}, and you \\briefly can't use this ability again.\n  \\rankline\n  You can only use this ability if you have two \\glossterm{free hands} and are not using a magic implement.\n\n  Choose two different spells that you know.\n  You cast both spells simultaneously, one with each hand.\n  This gives the spells \\glossterm{somatic components}, regardless of any other effects which would would normally prevent you from requiring somatic components.\n  Both spells must affect completely different targets, with no overlap between their targets or areas (if any).\n  You cannot use the \\ability{desperate exertion} ability to affect either spell.\n\\end{magicalactiveability}",
+          "\\begin{magicalactiveability}{Twinspell}{Standard action}\n  \\abilitycost One \\glossterm{stamina}, and you \\briefly can't use this ability again.\n  \\rankline\n  You can only use this ability if you have two \\glossterm{free hands} and are not using a magic implement.\n\n  Choose two different spells that you know.\n  You cast both spells simultaneously, one with each hand.\n  This gives the spells \\glossterm{somatic components}, regardless of any other effects which would normally prevent you from requiring somatic components.\n  Both spells must affect completely different targets, with no overlap between their targets or areas (if any).\n  You cannot use the \\ability{desperate exertion} ability to affect either spell.\n\\end{magicalactiveability}",
         embeddedAbilities: [
           {
             env: 'magicalactiveability',
             name: 'Twinspell',
             actionTypeRaw: 'Standard action',
             rawText:
-              "\\abilitycost One \\glossterm{stamina}, and you \\briefly can't use this ability again.\n\\rankline\nYou can only use this ability if you have two \\glossterm{free hands} and are not using a magic implement.\n\nChoose two different spells that you know.\nYou cast both spells simultaneously, one with each hand.\nThis gives the spells \\glossterm{somatic components}, regardless of any other effects which would would normally prevent you from requiring somatic components.\nBoth spells must affect completely different targets, with no overlap between their targets or areas (if any).\nYou cannot use the \\ability{desperate exertion} ability to affect either spell.",
+              "\\abilitycost One \\glossterm{stamina}, and you \\briefly can't use this ability again.\n\\rankline\nYou can only use this ability if you have two \\glossterm{free hands} and are not using a magic implement.\n\nChoose two different spells that you know.\nYou cast both spells simultaneously, one with each hand.\nThis gives the spells \\glossterm{somatic components}, regardless of any other effects which would normally prevent you from requiring somatic components.\nBoth spells must affect completely different targets, with no overlap between their targets or areas (if any).\nYou cannot use the \\ability{desperate exertion} ability to affect either spell.",
           },
         ],
       },

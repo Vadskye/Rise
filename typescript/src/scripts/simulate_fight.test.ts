@@ -59,7 +59,6 @@ describe('resolveSideSnapshot', () => {
       sideLabel: 'Team 1',
       teamName: 'Fighter 11',
       stock,
-      legacy: false,
     });
 
     expect(side.displayName).toBe('Fighter 11');
@@ -68,25 +67,11 @@ describe('resolveSideSnapshot', () => {
     expect(side.isMonster).toBeUndefined();
   });
 
-  it('returns loaded: undefined for stock character when legacy: true', () => {
-    const side = resolveSideSnapshot({
-      sideLabel: 'Team 1',
-      teamName: 'Fighter 11',
-      stock,
-      legacy: true,
-    });
-
-    expect(side.displayName).toBe('Fighter 11');
-    expect(side.loaded).toBeUndefined();
-    expect(side.snapshot.name).toContain('Fighter 11');
-  });
-
   it('returns isMonster: true for monsters and throws on unknown names', () => {
     const side = resolveSideSnapshot({
       sideLabel: 'Team 2',
       teamName: 'Minotaur',
       stock,
-      legacy: false,
     });
 
     expect(side.displayName).toBe('Minotaur');
@@ -98,30 +83,19 @@ describe('resolveSideSnapshot', () => {
         sideLabel: 'Team 2',
         teamName: 'Definitely Not A Creature',
         stock,
-        legacy: false,
       }),
     ).toThrow('Could not find character or monster named "Definitely Not A Creature"');
   });
 
-  it('loads --buildN JSON compiled by default and respects legacy: true', () => {
+  it('loads --buildN JSON compiled unconditionally', () => {
     const buildPath = path.join(BUILDS_DIR, 'outliers', 'buff_stacking_caster.json');
 
     const compiled = resolveSideSnapshot({
       sideLabel: 'Team 1',
       buildPath,
       stock: null,
-      legacy: false,
     });
     expect(compiled.loaded?.compileSummary).toBeDefined();
     expect(compiled.snapshot.actions.some((a) => a.name === 'Arcane Surge')).toBe(true);
-
-    const legacy = resolveSideSnapshot({
-      sideLabel: 'Team 1',
-      buildPath,
-      stock: null,
-      legacy: true,
-    });
-    expect(legacy.loaded?.compileSummary).toBeUndefined();
-    expect(legacy.snapshot.actions.some((a) => a.name === 'Arcane Surge')).toBe(false);
   });
 });

@@ -1,11 +1,7 @@
 import type { StockCharacters } from '../stock_characters';
 import { Creature } from '../creature';
+import { applyCompiledArchetypeToCreature } from '@src/builds/stock_character_grants';
 import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
-import {
-  divineMagicModifiers,
-  divineSpellMasteryModifiers,
-  domainInfluenceModifiers,
-} from '@src/classes/archetypes/cleric';
 
 export function addClerics(stock: StockCharacters) {
   stock.addCharacter('Cleric', (c) => applyClericBase(c, 1), { baseClass: 'cleric' });
@@ -43,7 +39,23 @@ function applyClericBase(c: Creature, level: number) {
 
   const [rank1, rank2, rank3] = getArchetypeRanks(level);
 
-  divineMagicModifiers(c, rank1);
-  divineSpellMasteryModifiers(c, rank2);
-  domainInfluenceModifiers(c, rank3);
+  const spellRank = Math.min(rank1, 7);
+  const spells =
+    rank1 >= 1
+      ? [
+          `Armor Bolt Rank ${spellRank}`,
+          `Fortitude Bolt Rank ${spellRank}`,
+          `Reflex Cone Rank ${spellRank}`,
+        ]
+      : [];
+
+  applyCompiledArchetypeToCreature(
+    c,
+    [
+      { archetype: 'ClericDivineMagic', rank: rank1 },
+      { archetype: 'DivineSpellMastery', rank: rank2 },
+      { archetype: 'DomainInfluence', rank: rank3 },
+    ],
+    { spells },
+  );
 }

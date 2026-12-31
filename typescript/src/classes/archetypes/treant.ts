@@ -1,4 +1,3 @@
-import { Creature } from '@src/character_sheet/creature';
 import { RankAbility } from '../types';
 
 export function treant(): RankAbility[] {
@@ -104,56 +103,4 @@ export function treant(): RankAbility[] {
       `,
     },
   ];
-}
-
-export function treantModifiers(creature: Creature, rank: number) {
-  // Sturdy as the Mighty Oak
-  if (rank >= 2) {
-    creature.addSimpleModifier({
-      name: 'Sturdy as the Mighty Oak',
-      statistic: 'brawn',
-      value: 1,
-    });
-    creature.addSimpleModifier({
-      name: 'Sturdy as the Mighty Oak',
-      statistic: 'fortitude',
-      value: 2,
-    });
-  }
-
-  // Tall as the Noble Pine
-  if (rank >= 7) {
-    creature.setProperties({ size: 'huge' });
-    creature.addSimpleModifier({
-      name: 'Tall as the Noble Pine+',
-      statistic: 'strength',
-      value: 2,
-    });
-    creature.addSimpleModifier({
-      name: 'Tall as the Noble Pine+',
-      statistic: 'dexterity',
-      value: -2,
-    });
-  } else if (rank >= 4) {
-    creature.setProperties({ size: 'large' });
-    creature.addSimpleModifier({
-      name: 'Tall as the Noble Pine',
-      statistic: 'strength',
-      value: 1,
-    });
-    creature.addSimpleModifier({
-      name: 'Tall as the Noble Pine',
-      statistic: 'dexterity',
-      value: -1,
-    });
-  }
-
-  // Sturdy as the Mighty Oak+
-  if (rank >= 6) {
-    creature.addSimpleModifier({
-      name: 'Sturdy as the Mighty Oak+',
-      statistic: 'durability',
-      value: 5,
-    });
-  }
 }

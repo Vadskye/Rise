@@ -1,4 +1,3 @@
-import { Creature } from '@src/character_sheet/creature';
 import { RankAbility } from '../types';
 
 export function vampire(): RankAbility[] {
@@ -149,20 +148,4 @@ export function vampire(): RankAbility[] {
       `,
     },
   ];
-}
-
-export function vampireModifiers(creature: Creature, rank: number) {
-  // Unholy Resilience
-  if (rank >= 5) {
-    creature.addCustomModifier({
-      name: 'Unholy Resilience',
-      numericEffects: [
-        { statistic: 'armor_defense', modifier: 1 },
-        { statistic: 'brawn', modifier: 1 },
-        { statistic: 'reflex', modifier: 1 },
-        { statistic: 'mental', modifier: 1 },
-        { statistic: 'fortitude', modifier: -2 },
-      ],
-    });
-  }
 }

@@ -4,7 +4,6 @@ import {
   createCharacterSheet,
   deleteCharacterSheet,
 } from '@src/character_sheet/current_character_sheet';
-import { applyArchetypeActiveAbilities } from '@src/classes/archetypes/apply_archetypes';
 import { buildSnapshotForCreature } from '@src/combat/combat_scenario';
 import { rebindUnboundStrikeActions } from '@src/combat/weapon_selection';
 import { compileBuildUnits } from '@src/compiler/compile_build';
@@ -12,7 +11,6 @@ import type { PassiveModPayload } from '@src/compiler/ast';
 import type { CompiledBuildIR } from '@src/compiler/lower/ir';
 import type { MonsterWeapon } from '@src/monsters/weapons';
 import { lookupManeuverCanonicalName, lookupSpellCanonicalName } from './ability_index';
-import { ARCHETYPE_REGISTRY } from './archetype_registry';
 import { diffSheetSnapshot } from './build_parity';
 import type {
   AugmentRuntimeMetadata,
@@ -48,7 +46,6 @@ export interface LoadBuildOptions {
   teamName?: string;
   throwOnError?: boolean;
   strict?: boolean;
-  useCompiler?: boolean;
   actionMode?: 'strict' | 'fallback';
   combatState?: BuildCombatState;
   creaturePassives?: readonly CreaturePassiveMod[];
@@ -202,7 +199,6 @@ export function withBuiltCreature<T>(
   options: LoadBuildOptions,
   fn: (ctx: BuiltCreatureContext) => T,
 ): T {
-  const useCompiler = options.useCompiler ?? true;
   const actionMode = options.actionMode ?? 'strict';
   const diagnostics: BuildDiagnostic[] = [...(options.initialDiagnostics ?? [])];
   const stagingId = nextStagingSheetId();
@@ -318,29 +314,13 @@ export function withBuiltCreature<T>(
       }
     }
 
-    let compiled: CompiledBuildIR | undefined;
-    if (useCompiler) {
-      compiled = compileBuildUnits({ ...extractBuildCompileInput(spec), actionMode });
-      const preMods = collectPreRecalcCompiledPassives(spec, compiled);
-      if (preMods.length > 0) {
-        applyStaticPassivesToCreature(creature, preMods);
-      }
-    } else {
-      // Legacy path: apply passive archetype modifiers first, then clear sample abilities.
-      for (const choice of activeArchetypes) {
-        ARCHETYPE_REGISTRY[choice.archetype].applyModifiers(creature, choice.rank);
-      }
+    const compiled = compileBuildUnits({ ...extractBuildCompileInput(spec), actionMode });
+    const preMods = collectPreRecalcCompiledPassives(spec, compiled);
+    if (preMods.length > 0) {
+      applyStaticPassivesToCreature(creature, preMods);
     }
 
     creature.resetActiveAbilities();
-
-    for (const choice of activeArchetypes) {
-      applyArchetypeActiveAbilities(
-        creature,
-        ARCHETYPE_REGISTRY[choice.archetype].getRankAbilities(),
-        choice.rank,
-      );
-    }
 
     if (spec.identity.elite === true) {
       creature.addManeuver('Elite Cleanse');

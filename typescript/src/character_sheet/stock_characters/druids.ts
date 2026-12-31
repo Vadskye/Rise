@@ -1,11 +1,7 @@
 import type { StockCharacters } from '../stock_characters';
 import { Creature } from '../creature';
+import { applyCompiledArchetypeToCreature } from '@src/builds/stock_character_grants';
 import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
-import {
-  natureMagicModifiers,
-  elementalistModifiers,
-  natureSpellMasteryModifiers,
-} from '@src/classes/archetypes/druid';
 
 export function addDruids(stock: StockCharacters) {
   stock.addCharacter('Druid', (c) => applyDruidBase(c, 1), { baseClass: 'druid' });
@@ -43,7 +39,23 @@ function applyDruidBase(c: Creature, level: number) {
 
   const [rank1, rank2, rank3] = getArchetypeRanks(level);
 
-  natureMagicModifiers(c, rank1);
-  natureSpellMasteryModifiers(c, rank2);
-  elementalistModifiers(c, rank3);
+  const spellRank = Math.min(rank1, 7);
+  const spells =
+    rank1 >= 1
+      ? [
+          `Armor Bolt Rank ${spellRank}`,
+          `Fortitude Bolt Rank ${spellRank}`,
+          `Reflex Cone Rank ${spellRank}`,
+        ]
+      : [];
+
+  applyCompiledArchetypeToCreature(
+    c,
+    [
+      { archetype: 'NatureMagic', rank: rank1 },
+      { archetype: 'NatureSpellMastery', rank: rank2 },
+      { archetype: 'Elementalist', rank: rank3 },
+    ],
+    { spells },
+  );
 }

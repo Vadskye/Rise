@@ -328,12 +328,10 @@ describe('martial_sim_smoke (Stage 5g-1 + 5e maneuvers + 5d materials/augments)'
     it(`simulates seeded fights for ${martialCase.label} with deterministic replay and additive DPR`, () => {
       const startMs = Date.now();
       const loadedA = loadBuildSpec(martialCase.spec(), {
-        useCompiler: true,
         throwOnError: false,
         teamName: `${martialCase.label} Team`,
       });
       const loadedB = loadBuildSpec(makeFighterSpec(), {
-        useCompiler: true,
         throwOnError: false,
         teamName: 'Sparring Team',
       });

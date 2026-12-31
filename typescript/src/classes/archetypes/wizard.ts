@@ -1,7 +1,4 @@
-import { Creature } from '@src/character_sheet/creature';
 import { RankAbility } from '../types';
-
-import { applyArchetypeActiveAbilities } from './apply_archetypes';
 
 export function alchemist(): RankAbility[] {
   return [
@@ -588,85 +585,4 @@ export function schoolSpecialist(): RankAbility[] {
       `,
     },
   ];
-}
-
-export function alchemistModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, alchemist(), rank);
-  if (rank >= 3) {
-    creature.addSimpleModifier({
-      name: 'Alchemical Tolerance',
-      statistic: 'fortitude',
-      value: 1,
-    });
-  }
-
-  if (rank >= 5) {
-    creature.addSimpleModifier({
-      name: 'Alchemical Tolerance+',
-      statistic: 'constitution',
-      value: 1,
-    });
-  }
-}
-
-export function arcaneMagicModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, arcaneMagic(), rank);
-  if (rank >= 1) {
-    creature.addCustomModifier({
-      name: 'Mage Armor',
-      numericEffects: [
-        { statistic: 'armor_defense', modifier: 2 },
-        { statistic: 'durability', modifier: 2 },
-      ],
-    });
-
-    const spellRank = Math.min(rank, 7);
-    creature.addSpell(`Armor Bolt Rank ${spellRank}`);
-    creature.addSpell(`Fortitude Bolt Rank ${spellRank}`);
-    creature.addSpell(`Reflex Cone Rank ${spellRank}`);
-  }
-}
-
-export function arcaneScholarModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, arcaneScholar(), rank);
-  if (rank >= 5) {
-    creature.addSimpleModifier({
-      name: "Scholar's Mind",
-      statistic: 'intelligence',
-      value: 1,
-    });
-  }
-}
-
-export function arcaneSpellMasteryModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, arcaneSpellMastery(), rank);
-  if (rank >= 4) {
-    creature.addSimpleModifier({
-      name: 'Spell-Trained Understanding',
-      statistic: 'intelligence',
-      value: 1,
-    });
-  }
-
-  if (rank >= 7) {
-    creature.addCustomModifier({
-      name: 'Experienced Spellcaster',
-      numericEffects: [
-        { statistic: 'accuracy', modifier: 1 },
-        { statistic: 'mental', modifier: 1 },
-      ],
-    });
-  }
-}
-
-export function schoolSpecialistModifiers(creature: Creature, rank: number) {
-  applyArchetypeActiveAbilities(creature, schoolSpecialist(), rank);
-  // Assuming Illusion for simplicity
-  if (rank >= 1) {
-    creature.addSimpleModifier({
-      name: 'School Specialization (Illusion)',
-      statistic: 'accuracy',
-      value: rank >= 7 ? 2 : 1,
-    });
-  }
 }

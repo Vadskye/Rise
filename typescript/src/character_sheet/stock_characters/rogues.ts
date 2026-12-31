@@ -1,11 +1,7 @@
 import type { StockCharacters } from '../stock_characters';
 import { Creature } from '../creature';
+import { applyCompiledArchetypeToCreature } from '@src/builds/stock_character_grants';
 import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
-import {
-  combatTricksterModifiers,
-  assassinModifiers,
-  jackOfAllTradesModifiers,
-} from '@src/classes/archetypes/rogue';
 
 export function addRogues(stock: StockCharacters) {
   stock.addCharacter('Rogue', (c) => applyRogueBase(c, 1), { baseClass: 'rogue' });
@@ -43,7 +39,27 @@ function applyRogueBase(c: Creature, level: number) {
 
   const [rank1, rank2, rank3] = getArchetypeRanks(level);
 
-  combatTricksterModifiers(c, rank1);
-  assassinModifiers(c, rank2);
-  jackOfAllTradesModifiers(c, rank3);
+  const maneuvers: string[] = [];
+  if (rank1 >= 1) {
+    maneuvers.push('Crush the Fallen', 'Eye Poke');
+  }
+  if (rank1 >= 3) {
+    maneuvers.push('Fake Out');
+  }
+  if (rank1 >= 5) {
+    maneuvers.push('Crush the Fallen+');
+  }
+  if (rank1 >= 7) {
+    maneuvers.push('Fake Out+');
+  }
+
+  applyCompiledArchetypeToCreature(
+    c,
+    [
+      { archetype: 'CombatTrickster', rank: rank1 },
+      { archetype: 'Assassin', rank: rank2 },
+      { archetype: 'JackOfAllTrades', rank: rank3 },
+    ],
+    { maneuvers },
+  );
 }

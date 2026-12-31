@@ -1,11 +1,7 @@
 import type { StockCharacters } from '../stock_characters';
 import { Creature } from '../creature';
+import { applyCompiledArchetypeToCreature } from '@src/builds/stock_character_grants';
 import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
-import {
-  pactMagicModifiers,
-  covenantKeeperModifiers,
-  pactSpellMasteryModifiers,
-} from '@src/classes/archetypes/votive';
 
 export function addVotives(stock: StockCharacters) {
   stock.addCharacter('Votive', (c) => applyVotiveBase(c, 1), { baseClass: 'votive' });
@@ -43,7 +39,23 @@ function applyVotiveBase(c: Creature, level: number) {
 
   const [rank1, rank2, rank3] = getArchetypeRanks(level);
 
-  pactMagicModifiers(c, rank1);
-  pactSpellMasteryModifiers(c, rank2);
-  covenantKeeperModifiers(c, rank3);
+  const spellRank = Math.min(rank1, 7);
+  const spells =
+    rank1 >= 1
+      ? [
+          `Armor Bolt Rank ${spellRank}`,
+          `Fortitude Bolt Rank ${spellRank}`,
+          `Reflex Cone Rank ${spellRank}`,
+        ]
+      : [];
+
+  applyCompiledArchetypeToCreature(
+    c,
+    [
+      { archetype: 'PactMagic', rank: rank1 },
+      { archetype: 'PactSpellMastery', rank: rank2 },
+      { archetype: 'CovenantKeeper', rank: rank3 },
+    ],
+    { spells },
+  );
 }

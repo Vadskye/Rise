@@ -1,4 +1,3 @@
-import { Creature } from '@src/character_sheet/creature';
 import { RankAbility } from '../types';
 
 export function harpy(): RankAbility[] {
@@ -123,8 +122,4 @@ export function harpy(): RankAbility[] {
       `,
     },
   ];
-}
-
-export function harpyModifiers(_creature: Creature, _rank: number) {
-  // Harpy wings and talons
 }

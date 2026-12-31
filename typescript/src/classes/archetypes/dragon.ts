@@ -1,4 +1,3 @@
-import { Creature } from '@src/character_sheet/creature';
 import { RankAbility } from '../types';
 
 export function dragon(): RankAbility[] {
@@ -156,67 +155,4 @@ export function dragon(): RankAbility[] {
       `,
     },
   ];
-}
-
-export function dragonModifiers(creature: Creature, rank: number) {
-  // Draconic Power
-  if (rank >= 2) {
-    creature.addSimpleModifier({
-      name: 'Draconic Power',
-      statistic: 'magical_power',
-      value: Math.floor(creature.strength / 2),
-    });
-    creature.addSimpleModifier({
-      name: 'Draconic Power',
-      statistic: 'mundane_power',
-      value: Math.floor(creature.willpower / 2),
-    });
-  }
-
-  // Draconic Bulk
-  if (rank >= 6) {
-    creature.setProperties({ size: 'large' });
-    creature.addSimpleModifier({
-      name: 'Draconic Bulk+',
-      statistic: 'strength',
-      value: 3,
-    });
-    creature.addSimpleModifier({
-      name: 'Draconic Bulk+',
-      statistic: 'dexterity',
-      value: -2,
-    });
-    creature.addSimpleModifier({
-      name: 'Draconic Bulk+',
-      statistic: 'constitution',
-      value: 1,
-    });
-  } else if (rank >= 3) {
-    creature.setProperties({ size: 'medium' });
-    creature.addSimpleModifier({
-      name: 'Draconic Bulk',
-      statistic: 'strength',
-      value: 2,
-    });
-    creature.addSimpleModifier({
-      name: 'Draconic Bulk',
-      statistic: 'dexterity',
-      value: -1,
-    });
-    creature.addSimpleModifier({
-      name: 'Draconic Bulk',
-      statistic: 'armor_defense',
-      value: 1,
-    });
-  }
-
-  // Draconic Mind
-  if (rank >= 5) {
-    // Assume Intelligence is the chosen attribute and Constitution is higher
-    creature.addSimpleModifier({
-      name: 'Draconic Mind',
-      statistic: 'intelligence',
-      value: creature.constitution > creature.intelligence ? 2 : 1,
-    });
-  }
 }

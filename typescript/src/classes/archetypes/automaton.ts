@@ -1,4 +1,3 @@
-import { Creature } from '@src/character_sheet/creature';
 import { RankAbility } from '../types';
 
 export function automaton(): RankAbility[] {
@@ -136,8 +135,4 @@ export function automaton(): RankAbility[] {
       `,
     },
   ];
-}
-
-export function automatonModifiers(_creature: Creature, _rank: number) {
-  // Automaton abilities mostly relate to equipment configuration and recovery.
 }

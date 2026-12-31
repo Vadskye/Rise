@@ -1,4 +1,3 @@
-import { Creature } from '@src/character_sheet/creature';
 import { RankAbility } from '../types';
 
 export function naiad(): RankAbility[] {
@@ -119,31 +118,4 @@ export function naiad(): RankAbility[] {
       `,
     },
   ];
-}
-
-export function naiadModifiers(creature: Creature, rank: number) {
-  // Water Bond
-  if (rank >= 7) {
-    creature.addSimpleModifier({
-      name: 'Water Bond+',
-      statistic: 'magical_power',
-      value: 3,
-    });
-    creature.addSimpleModifier({
-      name: 'Water Bond+',
-      statistic: 'mundane_power',
-      value: 3,
-    });
-  } else if (rank >= 1) {
-    creature.addSimpleModifier({
-      name: 'Water Bond',
-      statistic: 'magical_power',
-      value: 1,
-    });
-    creature.addSimpleModifier({
-      name: 'Water Bond',
-      statistic: 'mundane_power',
-      value: 1,
-    });
-  }
 }

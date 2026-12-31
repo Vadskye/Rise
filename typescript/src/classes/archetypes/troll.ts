@@ -1,4 +1,3 @@
-import { Creature } from '@src/character_sheet/creature';
 import { RankAbility } from '../types';
 
 export function troll(): RankAbility[] {
@@ -113,43 +112,4 @@ export function troll(): RankAbility[] {
       `,
     },
   ];
-}
-
-export function trollModifiers(creature: Creature, rank: number) {
-  // Tough Hide
-  if (rank >= 6) {
-    creature.addSimpleModifier({
-      name: 'Tough Hide+',
-      statistic: 'hit_points',
-      value: creature.durability * 2,
-    });
-  } else if (rank >= 2) {
-    creature.addSimpleModifier({
-      name: 'Tough Hide',
-      statistic: 'hit_points',
-      value: creature.durability,
-    });
-  }
-
-  // Hulking Size
-  if (rank >= 5) {
-    creature.setProperties({ size: 'large' });
-  }
-
-  // Subspecies Specialization (Mountain)
-  if (rank >= 3) {
-    // Assume Mountain troll for now
-    creature.addSimpleModifier({
-      name: 'Subspecies Specialization (Mountain)',
-      statistic: 'mundane_power',
-      value: 1,
-    });
-  }
-  if (rank >= 6) {
-    creature.addSimpleModifier({
-      name: 'Subspecies Specialization+ (Mountain)',
-      statistic: 'strength',
-      value: 1,
-    });
-  }
 }

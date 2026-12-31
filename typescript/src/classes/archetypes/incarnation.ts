@@ -1,4 +1,3 @@
-import { Creature } from '@src/character_sheet/creature';
 import { RankAbility } from '../types';
 
 export function incarnation(): RankAbility[] {
@@ -107,35 +106,4 @@ export function incarnation(): RankAbility[] {
       `,
     },
   ];
-}
-
-export function incarnationModifiers(creature: Creature, rank: number) {
-  // Essence Exemplar
-  if (rank >= 4) {
-    // This is a bit tricky because we don't know which attribute was chosen.
-    // However, we can assume the highest attribute was chosen.
-  }
-
-  // Essence Infusion+
-  if (rank >= 5) {
-    creature.addSimpleModifier({
-      name: 'Essence Infusion+',
-      statistic: 'accuracy',
-      value: 1,
-    });
-  }
-
-  // Deep Tether+ (Untethered)
-  if (rank >= 6) {
-    creature.addSimpleModifier({
-      name: 'Deep Tether+',
-      statistic: 'mundane_power',
-      value: 1,
-    });
-    creature.addSimpleModifier({
-      name: 'Deep Tether+',
-      statistic: 'magical_power',
-      value: 1,
-    });
-  }
 }

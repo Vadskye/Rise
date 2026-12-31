@@ -17,8 +17,13 @@ import type {
   TagDefenseMap,
   WeaponSnapshot,
 } from '@src/combat/combat_types';
-import { parseAttackEffect } from '@src/combat/parse_attack_effect';
+import { translateActionIr } from '@src/builds/compiler_adapter';
 import { selectBestWeaponIndex } from '@src/combat/weapon_selection';
+import { extractAbilityUnit } from '@src/compiler/frontends';
+import { lowerActiveAbility } from '@src/compiler/lower/action_lower';
+import { parseActiveAbility } from '@src/compiler/parser/ability_parser';
+import type { RiseDefense } from '@src/core_mechanics/attributes';
+import { calculateDamage, parseDamageRank } from '@src/core_mechanics/damage_calculation';
 import { DicePool } from '@src/core_mechanics/dice_pool';
 import { normalizeTagString } from '@src/core_mechanics/tag_utils';
 import type { WeaponTag } from '@src/equipment/types';
@@ -352,6 +357,145 @@ export function snapshotCreature(
   };
 }
 
+const DEFENSE_KEYWORDS: ReadonlyArray<readonly [string, RiseDefense]> = [
+  ['armor', 'armor_defense'],
+  ['brawn', 'brawn'],
+  ['fortitude', 'fortitude'],
+  ['reflex', 'reflex'],
+  ['mental', 'mental'],
+];
+
+function parseCooldownHint(ability: ActiveAbility): number {
+  const combined = `${ability.cost || ''} ${ability.effect || ''}`.toLowerCase();
+  // "Briefly" lasts until the end of the next turn. Because cooldowns decrement at the
+  // start of each turn, 2 skips exactly one turn (Turn 1 used, Turn 2 skipped, Turn 3 ready).
+  const isBrief =
+    combined.includes('briefly cannot use this ability again') ||
+    combined.includes("briefly can't use this ability again") ||
+    combined.includes('briefly');
+  const isDifficultCondition = combined.includes('dealt damage to you since your last turn');
+  if (isBrief || isDifficultCondition) {
+    return 2;
+  }
+  const cooldownMatch = combined.match(/cooldown (\d+)|(\d+)[ -]round cooldown/);
+  if (cooldownMatch) {
+    return Number(cooldownMatch[1] || cooldownMatch[2]);
+  }
+  return 0;
+}
+
+function tryCompileAttackAction(
+  ability: ActiveAbility,
+  creature: Creature,
+  sourceKind: 'maneuver' | 'spell' | 'cantrip',
+): AttackActionSpec | null {
+  if (!ability.effect && !ability.attack && !ability.functionsLike) {
+    return null;
+  }
+  const { unit } = extractAbilityUnit(sourceKind, ability);
+  if (!unit.normalizedText) {
+    return null;
+  }
+  const parsed = parseActiveAbility(unit.normalizedText, unit.unitKey);
+  if (!parsed.ok) {
+    return null;
+  }
+  const lowered = lowerActiveAbility(parsed.ability, {
+    corpus: sourceKind,
+    unitKey: unit.unitKey,
+    name: ability.name,
+    rank: ability.rank,
+    level: creature.level,
+    usageTime: ability.usageTime || 'standard',
+  });
+  if (lowered.status !== 'complete' || !lowered.output || lowered.output.kind !== 'attack') {
+    return null;
+  }
+  const translated = translateActionIr(lowered.output, {
+    mundanePower: creature.mundane_power,
+    magicalPower: creature.magical_power,
+    defaultRank: ability.rank ?? 0,
+  });
+  return translated.kind === 'attack' ? translated : null;
+}
+
+interface StructuredFallbackAttack {
+  defenses: RiseDefense[];
+  damage: DicePool;
+  halfOnMiss: boolean;
+  cooldown: number;
+}
+
+function extractStructuredFallback(
+  ability: ActiveAbility,
+  creature: Creature,
+  isStrike: boolean,
+): StructuredFallbackAttack | null {
+  const structured = ability as ActiveAbility & {
+    defense?: RiseDefense | string;
+    damage?: DicePool | number | string;
+  };
+  const defenses: RiseDefense[] = [];
+  if (structured.defense) {
+    const lowerDef = String(structured.defense).toLowerCase();
+    for (const [keyword, mapped] of DEFENSE_KEYWORDS) {
+      if (lowerDef.includes(keyword)) {
+        defenses.push(mapped);
+      }
+    }
+  }
+  if (defenses.length === 0 && ability.attack?.targeting) {
+    const targetingLower = ability.attack.targeting.toLowerCase();
+    for (const [keyword, mapped] of DEFENSE_KEYWORDS) {
+      if (targetingLower.includes(keyword)) {
+        defenses.push(mapped);
+      }
+    }
+  }
+  if (defenses.length === 0 && isStrike) {
+    defenses.push('armor_defense');
+  }
+  if (defenses.length === 0) {
+    return null;
+  }
+
+  let damage = DicePool.empty();
+  if (structured.damage instanceof DicePool) {
+    damage = structured.damage;
+  } else if (typeof structured.damage === 'number') {
+    damage = DicePool.flat(structured.damage);
+  } else if (typeof structured.damage === 'string') {
+    const flat = Number(structured.damage);
+    if (Number.isFinite(flat)) {
+      damage = DicePool.flat(flat);
+    }
+  } else {
+    const hitText = ability.attack?.hit || '';
+    const damageRankMatch = hitText.match(/\\(damage|hp)rank(\w+)/);
+    if (damageRankMatch) {
+      const rankAndMaybeLow = damageRankMatch[2];
+      const rank = parseDamageRank(rankAndMaybeLow.replace('low', ''));
+      damage = calculateDamage(creature, ability, rank, /low/.test(rankAndMaybeLow));
+    } else {
+      const flatMatch = hitText.match(/(\d+)\s+(damage|hit points)/i);
+      if (flatMatch) {
+        damage = DicePool.flat(Number(flatMatch[1]));
+      }
+    }
+  }
+
+  const halfOnMiss =
+    Boolean(ability.attack?.halfOnMiss) ||
+    Boolean(ability.attack?.miss?.toLowerCase().includes('half damage'));
+
+  return {
+    defenses,
+    damage,
+    halfOnMiss,
+    cooldown: parseCooldownHint(ability),
+  };
+}
+
 /**
  * Adapts an ActiveAbility into a canonical AttackActionSpec without mutating the input ability.
  */
@@ -360,7 +504,7 @@ export function adaptActiveAbilityToActionSpec(
   creature: Creature,
   weapons: readonly WeaponSnapshot[],
 ): AttackActionSpec | null {
-  // Shallow-clone so parseAttackEffect cannot mutate ability.weapon in place.
+  // Shallow-clone so assigning cloned.weapon never mutates the caller's ability object.
   const cloned: ActiveAbility = { ...ability };
   const isStrike = isStrikeAbility(cloned);
 
@@ -379,11 +523,6 @@ export function adaptActiveAbilityToActionSpec(
   }
 
   const resolvedWeaponIndex = resolvedWeapon ? weapons.indexOf(resolvedWeapon) : -1;
-
-  const parsed = parseAttackEffect(cloned, creature);
-  if (!parsed) {
-    return null;
-  }
 
   const tags: RiseAbilityDefinitionTag[] = ability.tags ? [...ability.tags] : [];
   const normalizedTags = tags.map((t) => normalizeTagString(String(t)));
@@ -404,58 +543,89 @@ export function adaptActiveAbilityToActionSpec(
   const hasAbilityKeen = normalizedTags.includes('keen');
   const hasAbilitySubdual = normalizedTags.includes('subdual');
 
-  const sourceKind: AttackActionSpec['sourceKind'] =
+  const sourceKind: 'maneuver' | 'spell' | 'cantrip' =
     ability.kind === 'cantrip' ? 'cantrip' : ability.kind === 'spell' ? 'spell' : 'maneuver';
 
   const effectText = ability.effect || '';
   const isDamageRankAbility = /\\(damage|hp)rank\w+/.test(ability.attack?.hit || effectText);
 
+  const compiled = tryCompileAttackAction(cloned, creature, sourceKind);
+  const cooldownHint = parseCooldownHint(cloned);
+
+  const fallback =
+    !compiled && (isMonster || Boolean(cloned.attack) || isStrike)
+      ? extractStructuredFallback(cloned, creature, isStrike)
+      : null;
+
+  if (!compiled && !fallback) {
+    return null;
+  }
+
+  const defenses = compiled ? compiled.defenses : fallback!.defenses;
+  const areaRank = compiled ? compiled.areaRank : null;
+  const areaShape = compiled?.areaShape;
+  const areaSize = compiled?.areaSize;
+  const accuracyModifier = compiled ? compiled.accuracyModifier : 0;
+  const halfOnMiss = compiled ? compiled.halfOnMiss : fallback!.halfOnMiss;
+  const cooldown = compiled ? compiled.cooldown || cooldownHint : fallback!.cooldown;
+  const nonStrikeDamage = compiled ? compiled.damageDice : fallback!.damage;
+  const staminaCost = parseStaminaCost(ability, isMonster);
+
   if (isStrike && !isDamageRankAbility && resolvedWeapon) {
-    const weaponMultiplier = parseWeaponMultiplier(effectText);
-    const globalMultiplier = parseGlobalMultiplier(effectText);
+    const weaponMultiplier = compiled
+      ? compiled.weaponMultiplier
+      : parseWeaponMultiplier(effectText);
+    const globalMultiplier = compiled
+      ? compiled.globalMultiplier
+      : parseGlobalMultiplier(effectText);
     const { extraDamageDice, extraDamageFlat } = parseExtraDamageComponents(creature, cloned);
-    const useHigherPower = /higher of.*mundane.*magical/i.test(effectText);
+    const useHigherPower =
+      compiled?.useHigherPower || /higher of.*mundane.*magical/i.test(effectText);
 
     const isImpact = resolvedWeapon.isImpact || hasAbilityImpact;
     const isKeen = resolvedWeapon.isKeen || hasAbilityKeen;
     const isSubdual = resolvedWeapon.rawTags.includes('Subdual') || hasAbilitySubdual;
 
     return {
+      ...(compiled ?? {}),
       kind: 'attack',
       name: ability.name,
-      usageTime: ability.usageTime || 'standard',
+      usageTime: ability.usageTime || compiled?.usageTime || 'standard',
       isMagical: ability.isMagical,
       isBrawling,
       isStrike: true,
       isRanged: resolvedWeapon.isRanged || normalizedTags.includes('ranged'),
       isProjectile: resolvedWeapon.isProjectile,
       useHigherPower,
-      defenses: parsed.defenses,
-      areaRank: parsed.areaRank,
-      ...(parsed.areaShape ? { areaShape: parsed.areaShape } : {}),
-      ...(parsed.areaSize ? { areaSize: parsed.areaSize } : {}),
+      defenses,
+      areaRank,
+      ...(areaShape ? { areaShape } : {}),
+      ...(areaSize ? { areaSize } : {}),
       tags,
       rank: ability.rank,
       weaponAccuracy: resolvedWeapon.accuracy,
       scalingAccuracyBonus,
-      accuracyModifier: parsed.accuracyModifier,
+      accuracyModifier,
       critAccuracyBonus: isKeen ? 2 : 0,
       damageDice: resolvedWeapon.damageDice,
       weaponMultiplier,
       globalMultiplier,
       powerMultiplier: resolvedWeapon.powerMultiplier,
-      extraDamageDice,
+      extraDamageDice:
+        compiled && compiled.extraDamageDice.toString() !== '0'
+          ? compiled.extraDamageDice
+          : extraDamageDice,
       extraDamageFlat,
       isIndirectDamage: false,
       isSubdual,
-      halfOnMiss: parsed.halfOnMiss,
+      halfOnMiss,
       impactMissThreshold: isImpact ? 5 : 0,
       sweepingCount: resolvedWeapon.sweepingCount,
-      cooldown: parsed.cooldown,
-      staminaCost: parseStaminaCost(ability, isMonster),
-      durationType: ability.type,
-      debuffsToApply: parsed.debuffsToApply ?? [],
-      hooks: [],
+      cooldown,
+      staminaCost,
+      durationType: ability.type ?? compiled?.durationType,
+      debuffsToApply: compiled?.debuffsToApply ?? [],
+      hooks: compiled?.hooks ?? [],
       sourceKind,
       // Yields -1 when findWeaponSnapshot synthesizes a fallback weapon not present in `weapons`.
       ...(resolvedWeaponIndex >= 0 ? { weaponIndex: resolvedWeaponIndex } : {}),
@@ -464,42 +634,44 @@ export function adaptActiveAbilityToActionSpec(
   }
 
   return {
+    ...(compiled ?? {}),
     kind: 'attack',
     name: ability.name,
-    usageTime: ability.usageTime || 'standard',
+    usageTime: ability.usageTime || compiled?.usageTime || 'standard',
     isMagical: ability.isMagical,
     isBrawling,
     isStrike: false,
     isRanged:
+      compiled?.isRanged ||
       normalizedTags.includes('ranged') ||
-      (parsed.areaRank !== null && !effectText.toLowerCase().includes('adjacent')),
+      (areaRank !== null && !effectText.toLowerCase().includes('adjacent')),
     isProjectile: false,
-    defenses: parsed.defenses,
-    areaRank: parsed.areaRank,
-    ...(parsed.areaShape ? { areaShape: parsed.areaShape } : {}),
-    ...(parsed.areaSize ? { areaSize: parsed.areaSize } : {}),
+    defenses,
+    areaRank,
+    ...(areaShape ? { areaShape } : {}),
+    ...(areaSize ? { areaSize } : {}),
     tags,
     rank: ability.rank,
     weaponAccuracy: 0,
     scalingAccuracyBonus,
-    accuracyModifier: parsed.accuracyModifier,
-    critAccuracyBonus: hasAbilityKeen ? 2 : 0,
-    damageDice: parsed.damage,
+    accuracyModifier,
+    critAccuracyBonus: hasAbilityKeen ? 2 : (compiled?.critAccuracyBonus ?? 0),
+    damageDice: nonStrikeDamage,
     weaponMultiplier: 1,
     globalMultiplier: 1,
-    powerMultiplier: 0,
-    extraDamageDice: DicePool.empty(),
+    powerMultiplier: compiled ? compiled.powerMultiplier : 0,
+    extraDamageDice: compiled?.extraDamageDice ?? DicePool.empty(),
     extraDamageFlat: 0,
     isIndirectDamage: false,
     isSubdual: hasAbilitySubdual,
-    halfOnMiss: parsed.halfOnMiss,
+    halfOnMiss,
     impactMissThreshold: hasAbilityImpact ? 5 : 0,
     sweepingCount: 0,
-    cooldown: parsed.cooldown,
-    staminaCost: parseStaminaCost(ability, isMonster),
-    durationType: ability.type,
-    debuffsToApply: parsed.debuffsToApply ?? [],
-    hooks: [],
+    cooldown,
+    staminaCost,
+    durationType: ability.type ?? compiled?.durationType,
+    debuffsToApply: compiled?.debuffsToApply ?? [],
+    hooks: compiled?.hooks ?? [],
     sourceKind,
   };
 }

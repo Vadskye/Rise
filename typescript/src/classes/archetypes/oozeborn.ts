@@ -1,4 +1,3 @@
-import { Creature } from '@src/character_sheet/creature';
 import { RankAbility } from '../types';
 
 export function oozeborn(): RankAbility[] {
@@ -137,13 +136,4 @@ export function oozeborn(): RankAbility[] {
       `,
     },
   ];
-}
-
-export function oozebornModifiers(creature: Creature, rank: number) {
-  // Amorphous Form
-  if (rank >= 6) {
-    // Defense bonus against critical hits is +4
-  } else if (rank >= 3) {
-    // Defense bonus against critical hits is +2
-  }
 }

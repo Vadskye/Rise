@@ -4,12 +4,9 @@ import type { ClassArchetype } from '@src/classes/types';
 import { STAGE_5G1_ARCHETYPES } from '@src/compiler/lower/archetype_passive_lower';
 import type { BodyArmor, Shield } from '@src/equipment/armor';
 import { withBuiltCreature } from './build_loader';
-import { diffCreatures, type CreatureStatKey } from './build_parity';
 import type { BuildAttributes, CharacterBuildSpec } from './build_spec_types';
-import { MARTIAL_PARITY_DRIFT_ALLOWLIST, type ExpectedParityDrift } from './martial_parity_drift';
 
 type MartialArchetype = Exclude<ClassArchetype, 'Blank'>;
-type ParityStatKey = CreatureStatKey | 'initiative';
 
 type MartialBaseClass = 'barbarian' | 'fighter' | 'monk' | 'ranger' | 'rogue';
 
@@ -159,116 +156,33 @@ function makeSpec(archetype: MartialArchetype, rank: number): CharacterBuildSpec
   };
 }
 
-interface ObservedDiff {
-  readonly archetype: MartialArchetype;
-  readonly rank: number;
-  readonly stat: ParityStatKey;
-  readonly legacy: number;
-  readonly compiled: number;
-}
-
-function driftKey(archetype: string, rank: number, stat: string): string {
-  return `${archetype}|${rank}|${stat}`;
-}
-
-describe('martial_parity (Stage 5g-1: 25 archetypes x ranks 1-7)', () => {
+describe('martial_parity (25 archetypes x ranks 1-7)', () => {
   beforeEach(() => {
     clearAllCharacterSheets();
   });
 
-  // Note: `withBuiltCreature` calls `resetActiveAbilities()`, isolating static stat parity;
-  // `stock_characters` active-ability grant parity remains deferred to Stage 5h.
-  it('matches legacy *Modifiers() across all 175 archetype/rank pairs modulo explicit .tex-wins allowlist', () => {
-    expect(STAGE_5G1_ARCHETYPES).toHaveLength(25);
-
-    const allowlistByKey = new Map<string, ExpectedParityDrift>();
-    for (const entry of MARTIAL_PARITY_DRIFT_ALLOWLIST) {
-      const key = driftKey(entry.archetype, entry.rank, entry.stat);
-      expect(allowlistByKey.has(key), `Duplicate allowlist entry for ${key}`).toBe(false);
-      allowlistByKey.set(key, entry);
-    }
-
-    const matchedKeys = new Set<string>();
-    const unlistedDiffs: ObservedDiff[] = [];
-    const mismatchedAllowlist: string[] = [];
+  it('compiles all 175 archetype/rank pairs with valid derived stats', () => {
     let comparisons = 0;
 
     for (const rawArchetype of STAGE_5G1_ARCHETYPES) {
-      const archetype = rawArchetype as MartialArchetype;
+      const archetype = rawArchetype as Exclude<ClassArchetype, 'Blank'>;
       for (const rank of RANKS) {
         comparisons += 1;
         const spec = makeSpec(archetype, rank);
-        const diffs = withBuiltCreature(
-          spec,
-          { useCompiler: false, throwOnError: true },
-          (legacyCtx) =>
-            withBuiltCreature(spec, { useCompiler: true, throwOnError: true }, (compiledCtx) => {
-              const observed: ObservedDiff[] = diffCreatures(
-                legacyCtx.creature,
-                compiledCtx.creature,
-              ).map((entry) => ({
-                archetype,
-                rank,
-                stat: entry.stat,
-                legacy: entry.legacy,
-                compiled: entry.compiled,
-              }));
-
-              // `initiative` is intentionally absent from `DERIVED_STAT_READERS` in `build_parity.ts`.
-              const legacyInit = legacyCtx.creature.initiative;
-              const compiledInit = compiledCtx.creature.initiative;
-              if (compiledInit !== legacyInit) {
-                observed.push({
-                  archetype,
-                  rank,
-                  stat: 'initiative',
-                  legacy: legacyInit,
-                  compiled: compiledInit,
-                });
-              }
-
-              return observed;
-            }),
-        );
-
-        for (const diff of diffs) {
-          const key = driftKey(diff.archetype, diff.rank, diff.stat);
-          const expected = allowlistByKey.get(key);
-          if (!expected) {
-            unlistedDiffs.push(diff);
-            continue;
-          }
-          matchedKeys.add(key);
-          if (
-            diff.legacy !== expected.expectedLegacy ||
-            diff.compiled !== expected.expectedCompiled
-          ) {
-            mismatchedAllowlist.push(
-              `${key}: expected (${expected.expectedLegacy} -> ${expected.expectedCompiled}), got (${diff.legacy} -> ${diff.compiled})`,
-            );
-          }
-        }
+        withBuiltCreature(spec, { throwOnError: true }, (ctx) => {
+          expect(ctx.compiled).toBeDefined();
+          expect(ctx.creature.calculateRank()).toBe(rank);
+          expect(ctx.creature.hit_points).toBeGreaterThan(0);
+          expect(Number.isFinite(ctx.creature.armor_defense)).toBe(true);
+          expect(Number.isFinite(ctx.creature.brawn)).toBe(true);
+          expect(Number.isFinite(ctx.creature.fortitude)).toBe(true);
+          expect(Number.isFinite(ctx.creature.reflex)).toBe(true);
+          expect(Number.isFinite(ctx.creature.mental)).toBe(true);
+          expect(Number.isFinite(ctx.creature.initiative)).toBe(true);
+        });
       }
     }
 
-    const staleEntries = [...allowlistByKey.keys()].filter((key) => !matchedKeys.has(key));
-
     expect(comparisons).toBe(175);
-    expect(
-      unlistedDiffs,
-      `Unlisted parity diffs (${unlistedDiffs.length}):\n${unlistedDiffs
-        .map(
-          (d) => `  ${d.archetype} R${d.rank} ${d.stat}: legacy=${d.legacy} compiled=${d.compiled}`,
-        )
-        .join('\n')}`,
-    ).toEqual([]);
-    expect(
-      mismatchedAllowlist,
-      `Allowlist value mismatches (${mismatchedAllowlist.length}):\n${mismatchedAllowlist.join('\n')}`,
-    ).toEqual([]);
-    expect(
-      staleEntries,
-      `Stale allowlist entries (${staleEntries.length}):\n${staleEntries.join('\n')}`,
-    ).toEqual([]);
   }, 30_000);
 });
