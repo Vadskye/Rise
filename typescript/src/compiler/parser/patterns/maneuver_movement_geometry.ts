@@ -98,10 +98,9 @@ export const MANEUVER_MOVEMENT_GEOMETRY_PATTERNS: readonly PatternDef<ParsedClau
       },
     }),
   ),
-  // Tolerates "their air" typo in Flurry of Blows: Rain of Arrows.
   note(
     'rain_shoot_volley',
-    'you shoot a volley of projectiles into {det:the|their} air that arc towards that area',
+    'you shoot a volley of projectiles into the air that arc towards that area',
     'rain_of_arrows_note',
   ),
   note(
@@ -109,10 +108,9 @@ export const MANEUVER_MOVEMENT_GEOMETRY_PATTERNS: readonly PatternDef<ParsedClau
     'this requires shooting a projectile weapon {count:int} times to cover the full area',
     'rain_of_arrows_note',
   ),
-  // Tolerates singular "Creature" typo in Flurry of Blows: Rain of Arrows.
   note(
     'rain_awareness_check',
-    '{noun:creature|creatures} can generally recognize the area that the arrows will land in with a dv {dv:int} awareness check',
+    'creatures can generally recognize the area that the arrows will land in with a dv {dv:int} awareness check',
     'rain_of_arrows_note',
   ),
   pat(
@@ -143,10 +141,10 @@ export const MANEUVER_MOVEMENT_GEOMETRY_PATTERNS: readonly PatternDef<ParsedClau
     }),
   ),
 
-  // --- Mobile Hunter: Momentous Impact ("deals deals" typo tolerated) ---
+  // --- Mobile Hunter: Momentous Impact ---
   pat(
     'momentous_impact_charge_bonus',
-    'if you moved at least {feet:int} feet in a straight line towards your target this turn , the strike [dupDeals: deals] deals extra damage equal to half your power',
+    'if you moved at least {feet:int} feet in a straight line towards your target this turn , the strike deals extra damage equal to half your power',
     () => ({
       kind: 'extra_damage_conditional',
       requires: 'moved_straight_20ft',

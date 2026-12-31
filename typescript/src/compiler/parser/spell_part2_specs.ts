@@ -233,7 +233,6 @@ const PART2_COMPLETE_TRANSFORMS: Readonly<Record<string, SpellPart2Transform>> =
       },
     ],
   }),
-  // Note: raw LaTeX in toxicology.ts omits the word "lose" ("Whenever you hit points").
   'spell:mighty acidic blood': (a) => ({
     ...a,
     unmodeledDomain: undefined,

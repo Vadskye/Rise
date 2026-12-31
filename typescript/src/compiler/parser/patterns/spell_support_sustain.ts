@@ -783,7 +783,7 @@ export const SPELL_SUPPORT_SUSTAIN_PATTERNS: readonly PatternDef<ParsedClauseIte
       ],
       [
         'spell_ss_withering_inc',
-        'whenever it suffers {art:a|an} injury , this penalty increases by {n:int}',
+        'whenever it suffers an injury , this penalty increases by {n:int}',
         'modifier_rule',
       ],
       [
@@ -798,7 +798,7 @@ export const SPELL_SUPPORT_SUSTAIN_PATTERNS: readonly PatternDef<ParsedClauseIte
       ],
       [
         'spell_ss_retrib_lifebond',
-        'whenever an enemy within a {size:areaSize} radius emanation from you causes you to suffer an injury , make [art: a] reactive attack vs . {def1:defense} against it',
+        'whenever an enemy within a {size:areaSize} radius emanation from you causes you to suffer an injury , make a reactive attack vs . {def1:defense} against it',
         'modifier_rule',
       ],
       [

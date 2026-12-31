@@ -60,7 +60,7 @@ export const chronomancy: MysticSphere = {
         Whenever you make an attack during your action and learn whether you hit or missed, you can use this ability to rewind time to the start of your action.
         You must use this ability before determining any damage dealt or any other effects of the attack.
         All effects of your action are undone, except that you don't recover any \\glossterm{stamina} you lost during your original action.
-        You can use an different ability on your new action, or simply make a new attack roll with the same ability and hope it succeeds this time.
+        You can use a different ability on your new action, or simply make a new attack roll with the same ability and hope it succeeds this time.
         After you rewind time in this way, this ability is \\glossterm{dismissed}.
       `,
       rank: 5,
@@ -193,7 +193,7 @@ export const chronomancy: MysticSphere = {
         crit: INJURY_CRIT,
         hit: `
           The target is \\briefly \\slowed.
-          If it is \\glossterm{injured}, is also slowed as a \\glossterm{condition}.
+          If it is \\glossterm{injured}, it is also slowed as a \\glossterm{condition}.
         `,
         targeting: `
           You must have a \\glossterm{free hand} to cast this spell.

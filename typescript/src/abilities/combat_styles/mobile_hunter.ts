@@ -10,7 +10,7 @@ export const mobileHunter: CombatStyle = {
 
       effect: `
         Make a melee \\glossterm{strike}.
-        If you moved at least 20 feet in a straight line towards your target this turn, the strike deals deals \\glossterm{extra damage} equal to half your power.
+        If you moved at least 20 feet in a straight line towards your target this turn, the strike deals \\glossterm{extra damage} equal to half your power.
       `,
       rank: 3,
       roles: ['burst', 'payoff'],

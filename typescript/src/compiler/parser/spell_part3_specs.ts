@@ -834,14 +834,12 @@ const PART3_COMPLETE_TRANSFORMS: Readonly<Record<string, SpellPart3Transform>> =
       sustainedOrAttuned: true,
       grantConcealmentToTeam: true,
     }),
-  // Source copy-paste bug: text says "functions like the wall of force spell"; stone-wall stats applied.
   'spell:massive wall of stone': (a) =>
     withZone(a, {
       kind: 'barrier',
       targetScope: 'all_allies',
       sustainedOrAttuned: true,
       hpPowerMultiplier: 5,
-      blocksMagicAbilities: undefined,
     }),
   'spell:wall of stone': (a) =>
     withZone(a, {

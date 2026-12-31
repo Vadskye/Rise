@@ -26,7 +26,7 @@ describe('spell_chronomancy_resources patterns', () => {
     });
     expect(
       matchClause(
-        'You can use an different ability on your new action, or simply make a new attack roll with the same ability and hope it succeeds this time',
+        'You can use a different ability on your new action, or simply make a new attack roll with the same ability and hope it succeeds this time',
       ),
     ).toMatchObject({
       ok: true,

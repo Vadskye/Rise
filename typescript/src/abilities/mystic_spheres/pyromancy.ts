@@ -612,7 +612,7 @@ export const pyromancy: MysticSphere = add_tag_to_sphere('Fire', {
           You create a \\medarealong \\glossterm{wall} of fire within \\medrange.
           When you cast this spell, and during each of your subsequent actions, make an attack vs. Armor and Reflex against any creature sharing space with it.
           Generally, this is only possible for Large or larger creatures.
-          In addition, whenever something passes through the the wall, you make a \\glossterm{reactive attack} vs. Armor and Reflex against it.
+          In addition, whenever something passes through the wall, you make a \\glossterm{reactive attack} vs. Armor and Reflex against it.
           You can only attack a given target with this spell once per turn.
         `,
       },

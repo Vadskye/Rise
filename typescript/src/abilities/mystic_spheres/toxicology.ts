@@ -301,7 +301,7 @@ export const toxicology: MysticSphere = {
         hit: `\\damagerankfive.`,
         halfOnMiss: true,
         targeting: `
-          Whenever you \\glossterm{hit points}, make a \\glossterm{reactive attack} vs. Fortitude and Reflex against all \\glossterm{enemies} in a \\smallarea radius from you.
+          Whenever you lose \\glossterm{hit points}, make a \\glossterm{reactive attack} vs. Fortitude and Reflex against all \\glossterm{enemies} in a \\smallarea radius from you.
           This effect can't trigger again until your next turn.
           You must be \\trait{blooded} to attune to this spell.
         `,

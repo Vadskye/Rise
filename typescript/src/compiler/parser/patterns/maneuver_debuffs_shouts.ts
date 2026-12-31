@@ -195,10 +195,9 @@ export const MANEUVER_DEBUFF_SHOUT_PATTERNS: readonly PatternDef<ParsedClauseIte
       };
     },
   ),
-  // Tolerates missing "the" typo in Ebb and Flow: Guardbreaker+ ("Until your next turn, target takes...").
   pat(
     'guardbreaker_armor_penalty',
-    "until your next turn , [hasThe: the] target takes a {sign:sign} {amount:int} penalty to its armor defense against that ally's attacks",
+    "until your next turn , the target takes a {sign:sign} {amount:int} penalty to its armor defense against that ally's attacks",
     (m) => ({
       kind: 'clause_annotation',
       tag: 'target_defense_penalty',

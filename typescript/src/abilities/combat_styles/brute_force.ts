@@ -252,7 +252,7 @@ export const bruteForce: CombatStyle = {
 
       effect: `
         You are \\briefly \\empowered.
-        Make a \\glossterm{strike} with that deals double damage.
+        Make a \\glossterm{strike} that deals double damage.
         Then, you are \\briefly \\maximized.
       `,
       rank: 7,
@@ -443,7 +443,7 @@ export const bruteForce: CombatStyle = {
 
       effect: `
         Make a melee \\glossterm{strike} using a \\weapontag{Heavy} weapon that deals quadruple \\glossterm{weapon damage}.
-        \\injury If your attack reuslt hits the target's Fortitude defense, it is \\briefly \\unsteady.
+        \\injury If your attack result hits the target's Fortitude defense, it is \\briefly \\unsteady.
       `,
       rank: 5,
       roles: ['burst'],

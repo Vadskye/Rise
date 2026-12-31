@@ -189,7 +189,7 @@ describe('maneuver_support patterns', () => {
   it('lowers Elite Cleanse as triggered complete conditional_cleanse (roll_d10)', () => {
     const unit = findManeuverUnit('Non-Style Maneuvers', 'Elite Cleanse');
     expect(unit.usageTime).toBe('triggered');
-    expect(unit.normalizedText).toContain('On an 7 or higher');
+    expect(unit.normalizedText).toContain('On a 7 or higher');
 
     const parsed = parseActiveAbility(unit.normalizedText, unit.unitKey);
     expect(parsed.ok).toBe(true);

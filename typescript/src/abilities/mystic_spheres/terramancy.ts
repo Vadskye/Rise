@@ -338,7 +338,7 @@ export const terramancy: MysticSphere = add_tag_to_sphere('Earth', {
         crit: BRIEF_PRONE,
         hit: `The target is knocked \\prone.`,
         targeting: `
-          Make an attack vs. Brawn against all Large or smaller \\glossterm{grounded} \\glossterm{enemies} in in a \\medarea cone from you.
+          Make an attack vs. Brawn against all Large or smaller \\glossterm{grounded} \\glossterm{enemies} in a \\medarea cone from you.
         `,
       },
       rank: 2,
@@ -838,7 +838,7 @@ export const terramancy: MysticSphere = add_tag_to_sphere('Earth', {
       // +3r for small -> large, +1r for short -> med
       cost: BARRIER_COOLDOWN,
       functionsLike: {
-        name: 'wall of force',
+        name: 'wall of stone',
         exceptThat:
           'the area increases to a \\largearealong wall within \\medrange, and its hit points increase to five times your \\glossterm{power}.',
       },

@@ -190,7 +190,7 @@ export const ebbAndFlow: CombatStyle = {
       // EA here.
       effect: `
         Choose an \\glossterm{ally}, then make a melee \\glossterm{strike} that deals double damage.
-        \\hit Until your next turn, target takes a -4 penalty to its Armor defense against that ally's attacks.
+        \\hit Until your next turn, the target takes a -4 penalty to its Armor defense against that ally's attacks.
       `,
       rank: 5,
       roles: ['trip'],

@@ -239,7 +239,6 @@ const DOMAIN_CLAUSES: Readonly<
       'this effect only changes how the target perceives you relative to its other enemies , and does not correlate to a specific level of power',
     spell_hp_curated_threat_prioritize:
       "depending on the creature's personality and intentions , this may cause them to prioritize you as a target or avoid you",
-    spell_hp_taunt_goaded: 'if it injured , it is also goaded by you as a condition',
     spell_hp_sleep_cond: 'the target feels sleepy as a condition',
     spell_hp_sleep_convenient:
       'if it can find a convenient opportunity to go to sleep , it will do so',
@@ -262,7 +261,7 @@ const DOMAIN_CLAUSES: Readonly<
     spell_hp_speak_truth_silent: 'it can still remain silent , say misleading truths , and so on',
     spell_hp_effect_becomes_subtle: 'the effect becomes subtle on the target',
     spell_hp_mirrorswarm_burst:
-      'when you do , a burst of illusory duplicates appear from your body , each appearing to performing a different action',
+      'when you do , a burst of illusory duplicates appear from your body , each appearing to perform a different action',
     spell_hp_mirror_image_appear:
       '{count:int} illusory duplicates appear around you that mirror your every move',
     spell_hp_mirror_image_shift:

@@ -222,14 +222,14 @@ export const MANEUVER_SUPPORT_PATTERNS: readonly PatternDef<ParsedClauseItem>[] 
       targetScope: 'self_and_allies',
     }),
   ),
-  // Elite Cleanse rolled conditional cleanse (includes `"on an 7 or higher"` prose typo tolerance).
+  // Elite Cleanse rolled conditional cleanse.
   pat('elite_cleanse_roll_die', 'at the end of its turn , the creature rolls {dice:dice}', () => ({
     kind: 'clause_annotation',
     tag: 'elite_cleanse_roll',
   })),
   pat(
     'elite_cleanse_on_roll_or_higher',
-    'on {art:a|an} {threshold:int} or higher , it can remove {count:int} condition',
+    'on a {threshold:int} or higher , it can remove {count:int} condition',
     (m) => ({
       kind: 'cleanse_clause',
       count: intCapture(m, 'count'),
@@ -239,7 +239,7 @@ export const MANEUVER_SUPPORT_PATTERNS: readonly PatternDef<ParsedClauseItem>[] 
   ),
   pat(
     'elite_cleanse_on_roll_exact',
-    'on {art:a|an} {threshold:int} , it can instead remove {count:int} different conditions',
+    'on a {threshold:int} , it can instead remove {count:int} different conditions',
     (m) => ({
       kind: 'cleanse_clause',
       count: intCapture(m, 'count'),

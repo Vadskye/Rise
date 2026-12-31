@@ -146,9 +146,9 @@ export const flurryOfBlows: CombatStyle = {
       // 3.5 + 1dpp. This strike using a longbow would deal 3.5 + 0.5dpp.
       effect: `
         Choose a \\smallarea radius within \\longrange.
-        You shoot a volley of projectiles into their air that arc towards that area.
+        You shoot a volley of projectiles into the air that arc towards that area.
         This requires shooting a \\weapontag{Projectile} weapon five times to cover the full area.
-        Creature can generally recognize the area that the arrows will land in with a DV 15 Awareness check.
+        Creatures can generally recognize the area that the arrows will land in with a DV 15 Awareness check.
 
         At the start of your next turn, the arrows land, and you make a \\glossterm{strike} with your weapon from your last turn against all creatures in the area.
         The attack is a \\glossterm{reactive attack}.

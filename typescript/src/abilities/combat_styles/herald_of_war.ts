@@ -362,7 +362,7 @@ export const heraldOfWar: CombatStyle = {
         crit: INJURY_CRIT,
         hit: `
           The target is \\briefly \\goaded by you.
-          If the target is \\glossterm{injured}, it also goaded as a \\glossterm{condition}.
+          If the target is \\glossterm{injured}, it is also goaded as a \\glossterm{condition}.
         `,
         targeting: `
           Make an attack vs. Mental against up to four creatures in \\shortrange.

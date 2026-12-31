@@ -656,7 +656,7 @@ export const vivimancy: MysticSphere = {
         hit: `
           As a \\glossterm{condition}, the target's body withers.
           It takes a -2 penalty to its Fortitude defense.
-          Whenever it suffers a \\glossterm{injury}, this penalty increases by 2.
+          Whenever it suffers an \\glossterm{injury}, this penalty increases by 2.
           This stacks up to a maximum total penalty of -10.
         `,
         targeting: `
@@ -690,7 +690,7 @@ export const vivimancy: MysticSphere = {
       attack: {
         hit: `\\damagerankfive.`,
         targeting: `
-          Whenever an \\glossterm{enemy} within a \\medarea radius \\glossterm{emanation} from you causes you to suffer an \\glossterm{injury}, make \\glossterm{reactive attack} vs. Fortitude against it.
+          Whenever an \\glossterm{enemy} within a \\medarea radius \\glossterm{emanation} from you causes you to suffer an \\glossterm{injury}, make a \\glossterm{reactive attack} vs. Fortitude against it.
         `,
       },
       rank: 5,
@@ -749,7 +749,7 @@ export const vivimancy: MysticSphere = {
           You create a \\medarealong \\glossterm{wall} within \\medrange.
           When you cast this spell, and during each of your subsequent actions, make an attack vs. Fortitude against any creature sharing space with it.
           Generally, this is only possible for Large or larger creatures.
-          In addition, whenever a creature passes through the the wall, you make a \\glossterm{reactive attack} vs. Fortitude against it.
+          In addition, whenever a creature passes through the wall, you make a \\glossterm{reactive attack} vs. Fortitude against it.
           You can only attack a given target with this spell once per turn.
         `,
       },

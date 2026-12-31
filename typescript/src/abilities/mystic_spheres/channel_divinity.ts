@@ -73,7 +73,7 @@ export const channelDivinity: MysticSphere = {
 
       effect: `
         At the end of your next turn, your faith is rewarded.
-        This causes you to to be \\briefly \\primed.
+        This causes you to be \\briefly \\primed.
       `,
       rank: 7,
       roles: ['focus'],

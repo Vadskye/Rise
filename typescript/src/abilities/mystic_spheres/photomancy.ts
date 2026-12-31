@@ -390,7 +390,7 @@ export const photomancy: MysticSphere = {
       // 50% miss chance for 2 turns of attacks is 8 * 0.5 * 0.4 = 1.6 EA.
       effect: `
         You can activate this spell as a \\glossterm{minor action}.
-        When you do, a burst of illusory duplicates appear from your body, each appearing to performing a different action.
+        When you do, a burst of illusory duplicates appear from your body, each appearing to perform a different action.
         All \\glossterm{targeted} attacks against you \\briefly have a 50\\% \\glossterm{miss chance}.
         You can activate this spell twice before it is \\glossterm{dismissed}.
 

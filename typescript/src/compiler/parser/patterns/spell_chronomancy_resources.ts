@@ -680,7 +680,7 @@ export const SPELL_CHRONOMANCY_RESOURCE_PATTERNS: readonly PatternDef<ParsedClau
   ),
   pat(
     'spell_instant_reversal_decision_different_ability',
-    'you can use {art:a|an} different ability on your new action , or simply make a new attack roll with the same ability and hope it succeeds this time',
+    'you can use a different ability on your new action , or simply make a new attack roll with the same ability and hope it succeeds this time',
     () => ({
       kind: 'unmodeled_domain',
       domain: 'modifier_rule',

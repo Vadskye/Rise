@@ -138,18 +138,17 @@ export const MANEUVER_PARRY_EFFECT_PATTERNS: readonly PatternDef<ParsedClauseIte
     { priorityGroup: 'target_injured_condition', priority: 0 },
   ),
   pat(
-    'target_injured_condition_target',
-    'if the target is injured , it [hasAlso: also] {verb:is|becomes} {effect:effect} [hasBy: {prep:by|of} you] as a condition',
+    'target_injured_condition_target_is_also',
+    'if the target is injured , it is [hasAlso: also] {effect:effect} [hasBy: {prep:by|of} you] as a condition',
     (m) => ({
       kind: 'target_effect',
       effect: effectCapture(m, 'effect'),
       duration: 'condition',
     }),
   ),
-  // Tolerates missing verb typo in Herald of War: Challenge+ ("it also goaded as a condition").
   pat(
-    'target_injured_condition_effect_no_verb',
-    'if the target is injured , it also {effect:effect} as a condition',
+    'target_injured_condition_target_becomes',
+    'if the target is injured , it [hasAlso: also] becomes {effect:effect} [hasBy: {prep:by|of} you] as a condition',
     (m) => ({
       kind: 'target_effect',
       effect: effectCapture(m, 'effect'),
@@ -188,7 +187,7 @@ export const MANEUVER_PARRY_EFFECT_PATTERNS: readonly PatternDef<ParsedClauseIte
     effect: effectCapture(m, 'effect'),
     duration: 'brief',
   })),
-  // --- Secondary defense checks (including `becomes`, `by you`, dual defenses/effects, typos) ---
+  // --- Secondary defense checks (including `becomes`, `by you`, dual defenses/effects) ---
   pat(
     'secondary_hit_effect_becomes',
     "if your attack [hasResult: result] [hasAlso: also] hits the target's {def1:defense} defense , it becomes [isBrief: briefly] {effect:effect} [hasBy: {prep:by|of} you] [asCondition: as a condition]",
@@ -212,18 +211,6 @@ export const MANEUVER_PARRY_EFFECT_PATTERNS: readonly PatternDef<ParsedClauseIte
       asCondition: Boolean(m.flags.asCondition),
     }),
     { priorityGroup: 'secondary_hit_effect', priority: 10 },
-  ),
-  // Tolerates typo "reuslt" in Brute Force: Heavy Hitter.
-  pat(
-    'secondary_hit_effect_reuslt_typo',
-    "if your attack reuslt hits the target's {def1:defense} defense , it is [isBrief: briefly] {effect:effect}",
-    (m) => ({
-      kind: 'secondary_hit_effect',
-      defense: toRiseDefense(strCapture(m, 'def1')),
-      effect: effectCapture(m, 'effect'),
-      isBrief: Boolean(m.flags.isBrief),
-      asCondition: false,
-    }),
   ),
   pat(
     'secondary_hit_effect_dual_def',

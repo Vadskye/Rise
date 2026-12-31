@@ -164,16 +164,8 @@ export const SPELL_ZONE_BARRIER_PATTERNS: readonly PatternDef<ParsedClauseItem>[
     }),
   ),
   pat(
-    'zone_wall_reactive_attack_pass_through_dup',
-    '[inAdd: in addition ,] whenever {subj:something|anything} passes through the the wall , [youWord: you] make a reactive attack vs . {def1:defense} [hasDef2: and {def2:defense}] against it',
-    () => ({
-      kind: 'zone_barrier_spec',
-      barrierKind: 'barrier',
-    }),
-  ),
-  pat(
-    'zone_wall_reactive_attack_creature_pass_through_dup',
-    '[inAdd: in addition ,] whenever a creature passes through the the wall , [youWord: you] make a reactive attack vs . {def1:defense} [hasDef2: and {def2:defense}] against it',
+    'zone_wall_reactive_attack_creature_pass_through',
+    '[inAdd: in addition ,] whenever a creature passes through the wall , [youWord: you] make a reactive attack vs . {def1:defense} [hasDef2: and {def2:defense}] against it',
     () => ({
       kind: 'zone_barrier_spec',
       barrierKind: 'barrier',
@@ -183,7 +175,7 @@ export const SPELL_ZONE_BARRIER_PATTERNS: readonly PatternDef<ParsedClauseItem>[
   // --- HP formulas, destruction & reformation rules ---
   pat(
     'zone_hp_it_twice_power',
-    'it has hit points equal to twice [timesDup: times] your power [destroyed: , and is destroyed when its hit points become negative]',
+    'it has hit points equal to twice your power [destroyed: , and is destroyed when its hit points become negative]',
     () => ({
       kind: 'zone_barrier_spec',
       barrierKind: 'wall',
@@ -192,7 +184,7 @@ export const SPELL_ZONE_BARRIER_PATTERNS: readonly PatternDef<ParsedClauseItem>[
   ),
   pat(
     'zone_hp_obj_twice_power',
-    'the {subj:wall|cylinder|cage} has hit points equal to twice [timesDup: times] your power [destroyed: , and is destroyed when its hit points become negative]',
+    'the {subj:wall|cylinder|cage} has hit points equal to twice your power [destroyed: , and is destroyed when its hit points become negative]',
     () => ({
       kind: 'zone_barrier_spec',
       barrierKind: 'wall',

@@ -371,26 +371,6 @@ export const SPELL_DEBUFF_RIDER_PATTERNS: readonly PatternDef<ParsedClauseItem>[
     { priorityGroup: 'damage_per_power', priority: 11 },
   ),
   pat(
-    'spell_target_effect_if_injured_typo_missing_verb',
-    'if it injured , is also {effect:effect} [hasBy: by you] [asCond: as a condition]',
-    (m) => ({
-      kind: 'target_effect',
-      effect: effectCapture(m, 'effect'),
-      duration: m.flags.asCond ? 'condition' : 'brief',
-    }),
-    { priorityGroup: 'spell_condition_rider', priority: 12 },
-  ),
-  pat(
-    'spell_target_effect_if_injured_typo_missing_subj',
-    'if it is injured , is also {effect:effect} [hasBy: by you] [asCond: as a condition]',
-    (m) => ({
-      kind: 'target_effect',
-      effect: effectCapture(m, 'effect'),
-      duration: m.flags.asCond ? 'condition' : 'brief',
-    }),
-    { priorityGroup: 'spell_condition_rider', priority: 12 },
-  ),
-  pat(
     'spell_while_injured_pair_by_you',
     'while it is injured , it is {eff1:effect} by you and {eff2:effect} by you',
     (m) => ({
@@ -506,7 +486,7 @@ export const SPELL_DEBUFF_RIDER_PATTERNS: readonly PatternDef<ParsedClauseItem>[
   ),
   pat(
     'spell_this_causes_you_to_be_brief_effect',
-    'this causes you to [dupTo: to] be briefly {effect:effect}',
+    'this causes you to be briefly {effect:effect}',
     (m) => ({
       kind: 'self_effect',
       effect: effectCapture(m, 'effect'),

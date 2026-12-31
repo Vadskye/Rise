@@ -164,7 +164,7 @@ export const enchantment: MysticSphere = {
         crit: INJURY_CRIT,
         hit: `
           The target is \\briefly \\goaded by you.
-          If it \\glossterm{injured}, it is also goaded by you as a \\glossterm{condition}.
+          If it is \\glossterm{injured}, it is also goaded by you as a \\glossterm{condition}.
         `,
         targeting: `
           Make an attack vs. Mental against up to two creatures within \\medrange.

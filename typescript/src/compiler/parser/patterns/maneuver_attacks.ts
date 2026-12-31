@@ -148,18 +148,6 @@ export const MANEUVER_ATTACK_PATTERNS: readonly PatternDef<ParsedClauseItem>[] =
     { priorityGroup: 'make_strike', priority: 12 },
   ),
   pat(
-    'strike_with_typo_double',
-    'make a strike with that deals double damage',
-    () => ({
-      kind: 'strike',
-      isMelee: false,
-      isDualStrike: false,
-      strikeCount: 1,
-      globalMultiplier: 2,
-    }),
-    { priorityGroup: 'make_strike', priority: 10 },
-  ),
-  pat(
     'strike_heavy_mult',
     'make a [isMelee: melee] strike using a heavy weapon that deals {multWord:multWord} [isWeapon: weapon] damage',
     (m) => buildMultStrike(m, { weaponRequirement: 'heavy' }),

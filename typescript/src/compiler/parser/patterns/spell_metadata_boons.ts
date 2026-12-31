@@ -693,7 +693,7 @@ export const SPELL_METADATA_BOON_PATTERNS: readonly PatternDef<ParsedClauseItem>
   ),
   pat(
     'spell_mb_rippling_earthwave',
-    'make an attack vs . {def1:defense} against all {size:areaSize} or smaller grounded enemies in [dup: in] a {aSize:areaSize} {shape:areaShape} from you',
+    'make an attack vs . {def1:defense} against all {size:areaSize} or smaller grounded enemies in a {aSize:areaSize} {shape:areaShape} from you',
     (m) => ({
       kind: 'attack_area',
       defenses: ['brawn'],
