@@ -3,7 +3,7 @@ import type { NormalizedBuildDraft } from '@src/builds/build_spec_types';
 import {
   DEFAULT_STOCK_BUILD_LEVEL,
   generateStockBuildSpecs,
-  STOCK_CLASS_ARCHETYPES,
+  STOCK_CLASSES,
 } from '@src/builds/creature_to_build_spec';
 
 /**
@@ -14,7 +14,7 @@ export function formatStockBuildJson(spec: NormalizedBuildDraft): string {
 }
 
 function main(): void {
-  const validClasses = Object.keys(STOCK_CLASS_ARCHETYPES).sort().join(', ');
+  const validClasses = STOCK_CLASSES.join(', ');
   cli
     .option('--class <name>', `Standard class (${validClasses})`)
     .option('--level <n>', 'Character level', String(DEFAULT_STOCK_BUILD_LEVEL))

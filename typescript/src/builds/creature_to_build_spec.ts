@@ -1,8 +1,6 @@
 import type { Creature } from '@src/character_sheet/creature';
 import type { RiseAttribute } from '@src/character_sheet/rise_data';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
-import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
-import type { ClassArchetype } from '@src/classes/types';
 import { extractArchetypeEmbeddedAbilityNames } from '@src/compiler/frontends';
 import * as format from '@src/latex/format';
 import type { BodyArmor, Shield } from '@src/equipment/armor';
@@ -17,26 +15,19 @@ import type {
 } from './build_spec_types';
 import { pushUniqueString } from './build_validation_utils';
 
-export const STOCK_CLASS_ARCHETYPES: Record<
-  string,
-  readonly [
-    Exclude<ClassArchetype, 'Blank'>,
-    Exclude<ClassArchetype, 'Blank'>,
-    Exclude<ClassArchetype, 'Blank'>,
-  ]
-> = {
-  barbarian: ['PrimalWarrior', 'BattleforgedResilience', 'OutlandSavage'],
-  cleric: ['ClericDivineMagic', 'DivineSpellMastery', 'DomainInfluence'],
-  druid: ['NatureMagic', 'NatureSpellMastery', 'Elementalist'],
-  fighter: ['MartialMastery', 'EquipmentTraining', 'CombatDiscipline'],
-  monk: ['EsotericWarrior', 'Ki', 'Airdancer'],
-  paladin: ['PaladinDivineMagic', 'StalwartGuardian', 'DevotedParagon'],
-  ranger: ['WildernessWarrior', 'Huntmaster', 'BoundaryWarden'],
-  rogue: ['CombatTrickster', 'Assassin', 'JackOfAllTrades'],
-  sorcerer: ['SorcererArcaneMagic', 'ArcaneSpellIntuition', 'InnateArcanist'],
-  votive: ['PactMagic', 'PactSpellMastery', 'CovenantKeeper'],
-  wizard: ['WizardArcaneMagic', 'ArcaneScholar', 'SchoolSpecialist'],
-};
+export const STOCK_CLASSES: readonly string[] = [
+  'barbarian',
+  'cleric',
+  'druid',
+  'fighter',
+  'monk',
+  'paladin',
+  'ranger',
+  'rogue',
+  'sorcerer',
+  'votive',
+  'wizard',
+];
 
 const ATTRIBUTE_KEYS: readonly RiseAttribute[] = [
   'strength',
@@ -52,18 +43,6 @@ export interface CreatureToBuildSpecOptions {
   source?: 'stock' | 'roll20' | 'authored';
   archetypes?: BuildArchetypeChoice[];
   includeSheetSnapshot?: boolean;
-}
-
-function resolveDefaultArchetypes(baseClass: string, level: number): BuildArchetypeChoice[] {
-  const archetypeKeys = STOCK_CLASS_ARCHETYPES[baseClass];
-  if (!archetypeKeys) {
-    return [];
-  }
-  const ranks = getArchetypeRanks(level);
-  return archetypeKeys.map((archetype, index) => ({
-    archetype,
-    rank: ranks[index],
-  }));
 }
 
 function collectArchetypeActiveAbilityNames(
@@ -124,7 +103,7 @@ export function creatureToBuildSpec(
 ): NormalizedBuildDraft {
   const baseClass = creature.base_class;
   const level = creature.level;
-  const archetypes = options.archetypes ?? resolveDefaultArchetypes(baseClass, level);
+  const archetypes = options.archetypes ?? [...creature.getArchetypes()];
   const archetypeAbilityNames = collectArchetypeActiveAbilityNames(archetypes);
 
   const attributeScaling: Partial<Record<RiseAttribute, number>> = {};
@@ -282,11 +261,12 @@ export function generateStockBuildSpecs(
   options: GenerateStockBuildSpecsOptions = {},
 ): NormalizedBuildDraft[] {
   const level = options.level ?? DEFAULT_STOCK_BUILD_LEVEL;
-  const classes = options.classes ?? Object.keys(STOCK_CLASS_ARCHETYPES).sort();
+  const classes = options.classes ?? STOCK_CLASSES;
 
+  const knownClasses = new Set(STOCK_CLASSES);
   for (const baseClass of classes) {
-    if (!Object.prototype.hasOwnProperty.call(STOCK_CLASS_ARCHETYPES, baseClass)) {
-      const valid = Object.keys(STOCK_CLASS_ARCHETYPES).sort().join(', ');
+    if (!knownClasses.has(baseClass)) {
+      const valid = STOCK_CLASSES.join(', ');
       throw new Error(`Unknown stock class '${baseClass}'. Expected one of: ${valid}.`);
     }
   }

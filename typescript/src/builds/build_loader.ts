@@ -185,6 +185,7 @@ export function withBuiltCreature<T>(
       }
     }
 
+    creature.setArchetypes(spec.archetypes);
     const activeArchetypes = spec.archetypes.filter(
       (
         choice,

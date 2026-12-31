@@ -2,10 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ARCHETYPE_REGISTRY } from '@src/builds/archetype_registry';
-import {
-  generateStockBuildSpecs,
-  STOCK_CLASS_ARCHETYPES,
-} from '@src/builds/creature_to_build_spec';
+import { generateStockBuildSpecs } from '@src/builds/creature_to_build_spec';
 import { buildArchetypeUnitKey } from '@src/compiler/frontends';
 import { StrictCompileError } from '@src/compiler/lower';
 import {
@@ -73,7 +70,13 @@ function makeUnit(
   };
 }
 
-const ALL_STOCK_ARCHETYPES = [...new Set(Object.values(STOCK_CLASS_ARCHETYPES).flat())].sort();
+const ALL_STOCK_ARCHETYPES = [
+  ...new Set(
+    generateStockBuildSpecs({ level: 11 }).flatMap((spec) =>
+      spec.archetypes.map((entry) => entry.archetype),
+    ),
+  ),
+].sort();
 
 describe('archetype_passive_lower (all 11 stock classes, 33 archetypes / 113 active RankAbility rows)', () => {
   const activeUnits = loadActiveArchetypeUnits();
@@ -101,7 +104,7 @@ describe('archetype_passive_lower (all 11 stock classes, 33 archetypes / 113 act
     }
   });
 
-  it('routes all 41 embedded active abilities and emits action_passive_mod AST nodes', () => {
+  it('routes all 43 embedded active abilities and emits action_passive_mod AST nodes', () => {
     const foundSlugs = new Set<string>();
     for (const unit of activeUnits) {
       const parsed = parseArchetypePassiveUnit(unit);
@@ -113,7 +116,7 @@ describe('archetype_passive_lower (all 11 stock classes, 33 archetypes / 113 act
         foundSlugs.add(resolveEmbeddedAbilitySlug(embedded.name));
       }
     }
-    expect(foundSlugs.size).toBe(41);
+    expect(foundSlugs.size).toBe(43);
     for (const slug of ARCHETYPE_EMBEDDED_ABILITIES) {
       expect(foundSlugs.has(slug)).toBe(true);
     }

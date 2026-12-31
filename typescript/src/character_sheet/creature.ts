@@ -1,4 +1,5 @@
 import type { CompiledActionIR } from '@src/compiler/lower/ir';
+import type { BuildArchetypeChoice } from '@src/builds/build_spec_types';
 import { CharacterSheet } from '@src/character_sheet/character_sheet';
 import {
   getCurrentCharacterSheet,
@@ -287,6 +288,7 @@ export class Creature implements CreaturePropertyMap {
   public targetPreference: TargetSelectionLogic = 'Ordered';
   public simulatorAttacks?: SimulatorReadyAttack[];
   public compiledArchetypeActions?: readonly CompiledActionIR[];
+  private archetypes: BuildArchetypeChoice[] = [];
   private cachedProperties: Partial<CreaturePropertyMap> = {};
 
   constructor(sheet: CharacterSheet) {
@@ -306,7 +308,24 @@ export class Creature implements CreaturePropertyMap {
     if (this.compiledArchetypeActions) {
       newCreature.compiledArchetypeActions = [...this.compiledArchetypeActions];
     }
+    newCreature.archetypes = this.archetypes.map((entry) => ({ ...entry }));
     return newCreature;
+  }
+
+  public getArchetypes(): readonly BuildArchetypeChoice[] {
+    return this.archetypes.map((entry) => ({ ...entry }));
+  }
+
+  public setArchetypes(archetypes: readonly BuildArchetypeChoice[]): void {
+    this.archetypes = archetypes.map((entry) => ({ ...entry }));
+    const slotCount = 4;
+    const sheetProps: Record<string, SimpleValue> = {};
+    for (let i = 0; i < slotCount; i++) {
+      const entry = this.archetypes[i];
+      sheetProps[`archetype_name_${i}`] = entry ? entry.archetype : '';
+      sheetProps[`archetype_rank_${i}`] = entry ? entry.rank : 0;
+    }
+    this.sheet.setProperties(sheetProps);
   }
 
   public autoClone(): Creature {

@@ -7,18 +7,13 @@ import { normalizeUnitText } from '@src/compiler/normalize';
 import { extractEmbeddedAbilities } from '@src/compiler/parser/passive_embedded';
 import type { BodyArmor, Shield } from '@src/equipment/armor';
 import { ARCHETYPE_REGISTRY } from './archetype_registry';
-import type { CharacterBuildSpec } from './build_spec_types';
+import type { BuildArchetypeChoice, CharacterBuildSpec } from './build_spec_types';
 import {
   collectPostRecalcCompiledPassives,
   collectPreRecalcCompiledPassives,
   extractActiveArchetypeUnits,
 } from './passive_mod_translator';
 import { applyStaticPassivesToCreature } from './static_passives';
-
-export interface StockArchetypeChoice {
-  readonly archetype: Exclude<ClassArchetype, 'Blank'>;
-  readonly rank: number;
-}
 
 export interface StockAbilityGrants {
   readonly maneuvers?: readonly string[];
@@ -44,7 +39,7 @@ function buildEquipmentSpecStub(creature: Creature): CharacterBuildSpec {
       size: creature.size,
       species: 'human',
     },
-    archetypes: [],
+    archetypes: [...creature.getArchetypes()],
     baseAttributes: {
       strength: 0,
       dexterity: 0,
@@ -105,10 +100,14 @@ function buildCompiledActiveAbility(ability: RankAbility): ActiveAbility | null 
  */
 export function applyCompiledArchetypeToCreature(
   creature: Creature,
-  archetypes: readonly StockArchetypeChoice[],
+  archetypes: readonly BuildArchetypeChoice[],
   grants?: StockAbilityGrants,
 ): void {
-  const activeArchetypes = archetypes.filter((choice) => choice.rank >= 1);
+  creature.setArchetypes(archetypes);
+  const activeArchetypes = archetypes.filter(
+    (choice): choice is { archetype: Exclude<ClassArchetype, 'Blank'>; rank: number } =>
+      choice.archetype !== 'Blank' && choice.rank >= 1,
+  );
   if (activeArchetypes.length > 0) {
     const archetypeUnits = extractActiveArchetypeUnits(activeArchetypes);
 

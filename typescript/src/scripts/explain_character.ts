@@ -1,5 +1,6 @@
 import { withLoadedBuild } from '@src/builds/build_loader';
 import type { BuildCombatState } from '@src/builds/build_spec_types';
+import { stockCharacterToBuildSpec } from '@src/builds/creature_to_build_spec';
 import { readBuildFile } from '@src/builds/read_build_file';
 import type { Creature } from '@src/character_sheet/creature';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
@@ -129,19 +130,40 @@ async function main() {
     return;
   }
 
-  const creature = stock.getCharacter(targetName);
-  if (!creature) {
+  if (!stock.hasCharacter(targetName)) {
     console.error(`Character "${targetName}" not found in stock characters.`);
     process.exit(1);
   }
 
-  const combatant = buildSnapshotForCreature(creature, 'Party');
-  explainCharacter(creature, {
-    label: 'Stock Character',
-    combatant,
-    verbose,
-    legacyAttacks,
+  const spec = stockCharacterToBuildSpec(stock, targetName, {
+    includeSheetSnapshot: false,
+    source: 'stock',
   });
+  withLoadedBuild(
+    spec,
+    {
+      combatState: 'in_combat',
+      throwOnError: false,
+      strict: false,
+    },
+    ({ creature, loaded, compiled }) => {
+      explainCharacter(creature, {
+        label: 'Stock Character (compiler)',
+        combatant: loaded.snapshot,
+        verbose,
+        legacyAttacks,
+        buildContext: {
+          spec: loaded.spec,
+          diagnostics: loaded.diagnostics,
+          parityDiffs: loaded.parityDiffs,
+          combatant: loaded.snapshot,
+          augmentMetadata: loaded.augmentMetadata,
+          compiled,
+          combatState: 'in_combat',
+        },
+      });
+    },
+  );
 }
 
 if (require.main === module) {

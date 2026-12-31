@@ -52,8 +52,8 @@ function applyPaladinBase(c: Creature, level: number) {
     c,
     [
       { archetype: 'PaladinDivineMagic', rank: rank1 },
-      { archetype: 'StalwartGuardian', rank: rank2 },
-      { archetype: 'DevotedParagon', rank: rank3 },
+      { archetype: 'ZealousWarrior', rank: rank2 },
+      { archetype: 'StalwartGuardian', rank: rank3 },
     ],
     { spells },
   );
