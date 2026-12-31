@@ -5,6 +5,7 @@ import {
   evaluateOutcome,
   evaluateTagDefenses,
   floorAwayFromZero,
+  getRelevantPower,
   resolveDefense,
   rollSharedBaseDamage,
 } from '@src/combat/combat_math';
@@ -886,16 +887,7 @@ export function executeReactiveAttack(
       },
     );
 
-    // Falls back to 0 Strength when a snapshot fixture omits `strength`.
-    const rawPower =
-      sanitized.hybridPowerStrengthFactor !== undefined
-        ? attackerSnapshot.magicalPower +
-          Math.floor((attackerSnapshot.strength ?? 0) * sanitized.hybridPowerStrengthFactor)
-        : sanitized.useHigherPower
-          ? Math.max(attackerSnapshot.mundanePower, attackerSnapshot.magicalPower)
-          : sanitized.isMagical
-            ? attackerSnapshot.magicalPower
-            : attackerSnapshot.mundanePower;
+    const rawPower = getRelevantPower(attackerSnapshot, sanitized);
     const powerBonus = floorAwayFromZero(rawPower * sanitized.powerMultiplier);
 
     const normalizedTags = sanitized.tags.map((tag) => tag.toLowerCase());

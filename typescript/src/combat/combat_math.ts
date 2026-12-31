@@ -888,3 +888,24 @@ export function evaluateSecondaryConditionalExtraDamage(
   }
   return { flatBonus, extraDice, scaleWithGlobal: false };
 }
+
+/**
+ * Resolves the relevant power stat for an attack action.
+ * Hybrid attacks add `floor(strength * hybridPowerStrengthFactor)` to `magicalPower`
+ * (falling back to 0 Strength when a snapshot omits `strength`).
+ */
+export function getRelevantPower(
+  snapshot: Pick<CombatantSnapshot, 'magicalPower' | 'mundanePower' | 'strength'>,
+  action: Pick<AttackActionSpec, 'hybridPowerStrengthFactor' | 'useHigherPower' | 'isMagical'>,
+): number {
+  if (action.hybridPowerStrengthFactor !== undefined) {
+    return (
+      snapshot.magicalPower +
+      Math.floor((snapshot.strength ?? 0) * action.hybridPowerStrengthFactor)
+    );
+  }
+  if (action.useHigherPower) {
+    return Math.max(snapshot.mundanePower, snapshot.magicalPower);
+  }
+  return action.isMagical ? snapshot.magicalPower : snapshot.mundanePower;
+}

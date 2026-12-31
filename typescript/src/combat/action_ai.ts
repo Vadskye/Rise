@@ -19,6 +19,7 @@ import {
   evaluateSecondaryConditionalExtraDamage,
   evaluateUnconditionalExtraDamage,
   floorAwayFromZero,
+  getRelevantPower,
 } from '@src/combat/combat_math';
 import { isAttackAction } from '@src/combat/combat_types';
 import type {
@@ -218,20 +219,6 @@ export function buildD10Pmf(
   minimumDieRoll?: number,
 ): readonly number[] {
   return getD10PmfEntry(predicate, rollMode, minimumDieRoll).pmf;
-}
-
-function getRelevantPower(snapshot: CombatantSnapshot, action: AttackActionSpec): number {
-  // Falls back to 0 Strength when a snapshot fixture omits `strength`.
-  if (action.hybridPowerStrengthFactor !== undefined) {
-    return (
-      snapshot.magicalPower +
-      Math.floor((snapshot.strength ?? 0) * action.hybridPowerStrengthFactor)
-    );
-  }
-  if (action.useHigherPower) {
-    return Math.max(snapshot.mundanePower, snapshot.magicalPower);
-  }
-  return action.isMagical ? snapshot.magicalPower : snapshot.mundanePower;
 }
 
 function expectedPoolDamage(pool: DicePool, diceMultiplier: number, maximized: boolean): number {

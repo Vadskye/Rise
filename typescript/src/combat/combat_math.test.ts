@@ -6,6 +6,7 @@ import {
   evaluateOutcome,
   evaluateTagDefenses,
   floorAwayFromZero,
+  getRelevantPower,
   resolveDefense,
   resolveModifiers,
   rollSharedBaseDamage,
@@ -800,5 +801,61 @@ describe('combineDualStrike (Combat.tex L607-660)', () => {
     expect(() => combineDualStrike(lightB, lightB, 1, false)).toThrow(/Dexterity/);
     expect(() => combineDualStrike(lightB, lightB, 2, true)).toThrow(/shield/);
     expect(() => combineDualStrike(bow, lightB, 2, false)).toThrow(/Projectile/);
+  });
+});
+
+describe('getRelevantPower', () => {
+  it('selects mundanePower or magicalPower based on isMagical', () => {
+    const snapshot = { mundanePower: 3, magicalPower: 7, strength: 4 };
+    expect(getRelevantPower(snapshot, { isMagical: false, useHigherPower: false })).toBe(3);
+    expect(getRelevantPower(snapshot, { isMagical: true, useHigherPower: false })).toBe(7);
+  });
+
+  it('uses the higher of mundanePower and magicalPower when useHigherPower is true', () => {
+    expect(
+      getRelevantPower(
+        { mundanePower: 8, magicalPower: 5, strength: 4 },
+        { isMagical: true, useHigherPower: true },
+      ),
+    ).toBe(8);
+    expect(
+      getRelevantPower(
+        { mundanePower: 4, magicalPower: 9, strength: 4 },
+        { isMagical: false, useHigherPower: true },
+      ),
+    ).toBe(9);
+  });
+
+  it('adds floored strength scaled by hybridPowerStrengthFactor to magicalPower', () => {
+    const snapshot = { mundanePower: 10, magicalPower: 4, strength: 5 };
+    expect(
+      getRelevantPower(snapshot, {
+        isMagical: false,
+        useHigherPower: true,
+        hybridPowerStrengthFactor: 0.5,
+      }),
+    ).toBe(6); // 4 + floor(5 * 0.5) = 6; hybrid takes precedence over useHigherPower/isMagical
+    expect(
+      getRelevantPower(snapshot, {
+        isMagical: false,
+        useHigherPower: false,
+        hybridPowerStrengthFactor: 1,
+      }),
+    ).toBe(9); // 4 + floor(5 * 1) = 9
+  });
+
+  it('falls back to 0 strength when omitted and floors negative scaled strength away from zero', () => {
+    expect(
+      getRelevantPower(
+        { mundanePower: 2, magicalPower: 5, strength: undefined as unknown as number },
+        { isMagical: true, useHigherPower: false, hybridPowerStrengthFactor: 1 },
+      ),
+    ).toBe(5);
+    expect(
+      getRelevantPower(
+        { mundanePower: 2, magicalPower: 5, strength: -3 },
+        { isMagical: true, useHigherPower: false, hybridPowerStrengthFactor: 0.5 },
+      ),
+    ).toBe(3); // 5 + floor(-1.5) = 3
   });
 });
