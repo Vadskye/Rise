@@ -402,8 +402,16 @@ function sumCustomModifiers(v: V, prefix: string): number {
   return sum;
 }
 
+const CUSTOM_MODIFIER_NAMES_CACHE: Record<string, string[]> = {};
+
 function customModifierNames(prefix: string): string[] {
-  return CUSTOM_MODIFIER_TYPES.map((t) => `${prefix}_${t}_modifier`);
+  const cached = CUSTOM_MODIFIER_NAMES_CACHE[prefix];
+  if (cached !== undefined) {
+    return cached;
+  }
+  const names = CUSTOM_MODIFIER_TYPES.map((t) => `${prefix}_${t}_modifier`);
+  CUSTOM_MODIFIER_NAMES_CACHE[prefix] = names;
+  return names;
 }
 
 // Define specific types for variables and options
@@ -536,25 +544,40 @@ function onGet<
     ...variablesWithoutListen.numeric,
     ...variablesWithoutListen.string,
   ];
+  const allBooleans = variables.boolean.concat(variablesWithoutListen.boolean);
+  const allNumerics = variables.numeric.concat(variablesWithoutListen.numeric);
+  const allStrings = variables.string.concat(variablesWithoutListen.string);
+  const miscNumericVariables = miscVariables.numericVariables;
+  const miscExplanationVariables = miscVariables.explanationVariables;
+
   on(changeString, (eventInfo) => {
     getAttrs(getVariables, (attrs) => {
       const v: V = { eventInfo, misc: 0, miscExplanation: '' };
-      for (const b of variables.boolean.concat(variablesWithoutListen.boolean)) {
+      for (let i = 0; i < allBooleans.length; i++) {
+        const b = allBooleans[i];
         v[b] = boolifySheetValue(attrs[b]);
       }
-      for (const n of variables.numeric.concat(variablesWithoutListen.numeric)) {
+      for (let i = 0; i < allNumerics.length; i++) {
+        const n = allNumerics[i];
         v[n] = Number(attrs[n] || 0);
       }
-      for (const s of variables.string.concat(variablesWithoutListen.string)) {
+      for (let i = 0; i < allStrings.length; i++) {
+        const s = allStrings[i];
         v[s] = attrs[s];
       }
-      for (const m of miscVariables.numericVariables) {
-        v.misc += Number(attrs[m] || 0);
+      let misc = 0;
+      for (let i = 0; i < miscNumericVariables.length; i++) {
+        misc += Number(attrs[miscNumericVariables[i]] || 0);
       }
-      v.miscExplanation = miscVariables.explanationVariables
-        .map((e) => attrs[e])
-        .filter(Boolean)
-        .join(',');
+      v.misc = misc;
+      let miscExplanation = '';
+      for (let i = 0; i < miscExplanationVariables.length; i++) {
+        const val = attrs[miscExplanationVariables[i]];
+        if (val) {
+          miscExplanation = miscExplanation ? `${miscExplanation},${val}` : `${val}`;
+        }
+      }
+      v.miscExplanation = miscExplanation;
       callback(v as OnGetValues<BoolKey, NumKey, StrKey>);
     });
   });

@@ -203,61 +203,66 @@ interface SplitPropertyName {
   rowId: string | null;
   rowPropertyName: string | null;
 }
+
+const UNDERSCORE_PATTERN = /^repeating_([^_:]+)_([0-9]+)_([^:]+)/;
+const CHANGE_PROPERTY_PATTERN = /^repeating_([^_:]+):(.+)/;
+const GET_PROPERTY_PATTERN = /^repeating_([^_:]+)_([^:]+)/;
+const CHANGE_ANYTHING_PATTERN = /^repeating_([^_]+)$/;
+const SPLIT_PROPERTY_NAME_CACHE = new Map<string, SplitPropertyName>();
+
 export function splitPropertyName(propertyName: FullPropertyName): SplitPropertyName {
+  const cached = SPLIT_PROPERTY_NAME_CACHE.get(propertyName);
+  if (cached !== undefined) {
+    return cached;
+  }
+
   // This assumes that row IDs are strictly numeric, which is true for our shim and not
   // true in real Roll20. I don't understand how Roll20 differentiates row IDs, since they
   // can look the same as properties.
-  const underscorePattern = /^repeating_([^_:]+)_([0-9]+)_([^:]+)/;
-  let match = underscorePattern.exec(propertyName);
+  let result: SplitPropertyName | null = null;
+  let match = UNDERSCORE_PATTERN.exec(propertyName);
   if (match) {
     if (!REPEATING_SECTION_NAMES.has(match[1])) {
       throw new Error(`Unrecognized repeating section name: '${propertyName}'`);
     }
-    return {
+    result = {
       sectionName: match[1] as RepeatingSectionName,
       rowId: match[2],
       rowPropertyName: match[3],
     };
-  }
-
-  const changePropertyPattern = /^repeating_([^_:]+):(.+)/;
-  match = changePropertyPattern.exec(propertyName);
-  if (match) {
+  } else if ((match = CHANGE_PROPERTY_PATTERN.exec(propertyName))) {
     if (!REPEATING_SECTION_NAMES.has(match[1])) {
       throw new Error(`Unrecognized repeating section name: '${propertyName}'`);
     }
-    return {
+    result = {
       sectionName: match[1] as RepeatingSectionName,
       rowId: null,
       rowPropertyName: match[2],
     };
-  }
-
-  const getPropertyPattern = /^repeating_([^_:]+)_([^:]+)/;
-  match = getPropertyPattern.exec(propertyName);
-  if (match) {
+  } else if ((match = GET_PROPERTY_PATTERN.exec(propertyName))) {
     if (!REPEATING_SECTION_NAMES.has(match[1])) {
       throw new Error(`Unrecognized repeating section name: '${propertyName}'`);
     }
-    return {
+    result = {
       sectionName: match[1] as RepeatingSectionName,
       rowId: null,
       rowPropertyName: match[2],
     };
-  }
-
-  const changeAnythingPattern = /^repeating_([^_]+)$/;
-  match = changeAnythingPattern.exec(propertyName);
-  if (match) {
+  } else if ((match = CHANGE_ANYTHING_PATTERN.exec(propertyName))) {
     if (!REPEATING_SECTION_NAMES.has(match[1])) {
       throw new Error(`Unrecognized repeating section name: '${propertyName}'`);
     }
-    return {
+    result = {
       sectionName: match[1] as RepeatingSectionName,
       rowId: null,
       rowPropertyName: null,
     };
   }
 
-  throw new Error(`Could not parse repeating section property name '${propertyName}'.`);
+  if (!result) {
+    throw new Error(`Could not parse repeating section property name '${propertyName}'.`);
+  }
+
+  SPLIT_PROPERTY_NAME_CACHE.set(propertyName, result);
+  return result;
 }

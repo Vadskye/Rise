@@ -3,6 +3,7 @@ import {
   createCharacterSheet,
   getCharacterSheet,
 } from '@src/character_sheet/current_character_sheet';
+import { runInBatch } from '@src/character_sheet/events/signal';
 import type { RiseMonsterRole } from '@src/character_sheet/rise_data';
 import { addStockBrutes } from './stock_monsters/brute';
 import { addStockLeaders } from './stock_monsters/leader';
@@ -94,13 +95,14 @@ export class StockMonsters {
     delete this.pending[name];
 
     const newSheet = createCharacterSheet(name);
-    newSheet.setProperties({ name });
     const creature = new Creature(newSheet);
     // Cache before running the initializer so listeners and name checks see the right state.
     this.monsters[name] = creature;
-    initializer(creature);
-
-    newSheet.triggerRecalculation();
+    runInBatch(() => {
+      newSheet.setProperties({ name });
+      initializer(creature);
+      newSheet.triggerRecalculation();
+    });
 
     return creature;
   }

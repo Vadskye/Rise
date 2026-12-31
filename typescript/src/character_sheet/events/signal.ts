@@ -11,6 +11,31 @@ export const globalBatchContext: BatchContext = {
   queuedHandlers: new Map(),
 };
 
+export function runInBatch(fn: () => void): void {
+  const isRootBatch = !globalBatchContext.isActive;
+  if (isRootBatch) {
+    globalBatchContext.isActive = true;
+    globalBatchContext.queuedHandlers.clear();
+  }
+
+  try {
+    fn();
+  } finally {
+    if (isRootBatch) {
+      globalBatchContext.isActive = false;
+
+      while (globalBatchContext.queuedHandlers.size > 0) {
+        const handlersToRun = Array.from(globalBatchContext.queuedHandlers.values());
+        globalBatchContext.queuedHandlers.clear();
+
+        for (const runHandler of handlersToRun) {
+          runHandler();
+        }
+      }
+    }
+  }
+}
+
 export interface Signal<Source, T> {
   on(handler: Handler<Source, T>): () => void;
   off(handler: Handler<Source, T>): void;

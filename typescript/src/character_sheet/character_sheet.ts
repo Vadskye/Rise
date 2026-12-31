@@ -6,7 +6,7 @@ import {
   RepeatingSectionName,
 } from '@src/character_sheet/repeating_section/repeating_section';
 import type { Attrs, EventInfo, SimpleValue } from './sheet_worker';
-import { Unsubscriber, globalBatchContext } from '@src/character_sheet/events/signal';
+import { Unsubscriber, runInBatch } from '@src/character_sheet/events/signal';
 
 export class CharacterSheet {
   characterName: string;
@@ -163,8 +163,23 @@ export class CharacterSheet {
   // usage, and use getAttrs for Roll20 compatibility.
   public getPropertyValues(propertyNames: readonly string[]): Attrs {
     const attrs: Attrs = {};
-    for (const propertyName of propertyNames) {
-      attrs[propertyName] = this.getPropertyValue(propertyName);
+    for (let i = 0; i < propertyNames.length; i++) {
+      const propertyName = propertyNames[i];
+      if (propertyName.startsWith('repeating_')) {
+        const { sectionName, rowId, rowPropertyName } = splitPropertyName(propertyName);
+        if (rowPropertyName && rowId) {
+          attrs[propertyName] = this.getRepeatingSection(sectionName).getRowValue(
+            rowId,
+            rowPropertyName,
+          );
+        } else {
+          throw new Error(
+            `Cannot retrieve property value with ambiguous definition: '${propertyName}'`,
+          );
+        }
+      } else {
+        attrs[propertyName] = this.properties[propertyName]?.value;
+      }
     }
 
     return attrs;
@@ -181,7 +196,7 @@ export class CharacterSheet {
         );
       }
     }
-    return this.getProperty(propertyName).value;
+    return this.properties[propertyName]?.value;
   }
 
   public clickButton(buttonName: string) {
@@ -192,13 +207,7 @@ export class CharacterSheet {
   // attribute changes.
   // Note that *derived* attributes like `accuracy`, `hit_points`, and `armor_defense` can't be meaningfully set using this function. Direct changes to those properties will be immediately overwritten by automatic calculation. Instead, use modifiers to customize character statistics.
   public setProperties(attrs: Record<string, SimpleValue>): void {
-    const isRootBatch = !globalBatchContext.isActive;
-    if (isRootBatch) {
-      globalBatchContext.isActive = true;
-      globalBatchContext.queuedHandlers.clear();
-    }
-
-    try {
+    runInBatch(() => {
       for (const propertyName of Object.keys(attrs)) {
         if (propertyName.startsWith('repeating_')) {
           this.getRepeatingSection(propertyName).setProperty(propertyName, attrs[propertyName]);
@@ -206,20 +215,7 @@ export class CharacterSheet {
           this.getProperty(propertyName).set(attrs[propertyName]);
         }
       }
-    } finally {
-      if (isRootBatch) {
-        globalBatchContext.isActive = false;
-
-        while (globalBatchContext.queuedHandlers.size > 0) {
-          const handlersToRun = Array.from(globalBatchContext.queuedHandlers.values());
-          globalBatchContext.queuedHandlers.clear();
-
-          for (const runHandler of handlersToRun) {
-            runHandler();
-          }
-        }
-      }
-    }
+    });
   }
 
   public generateRowId(): string {
