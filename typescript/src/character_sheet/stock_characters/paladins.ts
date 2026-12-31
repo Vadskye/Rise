@@ -42,17 +42,17 @@ function applyPaladinBase(c: Creature, level: number) {
   const spells =
     rank1 >= 1
       ? [
-        `Armor Bolt Rank ${spellRank}`,
-        `Fortitude Bolt Rank ${spellRank}`,
-        `Reflex Cone Rank ${spellRank}`,
-      ]
+          `Armor Bolt Rank ${spellRank}`,
+          `Fortitude Bolt Rank ${spellRank}`,
+          `Reflex Cone Rank ${spellRank}`,
+        ]
       : [];
 
   applyCompiledArchetypeToCreature(
     c,
     [
       { archetype: 'PaladinDivineMagic', rank: rank1 },
-      { archetype: 'ZealousWarrior', rank: rank2 },
+      { archetype: 'StalwartGuardian', rank: rank2 },
       { archetype: 'DevotedParagon', rank: rank3 },
     ],
     { spells },

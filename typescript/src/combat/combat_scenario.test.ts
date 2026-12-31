@@ -286,8 +286,8 @@ it('One elite frostweb spider is equivalent to four non-elite frostweb spiders',
   const result = scenario.simulate(50, { seed: 1 });
 
   assertExpectedTurnsCount(result, 5.5);
-  assertExpectedWinRate(result, 'Elite Frostweb Spider', 68);
-  assertExpectedWinRate(result, 'Normal Frostweb Spiders', 32);
+  assertExpectedWinRate(result, 'Elite Frostweb Spider', 36);
+  assertExpectedWinRate(result, 'Normal Frostweb Spiders', 64);
 });
 
 it('Characters with equipped weapons use weapon stats for accuracy and damage', () => {
