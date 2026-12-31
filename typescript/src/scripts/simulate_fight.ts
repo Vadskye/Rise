@@ -79,6 +79,7 @@ function loadBuildFromFile(filePath: string, teamName: string, legacy: boolean):
     throwOnError: false,
     strict: false,
     useCompiler: !legacy,
+    combatState: 'in_combat',
   });
 }
 
@@ -107,6 +108,7 @@ export function resolveSideSnapshot(params: {
       throwOnError: false,
       strict: false,
       useCompiler: true,
+      combatState: 'in_combat',
     });
     return { displayName: teamName, snapshot: loaded.snapshot, loaded };
   }

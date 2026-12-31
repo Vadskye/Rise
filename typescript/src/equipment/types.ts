@@ -1,5 +1,7 @@
 import type { RiseTag } from '@src/character_sheet/rise_data';
 
+export type EquippedItem = string;
+
 export type ItemRarity = 'Common' | 'Relic';
 export type AttunementRequirement = 'Attune' | 'Attune (deep)' | 'Unrestricted';
 

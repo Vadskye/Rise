@@ -7,6 +7,7 @@ import type {
   AreaSizeCode,
   AttackClauseOptions,
   ClauseAst,
+  PowerPerDieSpec,
   RangeBandCode,
 } from '@src/compiler/ast';
 import type { BoilerplateConstantKey } from '@src/compiler/constants_match';
@@ -118,9 +119,25 @@ export interface BespokeRiderSpec {
 /** Structured feat-level rank upgrade attached to embedded active abilities (e.g. Spectral Slice). */
 export interface ParsedRankUpgrade {
   readonly level: number;
-  readonly kind: 'double_weapon_damage' | 'extra_damage';
+  readonly kind:
+    | 'double_weapon_damage'
+    | 'extra_damage'
+    | 'weapon_multiplier'
+    | 'global_multiplier'
+    | 'accuracy_bonus'
+    | 'extra_damage_dice'
+    | 'extra_damage_power_factor'
+    | 'extra_damage_power_per_die'
+    | 'conditional_multiplier_upgrade'
+    | 'versatile_blow_upgrade'
+    | 'heal_dice';
+  readonly value?: number;
+  readonly replace?: boolean;
   readonly dice?: DicePool;
   readonly powerFactor?: 0.5 | 1;
+  readonly powerPerDie?: PowerPerDieSpec;
+  readonly multiplier?: 2 | 3 | 4 | 5 | 6 | 8;
+  readonly accuracyBonus?: number;
 }
 
 /** Structured casting metadata/prerequisite flags extracted from spell rules text. */
@@ -197,6 +214,9 @@ export interface ParsedAbility {
   readonly selfHpLossFraction?: number;
   readonly requireInjured?: boolean;
   readonly speedBonus?: { readonly amount: number; readonly bonusType: 'enhancement' };
+  readonly accuracyBonus?: number;
+  readonly doubleIfGainedVitalWoundSinceLastTurn?: boolean;
+  readonly deferExcessHealingToEndOfNextTurn?: boolean;
   readonly reactiveAttack?: ParsedReactiveAttack;
   readonly retaliateSpecs?: readonly ParsedRetaliateSpec[];
   readonly delayedHook?: DelayedHookSpec;
@@ -222,11 +242,20 @@ export interface ParsedAbility {
   readonly attackHealHooks?: readonly ParsedHealSpec[];
   readonly removeConditions?: number;
   readonly conditionalCleanseOnly?: boolean;
+  readonly conditionalCleanseSpecs?: readonly {
+    readonly mode: 'roll_d10' | 'auto_by_tag';
+    readonly removeCount?: number;
+    readonly tags?: readonly string[];
+  }[];
+  readonly preventNextCondition?: boolean;
   readonly zoneBarrierSpec?: ParsedZoneBarrierSpec;
   readonly hazardRepeatSpec?: ParsedHazardRepeatSpec;
   readonly poisonSpec?: ParsedPoisonSpec;
   readonly sustainTriggerSpec?: ParsedSustainTriggerSpec;
   readonly unmodeledDomain?: SpellUnmodeledDomainKind;
+  readonly briefConditionImmunity?: boolean;
+  readonly briefHalfHpLossBelowInjuryPoint?: boolean;
+  readonly goadedUpgradeShortRest?: boolean;
 }
 
 /** Parse failure payload for malformed or unrecognized clauses. */
@@ -265,6 +294,12 @@ export interface AbilityAccumulator {
   selfHpLossFraction?: number;
   requireInjured: boolean;
   speedBonus?: { readonly amount: number; readonly bonusType: 'enhancement' };
+  accuracyBonus?: number;
+  versatileChoicePending?: boolean;
+  versatilePrecisionBonus?: number;
+  versatilePowerFactor?: 0.5 | 1;
+  doubleIfGainedVitalWoundSinceLastTurn?: boolean;
+  deferExcessHealingToEndOfNextTurn?: boolean;
   reactiveAttack?: ParsedReactiveAttack;
   pendingReactiveDefenses?: readonly RiseDefense[];
   retaliateSpecs: ParsedRetaliateSpec[];
@@ -298,9 +333,18 @@ export interface AbilityAccumulator {
   rawHealSpecs: ParsedHealSpec[];
   removeConditions?: number;
   conditionalCleanseSeen: boolean;
+  conditionalCleanseSpecs: {
+    mode: 'roll_d10' | 'auto_by_tag';
+    removeCount?: number;
+    tags?: readonly string[];
+  }[];
+  preventNextCondition?: boolean;
   zoneBarrierSpec?: ParsedZoneBarrierSpec;
   hazardRepeatSpec?: ParsedHazardRepeatSpec;
   poisonSpec?: ParsedPoisonSpec;
   sustainTriggerSpec?: ParsedSustainTriggerSpec;
   unmodeledDomain?: SpellUnmodeledDomainKind;
+  briefConditionImmunity?: boolean;
+  briefHalfHpLossBelowInjuryPoint?: boolean;
+  goadedUpgradeShortRest?: boolean;
 }

@@ -1,4 +1,11 @@
+import type { AreaSizeCode } from '@src/compiler/ast';
 import { normalizeTagString } from '@src/core_mechanics/tag_utils';
+import {
+  evaluateActionLegality,
+  evaluateAttackAdjustments,
+  evaluateTargetLegality,
+  type AttackAdjustmentResult,
+} from '@src/combat/ability_behaviors';
 import { canPayStaminaCost, canUseDesperateExertion } from '@src/combat/action_economy';
 import {
   computeContextAccuracy,
@@ -6,7 +13,14 @@ import {
   DerivedAttackContext,
   resolveContextDefense,
 } from '@src/combat/combat_context';
-import { combineDualStrike, evaluateOutcome, floorAwayFromZero } from '@src/combat/combat_math';
+import {
+  combineDualStrike,
+  evaluateConditionalMultiplier,
+  evaluateOutcome,
+  evaluateSecondaryConditionalExtraDamage,
+  evaluateUnconditionalExtraDamage,
+  floorAwayFromZero,
+} from '@src/combat/combat_math';
 import { isAttackAction } from '@src/combat/combat_types';
 import type {
   AttackActionSpec,
@@ -94,7 +108,12 @@ function computePredicateMask(predicateFn: (roll: number) => boolean): number {
 export function buildD10Pmf(
   predicate: ExplosionPredicate,
   rollMode: 'normal' | 'focused' | 'distracted',
+  minimumDieRoll?: number,
 ): readonly number[] {
+  const minRoll =
+    minimumDieRoll !== undefined && minimumDieRoll > 1
+      ? Math.min(10, Math.floor(minimumDieRoll))
+      : 1;
   const maxExp = predicate.suppressed
     ? 0
     : Math.min(
@@ -103,7 +122,7 @@ export function buildD10Pmf(
       );
   const firstMask = maxExp === 0 ? 0 : computePredicateMask(predicate.firstDie);
   const bonusMask = maxExp <= 1 ? 0 : computePredicateMask(predicate.bonusDie);
-  const key = `${maxExp}|${firstMask}|${bonusMask}|${rollMode}`;
+  const key = `${maxExp}|${firstMask}|${bonusMask}|${rollMode}|${minRoll}`;
 
   const cached = pmfCache.get(key);
   if (cached) {
@@ -112,21 +131,23 @@ export function buildD10Pmf(
 
   const normal = new Float64Array(PMF_LENGTH);
   for (let r1 = 1; r1 <= 10; r1++) {
-    const explodes1 = maxExp >= 1 && ((firstMask >> (r1 - 1)) & 1) === 1;
+    // Parity with combat_turn.ts rollD10WithMode: clamp the base die roll up to minimumDieRoll.
+    const effR1 = r1 < minRoll ? minRoll : r1;
+    const explodes1 = maxExp >= 1 && ((firstMask >> (effR1 - 1)) & 1) === 1;
     if (!explodes1) {
-      normal[r1] += 0.1;
+      normal[effR1] += 0.1;
       continue;
     }
 
     for (let r2 = 1; r2 <= 10; r2++) {
       const explodes2 = maxExp >= 2 && ((bonusMask >> (r2 - 1)) & 1) === 1;
       if (!explodes2) {
-        normal[r1 + r2] += 0.01;
+        normal[effR1 + r2] += 0.01;
         continue;
       }
 
       for (let r3 = 1; r3 <= 10; r3++) {
-        normal[r1 + r2 + r3] += 0.001;
+        normal[effR1 + r2 + r3] += 0.001;
       }
     }
   }
@@ -360,6 +381,7 @@ function evaluateTargetEv(
   ctx: DerivedAttackContext,
   accuracyBonus: number = 0,
   policy: StaminaPolicy = 'spendToHalf',
+  adjustments?: AttackAdjustmentResult,
 ): TargetEvEvaluation {
   if (ctx.cannotTarget) {
     return { expectedValue: -Infinity, cannotTarget: true, isImmune: false };
@@ -380,6 +402,13 @@ function evaluateTargetEv(
       sourceKey: 'ai_eval_bonus',
       sourceKind: 'misc' as const,
       value: accuracyBonus,
+    });
+  }
+  if (adjustments && adjustments.accuracyBonus !== 0) {
+    extraMods.push({
+      sourceKey: 'ability_behavior_adjustment',
+      sourceKind: 'misc' as const,
+      value: adjustments.accuracyBonus,
     });
   }
   if (rerollAccBonus !== 0) {
@@ -413,34 +442,54 @@ function evaluateTargetEv(
   const effectiveDefense = defResult.effectiveDefense;
   const critOnlyBonus = action.critAccuracyBonus + ctx.critOnlyBonus;
 
-  const basePmf = buildD10Pmf(ctx.explosionPredicate, ctx.rollMode);
+  const basePmf = buildD10Pmf(ctx.explosionPredicate, ctx.rollMode, adjustments?.minimumDieRoll);
   const pmf = action.rerollMode === 'lower' ? buildMinOfTwoPmf(basePmf) : basePmf;
 
-  const weaponMultiplier = action.weaponMultiplier ?? 1;
-  const globalMultiplier = action.globalMultiplier ?? 1;
+  const weaponMultiplier = adjustments?.weaponMultiplierOverride ?? action.weaponMultiplier ?? 1;
+  const condMultiplier = evaluateConditionalMultiplier(
+    action,
+    attackerSnapshot,
+    attackerState,
+    targetSnapshot,
+    targetState,
+  );
+  const globalMultiplier =
+    (adjustments?.globalMultiplierOverride ?? action.globalMultiplier ?? 1) * condMultiplier;
   const intGlobal =
     Number.isInteger(globalMultiplier) && globalMultiplier >= 1 ? globalMultiplier : 1;
   const globalScale = intGlobal !== globalMultiplier ? globalMultiplier : 1;
 
+  const relevantPower = getRelevantPower(attackerSnapshot, action);
+  const unconditionalExtra = evaluateUnconditionalExtraDamage(relevantPower, action);
   const powerBonus =
-    action.powerMultiplier > 0
-      ? floorAwayFromZero(getRelevantPower(attackerSnapshot, action) * action.powerMultiplier)
-      : 0;
+    action.powerMultiplier > 0 ? floorAwayFromZero(relevantPower * action.powerMultiplier) : 0;
   const maximized = action.isIndirectDamage ? false : ctx.isMaximized;
+
+  const adjExtraDice = adjustments?.suppressExtraDamage
+    ? undefined
+    : (adjustments?.extraDamageDice ?? action.extraDamageDice);
+  const adjExtraFlat = adjustments?.suppressExtraDamage
+    ? 0
+    : (adjustments?.extraDamageFlat ?? action.extraDamageFlat);
 
   const baseAvg = expectedPoolDamage(action.damageDice, weaponMultiplier * intGlobal, maximized);
   const extraDiceAvg = action.isIndirectDamage
     ? 0
-    : expectedPoolDamage(action.extraDamageDice, intGlobal, maximized) +
+    : (adjExtraDice ? expectedPoolDamage(adjExtraDice, intGlobal, maximized) : 0) +
+      expectedPoolDamage(unconditionalExtra.extraDice, intGlobal, maximized) +
       expectedPoolDamage(ctx.extraDamageDice, intGlobal, maximized);
   const extraFlatTotal = action.isIndirectDamage
     ? 0
-    : (action.extraDamageFlat + ctx.extraDamageFlat) * intGlobal;
+    : (adjExtraFlat + unconditionalExtra.flatBonus + ctx.extraDamageFlat) * intGlobal;
   const powerTotal = powerBonus * intGlobal;
   const penaltiesTotal = ctx.damagePenalties * intGlobal;
 
   const nonCritUnscaled = baseAvg + extraDiceAvg + extraFlatTotal + powerTotal + penaltiesTotal;
   const nonCritDamage = Math.max(1, nonCritUnscaled * globalScale);
+  const secondary = action.conditionalExtra;
+  const secondaryDefense = secondary
+    ? resolveContextDefense(ctx, targetSnapshot, [secondary.defense]).effectiveDefense
+    : Infinity;
 
   // Miss chance (dazzled, blinded, target invisible) bypasses halfOnMiss and Impact.
   // Failure chance (deafened, etc.) suppresses ALL effects including halfOnMiss and debuffs.
@@ -485,10 +534,21 @@ function evaluateTargetEv(
 
     const effectiveCritCount =
       outcome.degree === 'Crit' && !ctx.isSteeled && outcome.critCount > 0 ? outcome.critCount : 0;
+    const secondaryHit = secondary ? total >= secondaryDefense : false;
+    // Secondary-defense conditional extra damage (e.g. Fake Out+) is excluded from globalMultiplier scaling.
+    const secondaryEval = action.isIndirectDamage
+      ? undefined
+      : evaluateSecondaryConditionalExtraDamage(relevantPower, secondary, secondaryHit, true);
+    const secondaryExtra = secondaryEval
+      ? secondaryEval.flatBonus +
+        (secondaryEval.extraDice.dice.length === 0 && secondaryEval.extraDice.flatModifier === 0
+          ? 0
+          : expectedPoolDamage(secondaryEval.extraDice, 1, ctx.isMaximized))
+      : 0;
     const outcomeDamage =
-      effectiveCritCount > 0
+      (effectiveCritCount > 0
         ? Math.max(1, nonCritUnscaled * (1 + effectiveCritCount) * globalScale)
-        : nonCritDamage;
+        : nonCritDamage) + secondaryExtra;
 
     expectedDamage += effectiveProb * outcomeDamage;
   }
@@ -514,6 +574,28 @@ function evaluateTargetEv(
   };
 }
 
+const CONE_MAX_TARGETS: Partial<Record<AreaSizeCode, number>> = {
+  small: 2,
+  med: 4,
+  large: 6,
+};
+
+function resolveMaxTargets(action: AttackActionSpec): number {
+  if (action.areaShape === 'cone' && action.areaSize !== undefined) {
+    const coneTargets = CONE_MAX_TARGETS[action.areaSize];
+    if (coneTargets !== undefined) {
+      return coneTargets;
+    }
+  }
+  if (action.areaRank !== null) {
+    return 1 + action.areaRank;
+  }
+  if (action.sweepingCount > 0) {
+    return 1 + action.sweepingCount;
+  }
+  return 1;
+}
+
 function buildDualStrikeAction(
   attackerSnapshot: CombatantSnapshot,
   action: AttackActionSpec,
@@ -522,7 +604,6 @@ function buildDualStrikeAction(
     action.cannotDualStrike ||
     !action.isStrike ||
     action.isMagical ||
-    action.areaRank !== null ||
     action.sourceKind === 'spell' ||
     action.sourceKind === 'cantrip'
   ) {
@@ -602,7 +683,24 @@ function scoreVariant(
       continue;
     }
 
+    if (!evaluateTargetLegality(state, attackerId, targetId, action).allowed) {
+      continue;
+    }
+
     const ctx = deriveAttackContext(state, attackerId, targetId, action, false);
+    const isCritImmune =
+      ctx.isSteeled ||
+      targetSnapshot.tagDefenses.immune.has('critical hit') ||
+      targetSnapshot.tagDefenses.immune.has('critical hits');
+    const adjustments = evaluateAttackAdjustments(
+      state,
+      attackerId,
+      targetId,
+      action,
+      action.extraDamageDice,
+      action.extraDamageFlat,
+      isCritImmune,
+    );
     const result = evaluateTargetEv(
       attackerSnapshot,
       attackerState,
@@ -612,6 +710,7 @@ function scoreVariant(
       ctx,
       accuracyBonus,
       policy,
+      adjustments,
     );
 
     if (result.cannotTarget) {
@@ -637,12 +736,7 @@ function scoreVariant(
 
   evaluated.sort((a, b) => b.ev - a.ev);
 
-  const maxTargets =
-    action.areaRank !== null
-      ? 1 + action.areaRank
-      : action.sweepingCount > 0
-        ? 1 + action.sweepingCount
-        : 1;
+  const maxTargets = resolveMaxTargets(action);
   const chosen = evaluated.slice(0, maxTargets);
 
   let totalEv = 0;
@@ -696,7 +790,8 @@ export function scoreActionForTargets(
 
   if (
     (attackerState.cooldowns[action.name] ?? 0) > 0 ||
-    !canPayStaminaCost(attackerState.stamina, action.staminaCost, policy, reserve)
+    !canPayStaminaCost(attackerState.stamina, action.staminaCost, policy, reserve) ||
+    !evaluateActionLegality(state, attackerId, action).allowed
   ) {
     return {
       action,

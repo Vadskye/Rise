@@ -3,7 +3,18 @@ import {
   characterSheetExists,
   clearAllCharacterSheets,
 } from '@src/character_sheet/current_character_sheet';
-import type { SelfBuffActionSpec } from '@src/combat/combat_types';
+import { selectBestAction } from '@src/combat/action_ai';
+import type {
+  AttackActionSpec,
+  CombatantRuntimeState,
+  CombatantSnapshot,
+  FightState,
+  SelfBuffActionSpec,
+} from '@src/combat/combat_types';
+import { createSeededRng } from '@src/combat/dice';
+import { StockMonsters } from '@src/monsters/stock_monsters';
+import { addStockLeaders } from '@src/monsters/stock_monsters/leader';
+import { buildSnapshotForCreature } from '@src/combat/combat_scenario';
 import { StrictCompileError } from '@src/compiler/lower';
 import { loadBuildSpec, loadRawBuild, withBuiltCreature } from './build_loader';
 import { readBuildFile } from './read_build_file';
@@ -72,14 +83,12 @@ describe('loadBuildSpec', () => {
           modifiers: [
             {
               section: 'permanent',
-              rowId: 'fake-1',
               isActive: true,
               name: 'Fake Accuracy Buff',
               stats: [{ statistic: 'accuracy', value: 50 }],
             },
             {
               section: 'attuned',
-              rowId: 'fake-2',
               isActive: true,
               name: 'Fake Power Buff',
               stats: [{ statistic: 'mundane_power', value: 20 }],
@@ -471,5 +480,478 @@ describe('Stage 5h-a Step 2: default useCompiler: true and fallback diagnostics'
         return creature.id;
       }),
     ).toThrow(StrictCompileError);
+  });
+});
+
+describe('species registry, Winged Agility+, and barding', () => {
+  it('applies Harpy +1 Dex / -1 Int, Winged Agility +2 (R1-2), and Winged Agility+ +3 (R3+)', () => {
+    clearAllCharacterSheets();
+
+    const baseHuman = makeBaseFighterSpec({
+      identity: {
+        baseClass: 'fighter',
+        level: 10,
+        size: 'medium',
+      },
+      archetypes: [{ archetype: 'Harpy', rank: 1 }],
+      equipment: { bodyArmor: undefined, weapons: ['greatsword'] },
+    });
+    const harpyR1 = {
+      ...baseHuman,
+      identity: { ...baseHuman.identity, species: 'harpy' },
+    };
+    const harpyR2 = {
+      ...harpyR1,
+      archetypes: [{ archetype: 'Harpy' as const, rank: 2 }],
+    };
+    const harpyR3 = {
+      ...harpyR1,
+      archetypes: [{ archetype: 'Harpy' as const, rank: 3 }],
+    };
+
+    const humanAttrs = withBuiltCreature(baseHuman, { actionMode: 'fallback' }, ({ creature }) => ({
+      dex: creature.dexterity,
+      int: creature.intelligence,
+      armor: creature.armor_defense,
+    }));
+    const r1Attrs = withBuiltCreature(harpyR1, { actionMode: 'fallback' }, ({ creature }) => ({
+      dex: creature.dexterity,
+      int: creature.intelligence,
+      armor: creature.armor_defense,
+    }));
+    const r2Attrs = withBuiltCreature(harpyR2, { actionMode: 'fallback' }, ({ creature }) => ({
+      armor: creature.armor_defense,
+    }));
+    const r3Attrs = withBuiltCreature(harpyR3, { actionMode: 'fallback' }, ({ creature }) => ({
+      armor: creature.armor_defense,
+    }));
+
+    expect(r1Attrs.dex).toBe(humanAttrs.dex + 1);
+    expect(r1Attrs.int).toBe(humanAttrs.int - 1);
+    // Unarmored Harpy gains +1 from Dex (2 -> 3) plus +2 (Winged Agility) or +3 (Winged Agility+).
+    expect(r1Attrs.armor).toBe(humanAttrs.armor + 1 + 2);
+    expect(r2Attrs.armor).toBe(humanAttrs.armor + 1 + 2);
+    expect(r3Attrs.armor).toBe(humanAttrs.armor + 1 + 3);
+  });
+
+  it('applies -1 barding penalty for species with usesBarding wearing body armor', () => {
+    clearAllCharacterSheets();
+
+    const armoredNoSpecies = makeBaseFighterSpec({
+      archetypes: [{ archetype: 'Harpy', rank: 1 }],
+      equipment: { bodyArmor: 'mail shirt', weapons: ['greatsword'] },
+    });
+    const armoredHarpy = {
+      ...armoredNoSpecies,
+      identity: { ...armoredNoSpecies.identity, species: 'harpy' },
+    };
+    const unarmoredHarpy = {
+      ...armoredHarpy,
+      equipment: { bodyArmor: undefined, weapons: ['greatsword'] },
+    };
+
+    const noSpeciesArmor = withBuiltCreature(
+      armoredNoSpecies,
+      { actionMode: 'fallback' },
+      ({ creature }) => creature.armor_defense,
+    );
+    const harpyArmored = withBuiltCreature(
+      armoredHarpy,
+      { actionMode: 'fallback' },
+      ({ creature }) => creature.armor_defense,
+    );
+    const harpyUnarmored = withBuiltCreature(
+      unarmoredHarpy,
+      { actionMode: 'fallback' },
+      ({ creature }) => ({
+        armor: creature.armor_defense,
+        bodyArmorDef: creature.body_armor_defense,
+      }),
+    );
+
+    // Armored Harpy (mail shirt, light armor) gets +1 (Dex 2 -> 3) + 2 (Winged Agility) - 1 (barding) = +2.
+    expect(harpyArmored).toBe(noSpeciesArmor + 2);
+    expect(harpyUnarmored.bodyArmorDef ?? 0).toBe(0);
+  });
+
+  it('applies Dwarf +1 Con, +1 Wil, -1 Dex and Slow and Steady armor-speed offset', () => {
+    clearAllCharacterSheets();
+
+    const baseNoSpecies = makeBaseFighterSpec({
+      identity: { baseClass: 'fighter', level: 10, size: 'medium' },
+      equipment: { bodyArmor: 'breastplate', weapons: ['heavy pick'] },
+    });
+    const dwarfSpec = {
+      ...baseNoSpecies,
+      identity: { ...baseNoSpecies.identity, species: 'dwarf' },
+    };
+
+    const baseStats = withBuiltCreature(
+      baseNoSpecies,
+      { actionMode: 'fallback' },
+      ({ creature }) => ({
+        con: creature.constitution,
+        wil: creature.willpower,
+        dex: creature.dexterity,
+        speed: creature.speed,
+        bodyArmorSpeed: creature.body_armor_speed ?? 0,
+      }),
+    );
+    const dwarfStats = withBuiltCreature(dwarfSpec, { actionMode: 'fallback' }, ({ creature }) => ({
+      con: creature.constitution,
+      wil: creature.willpower,
+      dex: creature.dexterity,
+      speed: creature.speed,
+    }));
+
+    expect(dwarfStats.con).toBe(baseStats.con + 1);
+    expect(dwarfStats.wil).toBe(baseStats.wil + 1);
+    expect(dwarfStats.dex).toBe(baseStats.dex - 1);
+    expect(baseStats.bodyArmorSpeed).toBe(-10);
+    // Dwarf gets -10 from Slow and Steady plus +10 armor offset = 20 (same as base with breastplate).
+    expect(dwarfStats.speed).toBe(20);
+  });
+
+  it('applies fixed and chosen attribute deltas for Elf, Halfling, Kobold, Orc, Human, and Mixed', () => {
+    clearAllCharacterSheets();
+
+    const baseSpec = makeBaseFighterSpec({
+      identity: { baseClass: 'fighter', level: 10, size: 'medium' },
+      equipment: { bodyArmor: 'mail shirt', weapons: ['greatsword'] },
+    });
+    const readStats = (spec: CharacterBuildSpec) =>
+      withBuiltCreature(spec, { actionMode: 'fallback' }, ({ creature }) => ({
+        str: creature.strength,
+        dex: creature.dexterity,
+        con: creature.constitution,
+        int: creature.intelligence,
+        per: creature.perception,
+        wil: creature.willpower,
+        reflex: creature.reflex,
+        mental: creature.mental,
+        mundanePower: creature.mundane_power,
+        magicalPower: creature.magical_power,
+        durability: creature.durability,
+      }));
+
+    const base = readStats(baseSpec);
+
+    const elf = readStats({
+      ...baseSpec,
+      identity: {
+        ...baseSpec.identity,
+        species: 'elf',
+        speciesAttributeChoices: { perception: 1 },
+      },
+    });
+    expect(elf.con).toBe(base.con - 1);
+    expect(elf.per).toBe(base.per + 1);
+
+    const halfling = readStats({
+      ...baseSpec,
+      identity: {
+        ...baseSpec.identity,
+        species: 'halfling',
+        speciesAttributeChoices: { willpower: 1 },
+      },
+    });
+    expect(halfling.str).toBe(base.str - 1);
+    expect(halfling.wil).toBe(base.wil + 1);
+    expect(halfling.reflex).toBe(base.reflex + 1);
+    // Wil 1 -> 2 adds +1 Mental, plus Stout-Hearted adds +1 Mental.
+    expect(halfling.mental).toBe(base.mental + 2);
+
+    const kobold = readStats({
+      ...baseSpec,
+      identity: {
+        ...baseSpec.identity,
+        species: 'kobold',
+        speciesAttributeChoices: { intelligence: 1 },
+      },
+    });
+    expect(kobold.str).toBe(base.str - 1);
+    expect(kobold.int).toBe(base.int + 1);
+    // Str -1 cancels Draconic Power +1 mundane_power; Int 0 -> 1 stays <= Wil 1 so only Draconic Power +1 raises magical_power.
+    expect(kobold.mundanePower).toBe(base.mundanePower);
+    expect(kobold.magicalPower).toBe(base.magicalPower + 1);
+    expect(kobold.durability).toBe(base.durability + 1);
+
+    const orc = readStats({
+      ...baseSpec,
+      identity: {
+        ...baseSpec.identity,
+        species: 'orc',
+        speciesAttributeChoices: { intelligence: -1 },
+      },
+    });
+    expect(orc.str).toBe(base.str + 1);
+    expect(orc.int).toBe(base.int - 1);
+
+    // Human with omitted speciesAttributeChoices emits zero warning and zero attribute delta.
+    const humanLoaded = loadBuildSpec(
+      { ...baseSpec, identity: { ...baseSpec.identity, species: 'human' } },
+      { throwOnError: false },
+    );
+    expect(humanLoaded.diagnostics.some((d) => d.code === 'UNKNOWN_SPECIES')).toBe(false);
+    expect(
+      readStats({ ...baseSpec, identity: { ...baseSpec.identity, species: 'human' } }),
+    ).toEqual(base);
+
+    const mixed = readStats({
+      ...baseSpec,
+      identity: {
+        ...baseSpec.identity,
+        species: 'mixed',
+        speciesAttributeChoices: { strength: 1, intelligence: -1 },
+      },
+    });
+    expect(mixed.str).toBe(base.str + 1);
+    expect(mixed.int).toBe(base.int - 1);
+  });
+
+  it('applies uncommon species attributes, barding, passives, and tag defenses', () => {
+    clearAllCharacterSheets();
+
+    const baseSpec = makeBaseFighterSpec({
+      identity: { baseClass: 'fighter', level: 10, size: 'medium' },
+      equipment: { bodyArmor: 'mail shirt', weapons: ['greatsword'] },
+    });
+    const readStats = (spec: CharacterBuildSpec) => {
+      const loaded = loadBuildSpec(spec, { actionMode: 'fallback' });
+      const stats = withBuiltCreature(spec, { actionMode: 'fallback' }, ({ creature }) => ({
+        str: creature.strength,
+        dex: creature.dexterity,
+        con: creature.constitution,
+        int: creature.intelligence,
+        per: creature.perception,
+        wil: creature.willpower,
+        armor: creature.armor_defense,
+        mental: creature.mental,
+        maxStamina: creature.maximum_stamina,
+        speed: creature.speed,
+      }));
+      return {
+        ...stats,
+        immunities: [...loaded.snapshot.tagDefenses.immune],
+        resistances: [...loaded.snapshot.tagDefenses.resistant],
+        vulnerabilities: [...loaded.snapshot.tagDefenses.vulnerable],
+      };
+    };
+
+    const base = readStats(baseSpec);
+
+    const automaton = readStats({
+      ...baseSpec,
+      identity: {
+        ...baseSpec.identity,
+        species: 'automaton',
+        speciesAttributeChoices: { intelligence: 1 },
+      },
+    });
+    expect(automaton.dex).toBe(base.dex - 1);
+    expect(automaton.int).toBe(base.int + 1);
+    expect(automaton.immunities).toEqual(expect.arrayContaining(['life', 'poison']));
+
+    const dragon = readStats({
+      ...baseSpec,
+      identity: {
+        ...baseSpec.identity,
+        species: 'dragon',
+        speciesAttributeChoices: { willpower: 1 },
+      },
+    });
+    expect(dragon.str).toBe(base.str - 1);
+    expect(dragon.wil).toBe(base.wil + 1);
+    // Draconic Scales (+2) - barding (-1) = +1 over base.
+    expect(dragon.armor).toBe(base.armor + 1);
+    expect(dragon.speed).toBe(base.speed + 10);
+
+    const dryaidi = readStats({
+      ...baseSpec,
+      identity: { ...baseSpec.identity, species: 'dryaidi' },
+    });
+    expect(dryaidi.mental).toBe(base.mental + 1);
+    expect(dryaidi.maxStamina).toBe(base.maxStamina + 1);
+
+    const oozeborn = readStats({
+      ...baseSpec,
+      identity: { ...baseSpec.identity, species: 'oozeborn' },
+    });
+    expect(oozeborn.con).toBe(base.con + 1);
+    expect(oozeborn.int).toBe(base.int - 1);
+    expect(oozeborn.speed).toBe(base.speed - 10);
+    // Defaults to humanoid Mold Body form (no barding penalty).
+    expect(oozeborn.armor).toBe(base.armor);
+    expect(oozeborn.resistances).toEqual(expect.arrayContaining(['acid', 'poison']));
+    expect(oozeborn.vulnerabilities).toContain('earth');
+
+    const forestTroll = readStats({
+      ...baseSpec,
+      identity: { ...baseSpec.identity, species: 'forest troll' },
+    });
+    expect(forestTroll.str).toBe(base.str);
+    expect(forestTroll.con).toBe(base.con + 1);
+    expect(forestTroll.int).toBe(base.int);
+    expect(forestTroll.per).toBe(base.per - 1);
+    expect(forestTroll.resistances).toContain('poison');
+    expect(forestTroll.vulnerabilities).toEqual(expect.arrayContaining(['acid', 'fire']));
+
+    const sapling = readStats({
+      ...baseSpec,
+      identity: { ...baseSpec.identity, species: 'sapling' },
+    });
+    expect(sapling.con).toBe(base.con + 1);
+    expect(sapling.wil).toBe(base.wil + 1);
+    expect(sapling.dex).toBe(base.dex - 1);
+    expect(sapling.int).toBe(base.int - 1);
+    // Barkskin (+1) - barding (-1) - Dex penalty (-1) = -1 relative to base.
+    expect(sapling.armor).toBe(base.armor - 1);
+    expect(sapling.speed).toBe(base.speed - 10);
+    expect(sapling.vulnerabilities).toContain('fire');
+
+    const untethered = readStats({
+      ...baseSpec,
+      identity: {
+        ...baseSpec.identity,
+        species: 'untethered incarnation',
+        speciesAttributeChoices: { constitution: 1, strength: -1 },
+      },
+    });
+    expect(untethered.con).toBe(base.con + 1);
+    expect(untethered.str).toBe(base.str - 1);
+    expect(untethered.armor).toBe(base.armor - 1);
+    expect(untethered.resistances).toContain('poison');
+  });
+
+  it('emits UNKNOWN_SPECIES warning for unregistered species', () => {
+    clearAllCharacterSheets();
+
+    const loaded = loadRawBuild(
+      makeBaseFighterSpec({
+        identity: { baseClass: 'fighter', level: 10, size: 'medium', species: 'dragonkin' },
+      }),
+      { throwOnError: false },
+    );
+    expect(
+      loaded.diagnostics.some((d) => d.severity === 'warning' && d.code === 'UNKNOWN_SPECIES'),
+    ).toBe(true);
+  });
+
+  it('auto-binds unbound strikes to heavy pick over standard shield while keeping shield in weapons', () => {
+    clearAllCharacterSheets();
+
+    const loaded = loadBuildSpec(
+      makeBaseFighterSpec({
+        equipment: {
+          bodyArmor: 'mail shirt',
+          shield: 'standard shield',
+          weapons: ['standard shield', 'heavy pick'],
+          weaponMults: [],
+        },
+        abilities: {
+          maneuvers: ['Steady Slam'],
+          spells: [],
+        },
+      }),
+    );
+
+    expect(loaded.snapshot.weapons.some((w) => w.name === 'standard shield')).toBe(true);
+    const heavyPickIndex = loaded.snapshot.weapons.findIndex((w) => w.name === 'heavy pick');
+    expect(heavyPickIndex).toBeGreaterThanOrEqual(0);
+
+    const steadySlam = loaded.snapshot.actions.find(
+      (a) => a.kind === 'attack' && a.name === 'Steady Slam',
+    );
+    expect(steadySlam).toBeDefined();
+    if (steadySlam && steadySlam.kind === 'attack') {
+      expect(steadySlam.weaponIndex).toBe(heavyPickIndex);
+    }
+  });
+
+  it('compiles Stanky archetype abilities at rank 4/3 and selects Adaptive Blow (Impact) via action AI', () => {
+    clearAllCharacterSheets();
+
+    const stankySpec = readValidSpec('custom/stanky.json');
+    const loaded = loadBuildSpec(stankySpec, {
+      useCompiler: true,
+      throwOnError: false,
+      strict: false,
+    });
+    expect(loaded.compileSummary?.compiledActions).toBe(3);
+
+    const adaptiveImpact = loaded.snapshot.actions.find(
+      (a): a is AttackActionSpec => a.kind === 'attack' && a.name === 'Adaptive Blow (Impact)',
+    );
+    expect(adaptiveImpact).toBeDefined();
+    expect(adaptiveImpact?.weaponMultiplier).toBe(3);
+    expect(adaptiveImpact?.impactMissThreshold).toBe(5);
+    expect(adaptiveImpact?.critAccuracyBonus).toBe(2);
+
+    const disciplined = loaded.snapshot.actions.find(
+      (a): a is AttackActionSpec => a.kind === 'attack' && a.name === 'Disciplined Blow',
+    );
+    expect(disciplined).toBeDefined();
+    expect(disciplined?.halfOnMiss).toBe(true);
+    expect(disciplined?.cannotExplode).toBe(true);
+    expect(disciplined?.extraDamagePowerFactor).toBe(0.5);
+
+    const sentinel = loaded.snapshot.actions.find(
+      (a): a is AttackActionSpec => a.kind === 'attack' && a.name === "Sentinel's Challenge",
+    );
+    expect(sentinel).toBeDefined();
+    expect(
+      sentinel?.hooks.some(
+        (h) => h.effect.kind === 'apply_effect' && h.effect.effectId === 'goaded',
+      ),
+    ).toBe(true);
+
+    const stock = new StockMonsters();
+    addStockLeaders(stock);
+    const leaderCreature = stock.getMonsterReadOnly('Stock Elite Leader 10');
+    expect(leaderCreature).not.toBeNull();
+    const leaderSnapshot = buildSnapshotForCreature(leaderCreature!, 'Enemy');
+    const makeRuntimeState = (snap: CombatantSnapshot): CombatantRuntimeState => ({
+      hp: snap.maxHp,
+      vitalWounds: {
+        wounds: [],
+        priorNegativeThresholdCount: 0,
+        isDying: false,
+        isDead: false,
+      },
+      stamina: { current: snap.maxStamina, effectiveMax: snap.maxStamina, penalty: 0 },
+      attunements: [],
+      sustainedAbilityNames: [],
+      cooldowns: {},
+      effects: [],
+      rangeBand: 'short',
+      engagedWithIds: [],
+      turnActions: { standard: true, move: true, minor: true, elite: false },
+      bonusAttacksRemaining: 0,
+      speedDelta: 0,
+      defeated: false,
+    });
+    const stankySnap = loaded.snapshot;
+    const state = {
+      round: 1,
+      turnOrder: [stankySnap.id, leaderSnapshot.id],
+      activeTeam: stankySnap.teamName,
+      rng: createSeededRng(42),
+      snapshots: {
+        [stankySnap.id]: stankySnap,
+        [leaderSnapshot.id]: leaderSnapshot,
+      },
+      combatants: {
+        [stankySnap.id]: makeRuntimeState(stankySnap),
+        [leaderSnapshot.id]: makeRuntimeState(leaderSnapshot),
+      },
+      aliveIdsByTeam: {
+        [stankySnap.teamName]: [stankySnap.id],
+        [leaderSnapshot.teamName]: [leaderSnapshot.id],
+      },
+      zones: [],
+      log: [],
+    } as unknown as FightState;
+    const best = selectBestAction(state, stankySnap.id, stankySnap.actions, [leaderSnapshot.id]);
+    expect(best?.action.name).toBe('Adaptive Blow (Impact)');
   });
 });

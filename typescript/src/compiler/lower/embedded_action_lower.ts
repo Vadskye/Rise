@@ -12,13 +12,14 @@
 
 import type { EscapeHatchRegistry } from '@src/compiler/escape_hatches';
 import { lowerActiveAbility } from '@src/compiler/lower/action_lower';
-import type { CompiledActionIR } from '@src/compiler/lower/ir';
+import type { CompiledActionIR, SpatialExclusionKind } from '@src/compiler/lower/ir';
 import { parseActiveAbility } from '@src/compiler/parser/ability_parser';
 import {
   resolveEmbeddedAbilitySlug,
   type EmbeddedAbilityBlock,
 } from '@src/compiler/parser/passive_embedded';
 import type { CompileReasonCode } from '@src/compiler/types';
+import { DicePool } from '@src/core_mechanics/dice_pool';
 
 /** Router-local discriminated outcome for a single embedded LaTeX ability block. */
 export type EmbeddedActionOutcome =
@@ -28,6 +29,7 @@ export type EmbeddedActionOutcome =
       readonly slug: string;
       readonly reasonCode: CompileReasonCode;
       readonly reason: string;
+      readonly spatialExclusion?: SpatialExclusionKind;
     };
 
 /** Context forwarded to `routeEmbeddedAbility`. */
@@ -52,7 +54,6 @@ const EMBEDDED_HEADER_RE =
 const PENDING_CHOICE_REASONS: Readonly<Record<string, string>> = {
   animal_companion: 'Requires selecting an animal companion creature and training configuration.',
   shifting_stance: 'Requires choosing one stance benefit per turn.',
-  versatile_blow: 'Requires choosing precision (+3 accuracy) or power mode at activation.',
 };
 
 /**
@@ -62,11 +63,24 @@ const PENDING_CHOICE_REASONS: Readonly<Record<string, string>> = {
 const NON_COMBAT_REASONS: Readonly<Record<string, string>> = {
   calm_the_inner_tempest: 'Skill/utility buff (+Endurance) outside combat attack resolution.',
   coordinated_stealth: 'Stealth/Awareness exploration penalty outside combat attack resolution.',
+  darkstalker: 'Stealth/infiltration utility outside combat attack resolution.',
+  darkstalker_plus: 'Stealth/infiltration utility outside combat attack resolution.',
+  deceive_reality: 'Narrative/social illusion utility outside combat attack resolution.',
   hear_the_rustling_wings: 'Skill/utility buff (+Awareness) outside combat attack resolution.',
   leap_of_the_heavens: 'Horizontal jump distance utility outside combat attack resolution.',
+  read_emotions: 'Narrative/social emotion-reading utility outside combat attack resolution.',
+  read_mind: 'Narrative/social telepathy utility outside combat attack resolution.',
   rest_atop_the_precipice: 'Skill/utility buff (+Poise) outside combat attack resolution.',
   scale_the_highest_tower: 'Climb speed movement utility outside combat attack resolution.',
+  suggestion: 'Narrative/social compulsion utility outside combat attack resolution.',
   vigilant: 'Sleight of Hand / Stealth exploration penalty outside combat attack resolution.',
+};
+
+const NON_COMBAT_SPATIAL_EXCLUSIONS: Readonly<Record<string, SpatialExclusionKind>> = {
+  deceive_reality: 'narrative_social',
+  suggestion: 'narrative_social',
+  read_emotions: 'narrative_social',
+  read_mind: 'narrative_social',
 };
 
 /**
@@ -75,7 +89,8 @@ const NON_COMBAT_REASONS: Readonly<Record<string, string>> = {
  */
 const KNOWN_ENGINE_GAP_REASONS: Readonly<Record<string, string>> = {
   // Companion / formation / aura / hunting-party mechanics
-  tag_team_takedown: 'Companion coordinated strike requires modeled animal companion entity.',
+  tag_team_takedown:
+    'Companion coordinated strike requires modeled animal companion entity (companion_entity).',
   dogpile: 'Tactician formation aura requires ally-positioning grapple bonuses.',
   duck_and_cover: 'Tactician formation aura requires conditional ranged-defense bonuses.',
   follow_my_lead: 'Tactician formation aura requires adjacent-ally follow-up trigger.',
@@ -85,7 +100,10 @@ const KNOWN_ENGINE_GAP_REASONS: Readonly<Record<string, string>> = {
   lead_from_the_front: 'Tactician formation aura requires relative-enemy-defense tracking.',
   rush: 'Tactician formation aura requires sprint-triggered movement bonus.',
   stand_your_ground: 'Tactician formation aura requires end-of-turn stationary check.',
-  coordinated_charge: 'Coordinated charge requires ally-push movement coupling.',
+  coordinated_charge:
+    'Coordinated charge requires ally-push movement coupling (adjacency_flanking).',
+  what_s_that_over_there:
+    'Distraction feint/reposition trick requires movement_path handling outside non-grid combat.',
   anchoring: 'Hunting-party quarry aura prevents teleportation within Medium range.',
   bring_down: 'Hunting-party quarry aura applies midair accuracy bonus to allies.',
   decoy: 'Hunting-party quarry aura applies short-range goad trigger.',
@@ -95,6 +113,439 @@ const KNOWN_ENGINE_GAP_REASONS: Readonly<Record<string, string>> = {
   titanslayer: 'Hunting-party quarry aura depends on Gargantuan+ size check.',
   wolfpack: 'Hunting-party quarry aura requires multi-ally adjacency tracking.',
 };
+
+const KNOWN_ENGINE_GAP_SPATIAL_EXCLUSIONS: Readonly<Record<string, SpatialExclusionKind>> =
+  Object.freeze({
+    coordinated_charge: 'adjacency_flanking',
+    tag_team_takedown: 'companion_entity',
+    what_s_that_over_there: 'movement_path',
+  });
+
+type EmbeddedOverrideBuilder = (name: string, context: EmbeddedActionContext) => CompiledActionIR;
+
+const SNEAK_ATTACK_DICE_BY_RANK: Readonly<Record<number, DicePool>> = Object.freeze({
+  1: DicePool.xdy(1, 4),
+  2: DicePool.xdy(1, 6),
+  3: DicePool.xdy(1, 10),
+  4: DicePool.xdy(1, 10),
+  5: DicePool.xdy(3, 8),
+  6: DicePool.xdy(4, 8),
+  7: DicePool.xdy(6, 10),
+});
+
+/**
+ * Targeted overrides for archetype standard-action embedded abilities whose
+ * LaTeX prose mixes narrative/movement clauses with core combat mechanics.
+ */
+const embeddedCompiledOverrideMap: Readonly<Record<string, EmbeddedOverrideBuilder>> = {
+  banestrike: (name, context) => {
+    const rank = context.rank ?? 3;
+    return {
+      kind: 'attack',
+      unitKey: context.unitKey,
+      name,
+      sourceKind: context.corpus,
+      rank,
+      isMagical: false,
+      defenses: ['armor_defense'],
+      powerMultiplier: 1,
+      usageTime: 'standard',
+      options: {
+        isStrike: true,
+        ...(rank >= 4 ? { accuracyModifier: 1 } : {}),
+        weaponMultiplier: rank >= 6 ? 3 : rank >= 5 ? 2 : 1,
+        conditionalMultiplier: {
+          requires: 'vulnerable_or_injured',
+          multiplier: rank >= 7 ? 3 : 2,
+        },
+      },
+      hooks: [],
+    };
+  },
+  perfect_blow: (name, context) => {
+    const rank = context.rank ?? 3;
+    const weaponMultiplier = rank >= 7 ? 8 : rank >= 6 ? 5 : rank >= 4 ? 3 : 2;
+    return {
+      kind: 'attack',
+      unitKey: context.unitKey,
+      name,
+      sourceKind: context.corpus,
+      rank,
+      isMagical: false,
+      defenses: ['armor_defense'],
+      powerMultiplier: 1,
+      usageTime: 'standard',
+      options: {
+        isStrike: true,
+        isMelee: true,
+        weaponMultiplier,
+        ...(rank >= 5 ? { extraDamage: { powerFactor: 0.5 } } : {}),
+      },
+      hooks: [],
+    };
+  },
+  invested_blow: (name, context) => {
+    const rank = context.rank ?? 3;
+    return {
+      kind: 'attack',
+      unitKey: context.unitKey,
+      name,
+      sourceKind: context.corpus,
+      rank,
+      isMagical: true,
+      defenses: ['armor_defense'],
+      powerMultiplier: 1,
+      usageTime: 'standard',
+      options: {
+        isStrike: true,
+        staminaCost: 2,
+        ...(rank >= 4 ? { accuracyModifier: 1 } : {}),
+        weaponMultiplier: rank >= 6 ? 3 : rank >= 5 ? 2 : 1,
+        globalMultiplier: rank >= 7 ? 3 : 2,
+      },
+      hooks: [],
+    };
+  },
+  feral_frenzy: (name, context) => {
+    const rank = context.rank ?? 3;
+    return {
+      kind: 'attack',
+      unitKey: context.unitKey,
+      name,
+      sourceKind: context.corpus,
+      rank,
+      isMagical: false,
+      defenses: ['armor_defense'],
+      powerMultiplier: 1,
+      usageTime: 'standard',
+      options: {
+        isStrike: true,
+        ...(rank >= 4 ? { accuracyModifier: 2 } : {}),
+        ...(rank >= 7 ? { extraDamage: { dice: DicePool.xdy(1, 8) } } : {}),
+      },
+      hooks: [],
+    };
+  },
+  sneak_attack: (name, context) => {
+    const rank = context.rank ?? 1;
+    const dice = SNEAK_ATTACK_DICE_BY_RANK[Math.min(7, Math.max(1, rank))] ?? DicePool.xdy(1, 4);
+    return {
+      kind: 'attack',
+      unitKey: context.unitKey,
+      name,
+      sourceKind: context.corpus,
+      rank,
+      isMagical: false,
+      defenses: ['armor_defense'],
+      powerMultiplier: 1,
+      usageTime: 'standard',
+      options: {
+        isStrike: true,
+        weaponMultiplier: rank >= 6 ? 3 : rank >= 4 ? 2 : 1,
+        extraDamage: {
+          requires: 'unaware_or_ally',
+          dice,
+        },
+      },
+      hooks: [],
+      spatialExclusions: ['adjacency_flanking'],
+    };
+  },
+  assassination: (name, context) => {
+    return {
+      kind: 'self_buff',
+      unitKey: context.unitKey,
+      name,
+      sourceKind: context.corpus,
+      isMagical: false,
+      usageTime: 'standard',
+      durationType: 'instant',
+      durationRemaining: 1,
+      targetScope: 'self',
+      effects: [{ effectId: 'primed', duration: 'fixed' }],
+      spatialExclusions: ['adjacency_flanking'],
+    };
+  },
+  no_escape: (name, context) => {
+    const rank = context.rank ?? 3;
+    return {
+      kind: 'attack',
+      unitKey: context.unitKey,
+      name,
+      sourceKind: context.corpus,
+      rank,
+      isMagical: false,
+      defenses: ['armor_defense'],
+      powerMultiplier: 1,
+      usageTime: 'standard',
+      options: {
+        isStrike: true,
+        weaponMultiplier: rank >= 6 ? 3 : rank >= 4 ? 2 : 1,
+        extraDamage: {
+          dice: DicePool.xdy(1, 6),
+          ...(rank >= 5 ? { powerFactor: 0.5 } : {}),
+        },
+      },
+      hooks: [],
+      spatialExclusions: ['movement_path'],
+    };
+  },
+  ambush: (name, context) => {
+    const rank = context.rank ?? 3;
+    const dice =
+      rank >= 7
+        ? DicePool.xdy(5, 6)
+        : rank >= 6
+          ? DicePool.xdy(3, 6)
+          : rank >= 5
+            ? DicePool.xdy(2, 6)
+            : DicePool.xdy(1, 4);
+    return {
+      kind: 'attack',
+      unitKey: context.unitKey,
+      name,
+      sourceKind: context.corpus,
+      rank,
+      isMagical: false,
+      defenses: ['armor_defense'],
+      powerMultiplier: 1,
+      usageTime: 'standard',
+      options: {
+        isStrike: true,
+        weaponMultiplier: rank >= 4 ? 2 : 1,
+        extraDamage: {
+          dice,
+          ...(rank >= 6 ? { powerFactor: 0.5 } : {}),
+        },
+      },
+      hooks: [],
+      spatialExclusions: ['movement_path'],
+    };
+  },
+  savage_rush: (name, context) => {
+    const rank = context.rank ?? 3;
+    return {
+      kind: 'attack',
+      unitKey: context.unitKey,
+      name,
+      sourceKind: context.corpus,
+      rank,
+      isMagical: false,
+      defenses: ['armor_defense'],
+      powerMultiplier: 1,
+      usageTime: 'standard',
+      options: {
+        isStrike: true,
+        isMelee: true,
+        weaponMultiplier: rank >= 7 ? 4 : rank >= 4 ? 2 : 1,
+        ...(rank >= 6
+          ? { extraDamage: { powerFactor: 1 } }
+          : rank >= 5
+            ? { extraDamage: { powerFactor: 0.5 } }
+            : {}),
+      },
+      hooks: [],
+      spatialExclusions: ['movement_path'],
+    };
+  },
+  death_from_above: (name, context) => {
+    const rank = context.rank ?? 3;
+    const dice =
+      rank >= 7 ? DicePool.xdy(4, 6) : rank >= 5 ? DicePool.xdy(2, 6) : DicePool.xdy(1, 6);
+    return {
+      kind: 'attack',
+      unitKey: context.unitKey,
+      name,
+      sourceKind: context.corpus,
+      rank,
+      isMagical: false,
+      defenses: ['armor_defense'],
+      powerMultiplier: 1,
+      usageTime: 'standard',
+      options: {
+        isStrike: true,
+        extraDamage: {
+          dice,
+          ...(rank >= 6 ? { powerFactor: 0.5 } : {}),
+        },
+      },
+      hooks: [],
+      spatialExclusions: ['vertical_height', 'movement_path'],
+    };
+  },
+  shred_magic: (name, context) => {
+    const level = context.level ?? 6;
+    const extraDice =
+      level >= 15 ? DicePool.xdy(2, 6) : level >= 9 ? DicePool.xdy(1, 6) : undefined;
+    const powerFactor = level < 12 ? 0.5 : undefined;
+    return {
+      kind: 'attack',
+      unitKey: context.unitKey,
+      name,
+      sourceKind: context.corpus,
+      rank: context.rank ?? 3,
+      isMagical: false,
+      defenses: ['armor_defense'],
+      powerMultiplier: 1,
+      usageTime: 'standard',
+      options: {
+        isStrike: true,
+        globalMultiplier: level >= 18 ? 3 : level >= 12 ? 2 : 1,
+        extraDamage: {
+          ...(extraDice ? { dice: extraDice } : {}),
+          ...(powerFactor !== undefined ? { powerFactor } : {}),
+        },
+      },
+      hooks: [],
+    };
+  },
+  shield_slam: (name, context) => {
+    const level = context.level ?? 6;
+    return {
+      kind: 'attack',
+      unitKey: context.unitKey,
+      name,
+      sourceKind: context.corpus,
+      rank: context.rank ?? 3,
+      isMagical: false,
+      defenses: ['armor_defense'],
+      powerMultiplier: 1,
+      usageTime: 'standard',
+      options: {
+        isStrike: true,
+        ...(level >= 15 ? { accuracyModifier: 2 } : level >= 9 ? { accuracyModifier: 1 } : {}),
+        weaponMultiplier: level >= 12 ? 2 : 1,
+      },
+      hooks: [],
+    };
+  },
+  aim: (name, context) => {
+    return {
+      kind: 'self_buff',
+      unitKey: context.unitKey,
+      name,
+      sourceKind: context.corpus,
+      isMagical: false,
+      usageTime: 'standard',
+      durationType: 'sustain_minor',
+      targetScope: 'self',
+      effects: [{ effectId: 'focused', duration: 'sustained' }],
+    };
+  },
+  deliver_the_duel: (name, context) => {
+    const level = context.level ?? 6;
+    const dice =
+      level >= 18
+        ? DicePool.xdy(4, 10)
+        : level >= 15
+          ? DicePool.xdy(4, 6)
+          : level >= 12
+            ? DicePool.xdy(2, 6)
+            : DicePool.xdy(1, 6);
+    return {
+      kind: 'attack',
+      unitKey: context.unitKey,
+      name,
+      sourceKind: context.corpus,
+      rank: context.rank ?? 3,
+      isMagical: false,
+      defenses: ['armor_defense'],
+      powerMultiplier: 1,
+      usageTime: 'standard',
+      options: {
+        isStrike: true,
+        isMelee: true,
+        weaponMultiplier: level >= 9 ? 2 : 1,
+        extraDamage: { dice },
+      },
+      hooks: [],
+      spatialExclusions: ['adjacency_flanking'],
+    };
+  },
+  cyclone: (name, context) => {
+    const level = context.level ?? 6;
+    const weaponMultiplier = level >= 18 ? 5 : level >= 15 ? 4 : level >= 12 ? 2 : 1;
+    return {
+      kind: 'attack',
+      unitKey: context.unitKey,
+      name,
+      sourceKind: context.corpus,
+      rank: context.rank ?? 3,
+      isMagical: false,
+      defenses: ['armor_defense'],
+      powerMultiplier: 1,
+      usageTime: 'standard',
+      durationType: 'sustain_standard',
+      options: {
+        isStrike: true,
+        isMelee: true,
+        accuracyModifier: 3,
+        weaponMultiplier,
+        extraDamage:
+          level >= 18
+            ? { powerFactor: 1 }
+            : level >= 9
+              ? { powerFactor: 0.5 }
+              : { dice: DicePool.xdy(1, 4) },
+      },
+      hooks: [],
+      spatialExclusions: ['adjacency_flanking'],
+    };
+  },
+  trample: (name, context) => {
+    const level = context.level ?? 6;
+    const damageRank = level >= 18 ? 7 : level >= 15 ? 6 : level >= 12 ? 5 : level >= 9 ? 4 : 3;
+    const damageDice =
+      damageRank >= 7
+        ? DicePool.xdy(6, 6)
+        : damageRank >= 6
+          ? DicePool.xdy(5, 6)
+          : damageRank >= 5
+            ? DicePool.xdy(4, 6)
+            : damageRank >= 4
+              ? DicePool.xdy(3, 6)
+              : DicePool.xdy(2, 6);
+    return {
+      kind: 'attack',
+      unitKey: context.unitKey,
+      name,
+      sourceKind: context.corpus,
+      rank: context.rank ?? 3,
+      isMagical: false,
+      defenses: ['brawn'],
+      damageDice,
+      powerMultiplier: 1,
+      usageTime: 'standard',
+      options: {
+        halfOnMiss: true,
+      },
+      hooks: [],
+      spatialExclusions: ['movement_path'],
+    };
+  },
+  call_to_heaven: (name, context) => {
+    const level = context.level ?? 6;
+    return {
+      kind: 'attack',
+      unitKey: context.unitKey,
+      name,
+      sourceKind: context.corpus,
+      rank: context.rank ?? 3,
+      isMagical: false,
+      defenses: ['brawn'],
+      powerMultiplier: 1,
+      usageTime: 'standard',
+      options: {
+        isStrike: true,
+        isMelee: true,
+        globalMultiplier: level >= 18 ? 3 : level >= 12 ? 2 : 1,
+      },
+      hooks: [],
+      spatialExclusions: ['vertical_height', 'knockback_fling'],
+    };
+  },
+};
+const EMBEDDED_COMPILED_OVERRIDES = Object.freeze(embeddedCompiledOverrideMap);
 
 function inferEffectiveName(block: EmbeddedAbilityBlock): string {
   const trimmed = block.rawBody.trim();
@@ -224,21 +675,34 @@ export function routeEmbeddedAbility(
 
   const nonCombatReason = NON_COMBAT_REASONS[slug];
   if (nonCombatReason) {
+    const spatialExclusion = NON_COMBAT_SPATIAL_EXCLUSIONS[slug];
     return {
       status: 'unsupported_engine_gap',
       slug,
       reasonCode: 'NON_COMBAT_CLAUSE',
       reason: nonCombatReason,
+      ...(spatialExclusion ? { spatialExclusion } : {}),
     };
   }
 
   const engineGapReason = KNOWN_ENGINE_GAP_REASONS[slug];
   if (engineGapReason) {
+    const spatialExclusion = KNOWN_ENGINE_GAP_SPATIAL_EXCLUSIONS[slug];
     return {
       status: 'unsupported_engine_gap',
       slug,
       reasonCode: 'UNPARSED_CLAUSE',
       reason: engineGapReason,
+      ...(spatialExclusion ? { spatialExclusion } : {}),
+    };
+  }
+
+  const overrideBuilder = EMBEDDED_COMPILED_OVERRIDES[slug];
+  if (overrideBuilder) {
+    return {
+      status: 'compiled',
+      slug,
+      ir: applyMacroIsMagical(overrideBuilder(name, context), block.macro),
     };
   }
 

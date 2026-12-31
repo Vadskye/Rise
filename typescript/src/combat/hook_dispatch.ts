@@ -1,4 +1,6 @@
+import { evaluateDefenseEligibility } from '@src/combat/ability_behaviors';
 import type {
+  ActiveEffect,
   ActiveEffectDuration,
   ActiveZone,
   CombatHookEffect,
@@ -13,13 +15,17 @@ import {
   combineDicePools,
   getCombatantOrThrow,
   getSnapshotOrThrow,
+  removeConditions,
 } from '@src/combat/effects';
 import type { RiseDefense } from '@src/core_mechanics/attributes';
 import { DicePool } from '@src/core_mechanics/dice_pool';
 
+const EMOTION_CONDITION_IDS = new Set<EffectId>(['frightened', 'panicked', 'goaded']);
+
 export interface HookDispatchOptions {
   isCrit?: boolean;
   sourceKeyPrefix?: string;
+  damageDealt?: number;
 }
 
 export interface DelayedDamageHookPayload {
@@ -101,7 +107,7 @@ export function dispatchHooks(
   actorId: string,
   targetId: string,
   trigger: CombatHookKind,
-  hooks: readonly { trigger: CombatHookKind; effect: CombatHookEffect }[],
+  hooks: readonly { trigger: CombatHookKind; effect: CombatHookEffect; sourceKey?: string }[],
   options?: HookDispatchOptions,
 ): HookDispatchResult {
   const sourceKeyPrefix = options?.sourceKeyPrefix ?? `hook:${trigger}`;
@@ -285,6 +291,75 @@ export function dispatchHooks(
           defenses: effect.defenses,
         });
         break;
+      case 'conditional_cleanse': {
+        if (!evaluateDefenseEligibility(state, actorId, entry.sourceKey, 'onTurnEnd').canTrigger) {
+          break;
+        }
+        const actor = getCombatantOrThrow(state, actorId);
+        if (effect.mode === 'roll_d10') {
+          const roll = state.rng.rollDie(10);
+          if (roll === 10) {
+            const seen = new Set<string>();
+            const kept: ActiveEffect[] = [];
+            let removed = 0;
+            for (const eff of actor.effects) {
+              if (eff.duration === 'condition' && removed < 2 && !seen.has(eff.effectId)) {
+                seen.add(eff.effectId);
+                removed += 1;
+              } else {
+                kept.push(eff);
+              }
+            }
+            actor.effects = kept;
+          } else if (roll >= 7) {
+            removeConditions(actor, 1);
+          }
+        } else {
+          const count = effect.removeCount ?? 1;
+          const tags = effect.tags;
+          if (!tags || tags.length === 0) {
+            removeConditions(actor, count);
+          } else {
+            const lowerTags = new Set(tags.map((t) => t.toLowerCase()));
+            const kept: ActiveEffect[] = [];
+            let removed = 0;
+            for (const eff of actor.effects) {
+              const tagMatch =
+                (eff.targetTag !== undefined && lowerTags.has(eff.targetTag.toLowerCase())) ||
+                (lowerTags.has('emotion') && EMOTION_CONDITION_IDS.has(eff.effectId));
+              if (eff.duration === 'condition' && removed < count && tagMatch) {
+                removed += 1;
+              } else {
+                kept.push(eff);
+              }
+            }
+            if (removed > 0) {
+              actor.effects = kept;
+            }
+          }
+        }
+        break;
+      }
+      case 'prevent_next_condition':
+        // Checked directly in applyEffect() when an incoming condition targets the combatant.
+        break;
+      case 'bleed_equal_to_damage': {
+        const dmg = options?.damageDealt ?? 0;
+        if (dmg > 0) {
+          const applied = applyEffect(state, targetId, {
+            instanceId: `${sourceKeyPrefix}:bleed:${state.nextEffectOrder}`,
+            effectId: 'bleed',
+            sourceKey: `${sourceKeyPrefix}:bleed:${hookIndex}`,
+            sourceId: actorId,
+            duration: effect.duration,
+            magnitude: dmg,
+          });
+          if (applied) {
+            appliedEffects.push({ targetId, effectId: 'bleed' });
+          }
+        }
+        break;
+      }
     }
   }
 

@@ -4,7 +4,9 @@
  */
 
 import { createPatternRegistry, type PatternRegistry } from '@src/compiler/pattern_dsl';
+import { ARCHETYPE_STANDARD_ACTION_PATTERNS } from '@src/compiler/parser/patterns/archetype_standard_actions';
 import { CORE_ATTACK_DEFENSE_PATTERNS } from '@src/compiler/parser/patterns/core_attack_defense';
+import { FEAT_STANDARD_ACTION_PATTERNS } from '@src/compiler/parser/patterns/feat_standard_actions';
 import { MANEUVER_ATTACK_PATTERNS } from '@src/compiler/parser/patterns/maneuver_attacks';
 import { MANEUVER_BRAWLING_FOLLOWUP_PATTERNS } from '@src/compiler/parser/patterns/maneuver_brawling_followups';
 import { MANEUVER_DEBUFF_SHOUT_PATTERNS } from '@src/compiler/parser/patterns/maneuver_debuffs_shouts';
@@ -56,7 +58,9 @@ export {
   type ParsedDamageFormula,
   type SpellUnmodeledDomainKind,
 } from '@src/compiler/parser/patterns/shared';
+export { ARCHETYPE_STANDARD_ACTION_PATTERNS } from '@src/compiler/parser/patterns/archetype_standard_actions';
 export { CORE_ATTACK_DEFENSE_PATTERNS } from '@src/compiler/parser/patterns/core_attack_defense';
+export { FEAT_STANDARD_ACTION_PATTERNS } from '@src/compiler/parser/patterns/feat_standard_actions';
 export { MANEUVER_ATTACK_PATTERNS } from '@src/compiler/parser/patterns/maneuver_attacks';
 export { MANEUVER_BRAWLING_FOLLOWUP_PATTERNS } from '@src/compiler/parser/patterns/maneuver_brawling_followups';
 export { MANEUVER_DEBUFF_SHOUT_PATTERNS } from '@src/compiler/parser/patterns/maneuver_debuffs_shouts';
@@ -80,7 +84,9 @@ export { SPELL_ZONE_BARRIER_PATTERNS } from '@src/compiler/parser/patterns/spell
 
 /** Single load-time-validated registry combining all active-ability clause patterns. */
 export const activeAbilityRegistry: PatternRegistry<ParsedClauseItem> = createPatternRegistry([
+  ...ARCHETYPE_STANDARD_ACTION_PATTERNS,
   ...CORE_ATTACK_DEFENSE_PATTERNS,
+  ...FEAT_STANDARD_ACTION_PATTERNS,
   ...MANEUVER_ATTACK_PATTERNS,
   ...MANEUVER_BRAWLING_FOLLOWUP_PATTERNS,
   ...MANEUVER_DEBUFF_SHOUT_PATTERNS,

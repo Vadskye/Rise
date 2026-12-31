@@ -268,4 +268,42 @@ describe('static_passives', () => {
     expect(updated1.critAccuracyBonus).toBe(0);
     expect(updated1.weaponAccuracy).toBe(0);
   });
+
+  it('applies Weapon Focus to plural talons strike maneuvers exactly once', () => {
+    clearAllCharacterSheets();
+
+    const spec = makeDualWieldSpec({
+      equipment: {
+        bodyArmor: 'mail shirt',
+        weapons: ['talons'],
+      },
+      abilities: {
+        maneuvers: ['Ground Slam'],
+        spells: [],
+      },
+    });
+    const { snapshot: base } = loadBuildSpec(spec);
+    expect(base.weapons.map((w) => w.name)).toEqual(['talon', 'talon']);
+    const baseStrike = base.actions.find(
+      (a): a is AttackActionSpec => a.kind === 'attack' && a.name === 'Ground Slam',
+    );
+    expect(baseStrike).toBeDefined();
+    expect(baseStrike!.weaponIndex).toBe(0);
+
+    const updated = applySnapshotPassives(base, [
+      { kind: 'strike_accuracy', weaponIndex: 0, bonus: 1, sourceKey: 'feat:weapon_focus:0' },
+      { kind: 'strike_accuracy', weaponIndex: 1, bonus: 1, sourceKey: 'feat:weapon_focus:1' },
+      { kind: 'weapon_dice_increment', weaponIndex: 0, bonus: 1, sourceKey: 'feat:weapon_focus:0' },
+      { kind: 'weapon_dice_increment', weaponIndex: 1, bonus: 1, sourceKey: 'feat:weapon_focus:1' },
+    ]);
+
+    const updatedStrike = updated.actions.find(
+      (a): a is AttackActionSpec => a.kind === 'attack' && a.name === 'Ground Slam',
+    );
+    expect(updatedStrike).toBeDefined();
+    expect(updatedStrike!.weaponIndex).toBe(0);
+    // Base talon (+1 acc, 1d4) stepped once (+1 acc, +1 die step -> 1d6), not doubled.
+    expect(updatedStrike!.weaponAccuracy).toBe(baseStrike!.weaponAccuracy + 1);
+    expect(updatedStrike!.damageDice.toString()).toBe('1d6');
+  });
 });

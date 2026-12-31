@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { loadBuildSpec } from '@src/builds/build_loader';
+import { readBuildGroup } from '@src/builds/read_build_file';
 import { emptyDprAttribution, CombatScenario } from '@src/combat/combat_scenario';
 import type { CombatantSnapshot, DprAttribution } from '@src/combat/combat_types';
 import {
@@ -7,6 +9,7 @@ import {
   classifyOutliers,
   parseMonsterRoles,
   runBalanceMatrix,
+  SQUAD_SIZE,
   withUniqueMemberIds,
 } from './balance_diagnostics';
 
@@ -262,12 +265,12 @@ describe('withUniqueMemberIds', () => {
     expect(scenario).toBeDefined();
   });
 
-  it('rewrites 4x non_elite_swarm IDs as _0.._3 without collisions', () => {
+  it('rewrites 4x non_elite_squad IDs as _0.._3 without collisions', () => {
     const base = makeSnapshotStub('goblin', 'Enemies');
-    const swarm = withUniqueMemberIds([base, base, base, base], '_', 'Enemies');
+    const squad = withUniqueMemberIds([base, base, base, base], '_', 'Enemies');
 
-    expect(swarm.map((s) => s.id)).toEqual(['goblin_0', 'goblin_1', 'goblin_2', 'goblin_3']);
-    expect(new Set(swarm.map((s) => s.id)).size).toBe(4);
+    expect(squad.map((s) => s.id)).toEqual(['goblin_0', 'goblin_1', 'goblin_2', 'goblin_3']);
+    expect(new Set(squad.map((s) => s.id)).size).toBe(4);
   });
 });
 
@@ -292,18 +295,46 @@ describe('runBalanceMatrix', () => {
     expect(() => runBalanceMatrix({ seed: 1, iterations: 0, levels: [11] })).toThrow(/iterations/i);
   });
 
-  it('defaults monsterRoles to all 5 roles with zero warnings', () => {
+  it('defaults to evil_twins, standard_monster_party, and single elite leader with zero warnings', () => {
     const report = runBalanceMatrix({
       seed: 7,
       iterations: 1,
       levels: [11],
     });
     expect(report.warnings).toEqual([]);
-    expect(report.monsterRoles).toEqual(['brute', 'leader', 'skirmisher', 'sniper', 'warrior']);
-    expect(report.cells.filter((c) => c.kind === 'stock_party')).toHaveLength(11);
+    expect(report.monsterRoles).toBeUndefined();
+    const partyCells = report.cells.filter((c) => c.kind === 'stock_party');
+    expect(partyCells).toHaveLength(3);
+    expect(partyCells.map((c) => c.encounter)).toEqual([
+      'evil_twins',
+      'standard_monster_party',
+      'solo_elite',
+    ]);
+    expect(partyCells[1].enemyLabel).toBe('Monster Party (L11)');
+    expect(partyCells[2].monsterRole).toBe('leader');
+    expect(partyCells[2].enemyLabel).toBe('1x Stock Elite Leader 11');
+
+    const md = buildMarkdownSummary(report);
+    expect(md).toContain('standard party (brute, leader, warrior, sniper) + elite leader');
   });
 
-  it('is deterministically repeatable and preserves additive DprAttribution invariant', () => {
+  it('runs all 5 roles individually (11 cells per level) when monsterRoles is all', () => {
+    const report = runBalanceMatrix({
+      seed: 7,
+      iterations: 1,
+      levels: [11],
+      monsterRoles: parseMonsterRoles('all'),
+    });
+    expect(report.warnings).toEqual([]);
+    expect(report.monsterRoles).toEqual(['brute', 'leader', 'skirmisher', 'sniper', 'warrior']);
+    const partyCells = report.cells.filter((c) => c.kind === 'stock_party');
+    expect(partyCells).toHaveLength(11);
+    expect(partyCells.filter((c) => c.encounter === 'evil_twins')).toHaveLength(1);
+    expect(partyCells.filter((c) => c.encounter === 'non_elite_squad')).toHaveLength(5);
+    expect(partyCells.filter((c) => c.encounter === 'solo_elite')).toHaveLength(5);
+  });
+
+  it('duplicates build-group PCs 4x, reports per-character DPR, and stays deterministic', () => {
     const first = runBalanceMatrix({
       seed: 42,
       iterations: 2,
@@ -326,6 +357,37 @@ describe('runBalanceMatrix', () => {
     const evilTwinCells = first.cells.filter((c) => c.encounter === 'evil_twins');
     expect(evilTwinCells).toHaveLength(13);
 
+    const squadCells = first.cells.filter((c) => c.encounter === 'non_elite_squad');
+    expect(squadCells).toHaveLength(13);
+    expect(squadCells.every((c) => c.enemyLabel.startsWith('4x Stock Brute '))).toBe(true);
+
+    const buildTwinCells = evilTwinCells.filter((c) => c.kind !== 'stock_party');
+    expect(buildTwinCells.every((c) => c.enemyLabel === `4x ${c.buildName}`)).toBe(true);
+
+    // Verify per-character DPR scaling (team total / 4) for duplicated player builds
+    const firstStockEntry = readBuildGroup('stock', { throwOnError: true })[0];
+    const loadedFirstStock = loadBuildSpec(firstStockEntry.spec!, {
+      actionMode: 'fallback',
+      teamName: 'Party',
+      useCompiler: true,
+      initialDiagnostics: firstStockEntry.diagnostics,
+    });
+    const squadMembers = withUniqueMemberIds(
+      Array.from({ length: SQUAD_SIZE }, () => loadedFirstStock.snapshot),
+      '_',
+      'Party',
+    );
+    const twinMembers = withUniqueMemberIds(squadMembers, '_twin', 'Enemies');
+    const directResult = CombatScenario.fromSnapshots([
+      { name: 'Party', members: squadMembers },
+      { name: 'Enemies', members: twinMembers },
+    ]).simulate(2, { seed: 42 });
+    const cellForFirstStock = first.cells.find(
+      (c) => c.buildName === loadedFirstStock.spec.name && c.encounter === 'evil_twins',
+    )!;
+    const expectedTeamDpr = directResult.averageDprByTeam!.Party.totalDamage;
+    expect(cellForFirstStock.dpr.totalDamage).toBeCloseTo(expectedTeamDpr / SQUAD_SIZE, 6);
+
     for (let i = 0; i < first.cells.length; i++) {
       const a = first.cells[i];
       const b = second.cells[i];
@@ -339,7 +401,7 @@ describe('runBalanceMatrix', () => {
     const md = buildMarkdownSummary(first);
     expect(md).toContain('# Balance Diagnostics Matrix');
     expect(md).toContain('Standard Party 11');
-  }, 15_000);
+  }, 60_000);
 });
 
 describe('buildMarkdownSummary', () => {
@@ -361,6 +423,11 @@ describe('buildMarkdownSummary', () => {
           winRate: 46,
           turns: { average: 2.92, min: 1, median: 3, p90: 4, max: 5 },
           dpr: { ...emptyDprAttribution(), baseDamage: 20.95, totalDamage: 20.95 },
+          damageVariance: { turns: 584, mean: 20.95, stdDev: 12.57, cvPct: 60 },
+          standardActions: [
+            { ability: 'Aggravated Violence', count: 400, usagePct: 80 },
+            { ability: 'Banestrike', count: 100, usagePct: 20 },
+          ],
         }),
         makeCell({
           buildName: 'Stanky',
@@ -370,6 +437,11 @@ describe('buildMarkdownSummary', () => {
           winRate: 44.5,
           turns: { average: 57.16, min: 1, median: 50, p90: 70, max: 90 },
           dpr: { ...emptyDprAttribution(), baseDamage: 1.7, totalDamage: 1.7 },
+          damageVariance: { turns: 1000, mean: 1.7, stdDev: 2.55, cvPct: 150 },
+          standardActions: [
+            { ability: 'Strike', count: 997, usagePct: 99.7 },
+            { ability: 'Rare Buff', count: 3, usagePct: 0.3 },
+          ],
         }),
       ],
     });
@@ -383,16 +455,16 @@ describe('buildMarkdownSummary', () => {
       expect(pipePositions(line)).toEqual(expectedPipes);
     }
     expect(tableLines[0]).toBe(
-      '| Build    | Kind       | Lvl | Encounter  | Enemy       |  Win% | Avg Turns |   DPR | DPR Ratio | TTK Ratio | Flags |',
+      '| Build    | Lvl | Encounter  |  Win% | Avg Turns |   DPR |  CV% | Abilities                                   |',
     );
     expect(tableLines[1]).toBe(
-      '| :------- | :--------- | --: | :--------- | :---------- | ----: | --------: | ----: | --------: | --------: | :---- |',
+      '| :------- | --: | :--------- | ----: | --------: | ----: | ---: | :------------------------------------------ |',
     );
     expect(tableLines[2]).toBe(
-      '| Loonette | stock_solo |  10 | evil_twins | 1x Loonette | 46.0% |      2.92 | 20.95 |         - |         - | -     |',
+      '| Loonette |  10 | evil_twins | 46.0% |      2.92 | 20.95 |  60% | Aggravated Violence (80%), Banestrike (20%) |',
     );
     expect(tableLines[3]).toBe(
-      '| Stanky   | stock_solo |  10 | evil_twins | 1x Stanky   | 44.5% |     57.16 |  1.70 |         - |         - | -     |',
+      '| Stanky   |  10 | evil_twins | 44.5% |     57.16 |  1.70 | 150% | Strike (100%), Rare Buff (<1%)              |',
     );
   });
 });

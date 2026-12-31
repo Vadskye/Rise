@@ -10,6 +10,7 @@ import type {
   RiseEffectTag,
   RiseSize,
 } from '@src/character_sheet/rise_data';
+import type { AreaSizeCode, AttackConditionalMultiplier, PowerPerDieSpec } from '@src/compiler/ast';
 import type { D10RollResult, DamageBreakdown, SeededRng } from '@src/combat/dice';
 import type { RiseDefense } from '@src/core_mechanics/attributes';
 import type { DicePool } from '@src/core_mechanics/dice_pool';
@@ -75,6 +76,7 @@ export interface CombatantSnapshot {
   readonly teamName: string;
   readonly isMonster: boolean;
   readonly elite: boolean;
+  readonly hasMagicalAbilities?: boolean;
   readonly level: number;
   readonly rank: ActiveAbilityRank;
   readonly size: RiseSize;
@@ -87,6 +89,12 @@ export interface CombatantSnapshot {
   readonly baseAccuracy: number;
   readonly brawlingAccuracy: number;
   readonly strikeAccuracyBonus: number;
+  /**
+   * Conditional accuracy bonus applied to non-projectile mundane attacks (e.g. Rage).
+   * Kept separate from `baseAccuracy` / `brawlingAccuracy` so it never leaks into
+   * magical attacks (like Luring Song) or projectile strikes.
+   */
+  readonly mundaneNonProjectileAccuracy?: number;
   readonly mundanePower: number;
   readonly magicalPower: number;
   readonly defenses: Readonly<Record<RiseDefense, number>>;
@@ -133,6 +141,7 @@ export interface AttunementEntry {
   points: 1 | 2;
   deep: boolean;
   lockedUntilShortRest: boolean;
+  isMagical?: boolean;
   targetId?: string;
 }
 
@@ -142,6 +151,12 @@ export interface CombatantRuntimeState {
   stamina: StaminaState;
   attunements: AttunementEntry[];
   sustainedAbilityNames: string[];
+  sustainedMagicalAbilityNames?: string[];
+  usedMagicalActionLastTurn?: boolean;
+  frenzyPoints?: number; // 0..4 (Feral Frenzy)
+  investedStaminaLock?: number; // locked stamina returned on target defeat/short rest
+  investedTargetIds?: string[];
+  ambushStartUnawareIds?: string[]; // targets unaware at combat/turn start
   cooldowns: Record<string, number>;
   effects: ActiveEffect[];
   rangeBand: RangeBand;
@@ -151,6 +166,12 @@ export interface CombatantRuntimeState {
   speedDelta: number;
   readiedReaction?: ReadiedReaction;
   defeated: boolean;
+  /** Committed turn-history flags for conditional multiplier evaluation. */
+  lastDamagedByIds?: string[];
+  lastTurnHitTargetIds?: string[];
+  lastTurnAttacked?: boolean;
+  lastTurnHealed?: boolean;
+  gainedVitalWoundSinceLastTurn?: boolean;
 }
 
 export interface DprAttribution {
@@ -180,6 +201,13 @@ export interface TurnsPercentiles {
   max: number;
 }
 
+export interface CombatantTurnDamageStats {
+  turns: number;
+  mean: number;
+  stdDev: number;
+  cvPct: number;
+}
+
 export interface TeamFightStats {
   initialTotalHp: number;
   attacks: number;
@@ -189,6 +217,8 @@ export interface TeamFightStats {
   dpr: DprAttribution;
   dprByCombatant: Record<string, DprAttribution>;
   dprByAbility: Record<string, DprAttribution>;
+  roundDamageByCombatant?: Record<string, Record<number, number>>;
+  standardActionCounts?: Record<string, number>;
   vitalWoundsTaken: number;
 }
 
@@ -205,6 +235,8 @@ export interface CombatSimulationResult {
   averageDprByTeam?: Record<string, DprAttribution>;
   averageDprByCombatant?: Record<string, Record<string, DprAttribution>>;
   averageDprByAbility?: Record<string, Record<string, DprAttribution>>;
+  damageVarianceByTeam?: Record<string, CombatantTurnDamageStats>;
+  standardActionCountsByTeam?: Record<string, Record<string, number>>;
   averageVitalWoundsByTeam?: Record<string, number>;
   seed?: number;
 }
@@ -379,9 +411,24 @@ export type CombatHookEffect =
       damageFlat?: number;
       isMagical?: boolean;
       defenses?: RiseDefense[];
+    }
+  | {
+      kind: 'conditional_cleanse';
+      mode: 'roll_d10' | 'auto_by_tag';
+      removeCount?: number; // default 1; roll_d10: >=7 removes 1, 10 removes 2
+      tags?: readonly string[]; // e.g. ['compulsion', 'emotion']
+    }
+  | {
+      kind: 'prevent_next_condition';
+      dismissSourceKey: string;
+    }
+  | {
+      kind: 'bleed_equal_to_damage';
+      duration: ActiveEffectDuration;
     };
 
 export interface BaseActionSpec {
+  readonly unitKey?: string;
   name: string;
   usageTime: ActiveAbilityUsageTime;
   cooldown: number;
@@ -391,6 +438,7 @@ export interface BaseActionSpec {
   rank: ActiveAbilityRank;
   durationType?: ActiveAbilityDurationType;
   hooks: CombatHookEntry[];
+  provenance?: 'compiled' | 'legacy';
   sourceKind:
     | 'weapon'
     | 'maneuver'
@@ -407,6 +455,7 @@ export interface BaseActionSpec {
 export interface ConditionalSecondaryDefense {
   readonly defense: RiseDefense;
   readonly extraDamagePowerFactor?: 0.5 | 1;
+  readonly extraDamagePowerPerDie?: PowerPerDieSpec;
   readonly missAccuracyPenalty?: number;
   readonly missPenaltyDuration?: ActiveEffectDuration;
   readonly hitConditionEffect?: EffectId;
@@ -417,6 +466,7 @@ export interface AttackActionSpec extends BaseActionSpec {
   readonly kind: 'attack';
   /** 0-based index into `CombatantSnapshot.weapons` for dual-wield isolation. */
   weaponIndex?: number;
+  weaponBinding?: 'explicit' | 'auto';
   isBrawling: boolean;
   isStrike: boolean;
   isRanged: boolean;
@@ -424,6 +474,8 @@ export interface AttackActionSpec extends BaseActionSpec {
   useHigherPower?: boolean;
   defenses: RiseDefense[];
   areaRank: number | null;
+  areaShape?: 'cone' | 'radius' | 'line' | 'burst';
+  areaSize?: AreaSizeCode;
   rangeStepDelta?: number;
   areaStepDelta?: number;
   forceConeArea?: boolean;
@@ -460,9 +512,14 @@ export interface AttackActionSpec extends BaseActionSpec {
   cannotDesperateExertion?: boolean;
   /** Caps hit degree at `'Hit'` and zeroes `critCount`. */
   cannotCrit?: boolean;
+  /** Suppresses d10 explosions in both AI scoring and resolution. */
+  cannotExplode?: boolean;
   strikeCount?: number;
   isDualStrike?: boolean;
-  extraDamageRequires?: 'unaware_or_ally' | 'prone';
+  extraDamageRequires?: 'unaware_or_ally' | 'prone' | 'hit_last_turn' | 'moved_straight_20ft';
+  extraDamagePowerFactor?: 0.5 | 1;
+  extraDamagePowerPerDie?: PowerPerDieSpec;
+  conditionalMultiplier?: AttackConditionalMultiplier;
   doubleExtraIfFullyUnaware?: boolean;
   noExtraIfCritImmune?: boolean;
   conditionalExtra?: ConditionalSecondaryDefense;

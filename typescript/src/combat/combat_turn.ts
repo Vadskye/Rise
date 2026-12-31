@@ -1,6 +1,7 @@
 import { SimulatorReadyAttack } from '@src/abilities/active_abilities';
 import { Creature } from '@src/character_sheet/creature';
 import { normalizeTagString } from '@src/core_mechanics/tag_utils';
+import { evaluateAttackAdjustments } from '@src/combat/ability_behaviors';
 import { selectBestAction } from '@src/combat/action_ai';
 import {
   applyNonCostStaminaLoss,
@@ -21,8 +22,11 @@ import {
 import {
   computeDamageBreakdown,
   DamageBreakdownResult,
+  evaluateConditionalMultiplier,
   evaluateOutcome,
+  evaluateSecondaryConditionalExtraDamage,
   evaluateTagDefenses,
+  evaluateUnconditionalExtraDamage,
   floorAwayFromZero,
   PreRolledBaseDamage,
   rollSharedBaseDamage,
@@ -42,6 +46,7 @@ import type {
   SeededRng,
 } from '@src/combat/combat_types';
 import { createSeededRng, rollD10WithPredicate, rollDicePool } from '@src/combat/dice';
+import { selectBestWeaponIndex } from '@src/combat/weapon_selection';
 import {
   clearDelayedEffectsForTarget,
   queueDelayedDamage,
@@ -100,16 +105,40 @@ function getRelevantPower(
   return action.isMagical ? attackerSnapshot.magicalPower : attackerSnapshot.mundanePower;
 }
 
+// Tracks whether a combatant used a magical standard/elite action during the current turn
+// so `usedMagicalActionLastTurn` flips cleanly at end of turn without mutating mid-turn state.
+const usedMagicalActionThisTurn = new WeakMap<FightState['combatants'][string], boolean>();
+
 function rollD10WithMode(
   rng: SeededRng,
   predicate: ExplosionPredicate,
   rollMode: 'normal' | 'focused' | 'distracted',
+  minimumDieRoll?: number,
 ): D10RollResult {
-  const first = rollD10WithPredicate(rng, predicate);
+  const clampRoll = (result: D10RollResult): D10RollResult => {
+    if (minimumDieRoll === undefined || minimumDieRoll <= 1 || result.rolls.length === 0) {
+      return result;
+    }
+    // Parity with action_ai.ts buildD10Pmf: clamp the base die roll up to minimumDieRoll.
+    const clampedFirst = Math.max(result.rolls[0], Math.min(10, minimumDieRoll));
+    if (clampedFirst === result.rolls[0]) {
+      return result;
+    }
+    const delta = clampedFirst - result.rolls[0];
+    const rolls = [...result.rolls];
+    rolls[0] = clampedFirst;
+    return {
+      rolls,
+      total: result.total + delta,
+      explosions: result.explosions,
+      explosionBonus: result.total + delta - clampedFirst,
+    };
+  };
+  const first = clampRoll(rollD10WithPredicate(rng, predicate));
   if (rollMode === 'normal') {
     return first;
   }
-  const second = rollD10WithPredicate(rng, predicate);
+  const second = clampRoll(rollD10WithPredicate(rng, predicate));
   if (rollMode === 'focused') {
     return second.total > first.total ? second : first;
   }
@@ -158,6 +187,25 @@ function applyBreakdownToDpr(
   dpr.totalDamage += bd.finalDamage;
 }
 
+function ensureRoundDamageBucket(
+  teamStats: FightState['teamStats'][string],
+  combatantId: string,
+  round: number,
+): Record<number, number> {
+  if (!teamStats.roundDamageByCombatant) {
+    teamStats.roundDamageByCombatant = {};
+  }
+  let byRound = teamStats.roundDamageByCombatant[combatantId];
+  if (!byRound) {
+    byRound = {};
+    teamStats.roundDamageByCombatant[combatantId] = byRound;
+  }
+  if (byRound[round] === undefined) {
+    byRound[round] = 0;
+  }
+  return byRound;
+}
+
 function recordSourceDpr(
   state: FightState,
   teamName: string,
@@ -169,7 +217,9 @@ function recordSourceDpr(
   if (!teamStats) {
     return;
   }
+  const beforeTotal = teamStats.dpr.totalDamage;
   applyFn(teamStats.dpr);
+  const damageDelta = teamStats.dpr.totalDamage - beforeTotal;
   if (!teamStats.dprByCombatant[combatantId]) {
     teamStats.dprByCombatant[combatantId] = makeEmptyDpr();
   }
@@ -178,6 +228,10 @@ function recordSourceDpr(
     teamStats.dprByAbility[abilityName] = makeEmptyDpr();
   }
   applyFn(teamStats.dprByAbility[abilityName]);
+  if (damageDelta !== 0) {
+    const byRound = ensureRoundDamageBucket(teamStats, combatantId, state.round);
+    byRound[state.round] += damageDelta;
+  }
 }
 
 const CONDITIONAL_MISS_PENALTY_PREFIX = 'conditional_miss_penalty:';
@@ -229,13 +283,14 @@ function rollAttackWithReroll(
   action: AttackActionSpec,
   explosionPredicate: ExplosionPredicate,
   rollMode: 'normal' | 'focused' | 'distracted',
+  minimumDieRoll?: number,
 ): { roll: D10RollResult; accuracyBonus: number } {
-  const first = rollD10WithMode(state.rng, explosionPredicate, rollMode);
+  const first = rollD10WithMode(state.rng, explosionPredicate, rollMode, minimumDieRoll);
   if (!action.rerollMode) {
     return { roll: first, accuracyBonus: 0 };
   }
   if (action.rerollMode === 'lower') {
-    const second = rollD10WithMode(state.rng, explosionPredicate, rollMode);
+    const second = rollD10WithMode(state.rng, explosionPredicate, rollMode, minimumDieRoll);
     return { roll: second.total < first.total ? second : first, accuracyBonus: 0 };
   }
   // 'replace_with_bonus': keep the reroll result as written with +rerollAccuracyBonus.
@@ -251,7 +306,7 @@ function rollAttackWithReroll(
   if (cost > 0 && !attackerSnapshot.isMonster) {
     spendStaminaCost(attackerState, cost);
   }
-  const reroll = rollD10WithMode(state.rng, explosionPredicate, rollMode);
+  const reroll = rollD10WithMode(state.rng, explosionPredicate, rollMode, minimumDieRoll);
   return { roll: reroll, accuracyBonus: action.rerollAccuracyBonus ?? 0 };
 }
 
@@ -274,41 +329,22 @@ function resolveTargetConditionalExtraDamage(
   baseExtraFlat: number,
   isCritImmune: boolean,
 ): { extraDice: DicePool; extraFlat: number } {
-  const targetState = state.combatants[targetId];
-  const attackerSnapshot = state.snapshots[attackerId];
-  const hasGate =
-    action.extraDamageRequires !== undefined ||
-    action.doubleExtraIfFullyUnaware === true ||
-    action.noExtraIfCritImmune === true;
-  if (!hasGate) {
-    return { extraDice: baseExtraDice, extraFlat: baseExtraFlat };
-  }
-  if (action.noExtraIfCritImmune && isCritImmune) {
+  const adj = evaluateAttackAdjustments(
+    state,
+    attackerId,
+    targetId,
+    action,
+    baseExtraDice,
+    baseExtraFlat,
+    isCritImmune,
+  );
+  if (adj.suppressExtraDamage) {
     return { extraDice: DicePool.empty(), extraFlat: 0 };
   }
-  const isUnaware = targetState.effects.some(
-    (e) => e.effectId === 'unaware' || e.effectId === 'unconscious',
-  );
-  if (action.extraDamageRequires === 'prone') {
-    if (!targetState.effects.some((e) => e.effectId === 'prone')) {
-      return { extraDice: DicePool.empty(), extraFlat: 0 };
-    }
-  } else if (action.extraDamageRequires === 'unaware_or_ally') {
-    const hasLivingAlly =
-      state.aliveIdsByTeam[attackerSnapshot.teamName]?.some(
-        (id) => id !== attackerId && !state.combatants[id]?.defeated,
-      ) ?? false;
-    if (!isUnaware && !hasLivingAlly) {
-      return { extraDice: DicePool.empty(), extraFlat: 0 };
-    }
-  }
-  if (action.doubleExtraIfFullyUnaware && isUnaware) {
-    return {
-      extraDice: combineDicePools(baseExtraDice, baseExtraDice),
-      extraFlat: baseExtraFlat * 2,
-    };
-  }
-  return { extraDice: baseExtraDice, extraFlat: baseExtraFlat };
+  return {
+    extraDice: adj.extraDamageDice ?? baseExtraDice,
+    extraFlat: adj.extraDamageFlat ?? baseExtraFlat,
+  };
 }
 
 function applyHealingAndNotify(
@@ -323,6 +359,9 @@ function applyHealingAndNotify(
     return 0;
   }
   const healed = applyHealing(targetState, targetSnapshot, amount);
+  if (healed > 0) {
+    targetState.lastTurnHealed = true;
+  }
   const targetHooks = getCombatantHooks(targetState, targetSnapshot);
   if (healed > 0 && allowOnHealHook && targetHooks.length > 0) {
     const onHealResult = dispatchHooks(state, targetId, targetId, 'onHeal', targetHooks);
@@ -418,6 +457,11 @@ export function executeTeamTurn(teamName: string, state: FightState): CombatStep
     const snapshot = state.snapshots[attackerId];
     if (combatant.defeated) {
       continue;
+    }
+
+    const teamStats = state.teamStats[teamName];
+    if (teamStats) {
+      ensureRoundDamageBucket(teamStats, attackerId, state.round);
     }
 
     // 1. Start-of-turn lifecycle
@@ -569,6 +613,19 @@ function selectAndExecuteAction(
 
   if (consumeSlot) {
     consumeTurnAction(attackerState, action.usageTime);
+    if (action.isMagical && (action.usageTime === 'standard' || action.usageTime === 'elite')) {
+      usedMagicalActionThisTurn.set(attackerState, true);
+    }
+    if (action.usageTime === 'standard') {
+      const teamStats = state.teamStats[teamName];
+      if (teamStats) {
+        if (!teamStats.standardActionCounts) {
+          teamStats.standardActionCounts = {};
+        }
+        teamStats.standardActionCounts[action.name] =
+          (teamStats.standardActionCounts[action.name] ?? 0) + 1;
+      }
+    }
   }
 
   if (action.cooldown > 0) {
@@ -583,6 +640,9 @@ function selectAndExecuteAction(
     // Deterministic non-grid engagement: melee attackers spend a move action to engage.
     if (!action.isRanged && attackerState.turnActions.move) {
       tryEngageMeleeTarget(state, attackerId, scored.targetIds[0]);
+    }
+    if (action.unitKey === 'archetype:invested_blow' && scored.targetIds.length === 1) {
+      lockInvestedStamina(attackerState, scored.targetIds[0], 2);
     }
     resolveAttack(
       attackerId,
@@ -660,7 +720,12 @@ function executeRetaliations(
     if (!actor || !actorSnapshot || actor.defeated) {
       continue;
     }
-    const weapon = actorSnapshot.weapons[0];
+    const bestWeaponIndex = selectBestWeaponIndex(actorSnapshot.weapons, {
+      mundanePower: actorSnapshot.mundanePower,
+      excludeProjectile: true,
+    });
+    const weapon =
+      bestWeaponIndex >= 0 ? actorSnapshot.weapons[bestWeaponIndex] : actorSnapshot.weapons[0];
     const damageDice = ret.damageDice ?? weapon?.damageDice ?? DicePool.empty();
     const isMagical = ret.isMagical ?? false;
     const retaliateAction: AttackActionSpec = {
@@ -775,10 +840,17 @@ export function resolveAttack(
     }
   }
 
+  const relevantPower = getRelevantPower(attackerSnapshot, action);
+  const unconditionalExtra = evaluateUnconditionalExtraDamage(relevantPower, action);
+  const basePlusUnconditionalExtraDice =
+    unconditionalExtra.extraDice.dice.length > 0 || unconditionalExtra.extraDice.flatModifier !== 0
+      ? combineDicePools(action.extraDamageDice, unconditionalExtra.extraDice)
+      : action.extraDamageDice;
+
   const effectiveExtraDice =
     hookExtraDice.dice.length > 0 || hookExtraDice.flatModifier !== 0
-      ? combineDicePools(action.extraDamageDice, hookExtraDice)
-      : action.extraDamageDice;
+      ? combineDicePools(basePlusUnconditionalExtraDice, hookExtraDice)
+      : basePlusUnconditionalExtraDice;
 
   const hasConditionalExtraDamage =
     action.extraDamageRequires !== undefined ||
@@ -792,9 +864,7 @@ export function resolveAttack(
       : null;
 
   const powerBonus =
-    action.powerMultiplier > 0
-      ? floorAwayFromZero(getRelevantPower(attackerSnapshot, action) * action.powerMultiplier)
-      : 0;
+    action.powerMultiplier > 0 ? floorAwayFromZero(relevantPower * action.powerMultiplier) : 0;
 
   const effectiveUseDesperateExertion = useDesperateExertion && !action.cannotDesperateExertion;
   const extraAccMods: ModifierEntry[] = [];
@@ -829,6 +899,7 @@ export function resolveAttack(
     );
 
     teamStats.attacks++;
+    attackerState.lastTurnAttacked = true;
 
     for (const targetId of targets) {
       if (attackerState.defeated) {
@@ -873,6 +944,21 @@ export function resolveAttack(
 
       const missChanceFailed = ctx.missChance > 0 && state.rng.next() < ctx.missChance;
 
+      const isCritImmune =
+        ctx.isSteeled ||
+        targetSnapshot.tagDefenses.immune.has('critical hit') ||
+        targetSnapshot.tagDefenses.immune.has('critical hits');
+
+      const targetAdj = evaluateAttackAdjustments(
+        state,
+        attackerId,
+        targetId,
+        action,
+        action.extraDamageDice,
+        action.extraDamageFlat,
+        isCritImmune,
+      );
+
       const { roll, accuracyBonus: rerollAccBonus } = rollAttackWithReroll(
         state,
         attackerState,
@@ -880,6 +966,7 @@ export function resolveAttack(
         action,
         explosionPredicate,
         ctx.rollMode,
+        targetAdj.minimumDieRoll,
       );
 
       // Exposed applies to this attack and clears immediately when attacked (Reference.tex L221-222).
@@ -889,6 +976,13 @@ export function resolveAttack(
         ...extraAccMods,
         ...getTargetScopedPenaltyMods(attackerState, targetId),
       ];
+      if (targetAdj.accuracyBonus !== 0) {
+        perTargetAccMods.push({
+          sourceKey: 'ability_behavior_adjustment',
+          sourceKind: 'misc',
+          value: targetAdj.accuracyBonus,
+        });
+      }
       if (rerollAccBonus !== 0) {
         perTargetAccMods.push({
           sourceKey: 'reroll_bonus',
@@ -923,60 +1017,92 @@ export function resolveAttack(
         ? !missChanceFailed &&
           total >= resolveContextDefense(ctx, targetSnapshot, [secondary.defense]).effectiveDefense
         : false;
-      const secondaryExtraFlat =
-        secondary &&
-        secondaryHit &&
-        hit &&
-        secondary.extraDamagePowerFactor &&
-        secondary.triggerOn !== 'injury'
-          ? floorAwayFromZero(
-              getRelevantPower(attackerSnapshot, action) * secondary.extraDamagePowerFactor,
-            )
-          : 0;
+      const secondaryExtra = evaluateSecondaryConditionalExtraDamage(
+        relevantPower,
+        secondary,
+        secondaryHit,
+        hit,
+      );
 
-      const isCritImmune =
-        ctx.isSteeled ||
-        targetSnapshot.tagDefenses.immune.has('critical hit') ||
-        targetSnapshot.tagDefenses.immune.has('critical hits');
+      const condMultiplier = evaluateConditionalMultiplier(
+        action,
+        attackerSnapshot,
+        attackerState,
+        targetSnapshot,
+        targetState,
+      );
+      const effectiveWeaponMultiplier =
+        targetAdj.weaponMultiplierOverride ?? action.weaponMultiplier;
+      const effectiveGlobalMultiplier =
+        (targetAdj.globalMultiplierOverride ?? action.globalMultiplier) * condMultiplier;
 
       let targetExtraDice = effectiveExtraDice;
-      let targetExtraFlat = action.extraDamageFlat;
+      let targetExtraFlat = action.extraDamageFlat + unconditionalExtra.flatBonus;
       let targetPreRolledBase = preRolledBase;
 
-      if (hasConditionalExtraDamage) {
-        const condExtra = resolveTargetConditionalExtraDamage(
-          state,
-          attackerId,
-          targetId,
-          action,
-          action.extraDamageDice,
-          action.extraDamageFlat,
-          isCritImmune,
-        );
-        targetExtraDice =
-          hookExtraDice.dice.length > 0 || hookExtraDice.flatModifier !== 0
-            ? combineDicePools(condExtra.extraDice, hookExtraDice)
-            : condExtra.extraDice;
-        targetExtraFlat = condExtra.extraFlat;
-        const intGlobal =
-          Number.isInteger(action.globalMultiplier) && action.globalMultiplier >= 1
-            ? action.globalMultiplier
-            : 1;
-        const rolledTargetExtra = action.isIndirectDamage
-          ? 0
-          : rollDicePool(targetExtraDice, state.rng, {
+      const hasBehaviorExtraOverride =
+        targetAdj.suppressExtraDamage === true ||
+        targetAdj.doubleExtraDamage === true ||
+        targetAdj.extraDamageDice !== action.extraDamageDice ||
+        targetAdj.extraDamageFlat !== action.extraDamageFlat;
+      const multipliersChanged =
+        effectiveWeaponMultiplier !== action.weaponMultiplier ||
+        effectiveGlobalMultiplier !== action.globalMultiplier;
+
+      if (hasConditionalExtraDamage || hasBehaviorExtraOverride || multipliersChanged) {
+        if (hasConditionalExtraDamage || hasBehaviorExtraOverride) {
+          const condExtra = resolveTargetConditionalExtraDamage(
+            state,
+            attackerId,
+            targetId,
+            action,
+            action.extraDamageDice,
+            action.extraDamageFlat,
+            isCritImmune,
+          );
+          const withUnconditionalDice =
+            unconditionalExtra.extraDice.dice.length > 0 ||
+            unconditionalExtra.extraDice.flatModifier !== 0
+              ? combineDicePools(condExtra.extraDice, unconditionalExtra.extraDice)
+              : condExtra.extraDice;
+          targetExtraDice =
+            hookExtraDice.dice.length > 0 || hookExtraDice.flatModifier !== 0
+              ? combineDicePools(withUnconditionalDice, hookExtraDice)
+              : withUnconditionalDice;
+          targetExtraFlat = condExtra.extraFlat + unconditionalExtra.flatBonus;
+        }
+        if (multipliersChanged) {
+          targetPreRolledBase = rollSharedBaseDamage(
+            action.damageDice,
+            targetExtraDice,
+            effectiveWeaponMultiplier,
+            effectiveGlobalMultiplier,
+            state.rng,
+            {
               maximized: ctx.isMaximized,
-              diceMultiplier: intGlobal,
-            }).total;
-        targetPreRolledBase = {
-          baseDiceTotal: preRolledBase.baseDiceTotal,
-          extraDiceTotal: rolledTargetExtra,
-        };
+              isIndirectDamage: action.isIndirectDamage,
+            },
+          );
+        } else {
+          const intGlobal =
+            Number.isInteger(effectiveGlobalMultiplier) && effectiveGlobalMultiplier >= 1
+              ? effectiveGlobalMultiplier
+              : 1;
+          const rolledTargetExtra = action.isIndirectDamage
+            ? 0
+            : rollDicePool(targetExtraDice, state.rng, {
+                maximized: ctx.isMaximized,
+                diceMultiplier: intGlobal,
+              }).total;
+          targetPreRolledBase = {
+            baseDiceTotal: preRolledBase.baseDiceTotal,
+            extraDiceTotal: rolledTargetExtra,
+          };
+        }
       }
 
       const missMargin = outcome.degree === 'Miss' ? defResult.effectiveDefense - total : 0;
-      const extraFlatCombined =
-        targetExtraFlat + ctx.extraDamageFlat + hookExtraFlat + secondaryExtraFlat;
+      const extraFlatCombined = targetExtraFlat + ctx.extraDamageFlat + hookExtraFlat;
 
       // Save RNG state before rolling crit extra dice so counterfactual stays non-intrusive.
       const counterfactualRngState =
@@ -986,11 +1112,13 @@ export function resolveAttack(
         degree: outcome.degree,
         critCount: outcome.critCount,
         baseDice: action.damageDice,
-        weaponMultiplier: action.weaponMultiplier,
-        globalMultiplier: action.globalMultiplier,
+        weaponMultiplier: effectiveWeaponMultiplier,
+        globalMultiplier: effectiveGlobalMultiplier,
         powerBonus,
         extraDamageDice: targetExtraDice,
         extraDamageFlat: extraFlatCombined,
+        unscaledExtraFlat: secondaryExtra.flatBonus,
+        unscaledExtraDice: secondaryExtra.extraDice,
         damagePenalties: ctx.damagePenalties,
         featBonus: hookFeatBonus,
         archetypeBonus: hookArchetypeBonus,
@@ -1027,10 +1155,12 @@ export function resolveAttack(
             critCount: noExplosionOutcome.critCount,
             baseDice: action.damageDice,
             weaponMultiplier: action.weaponMultiplier,
-            globalMultiplier: action.globalMultiplier,
+            globalMultiplier: effectiveGlobalMultiplier,
             powerBonus,
             extraDamageDice: targetExtraDice,
             extraDamageFlat: extraFlatCombined,
+            unscaledExtraFlat: secondaryExtra.flatBonus,
+            unscaledExtraDice: secondaryExtra.extraDice,
             damagePenalties: ctx.damagePenalties,
             featBonus: hookFeatBonus,
             archetypeBonus: hookArchetypeBonus,
@@ -1146,7 +1276,7 @@ export function resolveAttack(
             targetId,
             'onHit',
             combinedAttackerHooks,
-            { isCrit: true },
+            { isCrit: true, damageDealt: bd.finalDamage },
           );
           applyHookPayloads(state, hitHooks);
         } else if (outcome.degree === 'Hit') {
@@ -1156,7 +1286,7 @@ export function resolveAttack(
             targetId,
             'onHit',
             combinedAttackerHooks,
-            { isCrit: false },
+            { isCrit: false, damageDealt: bd.finalDamage },
           );
           applyHookPayloads(state, hitHooks);
         } else {
@@ -1268,6 +1398,66 @@ function getPotentialTargets(teamName: string, state: FightState): string[] {
   return potentialTargets;
 }
 
+/** Locks stamina invested into a target by Invested Blow. */
+export function lockInvestedStamina(
+  attackerState: FightState['combatants'][string],
+  targetId: string,
+  amount: number = 2,
+): void {
+  attackerState.investedTargetIds ??= [];
+  if (!attackerState.investedTargetIds.includes(targetId)) {
+    attackerState.investedTargetIds.push(targetId);
+  }
+  attackerState.investedStaminaLock = (attackerState.investedStaminaLock ?? 0) + amount;
+}
+
+/** Unlocks any attacker's Invested Blow stamina lock tied to a defeated target. */
+export function unlockInvestedStaminaOnDefeat(
+  state: FightState,
+  defeatedId: string,
+  amountPerTarget: number = 2,
+): void {
+  for (const combatant of Object.values(state.combatants)) {
+    const ids = combatant.investedTargetIds;
+    if (!ids || ids.length === 0) {
+      continue;
+    }
+    const idx = ids.indexOf(defeatedId);
+    if (idx === -1) {
+      continue;
+    }
+    ids.splice(idx, 1);
+    combatant.investedStaminaLock = Math.max(
+      0,
+      (combatant.investedStaminaLock ?? 0) - amountPerTarget,
+    );
+  }
+}
+
+/** Updates Feral Frenzy points at end of turn, bounded strictly to `0..4`. */
+export function updateFrenzyPointsAtTurnEnd(
+  combatant: FightState['combatants'][string],
+  attackedOtherCreature: boolean,
+): number {
+  const current = combatant.frenzyPoints ?? 0;
+  const next = Math.max(0, Math.min(4, current + (attackedOtherCreature ? 1 : -1)));
+  combatant.frenzyPoints = next;
+  return next;
+}
+
+/** Spends 3 Feral Frenzy points to grant a bonus strike. Returns true if spent. */
+export function spendFrenzyPointsForBonusStrike(
+  combatant: FightState['combatants'][string],
+): boolean {
+  const current = combatant.frenzyPoints ?? 0;
+  if (current < 3) {
+    return false;
+  }
+  combatant.frenzyPoints = current - 3;
+  combatant.bonusAttacksRemaining += 1;
+  return true;
+}
+
 export function handleCreatureDeath(combatantId: string, state: FightState): void {
   const snapshot = state.snapshots[combatantId];
   const combatant = state.combatants[combatantId];
@@ -1283,6 +1473,7 @@ export function handleCreatureDeath(combatantId: string, state: FightState): voi
   clearEngagementOnDefeat(state, combatantId);
   clearSourceZones(state, combatantId);
   clearDelayedEffectsForTarget(state, combatantId);
+  unlockInvestedStaminaOnDefeat(state, combatantId);
 }
 
 export function getDefaultAttack(attacker: Creature, rankOffset: number = 0): SimulatorReadyAttack {
@@ -1443,8 +1634,24 @@ export function applyDamageAndEffects(
     state.rng,
   );
 
-  if (woundsTaken > 0 && state.teamStats[targetSnapshot.teamName]) {
-    state.teamStats[targetSnapshot.teamName].vitalWoundsTaken += woundsTaken;
+  if (damage > 0 && attackerId !== targetId) {
+    targetState.lastDamagedByIds ??= [];
+    if (!targetState.lastDamagedByIds.includes(attackerId)) {
+      targetState.lastDamagedByIds.push(attackerId);
+    }
+  }
+  if (woundsTaken > 0) {
+    targetState.gainedVitalWoundSinceLastTurn = true;
+    if (state.teamStats[targetSnapshot.teamName]) {
+      state.teamStats[targetSnapshot.teamName].vitalWoundsTaken += woundsTaken;
+    }
+  }
+  const attackerStateForHistory = state.combatants[attackerId];
+  if (hitDegree !== 'Miss' && attackerStateForHistory) {
+    attackerStateForHistory.lastTurnHitTargetIds ??= [];
+    if (!attackerStateForHistory.lastTurnHitTargetIds.includes(targetId)) {
+      attackerStateForHistory.lastTurnHitTargetIds.push(targetId);
+    }
   }
 
   if (targetState.defeated) {
@@ -1482,6 +1689,8 @@ export function applyDamageAndEffects(
 export function handleEndOfTurn(attackerId: string, state: FightState): void {
   const attackerSnapshot = state.snapshots[attackerId];
   const attackerState = state.combatants[attackerId];
+  attackerState.lastDamagedByIds = [];
+  attackerState.gainedVitalWoundSinceLastTurn = false;
 
   const endHooks = getCombatantHooks(attackerState, attackerSnapshot);
   if (endHooks.length > 0) {
@@ -1657,6 +1866,10 @@ export function handleEndOfTurn(attackerId: string, state: FightState): void {
       }
     }
   }
+
+  attackerState.usedMagicalActionLastTurn = usedMagicalActionThisTurn.get(attackerState) ?? false;
+  usedMagicalActionThisTurn.delete(attackerState);
+  updateFrenzyPointsAtTurnEnd(attackerState, Boolean(attackerState.lastTurnAttacked));
 }
 
 export function removeDebuffs(combatantId: string, state: FightState, count: number): void {

@@ -1,0 +1,97 @@
+import type { AttackActionSpec, CombatantSnapshot, WeaponSnapshot } from '@src/combat/combat_types';
+import { normalizeTagString } from '@src/core_mechanics/tag_utils';
+import { SHIELDS, type Shield } from '@src/equipment/armor';
+
+export interface SelectBestWeaponOptions {
+  readonly mundanePower?: number;
+  readonly excludeProjectile?: boolean;
+}
+
+function isShieldName(name: string): boolean {
+  return SHIELDS.has(name.trim().toLowerCase() as Shield);
+}
+
+function hasAbilityTag(action: AttackActionSpec, tag: string): boolean {
+  return action.tags.some((t) => normalizeTagString(String(t)) === tag);
+}
+
+export function scoreWeaponSnapshot(weapon: WeaponSnapshot, mundanePower = 0): number {
+  return (
+    weapon.damageDice.averageDamage() +
+    weapon.powerMultiplier * mundanePower +
+    weapon.accuracy * 1.5
+  );
+}
+
+export function selectBestWeaponIndex(
+  weapons: readonly WeaponSnapshot[],
+  options: SelectBestWeaponOptions = {},
+): number {
+  const mundanePower = options.mundanePower ?? 0;
+  const excludeProjectile = options.excludeProjectile ?? false;
+
+  let bestIndex = -1;
+  let bestScore = -Infinity;
+  let bestIsShield = true;
+
+  for (let i = 0; i < weapons.length; i += 1) {
+    const weapon = weapons[i];
+    if (excludeProjectile && weapon.isProjectile) {
+      continue;
+    }
+    const score = scoreWeaponSnapshot(weapon, mundanePower);
+    const shield = isShieldName(weapon.name);
+    if (bestIndex === -1 || score > bestScore || (score === bestScore && bestIsShield && !shield)) {
+      bestIndex = i;
+      bestScore = score;
+      bestIsShield = shield;
+    }
+  }
+
+  return bestIndex;
+}
+
+export function rebindUnboundStrikeActions(snapshot: CombatantSnapshot): CombatantSnapshot {
+  const bestIdx = selectBestWeaponIndex(snapshot.weapons, {
+    mundanePower: snapshot.mundanePower,
+    excludeProjectile: false,
+  });
+  if (bestIdx < 0) {
+    return snapshot;
+  }
+
+  const weapon = snapshot.weapons[bestIdx];
+  let matched = false;
+
+  const actions = snapshot.actions.map((action) => {
+    if (action.kind !== 'attack' || !action.isStrike || action.weaponBinding !== 'auto') {
+      return action;
+    }
+    matched = true;
+    const hasKeen = action.critAccuracyBonus > 0 || hasAbilityTag(action, 'keen');
+    const hasImpact = action.impactMissThreshold > 0 || hasAbilityTag(action, 'impact');
+    const hasSubdual = action.isSubdual || hasAbilityTag(action, 'subdual');
+    const hasSweeping = action.sweepingCount > 0;
+    return {
+      ...action,
+      weaponIndex: bestIdx,
+      weaponAccuracy: weapon.accuracy,
+      damageDice: weapon.damageDice,
+      powerMultiplier: weapon.powerMultiplier,
+      isProjectile: weapon.isProjectile,
+      sweepingCount:
+        weapon.sweepingCount > 0
+          ? weapon.sweepingCount
+          : !weapon.isRanged && hasSweeping
+            ? action.sweepingCount
+            : 0,
+      isRanged: weapon.isRanged || hasAbilityTag(action, 'ranged'),
+      critAccuracyBonus: weapon.critAccuracyBonus + (!weapon.isKeen && hasKeen ? 2 : 0),
+      impactMissThreshold:
+        weapon.isImpact || hasImpact ? (Math.max(5, action.impactMissThreshold) as 0 | 5 | 8) : 0,
+      isSubdual: weapon.rawTags.includes('Subdual') || hasSubdual,
+    } satisfies AttackActionSpec;
+  });
+
+  return matched ? { ...snapshot, actions } : snapshot;
+}

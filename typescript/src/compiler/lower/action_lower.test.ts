@@ -6,6 +6,7 @@ import { ESCAPE_HATCH_REGISTRY, findRuleOfTwoCandidates } from '@src/compiler/es
 import { extractAbilityUnit } from '@src/compiler/frontends';
 import { assertStrictCompileResult, StrictCompileError } from '@src/compiler/lower';
 import {
+  MANEUVER_SPATIAL_EXCLUSIONS,
   compileActiveAbility,
   compileActiveAbilityResult,
   lowerActiveAbility,
@@ -110,21 +111,13 @@ beforeAll(() => {
 });
 
 describe('ESCAPE_HATCH_REGISTRY production invariants', () => {
-  it('registers exactly the 2 Rule-of-Two-clean escape hatches', () => {
-    expect(Object.keys(ESCAPE_HATCH_REGISTRY).sort()).toEqual([
-      'maneuver:two-weapon rend',
-      'spell:delayed fireball',
-    ]);
+  it('registers only the Rule-of-Two-clean delayed fireball escape hatch', () => {
+    expect(Object.keys(ESCAPE_HATCH_REGISTRY).sort()).toEqual(['spell:delayed fireball']);
     expect(Object.isFrozen(ESCAPE_HATCH_REGISTRY)).toBe(true);
     expect(ESCAPE_HATCH_REGISTRY['spell:delayed fireball']).toMatchObject({
       corpus: 'spell',
       category: 'delayed_damage',
       reasonCode: 'MISSING_HOOK_DELAYED_DMG',
-    });
-    expect(ESCAPE_HATCH_REGISTRY['maneuver:two-weapon rend']).toMatchObject({
-      corpus: 'maneuver',
-      category: 'bespoke_syntax',
-      reasonCode: 'BESPOKE_ESCAPE_HATCH',
     });
     expect(findRuleOfTwoCandidates(ESCAPE_HATCH_REGISTRY)).toEqual([]);
   });
@@ -212,14 +205,15 @@ describe('lowerActiveAbility: all 27 active abilities', () => {
     const rend = mustLower('maneuver:two-weapon rend');
     expect(rend.kind).toBe('attack');
     if (rend.kind === 'attack') {
-      expect(rend.escapeHatch).toBe(true);
+      expect(rend.escapeHatch).toBeUndefined();
       expect(rend.options).toEqual({
         isStrike: true,
         isDualStrike: true,
         reroll: { mode: 'lower' },
       });
-      // Bespoke bleed-equal-to-strike-damage rider is excluded from hooks.
-      expect(rend.hooks).toEqual([]);
+      expect(rend.hooks).toEqual([
+        { trigger: 'onHit', kind: 'bleed_equal_to_damage', duration: 'brief' },
+      ]);
     }
   });
 
@@ -304,8 +298,7 @@ describe('lowerActiveAbility: fail-closed and parameter invariance', () => {
         { corpus: 'maneuver', unitKey: rend.unitKey, name: rend.name },
         Object.freeze({}),
       );
-      expect(result.status).toBe('unsupported_engine_gap');
-      expect(() => assertStrictCompileResult(result)).toThrow(StrictCompileError);
+      expect(result.status).toBe('complete');
     }
   });
 
@@ -814,5 +807,112 @@ describe('Stage 5h-a Step 1: compileActiveAbilityResult & compileBuildUnits acti
     });
     expect(compiled.actionFallbacks).toBeUndefined();
     expect(compiled.escapeHatchUnitKeys).toEqual(['spell:delayed fireball']);
+  });
+
+  it('applies rank upgrades using meta.rank for archetype corpus and supports extended upgrade kinds', () => {
+    const parsed: ParsedAbility = {
+      sourceKey: 'archetype:test_blade',
+      boilerplateConstants: [],
+      dotSpecs: [],
+      preEffects: [],
+      postEffects: [],
+      hitEffects: [],
+      injuryEffects: [],
+      clause: {
+        kind: 'clause_attack',
+        defense: { kind: 'defense_handle', defense: 'armor_defense' },
+        target: { kind: 'target_single', selector: 'enemy' },
+        onHit: { kind: 'clause_sequence', clauses: [] },
+        options: {
+          isStrike: true,
+          conditionalMultiplier: { requires: 'injured', multiplier: 2 },
+        },
+      },
+      rankUpgrades: [
+        { level: 2, kind: 'weapon_multiplier', multiplier: 3 },
+        { level: 2, kind: 'accuracy_bonus', value: 2 },
+        { level: 2, kind: 'extra_damage_power_factor', powerFactor: 0.5 },
+        {
+          level: 2,
+          kind: 'extra_damage_power_per_die',
+          powerPerDie: { dieSize: 6, powerDivisor: 2 },
+        },
+        { level: 2, kind: 'conditional_multiplier_upgrade', multiplier: 3 },
+        { level: 4, kind: 'global_multiplier', multiplier: 2 },
+      ],
+    };
+    const result = lowerActiveAbility(parsed, {
+      corpus: 'archetype',
+      unitKey: 'archetype:test_blade',
+      name: 'Test Blade',
+      rank: 2,
+    });
+    expect(result.status).toBe('complete');
+    if (result.output?.kind === 'attack') {
+      expect(result.output.options.weaponMultiplier).toBe(3);
+      expect(result.output.options.accuracyModifier).toBe(2);
+      expect(result.output.options.extraDamage?.powerFactor).toBe(0.5);
+      expect(result.output.options.extraDamage?.powerPerDie).toEqual({
+        dieSize: 6,
+        powerDivisor: 2,
+      });
+      expect(result.output.options.conditionalMultiplier?.multiplier).toBe(3);
+      expect(result.output.options.globalMultiplier).toBeUndefined();
+    }
+  });
+
+  it('attaches spatialExclusions for non-grid maneuvers via MANEUVER_SPATIAL_EXCLUSIONS', () => {
+    expect(Object.isFrozen(MANEUVER_SPATIAL_EXCLUSIONS)).toBe(true);
+
+    const makeParsedAttack = (halfOnMiss = false): ParsedAbility => ({
+      sourceKey: 'test:spatial',
+      boilerplateConstants: [],
+      dotSpecs: [],
+      preEffects: [],
+      postEffects: [],
+      hitEffects: [],
+      injuryEffects: [],
+      clause: {
+        kind: 'clause_attack',
+        defense: { kind: 'defense_handle', defense: 'armor_defense' },
+        target: { kind: 'target_single', selector: 'enemy' },
+        onHit: { kind: 'clause_sequence', clauses: [] },
+        options: { isStrike: true, ...(halfOnMiss ? { halfOnMiss: true } : {}) },
+      },
+      rankUpgrades: [],
+    });
+
+    const cases = [
+      { key: 'maneuver:body bludgeon', name: 'Body Bludgeon', expected: ['target_bounce'] },
+      { key: 'maneuver:body bludgeon+', name: 'Body Bludgeon+', expected: ['target_bounce'] },
+      {
+        key: 'maneuver:rain of arrows',
+        name: 'Rain of Arrows',
+        expected: ['movement_path'],
+        halfOnMiss: true,
+      },
+      {
+        key: 'maneuver:rain of arrows+',
+        name: 'Rain of Arrows+',
+        expected: ['movement_path'],
+        halfOnMiss: true,
+      },
+      { key: 'maneuver:ricochet', name: 'Ricochet', expected: ['target_bounce'] },
+      { key: 'maneuver:ricochet+', name: 'Ricochet+', expected: ['target_bounce'] },
+    ] as const;
+
+    for (const c of cases) {
+      const lowered = lowerActiveAbility(makeParsedAttack('halfOnMiss' in c && c.halfOnMiss), {
+        corpus: 'maneuver',
+        unitKey: c.key,
+        name: c.name,
+        rank: 3,
+      });
+      expect(lowered.status).toBe('complete');
+      expect(lowered.output?.spatialExclusions).toEqual(c.expected);
+      if ('halfOnMiss' in c && c.halfOnMiss && lowered.output?.kind === 'attack') {
+        expect(lowered.output.options.halfOnMiss).toBe(true);
+      }
+    }
   });
 });

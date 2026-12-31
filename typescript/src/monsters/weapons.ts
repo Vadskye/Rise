@@ -9,6 +9,34 @@ import { RiseWeaponTag } from '@src/character_sheet/rise_data';
 
 export type MonsterWeapon = string;
 
+interface MonsterOnlyWeaponDef {
+  accuracy: number;
+  damage_dice: SimpleDicePool;
+  tags: readonly WeaponTag[];
+  isNatural: boolean;
+}
+
+const MONSTER_ONLY_WEAPONS: Record<string, MonsterOnlyWeaponDef> = {
+  fist: {
+    accuracy: 0,
+    damage_dice: { count: 1, size: 6 },
+    tags: [],
+    isNatural: true,
+  },
+  'giant boulder': {
+    accuracy: 0,
+    damage_dice: { count: 1, size: 8 },
+    tags: ['Heavy', 'Impact', { kind: 'Thrown', close: 90, long: 180 }],
+    isNatural: false,
+  },
+  horns: {
+    accuracy: 0,
+    damage_dice: { count: 1, size: 6 },
+    tags: ['Keen', 'Versatile Stance'],
+    isNatural: true,
+  },
+};
+
 // Build case-insensitive standard weapons mapping
 const LOWERCASE_STANDARD_WEAPONS: Record<string, StandardWeapon> = {};
 for (const key of Object.keys(STANDARD_WEAPONS)) {
@@ -22,21 +50,34 @@ for (const key of Object.keys(STANDARD_WEAPONS)) {
 LOWERCASE_STANDARD_WEAPONS['spike'] = StandardWeapon.Stinger; // Same as stinger
 LOWERCASE_STANDARD_WEAPONS['broad sword'] = StandardWeapon.Broadsword;
 
+const PLURAL_WEAPONS = new Set(['claws', 'smallswords', 'talons', 'darts', 'fists']);
+
 export const MONSTER_WEAPONS = new Set<string>([
   ...Object.keys(LOWERCASE_STANDARD_WEAPONS),
-  'claws',
-  'smallswords',
-  'talons',
-  'darts',
-  'fists',
+  ...Object.keys(MONSTER_ONLY_WEAPONS),
+  ...PLURAL_WEAPONS,
 ]);
+
+export function isWeapon(item: string): boolean {
+  return MONSTER_WEAPONS.has(item.toLowerCase());
+}
 
 function resolveBaseWeapon(weaponName: MonsterWeapon) {
   const normalized = weaponName.toLowerCase();
-  const isPlural =
-    normalized.endsWith('s') &&
-    ['claws', 'smallswords', 'talons', 'darts', 'fists'].includes(normalized);
+  const isPlural = PLURAL_WEAPONS.has(normalized);
   const singularName = isPlural ? normalized.slice(0, -1) : normalized;
+
+  const monsterOnly = MONSTER_ONLY_WEAPONS[normalized] ?? MONSTER_ONLY_WEAPONS[singularName];
+  if (monsterOnly) {
+    return {
+      baseName: MONSTER_ONLY_WEAPONS[normalized] ? normalized : singularName,
+      accuracy: monsterOnly.accuracy,
+      damage_dice: monsterOnly.damage_dice,
+      tags: monsterOnly.tags,
+      isNatural: monsterOnly.isNatural,
+      isPlural: normalized !== 'horns' && isPlural,
+    };
+  }
 
   const stdEnum = LOWERCASE_STANDARD_WEAPONS[singularName];
   if (stdEnum) {
@@ -45,6 +86,7 @@ function resolveBaseWeapon(weaponName: MonsterWeapon) {
     const size = count > 0 ? stdWeapon.damage_dice.dice[0].size : 0;
     const isNatural = Boolean(stdWeapon.isNatural);
     return {
+      baseName: stdWeapon.name.toLowerCase(),
       accuracy: stdWeapon.accuracy,
       damage_dice: { count, size },
       tags: stdWeapon.tags,
@@ -110,10 +152,12 @@ export function getWeaponDamageDice(
 
 export function getWeaponAccuracy(weaponName: MonsterWeapon): number {
   const base = resolveBaseWeapon(weaponName);
+  // Monster-layer assumption: lance is always used mounted; .tex base accuracy stays 0.
+  const accuracy = base.baseName === 'lance' ? base.accuracy + 2 : base.accuracy;
   if (base.isPlural) {
-    return base.accuracy * 2;
+    return accuracy * 2;
   }
-  return base.accuracy;
+  return accuracy;
 }
 
 /**
@@ -155,13 +199,6 @@ export function getWeaponTags(weaponName: MonsterWeapon): readonly RiseWeaponTag
     if (formatted !== null) {
       tags.push(formatted);
     }
-  }
-
-  if (weaponName === 'giant boulder') {
-    return ['Thrown (90/180)'];
-  }
-  if (weaponName === 'spear') {
-    return ['Thrown (30/60)'];
   }
 
   return tags;

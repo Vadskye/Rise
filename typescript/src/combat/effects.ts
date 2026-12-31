@@ -1,3 +1,4 @@
+import { evaluateDefenseEligibility } from '@src/combat/ability_behaviors';
 import type {
   ActiveEffect,
   CombatantRuntimeState,
@@ -158,6 +159,63 @@ export function applyEffect(
 
   if (isTargetImmuneToEffect(snapshot, effect)) {
     return false;
+  }
+
+  if (effect.duration === 'condition') {
+    let dismissSourceKey: string | undefined;
+    for (const existing of combatant.effects) {
+      for (const hook of existing.hooks ?? []) {
+        if (
+          hook.effect.kind === 'prevent_next_condition' &&
+          evaluateDefenseEligibility(
+            state,
+            targetId,
+            hook.effect.dismissSourceKey,
+            'onConditionApplied',
+            {
+              effectId: effect.effectId,
+            },
+          ).canTrigger
+        ) {
+          dismissSourceKey = hook.effect.dismissSourceKey;
+          break;
+        }
+      }
+      if (dismissSourceKey !== undefined) {
+        break;
+      }
+    }
+    if (dismissSourceKey === undefined) {
+      for (const hook of snapshot.hooks) {
+        if (
+          hook.effect.kind === 'prevent_next_condition' &&
+          evaluateDefenseEligibility(
+            state,
+            targetId,
+            hook.effect.dismissSourceKey,
+            'onConditionApplied',
+            {
+              effectId: effect.effectId,
+            },
+          ).canTrigger
+        ) {
+          dismissSourceKey = hook.effect.dismissSourceKey;
+          break;
+        }
+      }
+    }
+    if (dismissSourceKey !== undefined) {
+      combatant.effects = combatant.effects.filter(
+        (existing) =>
+          existing.sourceKey !== dismissSourceKey &&
+          !(existing.hooks ?? []).some(
+            (h) =>
+              h.effect.kind === 'prevent_next_condition' &&
+              h.effect.dismissSourceKey === dismissSourceKey,
+          ),
+      );
+      return false;
+    }
   }
 
   const order = state.nextEffectOrder++;

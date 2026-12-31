@@ -391,7 +391,7 @@ describe('feat_passive_lower (Stage 5c, 8 feats / 23 level <= 11 rows)', () => {
       });
 
       const expectedHatches = [...buildActionKeys]
-        .filter((k) => k === 'maneuver:two-weapon rend' || k === 'spell:delayed fireball')
+        .filter((k) => k === 'spell:delayed fireball')
         .sort();
       expect([...compiled.escapeHatchUnitKeys].sort(), `hatches for ${build.name}`).toEqual(
         expectedHatches,
@@ -419,15 +419,12 @@ describe('feat_passive_lower (Stage 5c, 8 feats / 23 level <= 11 rows)', () => {
       escapeHatches: ESCAPE_HATCH_REGISTRY,
     });
 
-    // 52 archetype + 21 passive feat = 73 passives; 17 maneuvers + 9 spells + 1 Spectral Slice = 27 actions.
+    // 52 archetype + 21 passive feat = 73 passives; 32 actions (incl. Aim / Part 2 feat embedded actions).
     expect(unionCompiled.passives).toHaveLength(73);
-    expect(unionCompiled.actions).toHaveLength(27);
-    expect(unionCompiled.passives.length + unionCompiled.actions.length).toBe(100);
+    expect(unionCompiled.actions).toHaveLength(32);
+    expect(unionCompiled.passives.length + unionCompiled.actions.length).toBe(105);
     expect(unionCompiled.excludedUnitKeys).toEqual(['feat_feature:Toughness:6:1']);
-    expect([...unionCompiled.escapeHatchUnitKeys].sort()).toEqual([
-      'maneuver:two-weapon rend',
-      'spell:delayed fireball',
-    ]);
+    expect([...unionCompiled.escapeHatchUnitKeys].sort()).toEqual(['spell:delayed fireball']);
   });
 
   it('rejects malformed, unsupported, and wrong-corpus inputs fail-closed', () => {
@@ -653,6 +650,15 @@ describe('feat_passive_lower (Stage 5g-2b, 37 feats / 169 owned + 7 excluded row
           value: 2,
           note: 'hp_bonus_durability_multiplier',
         },
+      ]);
+    }
+
+    const barbaric = compileFeatFeature(unitByKey.get('feat_feature:Barbaric Ancestry:6:0')!);
+    expect(barbaric.ast?.kind).toBe('bundle');
+    if (barbaric.ast?.kind === 'bundle') {
+      expect(barbaric.ast.bundle.passive?.mods).toEqual([
+        { kind: 'derived_stat', stat: 'vital_rolls', value: 1 },
+        { kind: 'derived_stat', stat: 'durability', value: 2 },
       ]);
     }
   });

@@ -4,9 +4,13 @@ import {
   getWeaponAccuracy,
   getWeaponDamageDice,
   getWeaponPowerMultiplier,
+  getWeaponTags,
   isHeavyWeapon,
+  isWeapon,
   MONSTER_WEAPONS,
 } from './weapons';
+import { STANDARD_WEAPONS } from '@src/equipment/weapons';
+import { WEAPONS_DATA } from '@src/generated/weapons.generated';
 
 describe('getWeaponDamageDice', () => {
   it('returns base damage dice without increments', () => {
@@ -155,5 +159,34 @@ describe('Equipment.tex weapons & case-insensitive resolution', () => {
     expect(MONSTER_WEAPONS.has('broad sword')).toBe(true);
     expect(getWeaponAccuracy('broad sword')).toBe(1);
     expect(getWeaponDamageDice('broad sword')).toEqual({ count: 1, size: 6 });
+  });
+
+  it('isWeapon identifies standard, monster-only, alias, and plural weapons', () => {
+    expect(isWeapon('dagger')).toBe(true);
+    expect(isWeapon('Dagger')).toBe(true);
+    expect(isWeapon('fist')).toBe(true);
+    expect(isWeapon('fists')).toBe(true);
+    expect(isWeapon('giant boulder')).toBe(true);
+    expect(isWeapon('horns')).toBe(true);
+    expect(isWeapon('spike')).toBe(true);
+    expect(isWeapon('broad sword')).toBe(true);
+    expect(isWeapon('breastplate')).toBe(false);
+    expect(isWeapon('not a weapon')).toBe(false);
+  });
+
+  it('applies +2 monster accuracy for lance while keeping STANDARD_WEAPONS base accuracy at 0', () => {
+    expect(STANDARD_WEAPONS.Lance.accuracy).toBe(0);
+    expect(getWeaponAccuracy('lance')).toBe(2);
+    expect(getWeaponAccuracy('Lance')).toBe(2);
+  });
+
+  it('derives spear and giant boulder monster tags without hardcoded overrides', () => {
+    expect(getWeaponTags('spear')).toEqual(['Thrown (30/60)']);
+    expect(getWeaponTags('giant boulder')).toEqual(['Impact', 'Thrown (90/180)']);
+  });
+
+  it('preserves Torch elementTags in WEAPONS_DATA', () => {
+    const torch = WEAPONS_DATA.find((w) => w.enumKey === 'Torch');
+    expect(torch?.elementTags).toEqual(['Fire']);
   });
 });

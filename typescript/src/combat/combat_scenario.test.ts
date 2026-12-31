@@ -524,3 +524,26 @@ it('reports non-zero drawRate when fights hit the 100-round cap', () => {
   expect(result.averageTurns).toBe(100);
   expect(result.drawRate).toBe(100);
 });
+
+it('tracks per-combatant-turn damage variance (CV%) and standard action counts', () => {
+  const a = cloneMonster('Ankheg');
+  const b = cloneMonster('Ankheg');
+  const scenario = CombatScenario.fromSnapshots([
+    { name: 'Team A', members: [buildSnapshotForCreature(a, 'Team A')] },
+    { name: 'Team B', members: [buildSnapshotForCreature(b, 'Team B')] },
+  ]);
+  const result = scenario.simulate(25, { seed: 7 });
+
+  const statsA = result.damageVarianceByTeam?.['Team A'];
+  expect(statsA).toBeDefined();
+  expect(statsA!.turns).toBeGreaterThan(0);
+  expect(statsA!.mean).toBeGreaterThanOrEqual(0);
+  expect(statsA!.stdDev).toBeGreaterThanOrEqual(0);
+  const expectedCv = statsA!.mean > 0 ? (statsA!.stdDev / statsA!.mean) * 100 : 0;
+  expect(statsA!.cvPct).toBeCloseTo(expectedCv, 6);
+
+  const actionsA = result.standardActionCountsByTeam?.['Team A'];
+  expect(actionsA).toBeDefined();
+  const totalActions = Object.values(actionsA!).reduce((sum, count) => sum + count, 0);
+  expect(totalActions).toBeGreaterThan(0);
+});

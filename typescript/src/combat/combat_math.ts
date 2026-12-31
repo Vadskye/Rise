@@ -1,4 +1,9 @@
+import { evaluateConditionalMultiplierPredicate } from '@src/combat/ability_behaviors';
 import type {
+  AttackActionSpec,
+  CombatantRuntimeState,
+  CombatantSnapshot,
+  ConditionalSecondaryDefense,
   DamageBreakdown,
   DamageMultiplier,
   DualStrikeSpec,
@@ -281,6 +286,10 @@ export interface DamageBreakdownInput {
   powerBonus?: number;
   extraDamageDice?: DicePool;
   extraDamageFlat?: number;
+  /** Extra flat damage excluded from globalMultiplier scaling (e.g. Fake Out+ secondary check). */
+  unscaledExtraFlat?: number;
+  /** Extra dice excluded from globalMultiplier scaling (e.g. Fake Out+ 1d6 per 2 power). */
+  unscaledExtraDice?: DicePool;
   /** Signed damage penalty (e.g. -rank when sickened). Applied before doubling/halving. */
   damagePenalties?: number;
   featBonus?: number;
@@ -381,6 +390,10 @@ export function computeDamageBreakdown(input: DamageBreakdownInput): DamageBreak
   const powerBonus = input.powerBonus ?? 0;
   const isIndirect = Boolean(input.isIndirectDamage);
   const extraFlatInput = isIndirect ? 0 : (input.extraDamageFlat ?? 0);
+  const unscaledExtraFlat = isIndirect ? 0 : (input.unscaledExtraFlat ?? 0);
+  const unscaledExtraDicePool = isIndirect
+    ? DicePool.empty()
+    : (input.unscaledExtraDice ?? DicePool.empty());
   const extraDicePool = isIndirect ? DicePool.empty() : (input.extraDamageDice ?? DicePool.empty());
   const damagePenaltiesInput = input.damagePenalties ?? 0;
   const featBonusInput = input.featBonus ?? 0;
@@ -444,11 +457,20 @@ export function computeDamageBreakdown(input: DamageBreakdownInput): DamageBreak
         diceMultiplier: intGlobal,
       }).total;
 
+  const unscaledExtraDiceOnce =
+    unscaledExtraDicePool.dice.length === 0 && unscaledExtraDicePool.flatModifier === 0
+      ? 0
+      : rollDicePool(unscaledExtraDicePool, input.rng, {
+          maximized,
+          diceMultiplier: 1,
+        }).total;
+
   // Non-crit additive components scaled by integer global multiplier (e.g. double-damage maneuver).
   let baseDamage = baseDiceOnce;
   let power = powerBonus * intGlobal;
-  let extraDice = extraDiceOnce;
-  let extraFlat = extraFlatInput * intGlobal;
+  // Secondary-defense conditional extra damage (e.g. Fake Out+) is excluded from globalMultiplier scaling.
+  let extraDice = extraDiceOnce + unscaledExtraDiceOnce;
+  let extraFlat = extraFlatInput * intGlobal + unscaledExtraFlat;
   let damagePenalties = damagePenaltiesInput * intGlobal;
   let featBonus = featBonusInput * intGlobal;
   let archetypeBonus = archetypeBonusInput * intGlobal;
@@ -524,10 +546,13 @@ export function computeDamageBreakdown(input: DamageBreakdownInput): DamageBreak
   }
 
   const nonCritPreFloor = hasFractionalGlobal
-    ? floorAwayFromZero(nonCritUnscaledTotal * globalMultiplier)
+    ? floorAwayFromZero((nonCritUnscaledTotal - unscaledExtraFlat) * globalMultiplier) +
+      unscaledExtraFlat
     : nonCritUnscaledTotal;
   const fullPreFloor = hasFractionalGlobal
-    ? floorAwayFromZero((nonCritUnscaledTotal + extraCritTotalUnscaled) * globalMultiplier)
+    ? floorAwayFromZero(
+        (nonCritUnscaledTotal - unscaledExtraFlat + extraCritTotalUnscaled) * globalMultiplier,
+      ) + unscaledExtraFlat
     : nonCritUnscaledTotal + extraCritTotalUnscaled;
 
   // Minimum 1 damage on hit before defender effects (Combat.tex L106).
@@ -537,7 +562,8 @@ export function computeDamageBreakdown(input: DamageBreakdownInput): DamageBreak
     baseDamage = floorAwayFromZero(baseDamage * globalMultiplier);
     power = floorAwayFromZero(power * globalMultiplier);
     extraDice = floorAwayFromZero(extraDice * globalMultiplier);
-    extraFlat = floorAwayFromZero(extraFlat * globalMultiplier);
+    extraFlat =
+      floorAwayFromZero(extraFlatInput * intGlobal * globalMultiplier) + unscaledExtraFlat;
     damagePenalties = floorAwayFromZero(damagePenalties * globalMultiplier);
     featBonus = floorAwayFromZero(featBonus * globalMultiplier);
     archetypeBonus = floorAwayFromZero(archetypeBonus * globalMultiplier);
@@ -657,4 +683,84 @@ export function combineDualStrike(
     isLightCombined,
     isSubdual,
   };
+}
+
+/**
+ * Shared AI/resolution helper: evaluates unconditional extra damage derived from power
+ * (`extraDamagePowerFactor` and `extraDamagePowerPerDie`) without mutating `powerMultiplier`.
+ */
+export function evaluateUnconditionalExtraDamage(
+  power: number,
+  action: Pick<AttackActionSpec, 'extraDamagePowerFactor' | 'extraDamagePowerPerDie'>,
+): { flatBonus: number; extraDice: DicePool } {
+  const flatBonus =
+    action.extraDamagePowerFactor !== undefined
+      ? floorAwayFromZero(power * action.extraDamagePowerFactor)
+      : 0;
+  let extraDice = DicePool.empty();
+  if (action.extraDamagePowerPerDie && action.extraDamagePowerPerDie.powerDivisor > 0) {
+    const count = Math.floor(power / action.extraDamagePowerPerDie.powerDivisor);
+    if (count > 0) {
+      extraDice = DicePool.xdy(count, action.extraDamagePowerPerDie.dieSize);
+    }
+  }
+  return { flatBonus, extraDice };
+}
+
+/**
+ * Shared AI/resolution helper: evaluates `action.conditionalMultiplier` against combatant state.
+ * Returns the multiplier (2 or 3) when satisfied, or 1 otherwise.
+ */
+export function evaluateConditionalMultiplier(
+  action: Pick<AttackActionSpec, 'conditionalMultiplier'>,
+  attackerSnapshot: CombatantSnapshot,
+  attackerState: CombatantRuntimeState,
+  targetSnapshot: CombatantSnapshot,
+  targetState: CombatantRuntimeState,
+): number {
+  const cond = action.conditionalMultiplier;
+  if (!cond) {
+    return 1;
+  }
+  const matched = evaluateConditionalMultiplierPredicate(
+    cond.requires,
+    attackerSnapshot,
+    attackerState,
+    targetSnapshot,
+    targetState,
+  );
+  return matched ? cond.multiplier : 1;
+}
+
+/**
+ * Shared AI/resolution helper: evaluates secondary-defense conditional extra damage (e.g. Fake Out+).
+ * Explicitly excluded from `globalMultiplier` scaling (`scaleWithGlobal: false`).
+ */
+export function evaluateSecondaryConditionalExtraDamage(
+  power: number,
+  secondary: ConditionalSecondaryDefense | undefined,
+  secondaryHit: boolean,
+  primaryHit: boolean,
+  triggeredInjury: boolean = false,
+): { flatBonus: number; extraDice: DicePool; scaleWithGlobal: false } {
+  if (
+    !secondary ||
+    !secondaryHit ||
+    !primaryHit ||
+    (!secondary.extraDamagePowerFactor && !secondary.extraDamagePowerPerDie) ||
+    (secondary.triggerOn === 'injury' && !triggeredInjury)
+  ) {
+    return { flatBonus: 0, extraDice: DicePool.empty(), scaleWithGlobal: false };
+  }
+  const flatBonus = secondary.extraDamagePowerFactor
+    ? floorAwayFromZero(power * secondary.extraDamagePowerFactor)
+    : 0;
+  let extraDice = DicePool.empty();
+  if (secondary.extraDamagePowerPerDie && secondary.extraDamagePowerPerDie.powerDivisor > 0) {
+    const count = Math.floor(power / secondary.extraDamagePowerPerDie.powerDivisor);
+    if (count > 0) {
+      extraDice = DicePool.xdy(count, secondary.extraDamagePowerPerDie.dieSize);
+    }
+  }
+  return { flatBonus, extraDice, scaleWithGlobal: false };
 }

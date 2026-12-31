@@ -45,19 +45,19 @@ import {
 import { DamageScaling } from '@src/core_mechanics/damage_scaling';
 import { DicePool } from '@src/core_mechanics/dice_pool';
 import * as format from '@src/latex/format';
+import { KNOWLEDGE_BY_ORIGIN, KNOWLEDGE_BY_TYPE } from './knowledge';
 import {
-  EquippedItem,
+  getArmorBaseDefinition,
   isBodyArmor,
   isShield,
   BodyArmor,
   Shield,
-  generateShieldProperties,
-} from '@src/monsters/equipment';
-import { KNOWLEDGE_BY_ORIGIN, KNOWLEDGE_BY_TYPE } from './knowledge';
-import { getArmorBaseDefinition, ArmorKind } from '@src/equipment/armor';
+  getShieldDefense,
+  lookupArmorKindByName,
+} from '@src/equipment/armor';
 import { alchemicalItems } from '@src/equipment/data/consumables/alchemical_items';
 import { getPoisonByName } from '@src/equipment/poison';
-import { getUpgradeItems } from '@src/equipment/types';
+import { EquippedItem, getUpgradeItems } from '@src/equipment/types';
 import {
   combineDescriptions,
   parseConsumableDescription,
@@ -220,6 +220,11 @@ export type MonsterAbilityOptions = MonsterNonweaponAbilityOptions & {
   weapon?: MonsterWeapon;
 };
 
+export type AddManeuverOptions = MonsterAbilityOptions & {
+  /** When false, omit implicit Mighty Maneuver `scaling: 'damage'` inference. Defaults to true. */
+  defaultScaling?: boolean;
+};
+
 export interface MonsterNonweaponAbilityOptions {
   displayName?: string;
   isMagical?: boolean; // Spells default to true, maneuvers default to false
@@ -249,30 +254,6 @@ export interface PoisonDefinition {
   injury: boolean;
   it: string;
   name: string;
-}
-
-function bodyArmorToKind(armor: string): ArmorKind | undefined {
-  const map: Record<string, ArmorKind> = {
-    'buff leather': 'BuffLeather',
-    'mail shirt': 'MailShirt',
-    rawhide: 'Rawhide',
-    'leather lamellar': 'LeatherLamellar',
-    scale: 'Scale',
-    brigandine: 'Brigandine',
-    breastplate: 'Breastplate',
-    'half plate': 'HalfPlate',
-    'full plate': 'FullPlate',
-  };
-  return map[armor];
-}
-
-function shieldToKind(shield: string): ArmorKind | undefined {
-  const map: Record<string, ArmorKind> = {
-    buckler: 'Buckler',
-    'standard shield': 'StandardShield',
-    'tower shield': 'TowerShield',
-  };
-  return map[shield];
 }
 
 // A creature wraps a CharacterSheet, exposing only more user-friendly functions.
@@ -405,10 +386,9 @@ export class Creature implements CreaturePropertyMap {
         this.setProperties({ body_armor_name: item });
       } else if (isShield(item)) {
         foundShield = true;
-        const shieldProps = generateShieldProperties(item);
         this.setProperties({
           shield_name: item,
-          shield_defense: shieldProps?.shield_defense || 0,
+          shield_defense: getShieldDefense(item),
         });
       } else {
         const key = `weapon_${weaponIndex}_name`;
@@ -431,17 +411,16 @@ export class Creature implements CreaturePropertyMap {
       this.setProperties({ body_armor_name: bodyArmor });
     }
     if (shield) {
-      const shieldProps = generateShieldProperties(shield);
       this.setProperties({
         shield_name: shield,
-        shield_defense: shieldProps?.shield_defense || 0,
+        shield_defense: getShieldDefense(shield),
       });
     }
   }
 
   setEquippedArmorEffects({ bodyArmor, shield }: { bodyArmor?: BodyArmor; shield?: Shield }) {
     if (bodyArmor) {
-      const kind = bodyArmorToKind(bodyArmor);
+      const kind = lookupArmorKindByName(bodyArmor);
       if (kind) {
         const def = getArmorBaseDefinition(kind);
         this.setProperties({
@@ -455,7 +434,7 @@ export class Creature implements CreaturePropertyMap {
       }
     }
     if (shield) {
-      const kind = shieldToKind(shield);
+      const kind = lookupArmorKindByName(shield);
       if (kind) {
         const def = getArmorBaseDefinition(kind);
         this.setProperties({
@@ -546,7 +525,14 @@ export class Creature implements CreaturePropertyMap {
   // maneuver, but to display it in the book with a different name.
   addManeuver(
     maneuverName: string,
-    { displayName, isMagical, tags, usageTime, weapon }: MonsterAbilityOptions = {},
+    {
+      displayName,
+      isMagical,
+      tags,
+      usageTime,
+      weapon,
+      defaultScaling = true,
+    }: AddManeuverOptions = {},
   ) {
     const baseManeuver = getManeuverByName(maneuverName);
 
@@ -556,7 +542,7 @@ export class Creature implements CreaturePropertyMap {
     // uses the Mighty Maneuver augment, because choosing specific archetype augments
     // is outside the scope of the calculation engine.
     let scaling: ActiveAbilityScaling | null = baseManeuver.scaling ?? null;
-    if (!scaling) {
+    if (defaultScaling && !scaling) {
       if (isStrikeAbility({ weapon, effect: baseManeuver.effect })) {
         scaling = 'damage';
       } else if (/damagerank/.test(baseManeuver.effect || '')) {

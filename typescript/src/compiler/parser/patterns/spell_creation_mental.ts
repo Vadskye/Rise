@@ -485,10 +485,12 @@ export const SPELL_CREATION_MENTAL_PATTERNS: readonly PatternDef<ParsedClauseIte
   pat(
     'spell_mental_clarity_auto_remove',
     'in addition , at the end of its turn , it automatically removes {count:int} condition from a compulsion or emotion effect',
-    () => ({
+    (m) => ({
       kind: 'cleanse_clause',
-      count: 1,
+      count: intCapture(m, 'count'),
       isConditional: true,
+      cleanseMode: 'auto_by_tag',
+      tags: ['compulsion', 'emotion'],
     }),
   ),
   pat(

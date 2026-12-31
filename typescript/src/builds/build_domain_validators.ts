@@ -1,14 +1,24 @@
-import type { RiseBaseClass } from '@src/character_sheet/rise_data';
+import type { RiseAttribute, RiseBaseClass } from '@src/character_sheet/rise_data';
 import type { ClassArchetype } from '@src/classes/types';
 import { COMPILED_FEATS } from '@src/compiler/lower/feat_passive_lower';
 import { FEATS_DATA, type FeatRecord } from '@src/generated/feats.generated';
-import { BODY_ARMORS, SHIELDS, type BodyArmor, type Shield } from '@src/monsters/equipment';
+import { BODY_ARMORS, SHIELDS, type BodyArmor, type Shield } from '@src/equipment/armor';
 import { MONSTER_WEAPONS } from '@src/monsters/weapons';
 import { lookupManeuverCanonicalName, lookupSpellCanonicalName } from './ability_index';
 import { ARCHETYPE_REGISTRY } from './archetype_registry';
 import type { BuildDiagnostic } from './build_spec_types';
 import { addBuildError, addBuildWarning, isPlainObject } from './build_validation_utils';
 import { validateAugments, validateSpecialMaterials } from './material_augment_validator';
+import { getSpeciesDefinition } from './species_registry';
+
+const VALID_RISE_ATTRIBUTES = new Set<string>([
+  'strength',
+  'dexterity',
+  'constitution',
+  'intelligence',
+  'perception',
+  'willpower',
+]);
 
 export const KNOWN_BASE_CLASS_MAP: Record<RiseBaseClass, true> = {
   // Character classes
@@ -113,13 +123,137 @@ export function validateBaseClass(
     );
   }
 
+  const { species, speciesAttributeChoices } = identity;
+  let speciesDef = undefined;
+  if (typeof species === 'string' && species.trim().length > 0) {
+    speciesDef = getSpeciesDefinition(species);
+    if (!speciesDef) {
+      addBuildWarning(
+        diagnostics,
+        'UNKNOWN_SPECIES',
+        'identity.species',
+        `Unknown species '${species}'.`,
+      );
+    }
+  }
+
+  if (speciesAttributeChoices !== undefined) {
+    if (!isPlainObject(speciesAttributeChoices)) {
+      addBuildError(
+        diagnostics,
+        'SCHEMA_ERROR',
+        'identity.speciesAttributeChoices',
+        'identity.speciesAttributeChoices must be an object.',
+      );
+    } else {
+      const choices: Array<{ attr: RiseAttribute; delta: 1 | -1 }> = [];
+      let validShape = true;
+      for (const [key, val] of Object.entries(speciesAttributeChoices)) {
+        if (val === undefined) {
+          continue;
+        }
+        if (!VALID_RISE_ATTRIBUTES.has(key)) {
+          addBuildError(
+            diagnostics,
+            'SCHEMA_ERROR',
+            `identity.speciesAttributeChoices.${key}`,
+            `Unknown attribute '${key}' in speciesAttributeChoices.`,
+          );
+          validShape = false;
+          continue;
+        }
+        if (val !== 1 && val !== -1) {
+          addBuildError(
+            diagnostics,
+            'SCHEMA_ERROR',
+            `identity.speciesAttributeChoices.${key}`,
+            `speciesAttributeChoices.${key} must be 1 or -1, received ${String(val)}.`,
+          );
+          validShape = false;
+          continue;
+        }
+        choices.push({ attr: key as RiseAttribute, delta: val });
+      }
+
+      if (validShape && speciesDef && choices.length > 0) {
+        const rules = speciesDef.attributeChoices;
+        if (!rules || rules.length === 0) {
+          addBuildError(
+            diagnostics,
+            'SCHEMA_ERROR',
+            'identity.speciesAttributeChoices',
+            `Species '${speciesDef.id}' does not accept attribute choices.`,
+          );
+        } else {
+          for (const delta of [1, -1] as const) {
+            const matchingRules = rules.filter((r) => r.delta === delta);
+            const expectedCount = matchingRules.reduce((sum, r) => sum + r.count, 0);
+            const picked = choices.filter((c) => c.delta === delta);
+            if (picked.length > 0 && expectedCount === 0) {
+              addBuildError(
+                diagnostics,
+                'SCHEMA_ERROR',
+                'identity.speciesAttributeChoices',
+                `Species '${speciesDef.id}' does not accept ${delta > 0 ? '+1' : '-1'} attribute choices.`,
+              );
+              continue;
+            }
+            if (picked.length !== expectedCount) {
+              addBuildError(
+                diagnostics,
+                'SCHEMA_ERROR',
+                'identity.speciesAttributeChoices',
+                `Species '${speciesDef.id}' expects ${expectedCount} attribute choice(s) with delta ${delta > 0 ? '+1' : '-1'}, received ${picked.length}.`,
+              );
+              continue;
+            }
+            for (const choice of picked) {
+              const allowedByAnyRule = matchingRules.some(
+                (r) => r.options === 'any' || r.options.includes(choice.attr),
+              );
+              if (!allowedByAnyRule) {
+                addBuildError(
+                  diagnostics,
+                  'SCHEMA_ERROR',
+                  `identity.speciesAttributeChoices.${choice.attr}`,
+                  `Attribute '${choice.attr}' is not a valid ${delta > 0 ? '+1' : '-1'} choice for species '${speciesDef.id}'.`,
+                );
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
   return validLevel;
+}
+
+/**
+ * Bonus archetype ranks granted by feats (currently `Ascetic Archetype`:
+ * rank 1 at level 1, increasing by +1 at level 6 and every 3 levels thereafter).
+ */
+export function getBonusArchetypeRanksFromFeats(feats: unknown, level: number | null): number {
+  if (!Array.isArray(feats) || level === null) {
+    return 0;
+  }
+  const hasAscetic = feats.some(
+    (entry) =>
+      isPlainObject(entry) &&
+      typeof entry.name === 'string' &&
+      entry.name.trim().toLowerCase() === 'ascetic',
+  );
+  if (!hasAscetic) {
+    return 0;
+  }
+  return level >= 6 ? 1 + Math.floor((level - 3) / 3) : 1;
 }
 
 export function validateArchetypes(
   archetypes: unknown,
   validLevel: number | null,
   diagnostics: BuildDiagnostic[],
+  bonusArchetypeRanks = 0,
 ): void {
   if (!Array.isArray(archetypes)) {
     addBuildError(diagnostics, 'SCHEMA_ERROR', 'archetypes', 'archetypes must be an array.');
@@ -194,12 +328,15 @@ export function validateArchetypes(
     }
   }
 
-  if (validLevel !== null && totalRank > validLevel) {
+  const maxTotalRank = validLevel !== null ? validLevel + bonusArchetypeRanks : null;
+  if (validLevel !== null && maxTotalRank !== null && totalRank > maxTotalRank) {
     addBuildError(
       diagnostics,
       'ILLEGAL_ARCHETYPE_RANK',
       'archetypes',
-      `Total archetype ranks (${totalRank}) exceed character level (${validLevel}).`,
+      bonusArchetypeRanks > 0
+        ? `Total archetype ranks (${totalRank}) exceed character level (${validLevel}) + bonus feat ranks (${bonusArchetypeRanks}) = ${maxTotalRank}.`
+        : `Total archetype ranks (${totalRank}) exceed character level (${validLevel}).`,
     );
   }
 }

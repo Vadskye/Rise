@@ -1,4 +1,5 @@
 import { normalizeTagString } from '@src/core_mechanics/tag_utils';
+import { evaluateTargetLegality } from '@src/combat/ability_behaviors';
 import { isProjectilePenaltyActive, isProneRangedBonusActive } from '@src/combat/action_economy';
 import {
   computeTotalAccuracy,
@@ -226,10 +227,11 @@ export function deriveAttackContext(
     });
   }
 
+  // Shared AI/resolution invariant: action.cannotExplode suppresses explosions in both combat_turn.ts and action_ai.ts.
   const explosionPredicate = buildExplosionPredicate(
     action,
     attackerEffects.primed,
-    attackerEffects.suppressExplosions,
+    attackerEffects.suppressExplosions || Boolean(action.cannotExplode),
   );
 
   // Dazzled (0.2), Blinded (0.5), and target Invisible (0.5) apply ONLY on targeted (non-area) attacks.
@@ -262,6 +264,7 @@ export function deriveAttackContext(
   const effectVulnerable =
     targetEffects.vulnerableAll ||
     normalizedTags.some((tag) => targetEffects.vulnerableTags.has(tag));
+  const targetLegality = evaluateTargetLegality(state, attackerId, targetId, action);
 
   return {
     accuracyModifiers,
@@ -281,7 +284,7 @@ export function deriveAttackContext(
     dazzledMissChance,
     missChance,
     failureChance,
-    cannotTarget: attackerEffects.cannotTargetIds.has(targetId),
+    cannotTarget: attackerEffects.cannotTargetIds.has(targetId) || !targetLegality.allowed,
     perDefenseModifiers,
     blocksHeavyAndDualStrikes: attackerEffects.blocksHeavyAndDualStrikes,
   };
@@ -296,9 +299,13 @@ export function computeContextAccuracy(
   ctx: DerivedAttackContext,
   extraModifiers?: readonly ModifierEntry[],
 ): number {
-  const baseAccuracy = action.isBrawling
-    ? attackerSnapshot.brawlingAccuracy
-    : attackerSnapshot.baseAccuracy;
+  const mundaneNonProjectileBonus =
+    !action.isMagical && !action.isProjectile
+      ? (attackerSnapshot.mundaneNonProjectileAccuracy ?? 0)
+      : 0;
+  const baseAccuracy =
+    (action.isBrawling ? attackerSnapshot.brawlingAccuracy : attackerSnapshot.baseAccuracy) +
+    mundaneNonProjectileBonus;
   const strikeAccuracyBonus = action.isStrike ? attackerSnapshot.strikeAccuracyBonus : 0;
   const modifiers =
     extraModifiers && extraModifiers.length > 0

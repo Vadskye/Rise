@@ -5,7 +5,7 @@
  * escape-hatch registries and failing closed on unsupported mechanics.
  */
 
-import type { AttackClauseOptions } from '@src/compiler/ast';
+import type { AttackClauseOptions, SpatialExclusionKind } from '@src/compiler/ast';
 import { ESCAPE_HATCH_REGISTRY, type EscapeHatchRegistry } from '@src/compiler/escape_hatches';
 import { assertStrictCompileResult, type LowerResult } from '@src/compiler/lower';
 import {
@@ -60,6 +60,25 @@ export interface ActionLowerMeta {
   readonly usageTime?: string;
 }
 
+/**
+ * Frozen lookup map of known non-grid spatial exclusions keyed by `unitKey`.
+ * Reusable by subsequent maneuver/spell/feat lowering steps.
+ */
+export const MANEUVER_SPATIAL_EXCLUSIONS: Readonly<
+  Record<string, readonly SpatialExclusionKind[]>
+> = Object.freeze({
+  'maneuver:body bludgeon': Object.freeze(['target_bounce'] as const),
+  'maneuver:body bludgeon+': Object.freeze(['target_bounce'] as const),
+  'maneuver:rain of arrows': Object.freeze(['movement_path'] as const),
+  'maneuver:rain of arrows+': Object.freeze(['movement_path'] as const),
+  'maneuver:ricochet': Object.freeze(['target_bounce'] as const),
+  'maneuver:ricochet+': Object.freeze(['target_bounce'] as const),
+});
+
+function getSpatialExclusions(unitKey: string): readonly SpatialExclusionKind[] | undefined {
+  return MANEUVER_SPATIAL_EXCLUSIONS[unitKey];
+}
+
 type AttackSourceKind = 'maneuver' | 'spell' | 'cantrip' | 'feat_feature' | 'archetype';
 type BuffSourceKind = 'maneuver' | 'spell' | 'cantrip' | 'feat_feature' | 'archetype';
 
@@ -103,7 +122,6 @@ function extractAttackHooks(
   defenses: readonly RiseDefense[],
   isMagical: boolean,
   powerMultiplier: 0 | 0.5 | 1,
-  excludeBespokeBleed: boolean,
 ): readonly CompiledHookIR[] {
   const hooks: CompiledHookIR[] = [];
 
@@ -119,8 +137,12 @@ function extractAttackHooks(
   }
 
   for (const dot of parsed.dotSpecs) {
-    // Two-Weapon Rend's bleed-equal-to-strike-damage rider is deferred via escape hatch.
-    if (excludeBespokeBleed && dot.formula.kind === 'strike_damage') {
+    if (dot.formula.kind === 'strike_damage') {
+      hooks.push({
+        trigger: dot.trigger === 'injury' ? 'onInjury' : 'onHit',
+        kind: 'bleed_equal_to_damage',
+        duration: 'brief',
+      });
       continue;
     }
     if (dot.formula.kind === 'power_fraction') {
@@ -166,18 +188,109 @@ function extractAttackHooks(
 function applyRankUpgrades(
   options: AttackClauseOptions,
   parsed: ParsedAbility,
-  level: number | undefined,
+  scale: number | undefined,
 ): AttackClauseOptions {
-  if (level === undefined || parsed.rankUpgrades.length === 0) {
+  if (scale === undefined || parsed.rankUpgrades.length === 0) {
     return options;
   }
   let next = options;
   for (const upgrade of parsed.rankUpgrades) {
-    if (upgrade.level > level) {
+    if (upgrade.level > scale) {
       continue;
     }
-    if (upgrade.kind === 'double_weapon_damage') {
-      next = { ...next, weaponMultiplier: 2 };
+    switch (upgrade.kind) {
+      case 'double_weapon_damage':
+        next = { ...next, weaponMultiplier: 2 };
+        break;
+      case 'weapon_multiplier':
+        if (upgrade.multiplier !== undefined) {
+          next = { ...next, weaponMultiplier: upgrade.multiplier };
+        }
+        break;
+      case 'global_multiplier':
+        if (upgrade.multiplier === 2 || upgrade.multiplier === 3) {
+          next = { ...next, globalMultiplier: upgrade.multiplier };
+        }
+        break;
+      case 'accuracy_bonus':
+        if (upgrade.value !== undefined) {
+          next = {
+            ...next,
+            accuracyModifier: upgrade.replace
+              ? upgrade.value
+              : (next.accuracyModifier ?? 0) + upgrade.value,
+          };
+        }
+        break;
+      case 'extra_damage_dice':
+        if (upgrade.dice) {
+          next = {
+            ...next,
+            extraDamage: {
+              ...next.extraDamage,
+              dice: next.extraDamage?.dice
+                ? next.extraDamage.dice
+                    .addDice(upgrade.dice.dice)
+                    .addModifier(upgrade.dice.flatModifier)
+                : upgrade.dice,
+            },
+          };
+        }
+        break;
+      case 'extra_damage_power_factor':
+        if (upgrade.powerFactor !== undefined) {
+          next = {
+            ...next,
+            extraDamage: {
+              ...next.extraDamage,
+              powerFactor: upgrade.powerFactor,
+            },
+          };
+        }
+        break;
+      case 'extra_damage_power_per_die':
+        if (upgrade.powerPerDie) {
+          next = {
+            ...next,
+            extraDamage: {
+              ...next.extraDamage,
+              powerPerDie: upgrade.powerPerDie,
+            },
+          };
+        }
+        break;
+      case 'conditional_multiplier_upgrade':
+        if (next.conditionalMultiplier) {
+          next = {
+            ...next,
+            conditionalMultiplier: {
+              ...next.conditionalMultiplier,
+              multiplier: upgrade.multiplier === 3 ? 3 : 2,
+            },
+          };
+        }
+        break;
+      case 'versatile_blow_upgrade':
+        if (upgrade.accuracyBonus !== undefined) {
+          next = {
+            ...next,
+            variantChoices: [
+              { label: 'Precision', accuracyModifierDelta: upgrade.accuracyBonus },
+              {
+                label: 'Power',
+                ...(upgrade.dice ? { extraDamageDice: upgrade.dice } : {}),
+                ...(upgrade.powerFactor !== undefined
+                  ? { extraDamagePowerFactor: upgrade.powerFactor }
+                  : {}),
+                ...(upgrade.powerPerDie ? { extraDamagePowerPerDie: upgrade.powerPerDie } : {}),
+              },
+            ],
+          };
+        }
+        break;
+      case 'heal_dice':
+      case 'extra_damage':
+        break;
     }
   }
   return next;
@@ -225,30 +338,37 @@ function lowerAttackAbility(
     );
   }
 
-  const baseOptions: AttackClauseOptions =
+  const rawBaseOptions: AttackClauseOptions =
     parsed.clause.kind === 'clause_attack'
       ? (parsed.clause.options ?? {})
       : parsed.clause.kind === 'clause_sequence'
         ? (parsed.clause.clauses.find((c) => c.kind === 'clause_attack')?.options ?? {})
         : {};
-  const options = applyRankUpgrades(baseOptions, parsed, meta.level);
+  const baseOptions: AttackClauseOptions =
+    parsed.extraDamagePowerFactor !== undefined &&
+    rawBaseOptions.extraDamage?.powerFactor === undefined
+      ? {
+          ...rawBaseOptions,
+          extraDamage: {
+            ...rawBaseOptions.extraDamage,
+            powerFactor: parsed.extraDamagePowerFactor,
+          },
+        }
+      : rawBaseOptions;
+  const scale = meta.corpus === 'archetype' ? meta.rank : meta.level;
+  const options = applyRankUpgrades(baseOptions, parsed, scale);
 
   const defenses: readonly RiseDefense[] = parsed.defenses ?? ['armor_defense'];
   const isMagical = meta.corpus === 'spell' || meta.corpus === 'cantrip';
   const powerMultiplier = resolvePowerMultiplier(parsed);
   const useHigherPower = parsed.powerBasis === 'higher_of_mundane_or_magical';
   const hasEscapeHatch = Boolean(hatch && (parsed.delayedHook || parsed.bespokeRider));
-  const hooks = extractAttackHooks(
-    parsed,
-    defenses,
-    isMagical,
-    powerMultiplier,
-    Boolean(parsed.bespokeRider),
-  );
+  const hooks = extractAttackHooks(parsed, defenses, isMagical, powerMultiplier);
 
   const preSelfEffects: readonly EngineEffectId[] = parsed.preEffects.map((e) => e.effect);
   const postSelfEffects: readonly EngineEffectId[] = parsed.postEffects.map((e) => e.effect);
   const spatialRiders = extractSpatialRiders(parsed);
+  const spatialExclusions = getSpatialExclusions(meta.unitKey);
   const exertionConditions = extractExertionConditions(parsed);
   const removeConditions = extractRemoveConditions(parsed);
   const usageTime: IrUsageTime = usage.usageTime;
@@ -275,8 +395,11 @@ function lowerAttackAbility(
     ...(postSelfEffects.length > 0 ? { postSelfEffects } : {}),
     ...(hasEscapeHatch ? { escapeHatch: true } : {}),
     ...(spatialRiders ? { spatialRiders } : {}),
+    ...(spatialExclusions ? { spatialExclusions } : {}),
     ...(exertionConditions ? { exertionConditions } : {}),
     ...(removeConditions !== undefined ? { removeConditions } : {}),
+    ...(parsed.briefHalfHpLossBelowInjuryPoint ? { briefHalfHpLossBelowInjuryPoint: true } : {}),
+    ...(parsed.goadedUpgradeShortRest ? { goadedUpgradeShortRest: true } : {}),
   };
 
   const diagnostics: readonly CompileDiagnostic[] =
@@ -358,12 +481,42 @@ function lowerSelfBuffAbility(
     });
   }
   hooks.push(...extractRetaliateHooks(parsed));
+  for (const spec of parsed.conditionalCleanseSpecs ?? []) {
+    hooks.push({
+      trigger: 'onTurnEnd',
+      kind: 'conditional_cleanse',
+      cleanseMode: spec.mode,
+      ...(spec.removeCount !== undefined ? { removeCount: spec.removeCount } : {}),
+      ...(spec.tags ? { tags: spec.tags } : {}),
+    });
+  }
+  if (parsed.preventNextCondition) {
+    hooks.push({
+      trigger: 'onTurnEnd',
+      kind: 'prevent_next_condition',
+      dismissSourceKey: meta.unitKey,
+    });
+  }
 
   const spatialRiders = extractSpatialRiders(parsed);
+  const spatialExclusions = getSpatialExclusions(meta.unitKey);
   const exertionConditions = extractExertionConditions(parsed);
   const removeConditions = extractRemoveConditions(parsed);
   const targetScope = extractSupportTargetScope(parsed);
   const staminaCost = parsed.cost?.kind === 'stamina' ? parsed.cost.amount : undefined;
+  const scale = meta.corpus === 'archetype' ? meta.rank : meta.level;
+  let accuracyBonus = parsed.accuracyBonus;
+  if (scale !== undefined && parsed.rankUpgrades.length > 0) {
+    for (const upgrade of parsed.rankUpgrades) {
+      if (
+        upgrade.level <= scale &&
+        upgrade.kind === 'accuracy_bonus' &&
+        upgrade.value !== undefined
+      ) {
+        accuracyBonus = upgrade.replace ? upgrade.value : (accuracyBonus ?? 0) + upgrade.value;
+      }
+    }
+  }
   const usageTime: IrUsageTime = usage.usageTime;
   const output: CompiledActionIR = {
     kind: 'self_buff',
@@ -382,10 +535,13 @@ function lowerSelfBuffAbility(
     ...(parsed.requireInjured ? { requireInjured: true } : {}),
     effects,
     ...(parsed.speedBonus ? { speedBonus: parsed.speedBonus.amount } : {}),
+    ...(accuracyBonus !== undefined ? { accuracyBonus } : {}),
     ...(hooks.length > 0 ? { hooks } : {}),
     ...(spatialRiders ? { spatialRiders } : {}),
+    ...(spatialExclusions ? { spatialExclusions } : {}),
     ...(exertionConditions ? { exertionConditions } : {}),
     ...(removeConditions !== undefined ? { removeConditions } : {}),
+    ...(parsed.briefConditionImmunity ? { briefConditionImmunity: true } : {}),
   };
 
   return {
@@ -429,17 +585,11 @@ export function lowerActiveAbility(
     parsed.reactiveAttack !== undefined ||
     Boolean(parsed.retaliateSpecs?.length) ||
     parsed.selfHpLossFraction !== undefined ||
-    parsed.removeConditions !== undefined
+    parsed.removeConditions !== undefined ||
+    Boolean(parsed.conditionalCleanseSpecs?.length) ||
+    parsed.preventNextCondition
   ) {
     return lowerSelfBuffAbility(parsed, meta);
-  }
-  if (parsed.conditionalCleanseOnly) {
-    return failActionResult(
-      meta,
-      'unsupported_engine_gap',
-      'UNPARSED_CLAUSE',
-      `Rolled conditional cleanse in "${meta.unitKey}" has no CombatHookEffect target.`,
-    );
   }
   if (parsed.zoneBarrierSpec) {
     return failActionResult(

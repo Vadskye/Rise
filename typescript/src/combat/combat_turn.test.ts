@@ -990,4 +990,78 @@ describe('starter-build mini-slice extensions', () => {
 
     expect(state.teamStats['Team A'].dpr.totalDamage).toBe(4);
   });
+
+  it('doubleExtraIfFullyUnaware doubles extra damage flat and dice on unaware target', () => {
+    const attacker = createCreature('Attacker', (c) => {
+      c.setProperties({ accuracy: 10 });
+    });
+    const defender = createCreature('Defender', (c) => {
+      c.setProperties({ armor_defense: 10, hit_points: 60 });
+    });
+    const state = makeSimpleState([attacker], [defender]);
+    applyEffect(state, defender.id, {
+      instanceId: 'unaware:1',
+      effectId: 'unaware',
+      sourceKey: 'unaware',
+      sourceId: attacker.id,
+      duration: 'condition',
+    });
+    state.rng = makeFixedRollRng([5]);
+    const action = makeAction({
+      doubleExtraIfFullyUnaware: true,
+      damageDice: DicePool.flat(4),
+      extraDamageFlat: 5,
+    });
+
+    resolveAttack(attacker.id, [defender.id], action, state, 'Team A');
+
+    expect(state.teamStats['Team A'].dpr.totalDamage).toBe(14);
+  });
+
+  it('tracks usedMagicalActionLastTurn across turns via handleEndOfTurn', () => {
+    const caster = createCreature('Caster', (c) => {
+      c.setProperties({ accuracy: 10, armor_defense: 10, hit_points: 40 });
+    });
+    const target = createCreature('Target', (c) => {
+      c.setProperties({ accuracy: 0, armor_defense: 10, hit_points: 80 });
+    });
+    const state = makeSimpleState([caster], [target]);
+    const spell = makeAction({
+      name: 'Arcane Bolt',
+      isMagical: true,
+      usageTime: 'standard',
+      damageDice: DicePool.flat(4),
+    });
+    (state.snapshots as Record<string, CombatantSnapshot>)[caster.id] = {
+      ...state.snapshots[caster.id],
+      actions: [spell],
+    };
+    state.rng = makeFixedRollRng([5]);
+
+    expect(state.combatants[caster.id].usedMagicalActionLastTurn).toBe(false);
+    executeAttackerAction(caster.id, 'Team A', state);
+    // Mid-turn flag must not flip until end of turn.
+    expect(state.combatants[caster.id].usedMagicalActionLastTurn).toBe(false);
+    handleEndOfTurn(caster.id, state);
+    expect(state.combatants[caster.id].usedMagicalActionLastTurn).toBe(true);
+
+    // Next turn uses a mundane action -> resets at end of turn.
+    state.combatants[caster.id].turnActions.standard = true;
+    (state.snapshots as Record<string, CombatantSnapshot>)[caster.id] = {
+      ...state.snapshots[caster.id],
+      actions: [
+        makeAction({
+          name: 'Sword Swing',
+          isMagical: false,
+          usageTime: 'standard',
+          damageDice: DicePool.flat(4),
+        }),
+      ],
+    };
+    state.rng = makeFixedRollRng([5]);
+    executeAttackerAction(caster.id, 'Team A', state);
+    expect(state.combatants[caster.id].usedMagicalActionLastTurn).toBe(true);
+    handleEndOfTurn(caster.id, state);
+    expect(state.combatants[caster.id].usedMagicalActionLastTurn).toBe(false);
+  });
 });

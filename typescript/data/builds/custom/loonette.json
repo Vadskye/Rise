@@ -30,7 +30,7 @@
     },
     {
       "field": "archetype_name_1",
-      "rawValue": "Rage",
+      "rawValue": "Battlerager",
       "rank": 3
     },
     {
@@ -49,69 +49,127 @@
       "name": "Ascetic"
     },
     {
-      "name": "Weapon Focus"
+      "name": "Weapon Focus",
+      "subChoice": "talon"
     },
     {
       "name": "Blindfighter"
     }
   ],
   "equipment": {
-    "weapons": ["Talons"]
+    "weapons": [
+      "Talons"
+    ],
+    "bodyArmor": "Sanctified Garb (barding, x4 attune)",
+    "attunements": [
+      {
+        "name": "sanctified garb",
+        "deep": false,
+        "active": true
+      },
+      {
+        "name": "sanctified garb",
+        "deep": false,
+        "active": true
+      },
+      {
+        "name": "sanctified garb",
+        "deep": false,
+        "active": true
+      }
+    ]
   },
   "abilities": {
-    "maneuvers": [],
+    "maneuvers": [
+      "Ground Slam",
+      "Forceful Smash",
+      "Wild Swing",
+      "Cascading Crush",
+      "Ostentatious Flex"
+    ],
     "spells": [],
+    "augments": [
+      {
+        "augment": "Overpowering Maneuver",
+        "targetAbility": "Ground Slam"
+      },
+      {
+        "augment": "Overpowering Maneuver",
+        "targetAbility": "Forceful Smash"
+      },
+      {
+        "augment": "Overpowering Maneuver",
+        "targetAbility": "Wild Swing"
+      }
+    ],
     "unmappedRaw": [
-      "💥 Ground Slam",
-      "👊 Forceful Smash",
-      "💫 Wild Swing",
-      "⚔️ Cascading Crush",
       "😡💢 Aggravated Violence",
       "🏃🏿‍♀️ Savage Rush",
       "💞 Luring Song",
-      "💪 Ostentatious Flex",
       "🕊️ Soaring Flight",
       "😡 Rage"
     ]
   },
   "sheetSnapshot": {
     "derivedStats": {
-      "hit_points_max": 74,
+      "hit_points_max": 66,
       "injury_point": 25,
       "maximum_stamina": 3,
-      "attunement_points": 4,
+      "attunement_points": 3,
       "armor_defense": 9,
-      "brawn": 15,
-      "fortitude": 10,
-      "reflex": 9,
-      "mental": 9,
+      "brawn": 14,
+      "fortitude": 9,
+      "reflex": 8,
+      "mental": 8,
       "accuracy": 9,
       "brawling_accuracy": 10,
       "accuracy_with_strikes": 0,
       "mundane_power": 11,
       "magical_power": 5,
       "speed": 30,
-      "vital_rolls": -2,
-      "weapon_dice_increment": 0,
-      "durability": 16
+      "vital_rolls": 0,
+      "weapon_dice_increment": 1,
+      "durability": 14
     },
     "modifiers": [
       {
         "section": "attuned",
-        "rowId": "-op0zpfszi3eovzlic6i",
         "isActive": true,
-        "name": "garb x4",
+        "name": "sanctified garb",
         "stats": [
           {
             "statistic": "durability",
-            "value": 8
+            "value": 2
+          }
+        ],
+        "isDeep": false
+      },
+      {
+        "section": "attuned",
+        "isActive": true,
+        "name": "sanctified garb",
+        "stats": [
+          {
+            "statistic": "durability",
+            "value": 2
+          }
+        ],
+        "isDeep": false
+      },
+      {
+        "section": "attuned",
+        "isActive": true,
+        "name": "sanctified garb",
+        "stats": [
+          {
+            "statistic": "durability",
+            "value": 2
           }
         ],
         "isDeep": false
       },
       {
         "section": "temporary",
-        "rowId": "-op0foay8mzfij4wj0s3",
         "isActive": true,
         "name": "Rage",
         "stats": [
@@ -132,7 +190,6 @@
       },
       {
         "section": "temporary",
-        "rowId": "-orpubvzqh-luhb53kpq",
         "isActive": false,
         "name": "Mid-air 1/2",
         "stats": [
@@ -148,7 +205,6 @@
       },
       {
         "section": "temporary",
-        "rowId": "-osolxhporoltieahovq",
         "isActive": false,
         "name": "Mid-air 2/2",
         "stats": [
@@ -164,7 +220,6 @@
       },
       {
         "section": "temporary",
-        "rowId": "-p0q-krqjoe9nhdx6yjm",
         "isActive": false,
         "name": "Empowered",
         "stats": [],
@@ -172,7 +227,6 @@
       },
       {
         "section": "permanent",
-        "rowId": "-op0bmdcbkg7uupk1p34",
         "isActive": true,
         "name": "Harpy",
         "stats": [
@@ -188,7 +242,6 @@
       },
       {
         "section": "permanent",
-        "rowId": "-op0bvhqdcft65djgwtc",
         "isActive": true,
         "name": "Winged Agility",
         "stats": [
@@ -208,7 +261,6 @@
       },
       {
         "section": "permanent",
-        "rowId": "-osopgwdmpfnimkdvppf",
         "isActive": true,
         "name": "Savage Precision",
         "stats": [
@@ -224,43 +276,17 @@
       },
       {
         "section": "permanent",
-        "rowId": "-p-hff48w3vzeoxczeem",
         "isActive": true,
-        "name": "Simple Life pt1",
+        "name": "Ascetic Spirit",
         "stats": [
-          {
-            "statistic": "brawn",
-            "value": 1
-          },
-          {
-            "statistic": "reflex",
-            "value": 1
-          },
-          {
-            "statistic": "fortitude",
-            "value": 1
-          }
-        ]
-      },
-      {
-        "section": "permanent",
-        "rowId": "-p-hfkidr3fgqobrn-jb",
-        "isActive": true,
-        "name": "Simple Life pt2",
-        "stats": [
-          {
-            "statistic": "mental",
-            "value": 1
-          },
           {
             "statistic": "attunement_points",
-            "value": -1
+            "value": -2
           }
         ]
       },
       {
         "section": "permanent",
-        "rowId": "-p-qmynmgbqvltw5igi4",
         "isActive": true,
         "name": "Open Mind",
         "stats": [
@@ -272,7 +298,6 @@
       },
       {
         "section": "permanent",
-        "rowId": "-p0pwpzdldwgngum7zal",
         "isActive": true,
         "name": "Amplified Anger",
         "stats": [
@@ -284,10 +309,231 @@
       },
       {
         "section": "permanent",
-        "rowId": "-p0piiqlzh9slfiouz9g",
         "isActive": true,
         "name": "Sharp Talons",
-        "stats": []
+        "stats": [
+          {
+            "statistic": "weapon_dice_increment",
+            "value": 1
+          }
+        ]
+      }
+    ],
+    "calculations": {
+      "attunement_points": {
+        "value": 3,
+        "explanation": "-2 (Ascetic Spirit)  +5 (harpy)"
+      },
+      "initiative": {
+        "value": 0
+      },
+      "speed": {
+        "value": 30,
+        "explanation": "+30 (base speed)"
+      },
+      "vital_rolls": {
+        "value": 0
+      },
+      "weapon_dice_increment": {
+        "value": 1,
+        "explanation": "+1 (Sharp Talons)"
+      },
+      "brawling_accuracy": {
+        "value": 10,
+        "explanation": "+5 (level)  +2.5 (Str)  +2 (general accuracy)  +1 (Savage Precision)"
+      },
+      "brawn": {
+        "value": 14,
+        "explanation": "+5 (level)  +5 (Str)  +1 (Savage Precision)  +3 (harpy)"
+      },
+      "mundane_power": {
+        "value": 11,
+        "explanation": "+5 (half level)  +5 (Str)  +1 (Amplified Anger)"
+      },
+      "horizontal_jump_distance": {
+        "value": 35,
+        "explanation": "+5 (base speed / 4)  +25 (strength)  +5 (Winged Agility)"
+      },
+      "carrying_strength": {
+        "value": 5,
+        "explanation": "+5 (strength)"
+      },
+      "push_drag_strength": {
+        "value": 8,
+        "explanation": "+3 (push/drag)  +5 (strength)"
+      },
+      "armor_defense": {
+        "value": 9,
+        "explanation": "+5 (level)  +2 (Dex)  +1 (body armor)  -2 (Rage)  +3 (Winged Agility)"
+      },
+      "reflex": {
+        "value": 8,
+        "explanation": "+5 (level)  +2 (Dex)  -2 (Rage)  +3 (harpy)"
+      },
+      "durability": {
+        "value": 14,
+        "explanation": "+6 (level scaling)  +1 (Con)  +1 (body armor)  +2 (sanctified garb)  +2 (sanctified garb)  +2 (sanctified garb)"
+      },
+      "maximum_stamina": {
+        "value": 3,
+        "explanation": "+2 (harpy)  +1 (Con)"
+      },
+      "fortitude": {
+        "value": 9,
+        "explanation": "+5 (level)  +1 (Con)  +3 (harpy)"
+      },
+      "injury_point": {
+        "value": 25,
+        "explanation": "+5 (base)  +20 (half (4 * level))"
+      },
+      "hit_points_max": {
+        "value": 66,
+        "explanation": "+10 (base)  +56 (4 * durability)"
+      },
+      "insight_points": {
+        "value": 3,
+        "explanation": "+1 (Int)  +1 (Open Mind)  +1 (harpy)"
+      },
+      "trained_skills": {
+        "value": 6,
+        "explanation": "+5 (harpy class skills)  +1 (Int)"
+      },
+      "accuracy": {
+        "value": 9,
+        "explanation": "+5 (level)  +2 (Per)  +2 (Rage)"
+      },
+      "accuracy_with_strikes": {
+        "value": 0
+      },
+      "mental": {
+        "value": 8,
+        "explanation": "+5 (level)  +3 (harpy)"
+      },
+      "magical_power": {
+        "value": 5,
+        "explanation": "+5 (half level)"
+      }
+    },
+    "abilityRows": [
+      {
+        "section": "strikeattacks",
+        "name": "💥 Ground Slam",
+        "effect": "(15 ft.) cone from one corner of the target space.\n*(Overpowering: -4 accuracy vs creatures with @{strength} or more strength)*\n``Earth``",
+        "attackAccuracy": 3,
+        "attackDefense": "Armor",
+        "isTargeted": true,
+        "weaponResults": [
+          {
+            "slot": 0,
+            "name": "Talons",
+            "totalAccuracy": "+15",
+            "totalDamage": "2d10+5"
+          }
+        ]
+      },
+      {
+        "section": "strikeattacks",
+        "name": "👊 Forceful Smash",
+        "effect": "**Injury:**\nIf your attack result hits the target’s ``Brawn`` defense, you ``fling`` it 15 feet. ``Size-Based``\n*(Overpowering: -4 accuracy vs creatures with @{strength} or more strength)*",
+        "attackAccuracy": 4,
+        "attackDefense": "Armor",
+        "isTargeted": true,
+        "weaponResults": [
+          {
+            "slot": 0,
+            "name": "Talons",
+            "totalAccuracy": "+16",
+            "totalDamage": "2d10+5"
+          }
+        ]
+      },
+      {
+        "section": "strikeattacks",
+        "name": "💫 Wild Swing",
+        "effect": "Choose two valid targets for the strike instead of one. Randomly determine which of the two targets is the real target of the strike.\n*(Overpowering: -4 accuracy vs creatures with @{strength} or more strength)*",
+        "attackAccuracy": 4,
+        "attackDefense": "Armor",
+        "weaponDamageMultiplier": "2",
+        "isTargeted": true,
+        "weaponResults": [
+          {
+            "slot": 0,
+            "name": "Talons",
+            "totalAccuracy": "+16",
+            "totalDamage": "2*(2d10)+5"
+          }
+        ]
+      },
+      {
+        "section": "strikeattacks",
+        "name": "⚔️ Cascading Crush",
+        "attackDefense": "Armor",
+        "weaponDamageMultiplier": "2",
+        "isTargeted": true,
+        "weaponResults": [
+          {
+            "slot": 0,
+            "name": "Talons",
+            "totalAccuracy": "+12",
+            "totalDamage": "2*(2d10)+5"
+          }
+        ]
+      },
+      {
+        "section": "strikeattacks",
+        "name": "😡💢 Aggravated Violence",
+        "effect": "Half damage against targets that didn't damage me since last round.",
+        "attackDefense": "Armor",
+        "damageMultiplier": "2",
+        "isTargeted": true,
+        "weaponResults": [
+          {
+            "slot": 0,
+            "name": "Talons",
+            "totalAccuracy": "+12",
+            "totalDamage": "2*(2d10+5)"
+          }
+        ]
+      },
+      {
+        "section": "strikeattacks",
+        "name": "🏃🏿‍♀️ Savage Rush",
+        "effect": "Move up to full speed for free with Pass. At any two points during this movement, make a melee strike.",
+        "weaponResults": [
+          {
+            "slot": 0,
+            "name": "Talons",
+            "totalAccuracy": "+12",
+            "totalDamage": "2d10+5"
+          }
+        ]
+      },
+      {
+        "section": "nondamagingattacks",
+        "name": "💞 Luring Song",
+        "effect": "Target: 2 creatures in (90ft.) range.\nRemember this doesn't benefit from rage.\nAs a condition, the target must use all of its available movement to move towards you as best it can during each of its turns. In addition, it cannot move farther away from you at any time, except as necessary to get closer to you (such as to avoid an intervening obstacle). It can otherwise act freely, and is still able to attack you and your allies. It is not required to use abilities that would increase its available movement. The target will risk danger to reach you, such as moving towards your allies or swimming through rough water. However, it is not compelled to take actions that are guaranteed to damage harm it, such as jumping off of a cliff. If it cannot make any progress towards you, it remains in place. \nIf the target notices you attacking it with any ability other than this one, or if you stop your vocal performance, this effect is automatically broken. When this effect ends, the target becomes immune to this effect until it finishes a short rest.",
+        "attackAccuracy": 2,
+        "attackDefense": "Mental",
+        "tags": "auditory, compulsion",
+        "isTargeted": true,
+        "calculatedAccuracy": "+11"
+      },
+      {
+        "section": "nondamagingattacks",
+        "name": "💪 Ostentatious Flex",
+        "effect": "vs. enemies within a (30 ft.) radius.\nHit: Briefly Goaded\nBecome briefly ``empowered``.",
+        "attackDefense": "Mental",
+        "calculatedAccuracy": "+9"
+      },
+      {
+        "section": "abilities",
+        "name": "🕊️ Soaring Flight",
+        "effect": "Sustain (Standard). Quadruple my height limit."
+      },
+      {
+        "section": "abilities",
+        "name": "😡 Rage",
+        "effect": "+2 Accuracy with non-projectile mundane Abilities\n-2 Armor and Reflex\n``Steeled``\n``Enraged``\nBriefly Dazed when ability ends."
       }
     ],
     "attackDie": "d10!",

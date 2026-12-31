@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { COMPILED_FEATS } from '@src/compiler/lower/feat_passive_lower';
 import { ARCHETYPE_REGISTRY, resolveArchetypeKey } from './archetype_registry';
 import { normalizeBuildSpec, sanitizeRawName } from './build_normalizer';
-import type { BodyArmor, Shield } from '@src/monsters/equipment';
+import type { BodyArmor, Shield } from '@src/equipment/armor';
 import type { CharacterBuildSpec, NormalizedBuildDraft, RawBuildDraft } from './build_spec_types';
 import { assertValidBuildSpec, parseBuildSpec } from './build_validator';
 
@@ -210,6 +210,42 @@ describe('parseBuildSpec', () => {
     expect(rankErrors.length).toBeGreaterThanOrEqual(3);
   });
 
+  it('grants Ascetic bonus archetype ranks (1 at L1-5, +1 at L6 and every 3 levels after)', () => {
+    const allowed = parseBuildSpec(
+      makeMinimalSpec({
+        identity: { baseClass: 'harpy', level: 10, size: 'medium' },
+        archetypes: [
+          { archetype: 'Harpy', rank: 3 },
+          { archetype: 'Battlerager', rank: 3 },
+          { archetype: 'PrimalWarrior', rank: 3 },
+          { archetype: 'OutlandSavage', rank: 3 },
+        ],
+        feats: [{ name: 'Ascetic' }],
+      }),
+    );
+    expect(allowed.spec).not.toBeNull();
+    expect(allowed.diagnostics.filter((d) => d.code === 'ILLEGAL_ARCHETYPE_RANK')).toEqual([]);
+
+    const exceeded = parseBuildSpec(
+      makeMinimalSpec({
+        identity: { baseClass: 'harpy', level: 10, size: 'medium' },
+        archetypes: [
+          { archetype: 'Harpy', rank: 4 },
+          { archetype: 'Battlerager', rank: 4 },
+          { archetype: 'PrimalWarrior', rank: 3 },
+          { archetype: 'OutlandSavage', rank: 3 },
+        ],
+        feats: [{ name: 'Ascetic' }],
+      }),
+    );
+    expect(exceeded.spec).toBeNull();
+    expect(
+      exceeded.diagnostics.some(
+        (d) => d.code === 'ILLEGAL_ARCHETYPE_RANK' && d.message.includes('bonus feat ranks (3)'),
+      ),
+    ).toBe(true);
+  });
+
   it('emits UNCOMPILED_FEAT and FEAT_PREREQUISITE_UNPARSED warnings for valid feats', () => {
     const result = parseBuildSpec(
       makeMinimalSpec({
@@ -285,7 +321,13 @@ describe('parseBuildSpec', () => {
     );
 
     expect(result.spec).not.toBeNull();
-    expect(result.diagnostics).toEqual([]);
+    expect(result.diagnostics.every((d) => d.code === 'EQUIPMENT_MODIFIER_STRIPPED')).toBe(true);
+    expect(result.diagnostics.map((d) => d.path)).toEqual([
+      'equipment.bodyArmor',
+      'equipment.shield',
+      'equipment.weapons[0]',
+      'equipment.weapons[1]',
+    ]);
     expect(result.spec?.equipment.bodyArmor).toBe('brigandine');
     expect(result.spec?.equipment.shield).toBe('standard shield');
     expect(result.spec?.equipment.weapons).toEqual([
@@ -719,5 +761,72 @@ describe('abilities.augments validation', () => {
           d.path === 'abilities.augments[0].excessRank',
       ),
     ).toBe(true);
+  });
+
+  it('emits EQUIPMENT_MODIFIER_STRIPPED warnings only when prefix/suffix text is stripped', () => {
+    const stripped = parseBuildSpec(
+      makeMinimalSpec({
+        equipment: {
+          bodyArmor: 'Fortifying Breastplate' as BodyArmor,
+          shield: 'shield' as Shield,
+          weapons: ['Lucky Brutish Heavy Pick', 'Talons'],
+        },
+      }),
+    );
+
+    expect(stripped.spec).not.toBeNull();
+    expect(stripped.spec?.equipment.bodyArmor).toBe('breastplate');
+    expect(stripped.spec?.equipment.shield).toBe('standard shield');
+    expect(stripped.spec?.equipment.weapons).toEqual(['heavy pick', 'talons']);
+    expect(stripped.diagnostics).toEqual([
+      expect.objectContaining({
+        severity: 'warning',
+        code: 'EQUIPMENT_MODIFIER_STRIPPED',
+        path: 'equipment.bodyArmor',
+      }),
+      expect.objectContaining({
+        severity: 'warning',
+        code: 'EQUIPMENT_MODIFIER_STRIPPED',
+        path: 'equipment.weapons[0]',
+      }),
+    ]);
+
+    const brigandine = parseBuildSpec(
+      makeMinimalSpec({
+        equipment: {
+          bodyArmor: 'brigandine armor of transfusion' as BodyArmor,
+          weapons: ['Talons'],
+        },
+      }),
+    );
+    expect(brigandine.spec).not.toBeNull();
+    expect(brigandine.diagnostics).toEqual([
+      expect.objectContaining({
+        severity: 'warning',
+        code: 'EQUIPMENT_MODIFIER_STRIPPED',
+        path: 'equipment.bodyArmor',
+      }),
+    ]);
+  });
+
+  it('extracts trailing parenthetical subChoice on feats in normalizeBuildSpec', () => {
+    const raw = makeMinimalSpec({
+      feats: [{ name: 'Weapon Focus (heavy pick)' }, { name: 'Toughness' }],
+    });
+
+    const normalized = normalizeBuildSpec(raw) as CharacterBuildSpec;
+    expect(normalized.feats).toEqual([
+      { name: 'Weapon Focus', subChoice: 'heavy pick' },
+      { name: 'Toughness' },
+    ]);
+
+    const preserved = normalizeBuildSpec(
+      makeMinimalSpec({
+        feats: [{ name: 'Weapon Focus (heavy pick)', subChoice: 'longsword' }],
+      }),
+    ) as CharacterBuildSpec;
+    expect(preserved.feats).toEqual([
+      { name: 'Weapon Focus (heavy pick)', subChoice: 'longsword' },
+    ]);
   });
 });

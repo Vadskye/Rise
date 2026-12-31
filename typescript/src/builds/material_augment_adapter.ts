@@ -17,13 +17,24 @@ import {
   resolveManeuverAugmentDelta,
   resolveSpellAugmentDelta,
 } from '@src/compiler/lower/augment_lower';
-import type { CompiledAugmentIR, CompiledMaterialIR } from '@src/compiler/lower/ir';
+import type {
+  AugmentCondition,
+  CompiledAugmentIR,
+  CompiledMaterialIR,
+} from '@src/compiler/lower/ir';
 import type { IntermediateUnit } from '@src/compiler/types';
 import { lookupManeuver } from './ability_index';
 import { ARCHETYPE_REGISTRY } from './archetype_registry';
-import type { BuildAugmentEntry, CharacterBuildSpec, SnapshotPassiveMod } from './build_spec_types';
+import type {
+  AugmentRuntimeMetadata,
+  BuildAugmentEntry,
+  CharacterBuildSpec,
+  SnapshotPassiveMod,
+} from './build_spec_types';
 import { lookupDragonType, lookupMaterial } from './material_augment_validator';
 import { applySnapshotPassives } from './static_passives';
+
+export type { AugmentRuntimeMetadata };
 
 export interface MaterialActionTranslateContext {
   readonly magicalPower: number;
@@ -43,20 +54,14 @@ export interface MaterialWeaponMetadata {
   readonly minStrHeavy?: number;
 }
 
-export interface AugmentRuntimeMetadata {
-  readonly augment: string;
-  readonly targetAbility: string;
-  readonly targetKind: 'maneuver' | 'spell';
-  readonly deferred: boolean;
-  readonly briefAllDefensesDelta?: number;
-  readonly excessRank?: number;
-  readonly archetypeRank?: number;
-}
-
-const DEFERRED_CONDITIONS = new Set([
+// Keep 'lower_rank_target' out so Superior Maneuver retains its unconditional 1x base bonus.
+const DEFERRED_CONDITIONS: ReadonlySet<AugmentCondition['kind']> = new Set([
   'attacked_self_since_last_turn',
   'not_attacked_since_start_of_last_turn',
   'grounded_caster',
+  'lower_strength_target',
+  'lower_dexterity_target',
+  'injured_target',
 ]);
 
 /**
@@ -519,6 +524,7 @@ export function applyCompiledAugmentsToSnapshot(
         targetAbility: entry.targetAbility,
         targetKind: 'maneuver',
         deferred,
+        ...(ir.condition ? { conditionKind: ir.condition.kind } : {}),
         excessRank,
         archetypeRank,
         ...(delta.briefAllDefensesDelta > 0
@@ -563,6 +569,7 @@ export function applyCompiledAugmentsToSnapshot(
       targetAbility: entry.targetAbility,
       targetKind: 'spell',
       deferred,
+      ...(ir.condition ? { conditionKind: ir.condition.kind } : {}),
       archetypeRank,
     });
 

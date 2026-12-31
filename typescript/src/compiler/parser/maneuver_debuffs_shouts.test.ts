@@ -179,4 +179,109 @@ describe('maneuver_debuffs_shouts patterns', () => {
     );
     expect(badDefense.ok).toBe(false);
   });
+
+  it('preserves extra damage, conditional multipliers, and power-per-die on the 10 fixed maneuvers', () => {
+    const cases: Array<readonly [string, string, (opts: Record<string, unknown>) => void]> = [
+      [
+        'Dirty Fighting',
+        'Fake Out+',
+        (opts) => {
+          expect(opts.globalMultiplier).toBe(2);
+          expect(opts.conditionalExtra).toMatchObject({
+            defense: 'reflex',
+            extraDamagePowerPerDie: { dieSize: 6, powerDivisor: 2 },
+            missAccuracyPenalty: -2,
+          });
+        },
+      ],
+      [
+        'Dirty Fighting',
+        'Crush the Fallen+',
+        (opts) => {
+          expect(opts.conditionalMultiplier).toEqual({ requires: 'prone', multiplier: 3 });
+        },
+      ],
+      [
+        'Ebb and Flow',
+        'Victorious Followup',
+        (opts) => {
+          expect(opts.accuracyModifier).toBe(-2);
+          expect(opts.extraDamage).toEqual({ requires: 'hit_last_turn', powerFactor: 1 });
+        },
+      ],
+      [
+        'Ebb and Flow',
+        'Victorious Followup+',
+        (opts) => {
+          expect(opts.accuracyModifier).toBe(-2);
+          expect(opts.weaponMultiplier).toBe(4);
+          expect(opts.extraDamage).toMatchObject({
+            requires: 'hit_last_turn',
+            powerPerDie: { dieSize: 6, powerDivisor: 2 },
+          });
+          expect(String((opts.extraDamage as { dice?: { toString(): string } }).dice)).toBe('3d6');
+        },
+      ],
+      [
+        'Ebb and Flow',
+        'Back Into the Fray',
+        (opts) => {
+          expect(opts.conditionalMultiplier).toEqual({
+            requires: 'no_attack_and_healed_last_turn',
+            multiplier: 2,
+          });
+        },
+      ],
+      [
+        'Ebb and Flow',
+        'Full-Body Thrust',
+        (opts) => {
+          expect(opts.extraDamage).toMatchObject({ powerFactor: 0.5 });
+          expect(String((opts.extraDamage as { dice?: { toString(): string } }).dice)).toBe('1d4');
+        },
+      ],
+      [
+        'Ebb and Flow',
+        'Full-Body Thrust+',
+        (opts) => {
+          expect(opts.extraDamage).toMatchObject({
+            powerPerDie: { dieSize: 8, powerDivisor: 2 },
+          });
+          expect(String((opts.extraDamage as { dice?: { toString(): string } }).dice)).toBe('3d8');
+        },
+      ],
+      [
+        'Mobile Hunter',
+        'Momentous Impact',
+        (opts) => {
+          expect(opts.extraDamage).toEqual({ requires: 'moved_straight_20ft', powerFactor: 0.5 });
+        },
+      ],
+      [
+        'Rip and Tear',
+        'Tear Exposed Flesh',
+        (opts) => {
+          expect(opts.accuracyModifier).toBe(-1);
+          expect(opts.conditionalMultiplier).toEqual({ requires: 'injured', multiplier: 2 });
+        },
+      ],
+      [
+        'Rip and Tear',
+        'Tear Exposed Flesh+',
+        (opts) => {
+          expect(opts.extraDamage).toEqual({ powerFactor: 0.5 });
+          expect(opts.conditionalMultiplier).toEqual({ requires: 'injured', multiplier: 3 });
+        },
+      ],
+    ];
+
+    for (const [styleName, maneuverName, check] of cases) {
+      const unit = findManeuverUnit(styleName, maneuverName);
+      const compiled = compileActiveAbility(unit);
+      expect(compiled.kind).toBe('attack');
+      if (compiled.kind === 'attack') {
+        check(compiled.options as Record<string, unknown>);
+      }
+    }
+  });
 });

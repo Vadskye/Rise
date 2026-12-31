@@ -351,6 +351,85 @@ describe('hook_dispatch', () => {
     expect(state.combatants.hero.effects.map((e) => e.effectId)).toEqual(['shielded']);
   });
 
+  it('dispatches conditional_cleanse (roll_d10 and auto_by_tag), bleed_equal_to_damage, and prevent_next_condition', () => {
+    const heroSnap = makeSnapshot('hero', {
+      hooks: [
+        {
+          trigger: 'onTurnEnd',
+          effect: {
+            kind: 'conditional_cleanse',
+            mode: 'auto_by_tag',
+            removeCount: 1,
+            tags: ['compulsion', 'emotion'],
+          },
+        },
+      ],
+    });
+    const foeSnap = makeSnapshot('foe', { teamName: 'team2', isMonster: true });
+    const state = makeState([heroSnap, foeSnap], 1);
+
+    // Non-matching condition stays; frightened (emotion) is removed.
+    applyEffect(state, 'hero', {
+      instanceId: 'e1',
+      effectId: 'slowed',
+      sourceKey: 's1',
+      sourceId: 'foe',
+      duration: 'condition',
+    });
+    applyEffect(state, 'hero', {
+      instanceId: 'e2',
+      effectId: 'frightened',
+      sourceKey: 's2',
+      sourceId: 'foe',
+      duration: 'condition',
+    });
+    handleEndOfTurn('hero', state);
+    expect(state.combatants.hero.effects.map((e) => e.effectId)).toEqual(['slowed']);
+
+    // bleed_equal_to_damage applies bleed equal to damageDealt
+    const bleedResult = dispatchHooks(
+      state,
+      'hero',
+      'foe',
+      'onHit',
+      [{ trigger: 'onHit', effect: { kind: 'bleed_equal_to_damage', duration: 'fixed' } }],
+      { damageDealt: 13 },
+    );
+    expect(bleedResult.appliedEffects).toEqual([{ targetId: 'foe', effectId: 'bleed' }]);
+    expect(state.combatants.foe.effects[0]?.magnitude).toBe(13);
+    expect(state.combatants.foe.effects[0]?.duration).toBe('fixed');
+
+    // prevent_next_condition discards incoming condition and dismisses its source effect
+    applyEffect(state, 'hero', {
+      instanceId: 'bp',
+      effectId: 'shielded',
+      sourceKey: 'spell:blessing of perseverance',
+      sourceId: 'hero',
+      duration: 'attuned',
+      hooks: [
+        {
+          trigger: 'onTurnEnd',
+          effect: {
+            kind: 'prevent_next_condition',
+            dismissSourceKey: 'spell:blessing of perseverance',
+          },
+        },
+      ],
+    });
+    const blocked = applyEffect(state, 'hero', {
+      instanceId: 'c1',
+      effectId: 'dazed',
+      sourceKey: 'foe:daze',
+      sourceId: 'foe',
+      duration: 'condition',
+    });
+    expect(blocked).toBe(false);
+    expect(
+      state.combatants.hero.effects.some((e) => e.sourceKey === 'spell:blessing of perseverance'),
+    ).toBe(false);
+    expect(state.combatants.hero.effects.some((e) => e.effectId === 'dazed')).toBe(false);
+  });
+
   it('widens hasHooks to include attacker snapshot.hooks during resolveAttack', () => {
     const heroSnap = makeSnapshot('hero', {
       hooks: [

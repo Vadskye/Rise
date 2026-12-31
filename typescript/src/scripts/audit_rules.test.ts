@@ -752,8 +752,8 @@ describe('audit_rules', () => {
       ...(overrides.metadata !== undefined ? { metadata: overrides.metadata } : {}),
     });
 
-    const twoWeaponRend = auditReport.units.find((u) => u.unitKey === 'maneuver:two-weapon rend');
-    expect(twoWeaponRend).toBeDefined();
+    const delayedFireball = auditReport.units.find((u) => u.unitKey === 'spell:delayed fireball');
+    expect(delayedFireball).toBeDefined();
 
     const units: ClassifiedUnit[] = [
       // complete
@@ -762,8 +762,8 @@ describe('audit_rules', () => {
         unitKey: 'maneuver:complete strike',
         normalizedText: 'Make a strike with a +1 accuracy bonus.',
       }),
-      // escapeHatch (real registered unit with bespoke rider)
-      twoWeaponRend!,
+      // escapeHatch (real registered unit)
+      delayedFireball!,
       // unsupportedEngineGap (fallback domain in action_lower.ts)
       makeUnit({
         corpus: 'cantrip',
@@ -830,11 +830,11 @@ describe('audit_rules', () => {
         stats.otherStatus,
     ).toBe(stats.totalParsed);
     expect(stats.byCorpus.maneuver).toMatchObject({
-      totalChecked: 3,
-      totalParsed: 2,
+      totalChecked: 2,
+      totalParsed: 1,
       totalFailed: 1,
       complete: 1,
-      escapeHatch: 1,
+      escapeHatch: 0,
       basePassedFunctionsLikeDeltaFailures: 1,
     });
     expect(stats.byCorpus.cantrip).toMatchObject({
@@ -843,9 +843,10 @@ describe('audit_rules', () => {
       unsupportedEngineGap: 1,
     });
     expect(stats.byCorpus.spell).toMatchObject({
-      totalChecked: 3,
-      totalParsed: 1,
+      totalChecked: 4,
+      totalParsed: 2,
       totalFailed: 2,
+      escapeHatch: 1,
       unsupportedUnparsedClause: 1,
       latexListTokenFailures: 2,
     });

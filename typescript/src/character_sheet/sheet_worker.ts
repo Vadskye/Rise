@@ -3518,12 +3518,59 @@ function handleBuildExport() {
     'durability',
   ] as const;
 
-  const abilitySections: ReadonlyArray<{ section: string; field: string }> = [
-    { section: 'strikeattacks', field: 'attack_name' },
-    { section: 'otherdamagingattacks', field: 'attack_name' },
-    { section: 'nondamagingattacks', field: 'attack_name' },
-    { section: 'abilities', field: 'active_ability0_name' },
-    { section: 'passiveabilities', field: 'active_ability0_name' },
+  const calculationRows: ReadonlyArray<{
+    key: string;
+    explanationKey?: string;
+    hideWhenZero?: boolean;
+  }> = [
+    ...KNOWABLE_CONCEPTS.map((c) => ({ key: `${c}_known`, hideWhenZero: true })),
+    // Non-Attribute Statistics
+    { key: 'attunement_points' },
+    { key: 'initiative' },
+    { key: 'speed' },
+    { key: 'vital_rolls' },
+    { key: 'weapon_dice_increment' },
+    // Strength-Based
+    { key: 'brawling_accuracy' },
+    { key: 'brawn' },
+    { key: 'mundane_power' },
+    { key: 'horizontal_jump_distance' },
+    { key: 'carrying_strength' },
+    { key: 'push_drag_strength' },
+    // Dexterity-Based
+    { key: 'armor_defense' },
+    { key: 'reflex' },
+    // Constitution-Based
+    { key: 'durability' },
+    { key: 'maximum_stamina' },
+    { key: 'fortitude' },
+    { key: 'injury_point' },
+    { key: 'hit_points_max', explanationKey: 'hit_points_explanation' },
+    // Intelligence-Based
+    { key: 'insight_points' },
+    { key: 'trained_skills' },
+    // Perception-Based
+    { key: 'accuracy' },
+    { key: 'accuracy_with_strikes' },
+    // Willpower-Based
+    { key: 'mental' },
+    { key: 'magical_power' },
+  ];
+
+  const abilitySections: ReadonlyArray<{
+    section:
+      | 'strikeattacks'
+      | 'otherdamagingattacks'
+      | 'nondamagingattacks'
+      | 'abilities'
+      | 'passiveabilities';
+    nameField: string;
+  }> = [
+    { section: 'strikeattacks', nameField: 'attack_name' },
+    { section: 'otherdamagingattacks', nameField: 'attack_name' },
+    { section: 'nondamagingattacks', nameField: 'attack_name' },
+    { section: 'abilities', nameField: 'active_ability0_name' },
+    { section: 'passiveabilities', nameField: 'ability_name' },
   ];
 
   const allSectionNames = [
@@ -3562,6 +3609,11 @@ function handleBuildExport() {
         ...derivedStatKeys,
       ];
 
+      for (const row of calculationRows) {
+        const explanationKey = row.explanationKey || `${row.key}_explanation`;
+        attrNames.push(row.key, explanationKey);
+      }
+
       for (const attr of exportAttributes) {
         attrNames.push(`${attr}_at_creation`, `${attr}_level_scaling`);
       }
@@ -3575,9 +3627,67 @@ function handleBuildExport() {
       for (const id of idsBySection.feats || []) {
         attrNames.push(`repeating_feats_${id}_feat_name`);
       }
-      for (const { section, field } of abilitySections) {
+      for (const { section } of abilitySections) {
         for (const id of idsBySection[section] || []) {
-          attrNames.push(`repeating_${section}_${id}_${field}`);
+          const prefix = `repeating_${section}_${id}_`;
+          if (section === 'strikeattacks') {
+            attrNames.push(
+              `${prefix}attack_name`,
+              `${prefix}attack_accuracy`,
+              `${prefix}attack_defense`,
+              `${prefix}attack_extra_damage`,
+              `${prefix}weapon_damage_multiplier`,
+              `${prefix}damage_multiplier`,
+              `${prefix}is_magical`,
+              `${prefix}is_targeted`,
+              `${prefix}attack_effect`,
+            );
+            for (let i = 0; i < weaponSlotCount; i++) {
+              attrNames.push(
+                `${prefix}weapon_${i}_exists_local`,
+                `${prefix}weapon_${i}_total_accuracy`,
+                `${prefix}weapon_${i}_total_damage`,
+              );
+            }
+          } else if (section === 'otherdamagingattacks') {
+            attrNames.push(
+              `${prefix}attack_name`,
+              `${prefix}attack_accuracy`,
+              `${prefix}attack_defense`,
+              `${prefix}attack_damage_dice`,
+              `${prefix}tags`,
+              `${prefix}is_targeted`,
+              `${prefix}attack_effect`,
+              `${prefix}calculated_accuracy`,
+              `${prefix}calculated_dice_pool`,
+            );
+          } else if (section === 'nondamagingattacks') {
+            attrNames.push(
+              `${prefix}attack_name`,
+              `${prefix}attack_accuracy`,
+              `${prefix}attack_defense`,
+              `${prefix}tags`,
+              `${prefix}is_targeted`,
+              `${prefix}attack_effect`,
+              `${prefix}calculated_accuracy`,
+            );
+          } else if (section === 'abilities') {
+            attrNames.push(
+              `${prefix}active_ability0_name`,
+              `${prefix}dice_pool`,
+              `${prefix}is_magical`,
+              `${prefix}is_targeted`,
+              `${prefix}tags`,
+              `${prefix}active_ability0_effect`,
+              `${prefix}calculated_dice_pool`,
+            );
+          } else {
+            attrNames.push(
+              `${prefix}ability_name`,
+              `${prefix}ability_effects`,
+              `${prefix}is_magical`,
+            );
+          }
         }
       }
       for (const modifierType of CUSTOM_MODIFIER_TYPES) {
@@ -3603,7 +3713,7 @@ function handleBuildExport() {
         }
       }
 
-      getAttrs(attrNames, (values) => {
+      getAttrs(Array.from(new Set(attrNames)), (values) => {
         const species = asTrimmedString(values.species);
         const alignment = asTrimmedString(values.alignment);
         const origin = asTrimmedString(values.creature_origin);
@@ -3650,11 +3760,26 @@ function handleBuildExport() {
           }
         }
 
-        const feats: Array<{ name: string }> = [];
+        // Mirrors splitFeatSubChoice in src/builds/build_normalizer.ts (inlined for Roll20 bundle isolation).
+        const splitFeatSubChoice = (rawName: string): { name: string; subChoice?: string } => {
+          const match = rawName.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+          if (!match) {
+            return { name: rawName };
+          }
+          const base = match[1].trim();
+          const sub = match[2].trim();
+          return base && sub ? { name: base, subChoice: sub } : { name: rawName };
+        };
+        const feats: Array<{ name: string; subChoice?: string }> = [];
         for (const id of idsBySection.feats || []) {
           const featName = asTrimmedString(values[`repeating_feats_${id}_feat_name`]);
           if (featName) {
-            feats.push({ name: featName });
+            const parsed = splitFeatSubChoice(featName);
+            feats.push(
+              parsed.subChoice
+                ? { name: parsed.name, subChoice: parsed.subChoice }
+                : { name: parsed.name },
+            );
           }
         }
 
@@ -3676,12 +3801,131 @@ function handleBuildExport() {
         }
 
         const unmappedRaw: string[] = [];
-        for (const { section, field } of abilitySections) {
+        const abilityRows: Array<Record<string, unknown>> = [];
+        const weaponNames: string[] = [];
+        for (let i = 0; i < weaponSlotCount; i++) {
+          weaponNames.push(asTrimmedString(values[`weapon_${i}_name`]));
+        }
+
+        const setIfNonEmpty = (target: Record<string, unknown>, key: string, raw: SimpleValue) => {
+          const text = asTrimmedString(raw);
+          if (text) {
+            target[key] = text;
+          }
+        };
+
+        for (const { section, nameField } of abilitySections) {
           for (const id of idsBySection[section] || []) {
-            const abilityName = asTrimmedString(values[`repeating_${section}_${id}_${field}`]);
+            const prefix = `repeating_${section}_${id}_`;
+            const abilityName = asTrimmedString(values[`${prefix}${nameField}`]);
             if (abilityName) {
               unmappedRaw.push(abilityName);
             }
+
+            const effectField =
+              section === 'abilities'
+                ? 'active_ability0_effect'
+                : section === 'passiveabilities'
+                  ? 'ability_effects'
+                  : 'attack_effect';
+            const effect = asTrimmedString(values[`${prefix}${effectField}`]);
+            if (!abilityName && !effect) {
+              continue;
+            }
+
+            const row: Record<string, unknown> = {
+              section,
+              name: abilityName,
+            };
+            if (effect) {
+              row.effect = effect;
+            }
+
+            if (section === 'strikeattacks') {
+              const rawAcc = asTrimmedString(values[`${prefix}attack_accuracy`]);
+              if (rawAcc !== '') {
+                const numericAcc = Number(rawAcc);
+                if (Number.isFinite(numericAcc) && numericAcc !== 0) {
+                  row.attackAccuracy = numericAcc;
+                }
+              }
+              setIfNonEmpty(row, 'attackDefense', values[`${prefix}attack_defense`]);
+              setIfNonEmpty(row, 'attackExtraDamage', values[`${prefix}attack_extra_damage`]);
+              setIfNonEmpty(
+                row,
+                'weaponDamageMultiplier',
+                values[`${prefix}weapon_damage_multiplier`],
+              );
+              setIfNonEmpty(row, 'damageMultiplier', values[`${prefix}damage_multiplier`]);
+              if (boolifySheetValue(values[`${prefix}is_magical`])) {
+                row.isMagical = true;
+              }
+              if (boolifySheetValue(values[`${prefix}is_targeted`])) {
+                row.isTargeted = true;
+              }
+
+              const weaponResults: Array<Record<string, unknown>> = [];
+              for (let i = 0; i < weaponSlotCount; i++) {
+                const exists = boolifySheetValue(values[`${prefix}weapon_${i}_exists_local`]);
+                const weaponName = weaponNames[i];
+                const totalAccuracy = asTrimmedString(
+                  values[`${prefix}weapon_${i}_total_accuracy`],
+                );
+                const totalDamage = asTrimmedString(values[`${prefix}weapon_${i}_total_damage`]);
+                if (exists || (weaponName && (totalAccuracy || totalDamage))) {
+                  const result: Record<string, unknown> = { slot: i };
+                  if (weaponName) {
+                    result.name = weaponName;
+                  }
+                  if (totalAccuracy) {
+                    result.totalAccuracy = totalAccuracy;
+                  }
+                  if (totalDamage) {
+                    result.totalDamage = totalDamage;
+                  }
+                  weaponResults.push(result);
+                }
+              }
+              if (weaponResults.length > 0) {
+                row.weaponResults = weaponResults;
+              }
+            } else if (section === 'otherdamagingattacks' || section === 'nondamagingattacks') {
+              const rawAcc = asTrimmedString(values[`${prefix}attack_accuracy`]);
+              if (rawAcc !== '') {
+                const numericAcc = Number(rawAcc);
+                if (Number.isFinite(numericAcc) && numericAcc !== 0) {
+                  row.attackAccuracy = numericAcc;
+                }
+              }
+              setIfNonEmpty(row, 'attackDefense', values[`${prefix}attack_defense`]);
+              if (section === 'otherdamagingattacks') {
+                setIfNonEmpty(row, 'attackDamageDice', values[`${prefix}attack_damage_dice`]);
+              }
+              setIfNonEmpty(row, 'tags', values[`${prefix}tags`]);
+              if (boolifySheetValue(values[`${prefix}is_targeted`])) {
+                row.isTargeted = true;
+              }
+              setIfNonEmpty(row, 'calculatedAccuracy', values[`${prefix}calculated_accuracy`]);
+              if (section === 'otherdamagingattacks') {
+                setIfNonEmpty(row, 'calculatedDicePool', values[`${prefix}calculated_dice_pool`]);
+              }
+            } else if (section === 'abilities') {
+              setIfNonEmpty(row, 'dicePool', values[`${prefix}dice_pool`]);
+              if (boolifySheetValue(values[`${prefix}is_magical`])) {
+                row.isMagical = true;
+              }
+              if (boolifySheetValue(values[`${prefix}is_targeted`])) {
+                row.isTargeted = true;
+              }
+              setIfNonEmpty(row, 'tags', values[`${prefix}tags`]);
+              setIfNonEmpty(row, 'calculatedDicePool', values[`${prefix}calculated_dice_pool`]);
+            } else {
+              if (boolifySheetValue(values[`${prefix}is_magical`])) {
+                row.isMagical = true;
+              }
+            }
+
+            abilityRows.push(row);
           }
         }
 
@@ -3696,8 +3940,32 @@ function handleBuildExport() {
           }
         }
 
+        const calculations: Record<string, { value?: number; explanation?: string }> = {};
+        for (const row of calculationRows) {
+          const explanationKey = row.explanationKey || `${row.key}_explanation`;
+          const raw = asTrimmedString(values[row.key]);
+          const explanation = asTrimmedString(values[explanationKey]);
+          const hasNumeric = raw !== '' && Number.isFinite(Number(raw));
+          const numeric = hasNumeric ? Number(raw) : undefined;
+          if (!hasNumeric && !explanation) {
+            continue;
+          }
+          if (row.hideWhenZero && numeric === 0 && !explanation) {
+            continue;
+          }
+          const entry: { value?: number; explanation?: string } = {};
+          if (numeric !== undefined) {
+            entry.value = numeric;
+          }
+          if (explanation) {
+            entry.explanation = explanation;
+          }
+          calculations[row.key] = entry;
+        }
+
         const legacyItemName = asTrimmedString(values.legacy_item_name);
         const modifiers: Array<Record<string, unknown>> = [];
+        const attunements: Array<{ name: string; deep: boolean; active: boolean }> = [];
         for (const modifierType of CUSTOM_MODIFIER_TYPES) {
           const sectionName = `${modifierType}modifiers`;
           for (const id of idsBySection[sectionName] || []) {
@@ -3722,16 +3990,23 @@ function handleBuildExport() {
 
             const row: Record<string, unknown> = {
               section: modifierType,
-              rowId: id,
               isActive,
               name,
               stats,
             };
             if (modifierType === 'attuned') {
-              row.isDeep = boolifySheetValue(values[`${prefix}is_deep`]);
+              const isDeep = boolifySheetValue(values[`${prefix}is_deep`]);
+              row.isDeep = isDeep;
               const effect = asTrimmedString(values[`${prefix}effect`]);
               if (effect) {
                 row.effect = effect;
+              }
+              if (name) {
+                attunements.push({
+                  name,
+                  deep: isDeep,
+                  active: isActive,
+                });
               }
             }
 
@@ -3756,10 +4031,157 @@ function handleBuildExport() {
           }
         }
 
+        // Mirrors SPECIES_REGISTRY choice rules in src/builds/species_registry.ts (inlined for Roll20 bundle isolation).
+        const inferSpeciesAttributeChoices = (
+          rawSpecies: unknown,
+          allModifiers: Array<Record<string, unknown>>,
+        ): Record<string, number> | undefined => {
+          if (typeof rawSpecies !== 'string') {
+            return undefined;
+          }
+          const speciesKey = rawSpecies.trim().toLowerCase();
+          const fixedBySpecies: Record<string, Record<string, number>> = {
+            human: {},
+            elf: { constitution: -1 },
+            halfling: { strength: -1 },
+            kobold: { strength: -1 },
+            mixed: {},
+            orc: { strength: 1 },
+            automaton: { dexterity: -1 },
+            catfolk: { dexterity: 1 },
+            dragon: { strength: -1 },
+            eladrin: { constitution: -1 },
+            incarnation: {},
+            'untethered incarnation': {},
+          };
+          const ruleBySpecies: Record<
+            string,
+            Array<{ count: number; delta: 1 | -1; options: readonly string[] | 'any' }>
+          > = {
+            human: [{ count: 2, delta: 1, options: 'any' }],
+            elf: [{ count: 1, delta: 1, options: ['dexterity', 'perception'] }],
+            halfling: [{ count: 1, delta: 1, options: ['dexterity', 'willpower'] }],
+            kobold: [{ count: 1, delta: 1, options: ['dexterity', 'intelligence'] }],
+            mixed: [
+              { count: 1, delta: 1, options: 'any' },
+              { count: 1, delta: -1, options: 'any' },
+            ],
+            orc: [{ count: 1, delta: -1, options: ['dexterity', 'intelligence'] }],
+            automaton: [{ count: 1, delta: 1, options: ['constitution', 'intelligence'] }],
+            catfolk: [{ count: 1, delta: -1, options: ['strength', 'constitution'] }],
+            dragon: [
+              { count: 1, delta: 1, options: ['constitution', 'intelligence', 'willpower'] },
+            ],
+            eladrin: [{ count: 1, delta: 1, options: ['dexterity', 'willpower'] }],
+            incarnation: [
+              { count: 1, delta: 1, options: 'any' },
+              { count: 1, delta: -1, options: 'any' },
+            ],
+            'untethered incarnation': [
+              { count: 1, delta: 1, options: 'any' },
+              { count: 1, delta: -1, options: 'any' },
+            ],
+          };
+          if (!(speciesKey in ruleBySpecies)) {
+            return undefined;
+          }
+          const prefixes = speciesKey === 'mixed' ? ['mixed species', 'mixed'] : [speciesKey];
+          const matchesSpeciesRow = (rowName: unknown): boolean => {
+            if (typeof rowName !== 'string') {
+              return false;
+            }
+            const lower = rowName.trim().toLowerCase();
+            for (const prefix of prefixes) {
+              if (
+                lower === prefix ||
+                (lower.startsWith(prefix) && !/[a-z0-9]/.test(lower.charAt(prefix.length)))
+              ) {
+                return true;
+              }
+            }
+            return false;
+          };
+          const attrSet = new Set(exportAttributes);
+          const totals: Record<string, number> = {};
+          let matchedRow = false;
+          for (const mod of allModifiers) {
+            if (mod.section !== 'permanent' || !matchesSpeciesRow(mod.name)) {
+              continue;
+            }
+            matchedRow = true;
+            const modStats = Array.isArray(mod.stats) ? mod.stats : [];
+            for (const statEntry of modStats) {
+              if (
+                statEntry &&
+                typeof statEntry === 'object' &&
+                typeof (statEntry as { statistic?: unknown }).statistic === 'string'
+              ) {
+                const statName = (statEntry as { statistic: string }).statistic
+                  .trim()
+                  .toLowerCase();
+                if (attrSet.has(statName as (typeof exportAttributes)[number])) {
+                  const val = Number((statEntry as { value?: unknown }).value) || 0;
+                  totals[statName] = (totals[statName] || 0) + val;
+                }
+              }
+            }
+          }
+          if (!matchedRow) {
+            return undefined;
+          }
+          const fixed = fixedBySpecies[speciesKey];
+          const residual: Record<string, number> = {};
+          for (const attr of exportAttributes) {
+            const diff = (totals[attr] || 0) - (fixed[attr] || 0);
+            if (diff !== 0) {
+              residual[attr] = diff;
+            }
+          }
+          const residualKeys = Object.keys(residual);
+          const rules = ruleBySpecies[speciesKey];
+          const expectedCount = rules.reduce((sum, r) => sum + r.count, 0);
+          if (residualKeys.length !== expectedCount) {
+            return undefined;
+          }
+          const remaining = new Set(residualKeys);
+          for (const rule of rules) {
+            let matched = 0;
+            for (const key of [...remaining]) {
+              const allowed = rule.options === 'any' || rule.options.includes(key);
+              if (allowed && residual[key] === rule.delta) {
+                remaining.delete(key);
+                matched += 1;
+                if (matched === rule.count) {
+                  break;
+                }
+              }
+            }
+            if (matched !== rule.count) {
+              return undefined;
+            }
+          }
+          return remaining.size === 0 ? residual : undefined;
+        };
+
+        const inferredSpeciesChoices = inferSpeciesAttributeChoices(identity.species, modifiers);
+        if (inferredSpeciesChoices) {
+          identity.speciesAttributeChoices = inferredSpeciesChoices;
+        }
+
+        if (attunements.length > 0) {
+          equipment.attunements = attunements;
+        }
+
         const sheetSnapshot: Record<string, unknown> = {
           derivedStats,
           modifiers,
         };
+        if (Object.keys(calculations).length > 0) {
+          sheetSnapshot.calculations = calculations;
+        }
+        if (abilityRows.length > 0) {
+          sheetSnapshot.abilityRows = abilityRows;
+        }
         const attackDie = asTrimmedString(values.attack_die);
         const checkDie = asTrimmedString(values.check_die);
         if (attackDie) {

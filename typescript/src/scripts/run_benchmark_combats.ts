@@ -49,8 +49,7 @@ async function main() {
     .option('--levels <csv>', 'Comma-separated party benchmark levels')
     .option(
       '--monster-role <role>',
-      'Stock monster role (brute, leader, skirmisher, sniper, warrior, or all)',
-      'all',
+      'Stock monster role (brute, leader, skirmisher, sniper, warrior, or all). Omit for standard monster party + elite leader',
     )
     .option('--out-json <path>', 'Write full JSON matrix report to file')
     .option('--out-md <path>', 'Write Markdown summary report to file')
@@ -76,7 +75,8 @@ async function main() {
   const iterations = parsePositiveInt(String(cli.iterations), '--iterations');
   const seed = cli.seed ? parsePositiveInt(String(cli.seed), '--seed') : randomSeed();
   const levels = cli.levels && parseLevelsCsv(String(cli.levels));
-  const monsterRoles = parseMonsterRoles(String(cli.monsterRole));
+  const monsterRoles =
+    cli.monsterRole !== undefined ? parseMonsterRoles(String(cli.monsterRole)) : undefined;
   const highDprRatio = parsePositiveFloat(String(cli.highDprRatio), '--high-dpr-ratio');
   const severeDprRatio = parsePositiveFloat(String(cli.severeDprRatio), '--severe-dpr-ratio');
   const fastTtkRatio = parsePositiveFloat(String(cli.fastTtkRatio), '--fast-ttk-ratio');

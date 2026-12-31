@@ -146,7 +146,7 @@ it('can apply armor effects', () => {
   creature.setEquippedArmorEffects({ bodyArmor: 'breastplate', shield: 'standard shield' });
 
   expect(creature.body_armor_defense, 'Body armor defense').toBe(4);
-  expect(creature.body_armor_durability, 'Body armor durability').toBe(5);
+  expect(creature.body_armor_durability, 'Body armor durability').toBe(4);
   expect(creature.body_armor_speed, 'Body armor speed').toBe(-10);
   expect(creature.body_armor_vital_rolls, 'Body armor vital rolls').toBe(2);
   expect(creature.body_armor_usage_class, 'Body armor usage class').toBe('heavy');

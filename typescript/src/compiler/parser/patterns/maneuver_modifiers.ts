@@ -19,6 +19,8 @@ import { ENGINE_EFFECT_IDS } from '@src/core_mechanics/effect_ids';
 export const MANEUVER_MODIFIER_PATTERNS: readonly PatternDef<ParsedClauseItem>[] = [
   {
     id: 'crit_accuracy_bonus',
+    priorityGroup: 'accuracy_bonus_strike',
+    priority: 10,
     slots: [
       { kind: 'literal', text: 'you' },
       { kind: 'literal', text: 'gain' },

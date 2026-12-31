@@ -7,6 +7,7 @@
 import type { PatternDef } from '@src/compiler/pattern_dsl';
 import {
   effectCapture,
+  intCapture,
   parseDiceToken,
   pat,
   signedModifier,
@@ -57,11 +58,25 @@ export const MANEUVER_DEBUFF_SHOUT_PATTERNS: readonly PatternDef<ParsedClauseIte
   pat(
     'secondary_hit_extra_dice_per_power',
     "if your attack result hits the target's {def1:defense} defense , the strike deals {dice:dice} extra damage per {per:int} power",
-    (m) => ({
-      kind: 'secondary_hit_damage',
-      defense: toRiseDefense(strCapture(m, 'def1')),
-      extraDamagePowerFactor: 0.5,
-    }),
+    (m) => {
+      const rawDice = strCapture(m, 'dice');
+      const diceMatch = /^(\d+)d(\d+)$/i.exec(rawDice);
+      const count = diceMatch ? Number.parseInt(diceMatch[1], 10) : 0;
+      const dieSize = diceMatch ? Number.parseInt(diceMatch[2], 10) : 0;
+      const powerDivisor = intCapture(m, 'per');
+      if (count !== 1 || dieSize < 2 || powerDivisor < 1) {
+        return {
+          kind: 'secondary_hit_damage',
+          defense: toRiseDefense(strCapture(m, 'def1')),
+          extraDamagePowerFactor: 0.5,
+        };
+      }
+      return {
+        kind: 'secondary_hit_damage',
+        defense: toRiseDefense(strCapture(m, 'def1')),
+        extraDamagePowerPerDie: { dieSize, powerDivisor },
+      };
+    },
   ),
   note(
     'extra_damage_not_doubled_base',
@@ -71,7 +86,11 @@ export const MANEUVER_DEBUFF_SHOUT_PATTERNS: readonly PatternDef<ParsedClauseIte
   pat(
     'conditional_target_state_multiplier',
     'if the target is {state:prone|injured} , the strike deals {multWord:multWord} damage',
-    () => ({ kind: 'clause_annotation', tag: 'conditional_multiplier' }),
+    (m) => ({
+      kind: 'conditional_multiplier',
+      requires: strCapture(m, 'state') as 'prone' | 'injured',
+      multiplier: strCapture(m, 'multWord') === 'triple' ? 3 : 2,
+    }),
   ),
   pat(
     'injection_poison_acc_bonus',
@@ -92,16 +111,36 @@ export const MANEUVER_DEBUFF_SHOUT_PATTERNS: readonly PatternDef<ParsedClauseIte
       tag: 'followup_accuracy_bonus',
       value: signedModifier(m, 'sign', 'amount'),
     }),
+    { priorityGroup: 'accuracy_bonus_strike', priority: 10 },
   ),
-  note(
+  pat(
     'followup_damaged_last_turn_power',
     'the strike deals extra damage equal to your power against each target that you dealt damage to with a strike during your last turn',
-    'followup_extra_damage',
+    () => ({
+      kind: 'extra_damage_conditional',
+      requires: 'hit_last_turn',
+      powerFactor: 1,
+    }),
   ),
-  note(
+  pat(
     'followup_damaged_last_turn_dice',
     'the strike deals {dice:dice} damage plus {perDie:dice} per {per:int} power extra damage against each target that you dealt damage to with a strike during your last turn',
-    'followup_extra_damage',
+    (m) => {
+      const dice = parseDiceToken(strCapture(m, 'dice'));
+      const rawPerDie = strCapture(m, 'perDie');
+      const perDieMatch = /^(\d+)d(\d+)$/i.exec(rawPerDie);
+      const count = perDieMatch ? Number.parseInt(perDieMatch[1], 10) : 0;
+      const dieSize = perDieMatch ? Number.parseInt(perDieMatch[2], 10) : 0;
+      const powerDivisor = intCapture(m, 'per');
+      return {
+        kind: 'extra_damage_conditional',
+        requires: 'hit_last_turn',
+        dice,
+        ...(count === 1 && dieSize >= 2 && powerDivisor >= 1
+          ? { powerPerDie: { dieSize, powerDivisor } }
+          : {}),
+      };
+    },
   ),
   pat(
     'hunt_gain_acc_against_one',
@@ -127,10 +166,14 @@ export const MANEUVER_DEBUFF_SHOUT_PATTERNS: readonly PatternDef<ParsedClauseIte
     'it lasts until you finish a short rest or make an attack that does not include that creature as a target',
     'hunt_bonus_note',
   ),
-  note(
+  pat(
     'back_into_fray_conditional_double',
     'it deals double damage if you did not make any attacks during your last turn and regained hit points during your last turn',
-    'conditional_multiplier',
+    () => ({
+      kind: 'conditional_multiplier',
+      requires: 'no_attack_and_healed_last_turn',
+      multiplier: 2,
+    }),
   ),
   pat(
     'guardbreaker_choose_ally_strike',
@@ -194,11 +237,12 @@ export const MANEUVER_DEBUFF_SHOUT_PATTERNS: readonly PatternDef<ParsedClauseIte
   pat(
     'full_body_thrust_half_power',
     'make a melee strike with extra damage equal to {dice:dice} plus half your power',
-    () => ({
+    (m) => ({
       kind: 'strike',
       isMelee: true,
       isDualStrike: false,
       strikeCount: 1,
+      extraDamageDice: parseDiceToken(strCapture(m, 'dice')),
       extraDamagePowerFactor: 0.5,
     }),
     { priorityGroup: 'make_strike', priority: 11 },
@@ -206,13 +250,24 @@ export const MANEUVER_DEBUFF_SHOUT_PATTERNS: readonly PatternDef<ParsedClauseIte
   pat(
     'full_body_thrust_per_power',
     'make a melee strike with {dice:dice} damage plus {perDie:dice} per {perPower:int} power extra damage',
-    () => ({
-      kind: 'strike',
-      isMelee: true,
-      isDualStrike: false,
-      strikeCount: 1,
-      extraDamagePowerFactor: 1,
-    }),
+    (m) => {
+      const dice = parseDiceToken(strCapture(m, 'dice'));
+      const rawPerDie = strCapture(m, 'perDie');
+      const perDieMatch = /^(\d+)d(\d+)$/i.exec(rawPerDie);
+      const count = perDieMatch ? Number.parseInt(perDieMatch[1], 10) : 0;
+      const dieSize = perDieMatch ? Number.parseInt(perDieMatch[2], 10) : 0;
+      const powerDivisor = intCapture(m, 'perPower');
+      return {
+        kind: 'strike',
+        isMelee: true,
+        isDualStrike: false,
+        strikeCount: 1,
+        extraDamageDice: dice,
+        ...(count === 1 && dieSize >= 2 && powerDivisor >= 1
+          ? { extraDamagePowerPerDie: { dieSize, powerDivisor } }
+          : { extraDamagePowerFactor: 1 }),
+      };
+    },
     { priorityGroup: 'make_strike', priority: 11 },
   ),
 

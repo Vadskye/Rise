@@ -2,13 +2,17 @@ import { spawn } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { checkArmorLock } from './extract_armor';
 import { checkFeatsLock } from './extract_feats';
 import { checkMaterialsLock } from './extract_materials';
+import { checkWeaponsLock } from './extract_weapons';
 
 export type GateName =
   | 'eol'
+  | 'armor-lock'
   | 'feats-lock'
   | 'materials-lock'
+  | 'weapons-lock'
   | 'typecheck'
   | 'lint'
   | 'prettier-check'
@@ -20,8 +24,10 @@ export type GateName =
 
 export const ALL_GATES: readonly GateName[] = [
   'eol',
+  'armor-lock',
   'feats-lock',
   'materials-lock',
+  'weapons-lock',
   'typecheck',
   'lint',
   'prettier-check',
@@ -33,8 +39,10 @@ export const ALL_GATES: readonly GateName[] = [
 
 export const DEFAULT_GATES: readonly GateName[] = [
   'eol',
+  'armor-lock',
   'feats-lock',
   'materials-lock',
+  'weapons-lock',
   'typecheck',
   'lint',
   'prettier-check',
@@ -884,11 +892,37 @@ async function runFeatsLockGate(): Promise<GateResult> {
   };
 }
 
+async function runArmorLockGate(): Promise<GateResult> {
+  const start = Date.now();
+  const result = checkArmorLock();
+  return {
+    name: 'armor-lock',
+    ok: result.ok,
+    durationMs: Date.now() - start,
+    summary: result.message,
+    warningCount: 0,
+    errors: result.ok ? [] : [result.message],
+  };
+}
+
 async function runMaterialsLockGate(): Promise<GateResult> {
   const start = Date.now();
   const result = checkMaterialsLock();
   return {
     name: 'materials-lock',
+    ok: result.ok,
+    durationMs: Date.now() - start,
+    summary: result.message,
+    warningCount: 0,
+    errors: result.ok ? [] : [result.message],
+  };
+}
+
+async function runWeaponsLockGate(): Promise<GateResult> {
+  const start = Date.now();
+  const result = checkWeaponsLock();
+  return {
+    name: 'weapons-lock',
     ok: result.ok,
     durationMs: Date.now() - start,
     summary: result.message,
@@ -1188,10 +1222,14 @@ function runGate(
   switch (gate) {
     case 'eol':
       return runEolGate(repoRoot, args.maxErrors);
+    case 'armor-lock':
+      return runArmorLockGate();
     case 'feats-lock':
       return runFeatsLockGate();
     case 'materials-lock':
       return runMaterialsLockGate();
+    case 'weapons-lock':
+      return runWeaponsLockGate();
     case 'typecheck':
       return runTypecheckGate(tsDir, args.maxErrors);
     case 'lint':

@@ -1,13 +1,18 @@
-import { withBuiltCreature } from '@src/builds/build_loader';
-import { diffSheetSnapshot } from '@src/builds/build_parity';
+import { withLoadedBuild } from '@src/builds/build_loader';
+import { sanitizeRawName } from '@src/builds/build_normalizer';
 import type {
+  AugmentRuntimeMetadata,
+  BuildCombatState,
   BuildDiagnostic,
   CharacterBuildSpec,
   ParityDiffEntry,
+  RawModifierRow,
 } from '@src/builds/build_spec_types';
 import { readBuildFile } from '@src/builds/read_build_file';
 import { Creature } from '@src/character_sheet/creature';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
+import { computeTotalAccuracy, floorAwayFromZero } from '@src/combat/combat_math';
+import type { CombatantSnapshot } from '@src/combat/combat_types';
 import type { CompiledBuildIR } from '@src/compiler/lower/ir';
 import { explainCreatureAttacks } from '@src/scripts/explain_monster';
 import cli from 'commander';
@@ -25,13 +30,171 @@ export interface BuildExplainContext {
   readonly spec: CharacterBuildSpec;
   readonly diagnostics: readonly BuildDiagnostic[];
   readonly parityDiffs: readonly ParityDiffEntry[];
+  readonly snapshot?: CombatantSnapshot;
+  readonly augmentMetadata?: readonly AugmentRuntimeMetadata[];
   readonly compiled?: CompiledBuildIR;
   readonly useCompiler: boolean;
+  readonly combatState?: BuildCombatState;
 }
 
 export interface ExplainCharacterOptions {
   readonly label?: string;
   readonly buildContext?: BuildExplainContext;
+}
+
+/**
+ * Formats non-default, non-weapon actions from a resolved `CombatantSnapshot`
+ * along with any matching `AugmentRuntimeMetadata` annotations (including deferred
+ * target-gated augments).
+ */
+export function formatSnapshotActions(
+  snapshot: CombatantSnapshot,
+  augmentMetadata?: readonly AugmentRuntimeMetadata[],
+): string[] {
+  const lines: string[] = [];
+  const metadataByTarget = new Map<string, AugmentRuntimeMetadata[]>();
+  for (const meta of augmentMetadata ?? []) {
+    const key = meta.targetAbility.trim().toLowerCase();
+    const list = metadataByTarget.get(key) ?? [];
+    list.push(meta);
+    metadataByTarget.set(key, list);
+  }
+
+  for (const action of snapshot.actions) {
+    if (
+      action.sourceKind === 'default' ||
+      action.sourceKind === 'elite_default' ||
+      action.sourceKind === 'weapon'
+    ) {
+      continue;
+    }
+
+    if (action.kind !== 'attack') {
+      const nonAttackParts: string[] = [action.kind, action.sourceKind];
+      if (action.provenance) {
+        nonAttackParts.push(action.provenance);
+      }
+      lines.push(`  - ${action.name} [${nonAttackParts.join(', ')}]`);
+      continue;
+    }
+
+    const baseAccuracy =
+      (action.isBrawling ? snapshot.brawlingAccuracy : snapshot.baseAccuracy) +
+      (!action.isMagical && !action.isProjectile
+        ? (snapshot.mundaneNonProjectileAccuracy ?? 0)
+        : 0);
+    const strikeAccuracyBonus = action.isStrike ? snapshot.strikeAccuracyBonus : 0;
+    const effectiveAccuracy = computeTotalAccuracy({
+      baseAccuracy,
+      weaponAccuracy: action.weaponAccuracy,
+      strikeAccuracyBonus,
+      attackModifier: action.accuracyModifier,
+      scalingAccuracyBonus: action.scalingAccuracyBonus,
+      modifiers: [],
+    });
+
+    const headerParts: string[] = [action.sourceKind];
+    if (action.rank !== undefined) {
+      headerParts.push(`rank ${action.rank}`);
+    }
+    if (action.provenance) {
+      headerParts.push(action.provenance);
+    }
+    const weapon =
+      action.weaponIndex !== undefined ? snapshot.weapons[action.weaponIndex] : undefined;
+    const weaponLabel =
+      weapon !== undefined
+        ? `, weapon=${weapon.name}[${action.weaponIndex}]`
+        : action.weaponIndex !== undefined
+          ? `, weaponIndex=${action.weaponIndex}`
+          : '';
+
+    const accParts = [
+      `eff=${formatSigned(effectiveAccuracy)}`,
+      `weaponAcc=${formatSigned(action.weaponAccuracy)}`,
+      `accMod=${formatSigned(action.accuracyModifier)}`,
+      ...(action.scalingAccuracyBonus !== 0
+        ? [`scalingAcc=${formatSigned(action.scalingAccuracyBonus)}`]
+        : []),
+    ];
+
+    const dmgParts = [`dice=${action.damageDice.toString()}`];
+    if (action.weaponMultiplier !== 1) {
+      dmgParts.push(`weaponMult=${action.weaponMultiplier}x`);
+    }
+    if (action.globalMultiplier !== 1) {
+      dmgParts.push(`globalMult=${action.globalMultiplier}x`);
+    }
+    if (action.powerMultiplier > 0) {
+      let powerSource: 'mundane' | 'magical';
+      let rawPower: number;
+      if (action.useHigherPower) {
+        if (snapshot.magicalPower > snapshot.mundanePower) {
+          powerSource = 'magical';
+          rawPower = snapshot.magicalPower;
+        } else {
+          powerSource = 'mundane';
+          rawPower = snapshot.mundanePower;
+        }
+      } else if (action.isMagical) {
+        powerSource = 'magical';
+        rawPower = snapshot.magicalPower;
+      } else {
+        powerSource = 'mundane';
+        rawPower = snapshot.mundanePower;
+      }
+      const resolvedPower = floorAwayFromZero(rawPower * action.powerMultiplier);
+      dmgParts.push(
+        `power=${action.powerMultiplier}x ${powerSource} (${formatSigned(resolvedPower)})`,
+      );
+    }
+    if (action.extraDamageFlat !== 0) {
+      dmgParts.push(`extraFlat=${formatSigned(action.extraDamageFlat)}`);
+    }
+
+    const augmentHooks = action.hooks.filter(
+      (h) => h.effect.kind === 'extra_damage' && h.effect.source === 'augment',
+    );
+    if (augmentHooks.length > 0) {
+      const hookStrs = augmentHooks.map((h) => {
+        if (h.effect.kind === 'extra_damage') {
+          return `extra_damage(${formatSigned(h.effect.flat ?? 0)})`;
+        }
+        return h.effect.kind;
+      });
+      dmgParts.push(`augmentHooks=[${hookStrs.join(', ')}]`);
+    }
+
+    lines.push(
+      `  - ${action.name} (${headerParts.join(', ')}${weaponLabel}): acc[${accParts.join(', ')}] dmg[${dmgParts.join(', ')}]`,
+    );
+
+    const metas = metadataByTarget.get(action.name.trim().toLowerCase()) ?? [];
+    for (const meta of metas) {
+      if (meta.deferred) {
+        const details: string[] = [];
+        if (meta.conditionKind) {
+          details.push(meta.conditionKind);
+        }
+        if (meta.excessRank !== undefined) {
+          details.push(`excessRank=${meta.excessRank}`);
+        }
+        lines.push(`      augment: ${meta.augment} [deferred: ${details.join(', ')}]`);
+      } else {
+        const details: string[] = [];
+        if (meta.excessRank !== undefined) {
+          details.push(`excessRank=${meta.excessRank}`);
+        }
+        const suffix = details.length > 0 ? ` (${details.join(', ')})` : '';
+        lines.push(`      augment: ${meta.augment}${suffix}`);
+      }
+    }
+  }
+
+  if (lines.length === 0) {
+    lines.push('  (none)');
+  }
+  return lines;
 }
 
 function formatBuildMetadata(spec: CharacterBuildSpec): void {
@@ -68,19 +231,163 @@ function formatBuildMetadata(spec: CharacterBuildSpec): void {
   }
 }
 
-function formatBuildDiagnostics(diagnostics: readonly BuildDiagnostic[]): void {
-  console.log(`\n--- Build Diagnostics (${diagnostics.length}) ---`);
-  if (diagnostics.length === 0) {
+const NON_APPLIED_PASSIVE_KINDS = new Set([
+  'pending_choice',
+  'non_combat_access',
+  'rank_upgrade',
+  'embedded_action_ref',
+  'roll_rule',
+  'conditional_area_expand',
+]);
+
+const PARITY_STAT_TO_CREATURE_EXPLANATION: Partial<Record<ParityDiffEntry['stat'], string>> = {
+  hit_points_max: 'hit_points',
+  injury_point: 'injury_point',
+  maximum_stamina: 'maximum_stamina',
+  attunement_points: 'attunement_points',
+  armor_defense: 'armor_defense',
+  brawn: 'brawn',
+  fortitude: 'fortitude',
+  reflex: 'reflex',
+  mental: 'mental',
+  accuracy: 'accuracy',
+  brawling_accuracy: 'brawling_accuracy',
+  accuracy_with_strikes: 'accuracy_with_strikes',
+  mundane_power: 'mundane_power',
+  magical_power: 'magical_power',
+  speed: 'speed',
+  vital_rolls: 'vital_rolls',
+  weapon_dice_increment: 'weapon_dice_increment',
+  durability: 'durability',
+};
+
+function formatSigned(value: number): string {
+  return value >= 0 ? `+${value}` : `${value}`;
+}
+
+function getFeatSubChoice(spec: CharacterBuildSpec, unitKey: string): string | undefined {
+  if (!unitKey.startsWith('feat_feature:')) {
+    return undefined;
+  }
+  const rest = unitKey.slice('feat_feature:'.length);
+  for (const feat of spec.feats) {
+    if (rest.startsWith(`${feat.name}:`)) {
+      return feat.subChoice;
+    }
+  }
+  return undefined;
+}
+
+function formatBuildDiagnostics(
+  diagnostics: readonly BuildDiagnostic[],
+  hideParityMismatches = false,
+): void {
+  const filtered = hideParityMismatches
+    ? diagnostics.filter((d) => d.code !== 'PARITY_MISMATCH')
+    : diagnostics;
+  const hiddenCount = diagnostics.length - filtered.length;
+  const suffix = hiddenCount > 0 ? `; ${hiddenCount} parity mismatch(es) shown below` : '';
+  console.log(`\n--- Build Diagnostics (${filtered.length}${suffix}) ---`);
+  if (filtered.length === 0) {
     console.log('  (none)');
     return;
   }
-  for (const d of diagnostics) {
+  for (const d of filtered) {
     const loc = d.path || '<root>';
     console.log(`  - ${d.severity.toUpperCase()} [${d.code}] ${loc}: ${d.message}`);
   }
 }
 
+function formatSnapshotModifiers(spec: CharacterBuildSpec): void {
+  const modifiers = spec.sheetSnapshot?.modifiers;
+  if (!modifiers || modifiers.length === 0) {
+    return;
+  }
+
+  const active = modifiers.filter((m) => m.isActive);
+  const inactive = modifiers.filter((m) => !m.isActive);
+  console.log(
+    `\n--- Sheet Snapshot Modifiers (${active.length} active, ${inactive.length} inactive) ---`,
+  );
+
+  for (const section of ['permanent', 'attuned', 'legacy', 'temporary'] as const) {
+    const rows = active.filter((m) => m.section === section);
+    if (rows.length === 0) {
+      continue;
+    }
+    // Collapse identical active rows (e.g. repeated attuned `sanctified garb` entries).
+    const grouped: Array<{ row: RawModifierRow; count: number }> = [];
+    for (const row of rows) {
+      const sig = `${row.name}|${row.isDeep ? 'deep' : ''}|${row.stats.map((s) => `${s.statistic}:${s.value}`).join(',')}`;
+      const existing = grouped.find(
+        (g) =>
+          `${g.row.name}|${g.row.isDeep ? 'deep' : ''}|${g.row.stats.map((s) => `${s.statistic}:${s.value}`).join(',')}` ===
+          sig,
+      );
+      if (existing) {
+        existing.count += 1;
+      } else {
+        grouped.push({ row, count: 1 });
+      }
+    }
+    console.log(`  [${section}] (${rows.length} active):`);
+    for (const { row, count } of grouped) {
+      const countSuffix = count > 1 ? ` x${count}` : '';
+      const deepSuffix = row.isDeep ? ' (deep)' : '';
+      const statsStr = row.stats.map((s) => `${s.statistic}: ${formatSigned(s.value)}`).join(', ');
+      console.log(`    - "${row.name}"${countSuffix}${deepSuffix} -> [${statsStr}]`);
+    }
+  }
+
+  if (inactive.length > 0) {
+    console.log(`  Inactive (${inactive.length}): ${inactive.map((m) => m.name).join(', ')}`);
+  }
+}
+
+function formatSnapshotAbilities(spec: CharacterBuildSpec): void {
+  const rows = spec.sheetSnapshot?.abilityRows;
+  if (!rows || rows.length === 0) {
+    return;
+  }
+
+  console.log(`\n--- Snapshot Abilities (${rows.length}) ---`);
+  for (const row of rows) {
+    const cleanName = sanitizeRawName(row.name);
+    const parts: string[] = [row.section];
+    if (row.attackDefense) {
+      parts.push(`vs ${row.attackDefense}`);
+    }
+    if (row.attackAccuracy) {
+      parts.push(`row acc ${formatSigned(row.attackAccuracy)}`);
+    }
+    if (row.weaponDamageMultiplier && row.weaponDamageMultiplier !== '1') {
+      parts.push(`${row.weaponDamageMultiplier}x wpn`);
+    }
+    if (row.damageMultiplier && row.damageMultiplier !== '1') {
+      parts.push(`${row.damageMultiplier}x dmg`);
+    }
+    if (row.weaponResults && row.weaponResults.length > 0) {
+      const wr = row.weaponResults
+        .map(
+          (w) =>
+            `${w.name ?? `slot${w.slot}`}: ${w.totalAccuracy ?? '?'} / ${w.totalDamage ?? '?'}`,
+        )
+        .join('; ');
+      console.log(`  - ${cleanName} (${parts.join(', ')}) -> ${wr}`);
+    } else if (row.calculatedAccuracy) {
+      console.log(`  - ${cleanName} (${parts.join(', ')}) -> acc ${row.calculatedAccuracy}`);
+    } else {
+      const summary = row.effect ? row.effect.replace(/\s+/g, ' ').trim().slice(0, 90) : '';
+      const suffix = summary
+        ? ` -> ${summary}${row.effect && row.effect.length > 90 ? '...' : ''}`
+        : '';
+      console.log(`  - ${cleanName} (${parts.join(', ')})${suffix}`);
+    }
+  }
+}
+
 function formatParityDiffs(
+  creature: Creature,
   spec: CharacterBuildSpec,
   parityDiffs: readonly ParityDiffEntry[],
 ): void {
@@ -92,68 +399,138 @@ function formatParityDiffs(
     console.log('  (exact match)');
     return;
   }
+  const calcs = spec.sheetSnapshot.calculations;
   for (const diff of parityDiffs) {
-    const sign = diff.delta >= 0 ? '+' : '';
     console.log(
-      `  - ${diff.stat}: compiled=${diff.compiled} snapshot=${diff.snapshot} (delta=${sign}${diff.delta})`,
+      `  - ${diff.stat}: compiled=${diff.compiled} vs snapshot=${diff.snapshot} (delta=${formatSigned(diff.delta)})`,
     );
+    const explainKey = PARITY_STAT_TO_CREATURE_EXPLANATION[diff.stat];
+    if (explainKey) {
+      const compiledExp = creature.explainProperty(
+        explainKey as Parameters<Creature['explainProperty']>[0],
+      );
+      console.log(`      compiled: ${compiledExp}`);
+    }
+    const snapExp = calcs?.[diff.stat]?.explanation;
+    if (snapExp) {
+      console.log(`      snapshot: ${snapExp}`);
+    }
   }
 }
 
-function formatCompilerSummary(ctx: BuildExplainContext): void {
+export function formatCompilerSummaryLines(ctx: BuildExplainContext): string[] {
   if (!ctx.useCompiler) {
-    console.log('\n--- Compiler ---');
-    console.log('  (disabled; legacy archetype modifiers used)');
-    return;
+    return ['\n--- Compiler ---', '  (disabled; legacy archetype modifiers used)'];
   }
 
   const compiled = ctx.compiled;
   if (!compiled) {
-    return;
+    return [];
   }
 
   const fallbacks = compiled.actionFallbacks ?? [];
-  console.log('\n--- Compiler Summary ---');
-  console.log(`  Passives      : ${compiled.passives.length}`);
-  console.log(`  Actions       : ${compiled.actions.length}`);
-  console.log(`  Fallbacks     : ${fallbacks.length}`);
-  console.log(`  Escape hatches: ${compiled.escapeHatchUnitKeys.length}`);
-  console.log(`  Excluded units: ${compiled.excludedUnitKeys.length}`);
+  const activePassives: string[] = [];
+  const droppedSubChoicePassives: string[] = [];
+  const skippedPassives: string[] = [];
 
-  if (compiled.passives.length > 0) {
-    console.log('  Compiled Passives:');
-    for (const passive of compiled.passives) {
-      const modKinds = passive.mods.map((m) => m.kind).join(', ');
-      console.log(`    - ${passive.unitKey}: [${modKinds}]`);
+  for (const passive of compiled.passives) {
+    const subChoice = getFeatSubChoice(ctx.spec, passive.unitKey);
+    const activeKinds: string[] = [];
+    const droppedKinds: string[] = [];
+    const skippedKinds: string[] = [];
+    for (const mod of passive.mods) {
+      if (NON_APPLIED_PASSIVE_KINDS.has(mod.kind)) {
+        skippedKinds.push(mod.kind);
+      } else if ('requiresSubChoice' in mod && mod.requiresSubChoice && !subChoice) {
+        droppedKinds.push(`${mod.kind} (missing subChoice)`);
+      } else {
+        activeKinds.push(mod.kind);
+      }
+    }
+    if (activeKinds.length > 0) {
+      activePassives.push(`${passive.unitKey}: [${activeKinds.join(', ')}]`);
+    }
+    if (droppedKinds.length > 0) {
+      droppedSubChoicePassives.push(`${passive.unitKey}: [${droppedKinds.join(', ')}]`);
+    }
+    if (activeKinds.length === 0 && droppedKinds.length === 0 && skippedKinds.length > 0) {
+      skippedPassives.push(`${passive.unitKey}: [${skippedKinds.join(', ')}]`);
+    }
+  }
+
+  const out: string[] = [
+    '\n--- Compiler Summary ---',
+    `  Passives: ${compiled.passives.length} (${activePassives.length} active, ${droppedSubChoicePassives.length} missing subChoice, ${skippedPassives.length} non-static/pending)`,
+    `  Actions: ${compiled.actions.length} | Fallbacks: ${fallbacks.length} | Escape hatches: ${compiled.escapeHatchUnitKeys.length} | Excluded: ${compiled.excludedUnitKeys.length}`,
+  ];
+
+  const hasLegacyActions =
+    ctx.snapshot?.actions.some(
+      (a) =>
+        a.sourceKind !== 'default' &&
+        a.sourceKind !== 'elite_default' &&
+        a.sourceKind !== 'weapon' &&
+        a.provenance === 'legacy',
+    ) ?? false;
+  if (compiled.actions.length === 0 && hasLegacyActions) {
+    out.push(
+      '  Note: No compiled actions emitted; non-static archetype/feat actions used the legacy parser.',
+    );
+  }
+
+  if (activePassives.length > 0) {
+    out.push('  Active Passives:');
+    for (const line of activePassives) {
+      out.push(`    - ${line}`);
+    }
+  }
+  if (droppedSubChoicePassives.length > 0) {
+    out.push('  Dropped Passives (missing feat subChoice):');
+    for (const line of droppedSubChoicePassives) {
+      out.push(`    - ${line}`);
+    }
+  }
+
+  if (skippedPassives.length > 0) {
+    out.push('  Non-static / Pending Passives:');
+    for (const line of skippedPassives) {
+      out.push(`    - ${line}`);
     }
   }
 
   if (compiled.actions.length > 0) {
-    console.log('  Compiled Actions:');
+    out.push('  Compiled Actions:');
     for (const action of compiled.actions) {
-      console.log(`    - ${action.name} (${action.unitKey})`);
+      out.push(`    - ${action.name} (${action.unitKey})`);
     }
   }
 
   if (fallbacks.length > 0) {
-    console.log('  Action Fallbacks:');
+    out.push('  Action Fallbacks:');
     for (const fb of fallbacks) {
-      console.log(`    - ${fb.name} (${fb.status}: ${fb.reasonCode}): ${fb.message}`);
+      out.push(`    - ${fb.name} (${fb.status}: ${fb.reasonCode}): ${fb.message}`);
     }
   }
 
   if (compiled.escapeHatchUnitKeys.length > 0) {
-    console.log('  Escape Hatch Units:');
+    out.push('  Escape Hatch Units:');
     for (const key of compiled.escapeHatchUnitKeys) {
-      console.log(`    - ${key}`);
+      out.push(`    - ${key}`);
     }
   }
 
   if (compiled.excludedUnitKeys.length > 0) {
-    console.log('  Excluded Units:');
+    out.push('  Excluded Units:');
     for (const key of compiled.excludedUnitKeys) {
-      console.log(`    - ${key}`);
+      out.push(`    - ${key}`);
     }
+  }
+  return out;
+}
+
+function formatCompilerSummary(ctx: BuildExplainContext): void {
+  for (const line of formatCompilerSummaryLines(ctx)) {
+    console.log(line);
   }
 }
 
@@ -166,9 +543,15 @@ export function explainCharacter(creature: Creature, options: ExplainCharacterOp
   console.log('='.repeat(80));
 
   console.log('\n--- Core ---');
-  console.log(`  Monster: ${creature.is_monster}`);
-  console.log(`  Elite: ${creature.elite}`);
-  console.log(`  Monster Type: ${creature.monster_type}`);
+  if (!options.buildContext || creature.is_monster) {
+    console.log(`  Monster: ${creature.is_monster}`);
+  }
+  if (!options.buildContext || creature.elite) {
+    console.log(`  Elite: ${creature.elite}`);
+  }
+  if (!options.buildContext || creature.monster_type) {
+    console.log(`  Monster Type: ${creature.monster_type}`);
+  }
   if (options.buildContext) {
     formatBuildMetadata(options.buildContext.spec);
   }
@@ -191,23 +574,25 @@ export function explainCharacter(creature: Creature, options: ExplainCharacterOp
   const magExp = sheet.getPropertyValue('magical_power_explanation') || '(none)';
   const magPermMod = Number(sheet.getPropertyValue('magical_power_permanent_modifier') || 0);
   const magAttunedMod = Number(sheet.getPropertyValue('magical_power_attuned_modifier') || 0);
-  console.log(`  Magical Power  : ${magPower}`);
-  console.log(`    Explanation  : ${magExp}`);
+  const magExtras = [
+    ...(magPermMod !== 0 ? [`perm: ${formatSigned(magPermMod)}`] : []),
+    ...(magAttunedMod !== 0 ? [`attuned: ${formatSigned(magAttunedMod)}`] : []),
+  ];
   console.log(
-    `    Formula parts: half level = ${Math.floor(creature.level / 2)}, willpower = ${creature.willpower}`,
+    `  Magical Power  : ${magPower} [${magExp}]${magExtras.length > 0 ? ` (${magExtras.join(', ')})` : ''}`,
   );
-  console.log(`    Perm Modifier: ${magPermMod}`);
-  console.log(`    Attuned Mod  : ${magAttunedMod}`);
 
   const munPower = creature.mundane_power;
   const munExp = sheet.getPropertyValue('mundane_power_explanation') || '(none)';
   const munPermMod = Number(sheet.getPropertyValue('mundane_power_permanent_modifier') || 0);
-  console.log(`  Mundane Power  : ${munPower}`);
-  console.log(`    Explanation  : ${munExp}`);
+  const munAttunedMod = Number(sheet.getPropertyValue('mundane_power_attuned_modifier') || 0);
+  const munExtras = [
+    ...(munPermMod !== 0 ? [`perm: ${formatSigned(munPermMod)}`] : []),
+    ...(munAttunedMod !== 0 ? [`attuned: ${formatSigned(munAttunedMod)}`] : []),
+  ];
   console.log(
-    `    Formula parts: half level = ${Math.floor(creature.level / 2)}, strength = ${creature.strength}`,
+    `  Mundane Power  : ${munPower} [${munExp}]${munExtras.length > 0 ? ` (${munExtras.join(', ')})` : ''}`,
   );
-  console.log(`    Perm Modifier: ${munPermMod}`);
 
   // Defenses
   console.log('\n--- Defenses ---');
@@ -219,51 +604,91 @@ export function explainCharacter(creature: Creature, options: ExplainCharacterOp
   console.log(`  Mental Defense : ${creature.mental} [${creature.mental_explanation}]`);
   console.log(`  Reflex Defense : ${creature.reflex} [${creature.reflex_explanation}]`);
 
-  // Hit Points & Injury Point
-  console.log('\n--- Hit Points & Injury Point ---');
+  // Hit Points, Durability & Resources
+  console.log('\n--- Durability, HP & Resources ---');
+  console.log(`  Durability     : ${creature.explainProperty('durability')}`);
   console.log(`  Hit Points     : ${creature.explainProperty('hit_points')}`);
   console.log(`  Injury Point   : ${creature.explainProperty('injury_point')}`);
+  console.log(`  Max Stamina    : ${creature.explainProperty('maximum_stamina')}`);
+  console.log(`  Attunement Pts : ${creature.explainProperty('attunement_points')}`);
+  console.log(`  Speed          : ${creature.explainProperty('speed')}`);
+  if (creature.vital_rolls !== 0) {
+    console.log(`  Vital Rolls    : ${creature.explainProperty('vital_rolls')}`);
+  }
 
   // Accuracy & Rank
   console.log('\n--- Core Accuracy & Rank ---');
   console.log(`  Base Accuracy      : ${creature.explainProperty('accuracy')}`);
   console.log(`  Brawling Accuracy  : ${creature.explainProperty('brawling_accuracy')}`);
+  if (creature.accuracy_with_strikes !== 0) {
+    console.log(`  Strike Accuracy    : ${creature.explainProperty('accuracy_with_strikes')}`);
+  }
+  console.log(`  Weapon Dice Incr.  : ${creature.explainProperty('weapon_dice_increment')}`);
   console.log(`  Character Rank     : ${creature.calculateRank()}`);
 
   // Attack Accuracy & Damage
   console.log('\n--- Attack Accuracy & Damage ---');
-  explainCreatureAttacks(creature);
+  if (options.buildContext?.snapshot) {
+    for (const line of formatSnapshotActions(
+      options.buildContext.snapshot,
+      options.buildContext.augmentMetadata,
+    )) {
+      console.log(line);
+    }
+  } else {
+    explainCreatureAttacks(creature);
+  }
+
+  if (options.buildContext) {
+    formatSnapshotAbilities(options.buildContext.spec);
+  }
 
   // Repeating Custom Modifiers
   console.log('\n--- Repeating Modifier Rows Registered On Sheet ---');
+  const emptySections: string[] = [];
   for (const modType of ['permanent', 'attuned', 'legacy', 'temporary'] as const) {
     const section = `repeating_${modType}modifiers`;
     const repSection = sheet.getRepeatingSection(section);
     const rowIds = repSection.getRowIds();
-    console.log(`  [${section}] (${rowIds.length} row(s)):`);
     if (rowIds.length === 0) {
-      console.log(`    (none)`);
-    } else {
-      for (const rowId of rowIds) {
-        const name = repSection.getRowValue(rowId, 'name');
-        const isActive = repSection.getRowValue(rowId, 'is_active');
-        const effects: string[] = [];
-        for (let i = 0; i < 3; i++) {
-          const stat = repSection.getRowValue(rowId, `statistic${i}`);
-          const val = repSection.getRowValue(rowId, `value${i}`);
-          if (stat) {
-            const num = Number(val);
-            effects.push(`${stat}: ${num >= 0 ? '+' : ''}${val}`);
-          }
+      emptySections.push(section);
+      continue;
+    }
+    const emptyNames: string[] = [];
+    const activeLines: string[] = [];
+    for (const rowId of rowIds) {
+      const name = String(repSection.getRowValue(rowId, 'name') ?? '');
+      const isActive = repSection.getRowValue(rowId, 'is_active');
+      const effects: string[] = [];
+      for (let i = 0; i < 3; i++) {
+        const stat = repSection.getRowValue(rowId, `statistic${i}`);
+        const val = repSection.getRowValue(rowId, `value${i}`);
+        if (stat) {
+          effects.push(`${stat}: ${formatSigned(Number(val))}`);
         }
+      }
+      if (effects.length === 0 && options.buildContext) {
+        emptyNames.push(name);
+      } else {
         const activeStr = isActive !== undefined ? ` (is_active: ${isActive})` : '';
-        console.log(`    - Row ${rowId}: "${name}"${activeStr} -> [${effects.join(', ')}]`);
+        activeLines.push(`    - Row ${rowId}: "${name}"${activeStr} -> [${effects.join(', ')}]`);
       }
     }
+    console.log(`  [${section}] (${rowIds.length} row(s)):`);
+    for (const line of activeLines) {
+      console.log(line);
+    }
+    if (emptyNames.length > 0) {
+      console.log(
+        `    - (${emptyNames.length} empty trait/marker row(s): ${emptyNames.join(', ')})`,
+      );
+    }
+  }
+  if (emptySections.length > 0 && options.buildContext) {
+    console.log(`  Empty sections: ${emptySections.join(', ')}`);
   }
 
-  // Diagnostic
-  console.log('\n--- Custom Modifier Status ---');
+  // Only emit custom modifier warning when unprocessed magical_power rows exist.
   const permSection = sheet.getRepeatingSection('repeating_permanentmodifiers');
   const hasMagPowerPermRow = permSection.getRowIds().some((rowId) => {
     for (let i = 0; i < 3; i++) {
@@ -274,27 +699,54 @@ export function explainCharacter(creature: Creature, options: ExplainCharacterOp
     return false;
   });
   if (magPermMod === 0 && hasMagPowerPermRow) {
+    console.log('\n--- Custom Modifier Status ---');
     console.log(
       `  [!] Repeating permanent modifiers affecting magical_power are present in sheet rows, but magical_power_permanent_modifier is 0.`,
     );
     console.log(
       `      Cause: handleCustomModifiers() does not run on 'sheet:opened', and modifiers were added before event listeners attached.`,
     );
-  } else {
-    console.log(`  Custom modifiers are processed.`);
+  }
+
+  function formatSnapshotWeapons(snapshot: CombatantSnapshot): void {
+    console.log('\n--- Snapshot Weapons & Strikes ---');
+    const mundaneBonus = snapshot.mundaneNonProjectileAccuracy ?? 0;
+    console.log(
+      `  baseAccuracy=${snapshot.baseAccuracy}, brawlingAccuracy=${snapshot.brawlingAccuracy}, strikeAccuracyBonus=${snapshot.strikeAccuracyBonus}, mundaneNonProjectileAccuracy=${mundaneBonus >= 0 ? `+${mundaneBonus}` : mundaneBonus}`,
+    );
+    if (snapshot.weapons.length === 0) {
+      console.log('  (none)');
+      return;
+    }
+    for (const weapon of snapshot.weapons) {
+      const effectiveStrike =
+        snapshot.baseAccuracy + weapon.accuracy + snapshot.strikeAccuracyBonus + mundaneBonus;
+      console.log(
+        `  - ${weapon.name}: damage=${weapon.damageDice.toString()}, weaponAccuracy=${weapon.accuracy >= 0 ? `+${weapon.accuracy}` : weapon.accuracy}, effectiveStrikeAccuracy=${effectiveStrike >= 0 ? `+${effectiveStrike}` : effectiveStrike}`,
+      );
+    }
   }
 
   if (options.buildContext) {
-    formatBuildDiagnostics(options.buildContext.diagnostics);
-    formatParityDiffs(options.buildContext.spec, options.buildContext.parityDiffs);
+    const hasSnapshot = Boolean(options.buildContext.spec.sheetSnapshot?.derivedStats);
+    if (options.buildContext.snapshot) {
+      formatSnapshotWeapons(options.buildContext.snapshot);
+    }
+    formatSnapshotModifiers(options.buildContext.spec);
+    formatBuildDiagnostics(options.buildContext.diagnostics, hasSnapshot);
+    formatParityDiffs(creature, options.buildContext.spec, options.buildContext.parityDiffs);
     formatCompilerSummary(options.buildContext);
   }
 
   console.log('='.repeat(80) + '\n');
 }
 
-export function explainBuildFile(buildPath: string, options: { useCompiler?: boolean } = {}): void {
+export function explainBuildFile(
+  buildPath: string,
+  options: { useCompiler?: boolean; combatState?: BuildCombatState } = {},
+): void {
   const useCompiler = options.useCompiler ?? true;
+  const combatState = options.combatState ?? 'in_combat';
   const entry = readBuildFile(buildPath, { throwOnError: false });
 
   if (!entry.spec) {
@@ -303,27 +755,29 @@ export function explainBuildFile(buildPath: string, options: { useCompiler?: boo
     process.exit(1);
   }
 
-  withBuiltCreature(
+  withLoadedBuild(
     entry.spec,
     {
       useCompiler,
       actionMode: 'fallback',
+      combatState,
       throwOnError: false,
       initialDiagnostics: entry.diagnostics,
     },
-    ({ spec, creature, diagnostics, compiled }) => {
-      const { parityDiffs, diagnostics: parityDiagnostics } = diffSheetSnapshot(
-        creature,
-        spec.sheetSnapshot,
-      );
+    ({ creature, loaded, compiled }) => {
       explainCharacter(creature, {
-        label: useCompiler ? 'Compiled Build Character' : 'Legacy Build Character',
+        label: useCompiler
+          ? `Compiled Build Character (${combatState})`
+          : `Legacy Build Character (${combatState})`,
         buildContext: {
-          spec,
-          diagnostics: [...diagnostics, ...parityDiagnostics],
-          parityDiffs,
+          spec: loaded.spec,
+          diagnostics: loaded.diagnostics,
+          parityDiffs: loaded.parityDiffs,
+          snapshot: loaded.snapshot,
+          augmentMetadata: loaded.augmentMetadata,
           compiled,
           useCompiler,
+          combatState,
         },
       });
     },
@@ -334,6 +788,11 @@ async function main() {
   cli
     .option('-b, --build <path>', 'Path to a character build JSON file (e.g. custom/sevrin.json)')
     .option('--no-compiler', 'Disable the rules compiler when loading a build file')
+    .option(
+      '--combat-state <state>',
+      'Combat state for build evaluation (baseline or in_combat)',
+      'baseline',
+    )
     .option('-c, --character <name>', 'Stock character name (e.g. "Sorcerer 4" or "Fighter 1")')
     .option('--class <string>', 'Filter stock character by class (e.g. "sorcerer")', 'sorcerer')
     .option('-l, --level <number>', 'Filter stock character by level (e.g. 4)', (val) =>
@@ -342,7 +801,15 @@ async function main() {
     .parse(process.argv);
 
   if (cli.build) {
-    explainBuildFile(cli.build, { useCompiler: Boolean(cli.compiler) });
+    const rawState = String(cli.combatState ?? 'baseline').trim();
+    if (rawState !== 'baseline' && rawState !== 'in_combat') {
+      console.error(`Invalid --combat-state "${rawState}". Expected "baseline" or "in_combat".`);
+      process.exit(1);
+    }
+    explainBuildFile(cli.build, {
+      useCompiler: Boolean(cli.compiler),
+      combatState: rawState,
+    });
     return;
   }
 

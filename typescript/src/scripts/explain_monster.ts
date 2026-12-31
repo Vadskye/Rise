@@ -11,8 +11,8 @@ import {
   getWeaponAccuracy,
   getWeaponDamageDice,
   getWeaponPowerMultiplier,
+  isWeapon,
 } from '@src/monsters/weapons';
-import { isWeapon } from '@src/monsters/equipment';
 import { parseDamageRank, DamageRank } from '@src/core_mechanics/damage_calculation';
 import { DamageScaling } from '@src/core_mechanics/damage_scaling';
 

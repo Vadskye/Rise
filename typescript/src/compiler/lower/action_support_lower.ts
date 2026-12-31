@@ -24,6 +24,8 @@ export interface SupportActionMeta {
   readonly unitKey: string;
   readonly name: string;
   readonly usageTime?: string;
+  readonly rank?: number;
+  readonly level?: number;
 }
 
 const VALID_USAGE_TIMES = new Set<string>(['standard', 'minor', 'elite', 'triggered']);
@@ -255,6 +257,17 @@ export function lowerHealAbility(
 
   const targetScope: IrSupportTargetScope = extractSupportTargetScope(parsed) ?? 'self';
   const staminaCost = parsed.cost?.kind === 'stamina' ? parsed.cost.amount : undefined;
+  const staminaCostFromTarget =
+    parsed.cost?.kind === 'stamina' && parsed.cost.fromTarget ? true : undefined;
+  const scale = meta.corpus === 'archetype' ? meta.rank : meta.level;
+  let healDice = heal.dice;
+  if (scale !== undefined && parsed.rankUpgrades.length > 0) {
+    for (const upgrade of parsed.rankUpgrades) {
+      if (upgrade.level <= scale && upgrade.kind === 'heal_dice' && upgrade.dice) {
+        healDice = upgrade.dice;
+      }
+    }
+  }
   const exertionConditions = extractExertionConditions(parsed);
   const removeConditions = extractRemoveConditions(parsed);
   const spatialRiders = extractSpatialRiders(parsed);
@@ -269,10 +282,17 @@ export function lowerHealAbility(
     usageTime: usage.usageTime,
     ...(duration.durationType ? { durationType: duration.durationType } : {}),
     targetScope,
-    ...(heal.dice ? { dice: heal.dice } : {}),
+    ...(healDice ? { dice: healDice } : {}),
     ...(heal.flat !== undefined ? { flat: heal.flat } : {}),
     ...(heal.powerMultiplier !== undefined ? { powerMultiplier: heal.powerMultiplier } : {}),
     ...(staminaCost !== undefined ? { staminaCost } : {}),
+    ...(staminaCostFromTarget ? { staminaCostFromTarget } : {}),
+    ...(parsed.doubleIfGainedVitalWoundSinceLastTurn
+      ? { doubleIfGainedVitalWoundSinceLastTurn: true }
+      : {}),
+    ...(parsed.deferExcessHealingToEndOfNextTurn
+      ? { deferExcessHealingToEndOfNextTurn: true }
+      : {}),
     ...(exertionConditions ? { exertionConditions } : {}),
     ...(removeConditions !== undefined ? { removeConditions } : {}),
     ...(effects.length > 0 ? { effects } : {}),

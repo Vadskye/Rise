@@ -170,12 +170,17 @@ describe('parseActiveAbility: 17 starter maneuvers', () => {
     }
   });
 
-  it('extracts dual-strike, bespoke rider, multi-strike, and buff maneuver structures', () => {
+  it('extracts dual-strike, bleed rider, multi-strike, and buff maneuver structures', () => {
     const rend = mustParse('maneuver:two-weapon rend');
-    expect(rend.bespokeRider).toEqual({
-      kind: 'bleed_equal_to_strike_damage',
-      trigger: 'hit',
-    });
+    expect(rend.bespokeRider).toBeUndefined();
+    expect(rend.dotSpecs).toEqual([
+      {
+        trigger: 'hit',
+        effect: 'bleed',
+        duration: 'brief',
+        formula: { kind: 'strike_damage' },
+      },
+    ]);
     if (rend.clause.kind === 'clause_attack') {
       expect(rend.clause.options).toEqual({
         isStrike: true,
@@ -339,7 +344,7 @@ describe('parseActiveAbility: Ghostblade:6:0 Spectral Slice', () => {
     expect(spectral.rankUpgrades[0]).toEqual({ level: 9, kind: 'double_weapon_damage' });
     expect(spectral.rankUpgrades[1]).toEqual({
       level: 12,
-      kind: 'extra_damage',
+      kind: 'extra_damage_power_factor',
       powerFactor: 0.5,
     });
     expect(spectral.rankUpgrades[2].level).toBe(15);

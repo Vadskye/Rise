@@ -5,7 +5,7 @@ import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
 import type { ClassArchetype } from '@src/classes/types';
 import { parseArchetypeActiveAbility } from '@src/combat/parse_archetype_active_ability';
 import * as format from '@src/latex/format';
-import type { BodyArmor, Shield } from '@src/monsters/equipment';
+import type { BodyArmor, Shield } from '@src/equipment/armor';
 import { lookupManeuverCanonicalName, lookupSpellCanonicalName } from './ability_index';
 import { ARCHETYPE_REGISTRY } from './archetype_registry';
 import type {

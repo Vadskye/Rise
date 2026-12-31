@@ -20,6 +20,7 @@ import type {
   CombatActionSpec,
   CombatantRuntimeState,
   CombatantSnapshot,
+  CombatantTurnDamageStats,
   CombatSimulationResult,
   DprAttribution,
   FightState,
@@ -32,6 +33,7 @@ import { createSeededRng } from '@src/combat/dice';
 import { Grimoire } from '@src/monsters/grimoire';
 
 export type {
+  CombatantTurnDamageStats,
   CombatSimulationResult,
   DprAttribution,
   FightState,
@@ -63,7 +65,8 @@ export function buildSnapshotForCreature(
   const actions: CombatActionSpec[] = creature
     .getActiveAbilities()
     .map((ability) => adaptActiveAbilityToActionSpec(ability, creature, weapons))
-    .filter((a): a is AttackActionSpec => a !== null);
+    .filter((a): a is AttackActionSpec => a !== null)
+    .map((a) => ({ ...a, provenance: 'legacy' as const }));
 
   actions.push(adaptDefaultAttackToActionSpec(getDefaultAttack(creature), creature));
   actions.push(adaptDefaultAttackToActionSpec(getDefaultEliteAttack(creature), creature));
@@ -137,7 +140,7 @@ function addDprAttribution(target: DprAttribution, source: DprAttribution): void
   target.totalDamage += source.totalDamage;
 }
 
-function scaleDprAttribution(source: DprAttribution, divisor: number): DprAttribution {
+export function scaleDprAttribution(source: DprAttribution, divisor: number): DprAttribution {
   return {
     baseDamage: source.baseDamage / divisor,
     power: source.power / divisor,
@@ -276,6 +279,8 @@ export class CombatScenario {
     const totalDprByTeam: Record<string, DprAttribution> = {};
     const totalDprByCombatant: Record<string, Record<string, DprAttribution>> = {};
     const totalDprByAbility: Record<string, Record<string, DprAttribution>> = {};
+    const turnDamageWelfordByTeam: Record<string, { count: number; mean: number; m2: number }> = {};
+    const totalStandardActionCountsByTeam: Record<string, Record<string, number>> = {};
     const totalVitalWoundsByTeam: Record<string, number> = {};
 
     for (const t of teams) {
@@ -288,6 +293,8 @@ export class CombatScenario {
       totalDprByTeam[t.name] = emptyDprAttribution();
       totalDprByCombatant[t.name] = {};
       totalDprByAbility[t.name] = {};
+      turnDamageWelfordByTeam[t.name] = { count: 0, mean: 0, m2: 0 };
+      totalStandardActionCountsByTeam[t.name] = {};
       totalVitalWoundsByTeam[t.name] = 0;
     }
 
@@ -320,6 +327,19 @@ export class CombatScenario {
           }
           addDprAttribution(totalDprByAbility[name][abilityName], abilityDpr);
         }
+        const welford = turnDamageWelfordByTeam[name];
+        for (const byRound of Object.values(stats.roundDamageByCombatant ?? {})) {
+          for (const dmg of Object.values(byRound)) {
+            welford.count += 1;
+            const delta = dmg - welford.mean;
+            welford.mean += delta / welford.count;
+            welford.m2 += delta * (dmg - welford.mean);
+          }
+        }
+        for (const [actionName, count] of Object.entries(stats.standardActionCounts ?? {})) {
+          totalStandardActionCountsByTeam[name][actionName] =
+            (totalStandardActionCountsByTeam[name][actionName] ?? 0) + count;
+        }
         totalVitalWoundsByTeam[name] += stats.vitalWoundsTaken;
       }
     }
@@ -332,6 +352,7 @@ export class CombatScenario {
     const averageDprByTeam: Record<string, DprAttribution> = {};
     const averageDprByCombatant: Record<string, Record<string, DprAttribution>> = {};
     const averageDprByAbility: Record<string, Record<string, DprAttribution>> = {};
+    const damageVarianceByTeam: Record<string, CombatantTurnDamageStats> = {};
     const averageVitalWoundsByTeam: Record<string, number> = {};
     const turnDivisor = Math.max(1, totalTurns);
 
@@ -352,6 +373,15 @@ export class CombatScenario {
       for (const [abilityName, dpr] of Object.entries(totalDprByAbility[name])) {
         averageDprByAbility[name][abilityName] = scaleDprAttribution(dpr, turnDivisor);
       }
+      const welford = turnDamageWelfordByTeam[name];
+      const variance = welford.count > 1 ? welford.m2 / (welford.count - 1) : 0;
+      const stdDev = Math.sqrt(Math.max(0, variance));
+      damageVarianceByTeam[name] = {
+        turns: welford.count,
+        mean: welford.mean,
+        stdDev,
+        cvPct: welford.mean > 0 ? (stdDev / welford.mean) * 100 : 0,
+      };
       averageVitalWoundsByTeam[name] = totalVitalWoundsByTeam[name] / iterations;
     }
 
@@ -367,6 +397,8 @@ export class CombatScenario {
       averageDprByTeam,
       averageDprByCombatant,
       averageDprByAbility,
+      damageVarianceByTeam,
+      standardActionCountsByTeam: totalStandardActionCountsByTeam,
       averageVitalWoundsByTeam,
       seed,
     };
@@ -465,6 +497,11 @@ export class CombatScenario {
           },
           attunements: [],
           sustainedAbilityNames: [],
+          sustainedMagicalAbilityNames: [],
+          usedMagicalActionLastTurn: false,
+          frenzyPoints: 0,
+          investedStaminaLock: 0,
+          investedTargetIds: [],
           cooldowns: {},
           effects: [],
           rangeBand: 'short',
@@ -473,6 +510,11 @@ export class CombatScenario {
           bonusAttacksRemaining: 0,
           speedDelta: 0,
           defeated: false,
+          lastDamagedByIds: [],
+          lastTurnHitTargetIds: [],
+          lastTurnAttacked: false,
+          lastTurnHealed: false,
+          gainedVitalWoundSinceLastTurn: false,
         };
         aliveIds.push(memberId);
         teamInitialHp += snapshot.maxHp;
@@ -488,6 +530,8 @@ export class CombatScenario {
         dpr: emptyDprAttribution(),
         dprByCombatant: {},
         dprByAbility: {},
+        roundDamageByCombatant: {},
+        standardActionCounts: {},
         vitalWoundsTaken: 0,
       };
     }

@@ -43,10 +43,11 @@
       "name": "Barbaric Ancestry"
     },
     {
-      "name": "Rapid Reaction"
+      "name": "Weapon Focus",
+      "subChoice": "heavy pick"
     },
     {
-      "name": "Weapon Focus"
+      "name": "Rapid Reaction"
     }
   ],
   "equipment": {
@@ -56,7 +57,39 @@
       "Dwarven Shorthammer"
     ],
     "bodyArmor": "Fortifying Breastplate",
-    "shield": "Shield"
+    "shield": "Shield",
+    "attunements": [
+      {
+        "name": "Lucky Brutish Heavy Pick",
+        "deep": false,
+        "active": true
+      },
+      {
+        "name": "Fortifying Breastplate",
+        "deep": true,
+        "active": true
+      },
+      {
+        "name": "Bonded Ring",
+        "deep": false,
+        "active": false
+      },
+      {
+        "name": "Boomerang Dwarven Shorthammer",
+        "deep": false,
+        "active": false
+      },
+      {
+        "name": "Psionic Rapier",
+        "deep": false,
+        "active": false
+      },
+      {
+        "name": "Ring of Spell Investment",
+        "deep": false,
+        "active": true
+      }
+    ]
   },
   "abilities": {
     "maneuvers": [],
@@ -65,7 +98,12 @@
       "Adaptive Smackdown",
       "Sentinel’s Challenge",
       "Disciplined Blow",
-      "Ancestral Battlecry"
+      "Ancestral Battlecry",
+      "Dwarf",
+      "Disciplined Reaction",
+      "Ancestral Battlecry",
+      "Threatening Influence",
+      "Armed and Ready"
     ]
   },
   "sheetSnapshot": {
@@ -73,16 +111,16 @@
       "hit_points_max": 66,
       "injury_point": 25,
       "maximum_stamina": 7,
-      "attunement_points": 3,
+      "attunement_points": 4,
       "armor_defense": 17,
       "brawn": 17,
       "fortitude": 14,
-      "reflex": 13,
+      "reflex": 17,
       "mental": 12,
-      "accuracy": 4,
-      "brawling_accuracy": 6,
+      "accuracy": 5,
+      "brawling_accuracy": 7,
       "accuracy_with_strikes": 0,
-      "mundane_power": 5,
+      "mundane_power": 10,
       "magical_power": 6,
       "speed": 20,
       "vital_rolls": 1,
@@ -92,8 +130,7 @@
     "modifiers": [
       {
         "section": "attuned",
-        "rowId": "-ot-8ap7rgenkg8el-ky",
-        "isActive": false,
+        "isActive": true,
         "name": "Lucky Brutish Heavy Pick",
         "stats": [],
         "isDeep": false,
@@ -101,7 +138,6 @@
       },
       {
         "section": "attuned",
-        "rowId": "-ou3j25ep7va5owpmk2r",
         "isActive": true,
         "name": "Fortifying Breastplate",
         "stats": [
@@ -122,7 +158,6 @@
       },
       {
         "section": "attuned",
-        "rowId": "-p1xu2rfb4debasfnfyc",
         "isActive": false,
         "name": "Bonded Ring",
         "stats": [],
@@ -131,7 +166,6 @@
       },
       {
         "section": "attuned",
-        "rowId": "-p1xixu-k3aqncpy0sdz",
         "isActive": false,
         "name": "Boomerang Dwarven Shorthammer",
         "stats": [],
@@ -139,7 +173,6 @@
       },
       {
         "section": "attuned",
-        "rowId": "-p3mmxtbetsungwgt4a8",
         "isActive": false,
         "name": "Psionic Rapier",
         "stats": [],
@@ -147,7 +180,6 @@
       },
       {
         "section": "attuned",
-        "rowId": "-p5urpzhxepqheemtmvu",
         "isActive": true,
         "name": "Ring of Spell Investment",
         "stats": [],
@@ -156,7 +188,6 @@
       },
       {
         "section": "temporary",
-        "rowId": "-ok4oohwtwl9g8urlzv8",
         "isActive": false,
         "name": "Lvlup Combat Discipline",
         "stats": [
@@ -172,7 +203,6 @@
       },
       {
         "section": "temporary",
-        "rowId": "-ok4p0cfmlnlzbkwa8st",
         "isActive": false,
         "name": "Lvlup Equipment Training",
         "stats": [
@@ -192,7 +222,6 @@
       },
       {
         "section": "temporary",
-        "rowId": "-ok4p1causaq4xwukjug",
         "isActive": false,
         "name": "Lvlup Equipment Training cont",
         "stats": [
@@ -204,7 +233,6 @@
       },
       {
         "section": "temporary",
-        "rowId": "-ok4rdrizlkna4lunoqn",
         "isActive": false,
         "name": "Lvlup Sentinel",
         "stats": [
@@ -224,7 +252,6 @@
       },
       {
         "section": "temporary",
-        "rowId": "-ok4rlrn64snq3rd6lrv",
         "isActive": false,
         "name": "Lvlup Sentinel cont",
         "stats": [
@@ -236,7 +263,6 @@
       },
       {
         "section": "temporary",
-        "rowId": "-okyrks6ribw7lqm8f--",
         "isActive": false,
         "name": "Lvlup Stats",
         "stats": [
@@ -256,7 +282,6 @@
       },
       {
         "section": "temporary",
-        "rowId": "-okyrqnterhstplk9dbz",
         "isActive": false,
         "name": "Lvlup Stats (cont) & armor",
         "stats": [
@@ -272,7 +297,6 @@
       },
       {
         "section": "temporary",
-        "rowId": "-ol-h1albfjmezjabzas",
         "isActive": true,
         "name": "Equipment Trng Hvy",
         "stats": [
@@ -292,7 +316,6 @@
       },
       {
         "section": "temporary",
-        "rowId": "-ol-lgyolnbcsj5xz2up",
         "isActive": true,
         "name": "Use Str for Intimidate",
         "stats": [
@@ -304,8 +327,7 @@
       },
       {
         "section": "temporary",
-        "rowId": "-ot-7ligrmg62aevcmne",
-        "isActive": true,
+        "isActive": false,
         "name": "Using 2H wpn in 1 hand",
         "stats": [
           {
@@ -320,19 +342,6 @@
       },
       {
         "section": "temporary",
-        "rowId": "-oudzjqpnftmktht9ut1",
-        "isActive": true,
-        "name": "Legacy Item Feat",
-        "stats": [
-          {
-            "statistic": "attunement_points",
-            "value": -1
-          }
-        ]
-      },
-      {
-        "section": "temporary",
-        "rowId": "-p-hqop26vuzylwp0nuv",
         "isActive": false,
         "name": "Not fully dazed",
         "stats": [
@@ -344,7 +353,6 @@
       },
       {
         "section": "temporary",
-        "rowId": "-p3mowztrg4ybxddydoi",
         "isActive": false,
         "name": "Withered",
         "stats": [
@@ -356,7 +364,6 @@
       },
       {
         "section": "permanent",
-        "rowId": "-ok3ry10uca3gw1ykmzk",
         "isActive": true,
         "name": "Dwarf",
         "stats": [
@@ -376,7 +383,6 @@
       },
       {
         "section": "permanent",
-        "rowId": "-ok3s6w1yflbpz9yjsjs",
         "isActive": true,
         "name": "Dwarf, cont",
         "stats": [
@@ -396,7 +402,6 @@
       },
       {
         "section": "permanent",
-        "rowId": "-okyy-klp4zbauo4rofm",
         "isActive": true,
         "name": "Sentinel",
         "stats": [
@@ -408,7 +413,6 @@
       },
       {
         "section": "permanent",
-        "rowId": "-orsqw4iytxkakuy7tvn",
         "isActive": true,
         "name": "Combat Discipline",
         "stats": [
@@ -424,7 +428,6 @@
       },
       {
         "section": "permanent",
-        "rowId": "-oz9jzeanesswnxhbwbf",
         "isActive": true,
         "name": "Barbaric Ancestry",
         "stats": [
@@ -440,7 +443,6 @@
       },
       {
         "section": "permanent",
-        "rowId": "-p9qxwzffzbng7stuuu8",
         "isActive": true,
         "name": "Equipment Training",
         "stats": [
@@ -449,6 +451,226 @@
             "value": 1
           }
         ]
+      },
+      {
+        "section": "permanent",
+        "isActive": true,
+        "name": "Rapid Reaction",
+        "stats": [
+          {
+            "statistic": "reflex",
+            "value": 3
+          }
+        ]
+      }
+    ],
+    "calculations": {
+      "attunement_points": {
+        "value": 4,
+        "explanation": "+4 (fighter)"
+      },
+      "initiative": {
+        "value": 0
+      },
+      "speed": {
+        "value": 20,
+        "explanation": "+30 (base speed)  -10 (Dwarf   cont)"
+      },
+      "vital_rolls": {
+        "value": 1,
+        "explanation": "+2 (body armor)  -2 (2x vital wound count)  +1 (Barbaric Ancestry)"
+      },
+      "weapon_dice_increment": {
+        "value": 0
+      },
+      "brawling_accuracy": {
+        "value": 7,
+        "explanation": "+5 (level)  +2.5 (Str)"
+      },
+      "brawn": {
+        "value": 17,
+        "explanation": "+5 (level)  +5 (Str)  +2 (Fortifying Breastplate)  +1 (Equipment Trng Hvy)  +1 (Sentinel)  +3 (fighter)"
+      },
+      "mundane_power": {
+        "value": 10,
+        "explanation": "+5 (half level)  +5 (Str)"
+      },
+      "horizontal_jump_distance": {
+        "value": 30,
+        "explanation": "+5 (base speed / 4)  +25 (strength)"
+      },
+      "carrying_strength": {
+        "value": 5,
+        "explanation": "+5 (strength)"
+      },
+      "push_drag_strength": {
+        "value": 8,
+        "explanation": "+3 (push/drag)  +5 (strength)"
+      },
+      "armor_defense": {
+        "value": 17,
+        "explanation": "+5 (level)  +2 (Dex)  +4 (body armor)  +2 (shield)  +1 (Equipment Trng Hvy)  +1 (Sentinel)  +1 (Equipment Training)  +1 (fighter)"
+      },
+      "reflex": {
+        "value": 16,
+        "explanation": "+5 (level)  +4 (Dex)  +1 (Sentinel)  +3 (Rapid Reaction)  +3 (fighter)"
+      },
+      "durability": {
+        "value": 14,
+        "explanation": "+6 (level scaling)  +2 (Con)  +4 (body armor)  +2 (Barbaric Ancestry)"
+      },
+      "maximum_stamina": {
+        "value": 7,
+        "explanation": "+3 (fighter)  +2 (Con)  +2 (Combat Discipline)"
+      },
+      "fortitude": {
+        "value": 14,
+        "explanation": "+5 (level)  +2 (Con)  +2 (Fortifying Breastplate)  +1 (Equipment Trng Hvy)  +1 (Sentinel)  +3 (fighter)"
+      },
+      "injury_point": {
+        "value": 25,
+        "explanation": "+5 (base)  +20 (half (4 * level))"
+      },
+      "hit_points_max": {
+        "value": 66,
+        "explanation": "+10 (base)  +56 (4 * durability)"
+      },
+      "insight_points": {
+        "value": 1,
+        "explanation": "+1 (fighter)"
+      },
+      "trained_skills": {
+        "value": 4,
+        "explanation": "+4 (fighter class skills)"
+      },
+      "accuracy": {
+        "value": 5,
+        "explanation": "+5 (level)  +0.5 (Per)"
+      },
+      "accuracy_with_strikes": {
+        "value": 0
+      },
+      "mental": {
+        "value": 12,
+        "explanation": "+5 (level)  +1 (Wil)  +2 (Fortifying Breastplate)  +1 (Sentinel)  +2 (Combat Discipline)  +3 (fighter)  -2 (vital)"
+      },
+      "magical_power": {
+        "value": 6,
+        "explanation": "+5 (half level)  +1 (Wil)"
+      }
+    },
+    "abilityRows": [
+      {
+        "section": "strikeattacks",
+        "name": "Adaptive Smackdown",
+        "effect": "+[[d10!]] accuracy on 8 or 9 with Pick",
+        "attackDefense": "Armor",
+        "weaponDamageMultiplier": "3",
+        "isTargeted": true,
+        "weaponResults": [
+          {
+            "slot": 0,
+            "name": "Lucky Brutish Heavy Pick",
+            "totalAccuracy": "+5",
+            "totalDamage": "3*(2d8)+10+2d8-3"
+          },
+          {
+            "slot": 1,
+            "name": "Light Crossbow",
+            "totalAccuracy": "+5",
+            "totalDamage": "3*(d8)+5"
+          },
+          {
+            "slot": 2,
+            "name": "Dwarven Shorthammer",
+            "totalAccuracy": "+5",
+            "totalDamage": "3*(d4)+5"
+          }
+        ]
+      },
+      {
+        "section": "strikeattacks",
+        "name": "Sentinel’s Challenge",
+        "effect": "Hit : The target is briefly goaded (-2 accuracy vs. non-goading creatures) by you. If it was already briefly goaded by you, it becomes goaded by you until it finishes a short rest.",
+        "attackDefense": "Armor",
+        "isTargeted": true,
+        "weaponResults": [
+          {
+            "slot": 0,
+            "name": "Lucky Brutish Heavy Pick",
+            "totalAccuracy": "+5",
+            "totalDamage": "2d8+10+2d8-3"
+          },
+          {
+            "slot": 1,
+            "name": "Light Crossbow",
+            "totalAccuracy": "+5",
+            "totalDamage": "d8+5"
+          },
+          {
+            "slot": 2,
+            "name": "Dwarven Shorthammer",
+            "totalAccuracy": "+5",
+            "totalDamage": "d4+5"
+          }
+        ]
+      },
+      {
+        "section": "strikeattacks",
+        "name": "Disciplined Blow",
+        "effect": "Can't explode\n1/2 dmg on miss",
+        "attackDefense": "Armor",
+        "attackExtraDamage": "4",
+        "weaponResults": [
+          {
+            "slot": 0,
+            "name": "Lucky Brutish Heavy Pick",
+            "totalAccuracy": "+5",
+            "totalDamage": "2d8+10+2d8-3+4"
+          },
+          {
+            "slot": 1,
+            "name": "Light Crossbow",
+            "totalAccuracy": "+5",
+            "totalDamage": "d8+5+4"
+          },
+          {
+            "slot": 2,
+            "name": "Dwarven Shorthammer",
+            "totalAccuracy": "+5",
+            "totalDamage": "d4+5+4"
+          }
+        ]
+      },
+      {
+        "section": "abilities",
+        "name": "Ancestral Battlecry",
+        "effect": "Stnd, 1 stamina to use as minor.\n3 ghostly spirits of your ancestors appear around you. They cannot be attacked or interacted with. Whenever you make a melee strike, each spirit mimics you and can affect an additional secondary target w/in 15', even if you are not adjacent to it.\nAt the end of each subsequent round after you use this ability, one of the spirits disappears. When all of the spirits have disappeared, this effect ends."
+      },
+      {
+        "section": "passiveabilities",
+        "name": "Dwarf",
+        "effect": "Darkvision 60', Depth Sense, Slow and Steady (cannot be slowed more than 10' below base move speed, excluding difficult terrain and similar effects)"
+      },
+      {
+        "section": "passiveabilities",
+        "name": "Disciplined Reaction",
+        "effect": "You halve all penalties to your accuracy , defenses , and speed from temporary debuffs on you. This includes the defense and speed penalties from being slowed ( -10 speed, -2 Armor and Ref), the accuracy and Mental defense penalty from being frightened ( -2 Mental, -2 accuracy vs. source), and so on. It does not include permanent effects, such as if you are intrinsically vulnerable ( -4 defenses) to attacks."
+      },
+      {
+        "section": "passiveabilities",
+        "name": "Ancestral Battlecry",
+        "effect": "1 fatigue as minor.  3 ghostly spirits of your ancestors appear around you. They cannot be attacked or interacted with. Whenever you make a melee strike , each spirit mimics you. For each spirit that mimics you, the strike can affect an additional secondary target of your choice within 15 foot range of you, even if you are not adjacent to it.\nAt the end of each subsequent round after you use this ability, one of the spirits disappears. When all of the spirits have disappeared, this effect ends."
+      },
+      {
+        "section": "passiveabilities",
+        "name": "Threatening Influence",
+        "effect": "Your Huge or smaller enemies move at half speed while within a Small (15 ft.) radius emanation from you. This does not affect creatures who are moving in a straight line directly towards you. It\nalso has no effect on enemies that are able to move through your space freely, such as incorporeal or very large creatures"
+      },
+      {
+        "section": "passiveabilities",
+        "name": "Armed and Ready",
+        "effect": "Once per turn, you can draw or sheathe any non-shield weapon as a free action . This does not count against your normal one free action object manipulation per turn."
       }
     ],
     "attackDie": "d10!",

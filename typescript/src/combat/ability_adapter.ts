@@ -18,16 +18,17 @@ import type {
   WeaponSnapshot,
 } from '@src/combat/combat_types';
 import { parseAttackEffect } from '@src/combat/parse_attack_effect';
+import { selectBestWeaponIndex } from '@src/combat/weapon_selection';
 import { DicePool } from '@src/core_mechanics/dice_pool';
 import { normalizeTagString } from '@src/core_mechanics/tag_utils';
 import type { WeaponTag } from '@src/equipment/types';
 import { replacePowerScalingDamage } from '@src/latex/monsters/player_abilities';
-import { isWeapon } from '@src/monsters/equipment';
 import {
   getRawWeaponTags,
   getWeaponAccuracy,
   getWeaponDamageDice,
   getWeaponPowerMultiplier,
+  isWeapon,
 } from '@src/monsters/weapons';
 
 const PLURAL_WEAPONS: Record<string, string> = {
@@ -329,6 +330,7 @@ export function snapshotCreature(
     baseAccuracy: creature.accuracy,
     brawlingAccuracy: creature.brawling_accuracy,
     strikeAccuracyBonus: creature.accuracy_with_strikes,
+    mundaneNonProjectileAccuracy: 0,
     mundanePower: creature.mundane_power,
     magicalPower: creature.magical_power,
     defenses: {
@@ -363,14 +365,20 @@ export function adaptActiveAbilityToActionSpec(
   const isStrike = isStrikeAbility(cloned);
 
   let resolvedWeapon: WeaponSnapshot | null = null;
+  let weaponBinding: 'explicit' | 'auto' | undefined;
   if (cloned.weapon) {
     const singular = toSingularWeaponName(cloned.weapon);
     cloned.weapon = singular;
     resolvedWeapon = findWeaponSnapshot(singular, weapons, creature);
+    weaponBinding = 'explicit';
   } else if (isStrike && weapons.length > 0) {
-    resolvedWeapon = weapons[0];
+    const bestIndex = selectBestWeaponIndex(weapons, { mundanePower: creature.mundane_power });
+    resolvedWeapon = bestIndex >= 0 ? weapons[bestIndex] : weapons[0];
     cloned.weapon = resolvedWeapon.name;
+    weaponBinding = 'auto';
   }
+
+  const resolvedWeaponIndex = resolvedWeapon ? weapons.indexOf(resolvedWeapon) : -1;
 
   const parsed = parseAttackEffect(cloned, creature);
   if (!parsed) {
@@ -424,6 +432,8 @@ export function adaptActiveAbilityToActionSpec(
       useHigherPower,
       defenses: parsed.defenses,
       areaRank: parsed.areaRank,
+      ...(parsed.areaShape ? { areaShape: parsed.areaShape } : {}),
+      ...(parsed.areaSize ? { areaSize: parsed.areaSize } : {}),
       tags,
       rank: ability.rank,
       weaponAccuracy: resolvedWeapon.accuracy,
@@ -447,6 +457,9 @@ export function adaptActiveAbilityToActionSpec(
       debuffsToApply: parsed.debuffsToApply ?? [],
       hooks: [],
       sourceKind,
+      // Yields -1 when findWeaponSnapshot synthesizes a fallback weapon not present in `weapons`.
+      ...(resolvedWeaponIndex >= 0 ? { weaponIndex: resolvedWeaponIndex } : {}),
+      ...(weaponBinding ? { weaponBinding } : {}),
     };
   }
 
@@ -463,6 +476,8 @@ export function adaptActiveAbilityToActionSpec(
     isProjectile: false,
     defenses: parsed.defenses,
     areaRank: parsed.areaRank,
+    ...(parsed.areaShape ? { areaShape: parsed.areaShape } : {}),
+    ...(parsed.areaSize ? { areaSize: parsed.areaSize } : {}),
     tags,
     rank: ability.rank,
     weaponAccuracy: 0,
@@ -507,6 +522,8 @@ export function adaptDefaultAttackToActionSpec(
     isProjectile: false,
     defenses: [...attack.defenses],
     areaRank: attack.areaRank,
+    ...(attack.areaShape ? { areaShape: attack.areaShape } : {}),
+    ...(attack.areaSize ? { areaSize: attack.areaSize } : {}),
     tags: [],
     rank: creature.calculateRank(),
     weaponAccuracy: 0,

@@ -43,20 +43,10 @@ export interface RuleOfTwoCandidate {
 
 /**
  * Production escape-hatch registry. Immutable and Rule-of-Two clean (max 1 entry per category).
- * Both entries still execute their core modeled combat action; only the bespoke 1-of-1 rider
- * or Cold-destroy bead anchor is excluded from automated compilation.
+ * Only `'spell:delayed fireball'` remains: its core delayed detonation executes via
+ * `delayed_damage` hook; only the Cold-destroy bead and midair coordinate anchor are deferred.
  */
 export const ESCAPE_HATCH_REGISTRY: EscapeHatchRegistry = Object.freeze({
-  'maneuver:two-weapon rend': {
-    unitKey: 'maneuver:two-weapon rend',
-    corpus: 'maneuver',
-    category: 'bespoke_syntax',
-    reasonCode: 'BESPOKE_ESCAPE_HATCH',
-    rationale:
-      'Core dual strike with reroll-lower executes normally; bespoke bleed-equal-to-strike-damage rider is deferred as a 1-of-1 escape hatch.',
-    sourceClause:
-      'Hit: The target briefly bleeds for damage equal to the damage dealt by the strike.',
-  },
   'spell:delayed fireball': {
     unitKey: 'spell:delayed fireball',
     corpus: 'spell',

@@ -9,15 +9,36 @@ import {
   CombatScenario,
   CombatSimulationResult,
   emptyDprAttribution,
+  scaleDprAttribution,
 } from '@src/combat/combat_scenario';
-import type { CombatantSnapshot, DprAttribution, TurnsPercentiles } from '@src/combat/combat_types';
+import type {
+  CombatantSnapshot,
+  CombatantTurnDamageStats,
+  DprAttribution,
+  TurnsPercentiles,
+} from '@src/combat/combat_types';
 import {
   formatStockMonsterName,
   STOCK_MONSTER_ROLES,
   StockMonsters,
 } from '@src/monsters/stock_monsters';
 
-export type EncounterKind = 'evil_twins' | 'non_elite_swarm' | 'solo_non_elite' | 'solo_elite';
+export type EncounterKind =
+  | 'evil_twins'
+  | 'standard_monster_party'
+  | 'non_elite_squad'
+  | 'solo_elite';
+
+export const STANDARD_MONSTER_PARTY_ROLES: readonly RiseMonsterRole[] = [
+  'brute',
+  'leader',
+  'warrior',
+  'sniper',
+];
+
+export const DEFAULT_ELITE_ROLE: RiseMonsterRole = 'leader';
+
+export const SQUAD_SIZE = 4;
 
 export interface OutlierThresholds {
   highDprRatio: number; // default 1.5
@@ -49,7 +70,9 @@ export interface BalanceCellResult {
   avgVitalWounds: number;
   turns: TurnsPercentiles & { average: number };
   dpr: DprAttribution;
+  damageVariance?: CombatantTurnDamageStats;
   topAbilities: Array<{ ability: string; dpr: number; sharePct: number }>;
+  standardActions?: Array<{ ability: string; count: number; usagePct: number }>;
   dprRatioVsBaseline?: number;
   ttkRatioVsBaseline?: number;
   flags: Array<{ kind: 'high_dpr' | 'severe_dpr' | 'fast_kill'; detail: string }>;
@@ -146,7 +169,7 @@ function buildStockMonsterSnapshot(
 
 /**
  * Rewrites member snapshot IDs with a deterministic suffix so CombatScenario.fromSnapshots()
- * never collides when cloning combatants for evil_twins or multi-monster swarms.
+ * never collides when cloning combatants for evil_twins or multi-monster squads.
  */
 export function withUniqueMemberIds(
   snapshots: readonly CombatantSnapshot[],
@@ -270,20 +293,40 @@ function buildCellFromResult(params: {
   teamName: string;
   iterations: number;
   seed: number;
+  dprDivisor?: number;
   result: CombatSimulationResult;
 }): BalanceCellResult {
   const { teamName, result } = params;
-  const dpr = result.averageDprByTeam?.[teamName] ?? emptyDprAttribution();
+  const dprDivisor = params.dprDivisor ?? 1;
+  const rawDpr = result.averageDprByTeam?.[teamName] ?? emptyDprAttribution();
+  const dpr = dprDivisor === 1 ? rawDpr : scaleDprAttribution(rawDpr, dprDivisor);
   const totalDpr = dpr.totalDamage;
   const topAbilities = Object.entries(result.averageDprByAbility?.[teamName] ?? {})
-    .map(([ability, attr]) => ({
-      ability,
-      dpr: attr.totalDamage,
-      sharePct: totalDpr > 0 ? (attr.totalDamage / totalDpr) * 100 : 0,
-    }))
+    .map(([ability, attr]) => {
+      const abilityDpr = attr.totalDamage / dprDivisor;
+      return {
+        ability,
+        dpr: abilityDpr,
+        sharePct: totalDpr > 0 ? (abilityDpr / totalDpr) * 100 : 0,
+      };
+    })
     .filter((entry) => entry.dpr > 0)
     .sort((a, b) => b.dpr - a.dpr)
     .slice(0, 5);
+
+  const rawActionCounts = result.standardActionCountsByTeam?.[teamName] ?? {};
+  const totalStandardActions = Object.values(rawActionCounts).reduce(
+    (sum, count) => sum + count,
+    0,
+  );
+  const standardActions = Object.entries(rawActionCounts)
+    .map(([ability, count]) => ({
+      ability,
+      count,
+      usagePct: totalStandardActions > 0 ? (count / totalStandardActions) * 100 : 0,
+    }))
+    .filter((entry) => entry.count > 0)
+    .sort((a, b) => b.count - a.count || a.ability.localeCompare(b.ability));
 
   const percentiles = result.turnsPercentiles ?? {
     min: result.averageTurns,
@@ -314,7 +357,11 @@ function buildCellFromResult(params: {
       max: percentiles.max,
     },
     dpr,
+    ...(result.damageVarianceByTeam?.[teamName] !== undefined
+      ? { damageVariance: result.damageVarianceByTeam[teamName] }
+      : {}),
     topAbilities,
+    standardActions,
     flags: [],
   };
 }
@@ -333,6 +380,7 @@ function runSnapshotCell(params: {
   enemyMembers: readonly CombatantSnapshot[];
   iterations: number;
   seed: number;
+  dprDivisor?: number;
   verbose: boolean;
 }): BalanceCellResult {
   if (params.enemyMembers.length === 0) {
@@ -359,13 +407,16 @@ function runSnapshotCell(params: {
     teamName: params.partyTeamName,
     iterations: params.iterations,
     seed: params.seed,
+    dprDivisor: params.dprDivisor,
     result,
   });
 }
 
 /**
  * Runs the balance benchmark matrix against StockMonsters across requested levels
- * (evil twins + per-role swarm and solo elite) and/or build groups.
+ * and/or build groups using 4v4 encounters (or 4v1 against elite monsters).
+ * When `monsterRoles` is omitted, each entry faces evil twins, a standard 4-role
+ * monster party (brute, leader, warrior, sniper), and a single elite leader.
  */
 export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixReport {
   const iterations = options.iterations ?? 200;
@@ -375,7 +426,7 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
 
   const seed = options.seed;
   const levels = options.levels;
-  const monsterRoles = options.monsterRoles ?? STOCK_MONSTER_ROLES;
+  const monsterRoles = options.monsterRoles;
   const useCompiler = !options.legacy;
   const verbose = options.verbose ?? false;
   const thresholds: OutlierThresholds = {
@@ -434,7 +485,7 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
 
 interface SharedBalanceMatrixOptions {
   enemyTeamName: string;
-  monsterRoles: readonly RiseMonsterRole[];
+  monsterRoles?: readonly RiseMonsterRole[];
   stockMonsters: StockMonsters;
   iterations: number;
   partyTeamName: string;
@@ -444,119 +495,194 @@ interface SharedBalanceMatrixOptions {
   warnings: string[];
 }
 
+function runEncounterCellsForTeam(
+  shared: SharedBalanceMatrixOptions,
+  team: {
+    buildName: string;
+    kind: BalanceCellResult['kind'];
+    baseClass: RiseBaseClass;
+    level: number;
+    partyMembers: readonly CombatantSnapshot[];
+    evilTwinsLabel: string;
+    dprDivisor?: number;
+  },
+): BalanceCellResult[] {
+  const cells: BalanceCellResult[] = [];
+  const common = {
+    buildName: team.buildName,
+    kind: team.kind,
+    baseClass: team.baseClass,
+    level: team.level,
+    partyTeamName: shared.partyTeamName,
+    enemyTeamName: shared.enemyTeamName,
+    partyMembers: team.partyMembers,
+    iterations: shared.iterations,
+    seed: shared.seed,
+    dprDivisor: team.dprDivisor,
+    verbose: shared.verbose,
+  };
+
+  // 1. Evil Twins (4v4)
+  const twinSnapshots = withUniqueMemberIds(team.partyMembers, '_twin', shared.enemyTeamName);
+  cells.push(
+    runSnapshotCell({
+      ...common,
+      encounter: 'evil_twins',
+      enemyLabel: team.evilTwinsLabel,
+      enemyMembers: twinSnapshots,
+    }),
+  );
+
+  if (shared.monsterRoles === undefined) {
+    // 2. Standard 4-role non-elite monster party (brute, leader, warrior, sniper)
+    const partyMonsters: CombatantSnapshot[] = [];
+    const missingNames: string[] = [];
+    for (const role of STANDARD_MONSTER_PARTY_ROLES) {
+      const built = buildStockMonsterSnapshot(
+        shared.stockMonsters,
+        role,
+        team.level,
+        false,
+        shared.enemyTeamName,
+      );
+      if (built) {
+        partyMonsters.push(built.snapshot);
+      } else {
+        missingNames.push(formatStockMonsterName(role, team.level, false));
+      }
+    }
+    if (missingNames.length === 0) {
+      cells.push(
+        runSnapshotCell({
+          ...common,
+          encounter: 'standard_monster_party',
+          enemyLabel: `Monster Party (L${team.level})`,
+          enemyMembers: partyMonsters,
+        }),
+      );
+    } else {
+      shared.warnings.push(
+        `Warning: Missing stock monster(s) ${missingNames.join(', ')}; skipping standard monster party.`,
+      );
+    }
+
+    // 3. Single default elite (leader)
+    const elite = buildStockMonsterSnapshot(
+      shared.stockMonsters,
+      DEFAULT_ELITE_ROLE,
+      team.level,
+      true,
+      shared.enemyTeamName,
+    );
+    if (elite) {
+      cells.push(
+        runSnapshotCell({
+          ...common,
+          encounter: 'solo_elite',
+          monsterRole: DEFAULT_ELITE_ROLE,
+          enemyLabel: `1x ${elite.name}`,
+          enemyMembers: [elite.snapshot],
+        }),
+      );
+    } else {
+      shared.warnings.push(
+        `Warning: Missing stock monster ${formatStockMonsterName(DEFAULT_ELITE_ROLE, team.level, true)}; skipping solo elite.`,
+      );
+    }
+
+    return cells;
+  }
+
+  for (const role of shared.monsterRoles) {
+    // 2. 4x Non-Elite Squad
+    const nonElite = buildStockMonsterSnapshot(
+      shared.stockMonsters,
+      role,
+      team.level,
+      false,
+      shared.enemyTeamName,
+    );
+    if (nonElite) {
+      const squadSnapshots = withUniqueMemberIds(
+        Array.from({ length: SQUAD_SIZE }, () => nonElite.snapshot),
+        '_',
+        shared.enemyTeamName,
+      );
+      cells.push(
+        runSnapshotCell({
+          ...common,
+          encounter: 'non_elite_squad',
+          monsterRole: role,
+          enemyLabel: `${SQUAD_SIZE}x ${nonElite.name}`,
+          enemyMembers: squadSnapshots,
+        }),
+      );
+    } else {
+      shared.warnings.push(
+        `Warning: Missing stock monster ${formatStockMonsterName(role, team.level, false)}; skipping squad.`,
+      );
+    }
+
+    // 3. 1x Solo Elite
+    const elite = buildStockMonsterSnapshot(
+      shared.stockMonsters,
+      role,
+      team.level,
+      true,
+      shared.enemyTeamName,
+    );
+    if (elite) {
+      cells.push(
+        runSnapshotCell({
+          ...common,
+          encounter: 'solo_elite',
+          monsterRole: role,
+          enemyLabel: `1x ${elite.name}`,
+          enemyMembers: [elite.snapshot],
+        }),
+      );
+    } else {
+      shared.warnings.push(
+        `Warning: Missing stock monster ${formatStockMonsterName(role, team.level, true)}; skipping solo elite.`,
+      );
+    }
+  }
+
+  return cells;
+}
+
 interface LevelBasedBalanceMatrixOptions extends SharedBalanceMatrixOptions {
   levels: readonly number[];
 }
 
-function runLevelBasedBalanceMatrix({
-  enemyTeamName,
-  partyTeamName,
-  stockMonsters,
-  monsterRoles,
-  levels,
-  useCompiler,
-  iterations,
-  seed,
-  warnings,
-  verbose,
-}: LevelBasedBalanceMatrixOptions): BalanceCellResult[] {
+function runLevelBasedBalanceMatrix(options: LevelBasedBalanceMatrixOptions): BalanceCellResult[] {
   const rawCells: BalanceCellResult[] = [];
-
   const stock = getSharedStock();
 
-  for (const level of levels) {
+  for (const level of options.levels) {
     const partySpecs = PARTY_CLASS_NAMES.map((className) =>
       stockCharacterToBuildSpec(stock, `${className} ${level}`),
     );
     const partySnapshots = partySpecs.map(
       (spec) =>
         loadRawBuild(spec, {
-          teamName: partyTeamName,
-          useCompiler,
+          teamName: options.partyTeamName,
+          useCompiler: options.useCompiler,
           actionMode: 'fallback',
+          combatState: 'in_combat',
         }).snapshot,
     );
 
-    // 1. Party vs Evil Twins
-    const twinSnapshots = withUniqueMemberIds(partySnapshots, '_twin', enemyTeamName);
     rawCells.push(
-      runSnapshotCell({
+      ...runEncounterCellsForTeam(options, {
         buildName: `Standard Party ${level}`,
         kind: 'stock_party',
         baseClass: 'fighter',
         level,
-        encounter: 'evil_twins',
-        enemyLabel: `Evil Twins (L${level})`,
-        partyTeamName,
-        enemyTeamName,
         partyMembers: partySnapshots,
-        enemyMembers: twinSnapshots,
-        iterations,
-        seed,
-        verbose,
+        evilTwinsLabel: `Evil Twins (L${level})`,
       }),
     );
-
-    for (const role of monsterRoles) {
-      // 2. Party vs 4x Non-Elite Swarm
-      const nonElite = buildStockMonsterSnapshot(stockMonsters, role, level, false, enemyTeamName);
-      if (nonElite) {
-        const swarmSnapshots = withUniqueMemberIds(
-          [nonElite.snapshot, nonElite.snapshot, nonElite.snapshot, nonElite.snapshot],
-          '_',
-          enemyTeamName,
-        );
-        rawCells.push(
-          runSnapshotCell({
-            buildName: `Standard Party ${level}`,
-            kind: 'stock_party',
-            baseClass: 'fighter',
-            level,
-            encounter: 'non_elite_swarm',
-            monsterRole: role,
-            enemyLabel: `4x ${nonElite.name}`,
-            partyTeamName,
-            enemyTeamName,
-            partyMembers: partySnapshots,
-            enemyMembers: swarmSnapshots,
-            iterations,
-            seed,
-            verbose,
-          }),
-        );
-      } else {
-        warnings.push(
-          `Warning: Missing stock monster ${formatStockMonsterName(role, level, false)}; skipping swarm.`,
-        );
-      }
-
-      // 3. Party vs 1x Solo Elite
-      const elite = buildStockMonsterSnapshot(stockMonsters, role, level, true, enemyTeamName);
-      if (elite) {
-        rawCells.push(
-          runSnapshotCell({
-            buildName: `Standard Party ${level}`,
-            kind: 'stock_party',
-            baseClass: 'fighter',
-            level,
-            encounter: 'solo_elite',
-            monsterRole: role,
-            enemyLabel: `1x ${elite.name}`,
-            partyTeamName,
-            enemyTeamName,
-            partyMembers: partySnapshots,
-            enemyMembers: [elite.snapshot],
-            iterations,
-            seed,
-            verbose,
-          }),
-        );
-      } else {
-        warnings.push(
-          `Warning: Missing stock monster ${formatStockMonsterName(role, level, true)}; skipping solo elite.`,
-        );
-      }
-    }
   }
 
   return rawCells;
@@ -566,105 +692,34 @@ interface BuildGroupBalanceMatrixOptions extends SharedBalanceMatrixOptions {
   buildGroup: string;
 }
 
-function runBuildGroupBalanceMatrix({
-  enemyTeamName,
-  partyTeamName,
-  stockMonsters,
-  monsterRoles,
-  buildGroup,
-  useCompiler,
-  iterations,
-  seed,
-  verbose,
-}: BuildGroupBalanceMatrixOptions): BalanceCellResult[] {
+function runBuildGroupBalanceMatrix(options: BuildGroupBalanceMatrixOptions): BalanceCellResult[] {
   const rawCells: BalanceCellResult[] = [];
 
-  const builds = loadBuildsFromBuildGroup(buildGroup, {
+  const builds = loadBuildsFromBuildGroup(options.buildGroup, {
     actionMode: 'fallback',
-    teamName: partyTeamName,
-    useCompiler,
+    teamName: options.partyTeamName,
+    useCompiler: options.useCompiler,
+    combatState: 'in_combat',
   });
 
   for (const build of builds) {
-    // This is nested deeply enough that it's more convenient to give it a variable
-    const baseClass = build.spec.identity.baseClass;
-
-    const twinEnemy = withUniqueMemberIds([build.snapshot], '_twin', enemyTeamName);
-    rawCells.push(
-      runSnapshotCell({
-        baseClass,
-        buildName: build.spec.name,
-        encounter: 'evil_twins',
-        enemyLabel: `1x ${build.spec.name}`,
-        enemyMembers: twinEnemy,
-        enemyTeamName,
-        iterations,
-        kind: 'stock_solo',
-        level: build.spec.identity.level,
-        partyMembers: [build.snapshot],
-        partyTeamName,
-        seed,
-        verbose,
-      }),
+    const squadSnapshots = withUniqueMemberIds(
+      Array.from({ length: SQUAD_SIZE }, () => build.snapshot),
+      '_',
+      options.partyTeamName,
     );
 
-    for (const role of monsterRoles) {
-      const nonElite = buildStockMonsterSnapshot(
-        stockMonsters,
-        role,
-        build.spec.identity.level,
-        false,
-        enemyTeamName,
-      );
-      if (nonElite) {
-        rawCells.push(
-          runSnapshotCell({
-            baseClass,
-            buildName: build.spec.name,
-            encounter: 'solo_non_elite',
-            monsterRole: role,
-            enemyLabel: `1x ${nonElite.name}`,
-            enemyMembers: [nonElite.snapshot],
-            enemyTeamName,
-            iterations,
-            kind: 'stock_solo',
-            level: build.spec.identity.level,
-            partyMembers: [build.snapshot],
-            partyTeamName,
-            seed,
-            verbose,
-          }),
-        );
-      }
-
-      const elite = buildStockMonsterSnapshot(
-        stockMonsters,
-        role,
-        build.spec.identity.level,
-        true,
-        enemyTeamName,
-      );
-      if (elite) {
-        rawCells.push(
-          runSnapshotCell({
-            buildName: build.spec.name,
-            kind: 'stock_solo',
-            baseClass,
-            level: build.spec.identity.level,
-            encounter: 'solo_elite',
-            monsterRole: role,
-            enemyLabel: `1x ${elite.name}`,
-            partyTeamName,
-            enemyTeamName,
-            partyMembers: [build.snapshot],
-            enemyMembers: [elite.snapshot],
-            iterations,
-            seed,
-            verbose,
-          }),
-        );
-      }
-    }
+    rawCells.push(
+      ...runEncounterCellsForTeam(options, {
+        buildName: build.spec.name,
+        kind: 'stock_solo',
+        baseClass: build.spec.identity.baseClass,
+        level: build.spec.identity.level,
+        partyMembers: squadSnapshots,
+        evilTwinsLabel: `${SQUAD_SIZE}x ${build.spec.name}`,
+        dprDivisor: SQUAD_SIZE,
+      }),
+    );
   }
 
   return rawCells;
@@ -676,8 +731,20 @@ function loadBuildsFromBuildGroup(buildGroup: string, options: LoadBuildOptions)
   );
 }
 
-function fmtRatio(ratio: number | undefined): string {
-  return ratio === undefined ? '-' : `${ratio.toFixed(2)}x`;
+function fmtCvPct(variance: CombatantTurnDamageStats | undefined): string {
+  return variance === undefined ? '-' : `${variance.cvPct.toFixed(0)}%`;
+}
+
+function fmtStandardActions(actions: BalanceCellResult['standardActions']): string {
+  if (!actions || actions.length === 0) {
+    return '-';
+  }
+  return actions
+    .map((entry) => {
+      const pct = entry.usagePct >= 0.5 ? `${Math.round(entry.usagePct)}%` : '<1%';
+      return `${entry.ability} (${pct})`;
+    })
+    .join(', ');
 }
 
 type TableColumnAlign = 'left' | 'right';
@@ -715,7 +782,9 @@ export function buildMarkdownSummary(report: BalanceMatrixReport): string {
     `- Iterations: \`${report.iterations}\``,
     report.buildGroups ? `- Build groups: '${report.buildGroups.join(', ')}'` : '',
     report.levels ? `- Levels: \`${report.levels.join(', ')}\`` : '',
-    report.monsterRoles ? `- Monster roles: \`${report.monsterRoles.join(', ')}\`` : '',
+    report.monsterRoles
+      ? `- Monster roles: \`${report.monsterRoles.join(', ')}\``
+      : `- Monster roles: \`standard party (${STANDARD_MONSTER_PARTY_ROLES.join(', ')}) + elite ${DEFAULT_ELITE_ROLE}\``,
     `- Pipeline: \`${report.useCompiler ? 'compiler' : 'legacy'}\``,
     `- Thresholds: high DPR >= \`${report.thresholds.highDprRatio}\`, severe DPR >= \`${report.thresholds.severeDprRatio}\`, fast kill <= \`${report.thresholds.fastTtkRatio}\``,
     `- Cells: \`${report.cells.length}\` | Flagged outlier cells: \`${report.outliers.length}\``,
@@ -733,34 +802,25 @@ export function buildMarkdownSummary(report: BalanceMatrixReport): string {
 
   const columns: TableColumnSpec[] = [
     { header: 'Build', align: 'left' },
-    { header: 'Kind', align: 'left' },
     { header: 'Lvl', align: 'right' },
     { header: 'Encounter', align: 'left' },
-    { header: 'Enemy', align: 'left' },
     { header: 'Win%', align: 'right' },
     { header: 'Avg Turns', align: 'right' },
     { header: 'DPR', align: 'right' },
-    { header: 'DPR Ratio', align: 'right' },
-    { header: 'TTK Ratio', align: 'right' },
-    { header: 'Flags', align: 'left' },
+    { header: 'CV%', align: 'right' },
+    { header: 'Abilities', align: 'left' },
   ];
 
-  const rows = report.cells.map((cell) => {
-    const flagText = cell.flags.length > 0 ? cell.flags.map((f) => f.kind).join(', ') : '-';
-    return [
-      cell.buildName,
-      cell.kind,
-      String(cell.level),
-      cell.encounter,
-      cell.enemyLabel,
-      `${cell.winRate.toFixed(1)}%`,
-      cell.turns.average.toFixed(2),
-      cell.dpr.totalDamage.toFixed(2),
-      fmtRatio(cell.dprRatioVsBaseline),
-      fmtRatio(cell.ttkRatioVsBaseline),
-      flagText,
-    ];
-  });
+  const rows = report.cells.map((cell) => [
+    cell.buildName,
+    String(cell.level),
+    cell.encounter,
+    `${cell.winRate.toFixed(1)}%`,
+    cell.turns.average.toFixed(2),
+    cell.dpr.totalDamage.toFixed(2),
+    fmtCvPct(cell.damageVariance),
+    fmtStandardActions(cell.standardActions),
+  ]);
 
   lines.push('## Matrix Results', '', ...formatAlignedMarkdownTable(columns, rows));
 

@@ -846,9 +846,13 @@ export function executeReactiveAttack(
           ? -attackerSnapshot.rank
           : attackerMods.damagePenalties;
 
-      const baseAccuracy = sanitized.isBrawling
-        ? attackerSnapshot.brawlingAccuracy
-        : attackerSnapshot.baseAccuracy;
+      const mundaneNonProjectileBonus =
+        !sanitized.isMagical && !sanitized.isProjectile
+          ? (attackerSnapshot.mundaneNonProjectileAccuracy ?? 0)
+          : 0;
+      const baseAccuracy =
+        (sanitized.isBrawling ? attackerSnapshot.brawlingAccuracy : attackerSnapshot.baseAccuracy) +
+        mundaneNonProjectileBonus;
       const accuracyWithoutRoll = computeTotalAccuracy({
         baseAccuracy,
         weaponAccuracy: sanitized.weaponAccuracy,

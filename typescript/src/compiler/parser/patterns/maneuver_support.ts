@@ -234,6 +234,7 @@ export const MANEUVER_SUPPORT_PATTERNS: readonly PatternDef<ParsedClauseItem>[] 
       kind: 'cleanse_clause',
       count: intCapture(m, 'count'),
       isConditional: true,
+      cleanseMode: 'roll_d10',
     }),
   ),
   pat(
@@ -243,6 +244,7 @@ export const MANEUVER_SUPPORT_PATTERNS: readonly PatternDef<ParsedClauseItem>[] 
       kind: 'cleanse_clause',
       count: intCapture(m, 'count'),
       isConditional: true,
+      cleanseMode: 'roll_d10',
     }),
   ),
 

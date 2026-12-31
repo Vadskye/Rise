@@ -193,6 +193,11 @@ export function buildParsedAbility(
     ...(acc.selfHpLossFraction !== undefined ? { selfHpLossFraction: acc.selfHpLossFraction } : {}),
     ...(acc.requireInjured ? { requireInjured: acc.requireInjured } : {}),
     ...(acc.speedBonus ? { speedBonus: acc.speedBonus } : {}),
+    ...(acc.accuracyBonus !== undefined ? { accuracyBonus: acc.accuracyBonus } : {}),
+    ...(acc.doubleIfGainedVitalWoundSinceLastTurn
+      ? { doubleIfGainedVitalWoundSinceLastTurn: true }
+      : {}),
+    ...(acc.deferExcessHealingToEndOfNextTurn ? { deferExcessHealingToEndOfNextTurn: true } : {}),
     ...(acc.reactiveAttack ? { reactiveAttack: acc.reactiveAttack } : {}),
     ...(acc.retaliateSpecs.length > 0 ? { retaliateSpecs: acc.retaliateSpecs } : {}),
     ...(delayedHook ? { delayedHook } : {}),
@@ -213,11 +218,18 @@ export function buildParsedAbility(
     ...(attackHealHooks ? { attackHealHooks } : {}),
     ...(acc.removeConditions !== undefined ? { removeConditions: acc.removeConditions } : {}),
     ...(conditionalCleanseOnly ? { conditionalCleanseOnly: true } : {}),
+    ...(acc.conditionalCleanseSpecs.length > 0
+      ? { conditionalCleanseSpecs: acc.conditionalCleanseSpecs }
+      : {}),
+    ...(acc.preventNextCondition ? { preventNextCondition: true } : {}),
     ...(acc.zoneBarrierSpec ? { zoneBarrierSpec: acc.zoneBarrierSpec } : {}),
     ...(acc.hazardRepeatSpec ? { hazardRepeatSpec: acc.hazardRepeatSpec } : {}),
     ...(acc.poisonSpec ? { poisonSpec: acc.poisonSpec } : {}),
     ...(acc.sustainTriggerSpec ? { sustainTriggerSpec: acc.sustainTriggerSpec } : {}),
     ...(acc.unmodeledDomain ? { unmodeledDomain: acc.unmodeledDomain } : {}),
+    ...(acc.briefConditionImmunity ? { briefConditionImmunity: true } : {}),
+    ...(acc.briefHalfHpLossBelowInjuryPoint ? { briefHalfHpLossBelowInjuryPoint: true } : {}),
+    ...(acc.goadedUpgradeShortRest ? { goadedUpgradeShortRest: true } : {}),
   };
 }
 

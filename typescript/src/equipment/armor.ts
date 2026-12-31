@@ -1,5 +1,20 @@
-export type ArmorUsageClass = 'light' | 'medium' | 'heavy';
+import {
+  ARMOR_DATA,
+  type ArmorCategory,
+  type ArmorKind,
+  type ArmorUsageClass,
+  type GeneratedArmorRecord,
+} from '@src/generated/armor.generated';
 
+export {
+  ARMOR_DATA,
+  type ArmorCategory,
+  type ArmorKind,
+  type ArmorUsageClass,
+  type GeneratedArmorRecord,
+};
+
+// Hand-maintained: Armor Special Materials definitions are not yet .tex-extracted.
 export type ArmorMaterial =
   | { kind: 'normal' }
   | { kind: 'magic'; bonus: number }
@@ -63,7 +78,7 @@ export function getArmorMaterialDefinition(material: ArmorMaterial) {
     case 'elvenweave':
       return { durabilityModifier: 0, name: 'elvenweave', itemRank: 3 };
     case 'pure elvenweave':
-      return { durabilityModifier: 0, name: 'pure elvenweave', itemRank: 5 };
+      return { durabilityModifier: 0, name: `pure elvenweave`, itemRank: 5 };
     case 'mithral':
       return { durabilityModifier: 1, name: 'mithral', itemRank: 3 };
     case 'pure mithral':
@@ -79,172 +94,88 @@ export function getArmorMaterialDefinition(material: ArmorMaterial) {
   }
 }
 
-export type ArmorKind =
-  | 'BuffLeather'
-  | 'MailShirt'
-  | 'Rawhide'
-  | 'Buckler'
-  | 'LeatherLamellar'
-  | 'Scale'
-  | 'Brigandine'
-  | 'StandardShield'
-  | 'Breastplate'
-  | 'HalfPlate'
-  | 'FullPlate'
-  | 'TowerShield';
+export const NON_TABLE_BODY_ARMORS = ['mage armor', 'ki barrier', 'sanctified garb'] as const;
+
+export type BodyArmor =
+  | 'buff leather'
+  | 'mail shirt'
+  | 'rawhide'
+  | 'leather lamellar'
+  | 'scale'
+  | 'brigandine'
+  | 'breastplate'
+  | 'half plate'
+  | 'full plate'
+  | (typeof NON_TABLE_BODY_ARMORS)[number];
+
+export type Shield = 'buckler' | 'standard shield' | 'tower shield';
+
+const ARMOR_BY_KIND = {} as Record<ArmorKind, GeneratedArmorRecord>;
+const ARMOR_KIND_BY_ID = new Map<string, ArmorKind>();
+const SHIELD_DEFENSE_BY_ID = new Map<string, number>();
+
+for (const rec of ARMOR_DATA) {
+  if (rec.kind !== undefined) {
+    ARMOR_BY_KIND[rec.kind] = rec;
+    ARMOR_KIND_BY_ID.set(rec.id.toLowerCase(), rec.kind);
+  }
+  if (rec.category === 'shield') {
+    SHIELD_DEFENSE_BY_ID.set(rec.id, rec.defense);
+  }
+}
+
+export const BODY_ARMORS: ReadonlySet<string> = new Set([
+  ...ARMOR_DATA.filter((rec) => rec.category === 'body_armor').map((rec) => rec.id),
+  ...NON_TABLE_BODY_ARMORS,
+]);
+
+export const SHIELDS: ReadonlySet<string> = new Set(
+  ARMOR_DATA.filter((rec) => rec.category === 'shield').map((rec) => rec.id),
+);
+
+export function isBodyArmor(item: string): item is BodyArmor {
+  return BODY_ARMORS.has(item);
+}
+
+export function isShield(item: string): item is Shield {
+  return SHIELDS.has(item);
+}
+
+export function lookupArmorKindByName(name: string | undefined): ArmorKind | undefined {
+  if (!name) {
+    return undefined;
+  }
+  return ARMOR_KIND_BY_ID.get(name.trim().toLowerCase());
+}
+
+export function getShieldDefense(shield: Shield): number {
+  const defense = SHIELD_DEFENSE_BY_ID.get(shield);
+  if (defense === undefined) {
+    throw new Error(`Unknown shield: ${shield}`);
+  }
+  return defense;
+}
 
 export function getArmorBaseDefinition(kind: ArmorKind, material?: ArmorMaterial): ArmorDefinition {
   const matDef = material
     ? getArmorMaterialDefinition(material)
     : { durabilityModifier: 0, name: 'normal', itemRank: 0 };
-  const calcDurability = (base: number) => base + matDef.durabilityModifier;
-
-  switch (kind) {
-    case 'BuffLeather':
-      return {
-        durability: calcDurability(1),
-        defense: 1,
-        dexMultiplier: 1.0,
-        itemRank: 1,
-        name: 'buff leather',
-        speedModifier: 0,
-        usageClass: 'light',
-        vitalRolls: 0,
-        dexSkillModifier: 0,
-      };
-    case 'MailShirt':
-      return {
-        durability: calcDurability(2),
-        defense: 1,
-        dexMultiplier: 1.0,
-        itemRank: 2,
-        name: 'chain shirt',
-        speedModifier: 0,
-        usageClass: 'light',
-        vitalRolls: 0,
-        dexSkillModifier: 0,
-      };
-    case 'Rawhide':
-      return {
-        durability: calcDurability(0),
-        defense: 1,
-        dexMultiplier: 1.0,
-        itemRank: 1,
-        name: 'Rawhide',
-        speedModifier: 0,
-        usageClass: 'light',
-        vitalRolls: 1,
-        dexSkillModifier: -1,
-      };
-    case 'Buckler':
-      return {
-        durability: 0,
-        defense: 1,
-        dexMultiplier: 1.0,
-        itemRank: 0,
-        name: 'buckler',
-        speedModifier: 0,
-        usageClass: 'light',
-        vitalRolls: 0,
-        dexSkillModifier: 0,
-      };
-    case 'LeatherLamellar':
-      return {
-        durability: calcDurability(2),
-        defense: 3,
-        dexMultiplier: 0.5,
-        itemRank: 1,
-        name: 'leather lamellar',
-        speedModifier: 0,
-        usageClass: 'medium',
-        vitalRolls: 1,
-        dexSkillModifier: -1,
-      };
-    case 'Scale':
-      return {
-        durability: calcDurability(3),
-        defense: 3,
-        dexMultiplier: 0.5,
-        itemRank: 1,
-        name: 'scale',
-        speedModifier: 0,
-        usageClass: 'medium',
-        vitalRolls: 1,
-        dexSkillModifier: -2,
-      };
-    case 'Brigandine':
-      return {
-        durability: calcDurability(4),
-        defense: 3,
-        dexMultiplier: 0.5,
-        itemRank: 1,
-        name: 'brigandine',
-        speedModifier: 0,
-        usageClass: 'medium',
-        vitalRolls: 1,
-        dexSkillModifier: -2,
-      };
-    case 'StandardShield':
-      return {
-        durability: 0,
-        defense: 2,
-        dexMultiplier: 0.5,
-        itemRank: 0,
-        name: 'standard shield',
-        speedModifier: 0,
-        usageClass: 'medium',
-        vitalRolls: 0,
-        dexSkillModifier: 0,
-      };
-    case 'Breastplate':
-      return {
-        durability: calcDurability(5),
-        defense: 4,
-        dexMultiplier: 0.5,
-        itemRank: 1,
-        name: 'breastplate',
-        speedModifier: -10,
-        usageClass: 'heavy',
-        vitalRolls: 2,
-        dexSkillModifier: -3,
-      };
-    case 'HalfPlate':
-      return {
-        durability: calcDurability(7),
-        defense: 4,
-        dexMultiplier: 0.5,
-        itemRank: 2,
-        name: 'half plate',
-        speedModifier: -10,
-        usageClass: 'heavy',
-        vitalRolls: 2,
-        dexSkillModifier: -4,
-      };
-    case 'FullPlate':
-      return {
-        durability: calcDurability(8),
-        defense: 4,
-        dexMultiplier: 0.5,
-        itemRank: 3,
-        name: 'full plate',
-        speedModifier: -10,
-        usageClass: 'heavy',
-        vitalRolls: 2,
-        dexSkillModifier: -4,
-      };
-    case 'TowerShield':
-      return {
-        durability: 0,
-        defense: 3,
-        dexMultiplier: 0.5,
-        itemRank: 1,
-        name: 'tower shield',
-        speedModifier: 0,
-        usageClass: 'heavy',
-        vitalRolls: 0,
-        dexSkillModifier: -1,
-      };
+  const rec = ARMOR_BY_KIND[kind];
+  if (!rec || rec.usageClass === undefined) {
+    throw new Error(`Unknown armor kind: ${kind}`);
   }
+
+  return {
+    durability: rec.category === 'shield' ? 0 : rec.durability + matDef.durabilityModifier,
+    defense: rec.defense,
+    dexMultiplier: rec.dexMultiplier,
+    itemRank: rec.itemRank,
+    name: rec.id,
+    speedModifier: rec.speedModifier,
+    usageClass: rec.usageClass,
+    vitalRolls: rec.vitalRolls,
+    dexSkillModifier: rec.dexSkillModifier,
+  };
 }
 
 export function getArmorName(kind: ArmorKind, material?: ArmorMaterial): string {

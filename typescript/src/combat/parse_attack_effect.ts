@@ -1,10 +1,11 @@
 import { ActiveAbility, SimulatorReadyAttack, ParsedDebuff } from '@src/abilities/active_abilities';
 import { Creature } from '@src/character_sheet/creature';
+import type { AreaSizeCode } from '@src/compiler/ast';
 import { RiseDefense } from '@src/core_mechanics/attributes';
 import { calculateDamage, parseDamageRank } from '@src/core_mechanics/damage_calculation';
 import { DicePool } from '@src/core_mechanics/dice_pool';
 import { calculateStrikeDamage } from '@src/latex/monsters/player_abilities';
-import { isWeapon } from '@src/monsters/equipment';
+import { isWeapon } from '@src/monsters/weapons';
 
 /**
  * Normalizes an ActiveAbility into a SimulatorReadyAttack by parsing its text.
@@ -34,7 +35,8 @@ export function parseAttackEffect(
     }
   }
 
-  // Add logic to include weapon if creature has exactly one and it's a strike
+  // Only bind directly when exactly one weapon is equipped; when multiple are present,
+  // leave ability.weapon unset so adaptActiveAbilityToActionSpec picks the highest-scoring weapon.
   if (text.includes('strike') && !ability.weapon) {
     const equipment = creature.getEquipment();
     const weapons = equipment.filter(isWeapon);
@@ -46,8 +48,9 @@ export function parseAttackEffect(
   // 2. Parse Damage
   const damage = parseDamage(ability, creature);
 
-  // 3. Parse Area Rank
+  // 3. Parse Area Rank and shape/size metadata
   const areaRank = parseAreaRank(text);
+  const { areaShape, areaSize } = parseAreaShapeAndSize(text);
 
   // 4. Parse Accuracy Modifier
   const accuracyModifier = parseAccuracyModifier(text);
@@ -57,6 +60,8 @@ export function parseAttackEffect(
 
   return {
     areaRank,
+    ...(areaShape ? { areaShape } : {}),
+    ...(areaSize ? { areaSize } : {}),
     accuracyModifier,
     cooldown,
     damage,
@@ -148,6 +153,43 @@ function parseDamage(ability: ActiveAbility, creature: Creature): DicePool {
   }
 
   return DicePool.empty();
+}
+
+function parseAreaShapeAndSize(text: string): {
+  areaShape?: 'cone' | 'radius' | 'line' | 'burst';
+  areaSize?: AreaSizeCode;
+} {
+  const lowercaseText = text.toLowerCase();
+  let areaShape: 'cone' | 'radius' | 'line' | 'burst' | undefined;
+  if (lowercaseText.includes('cone')) {
+    areaShape = 'cone';
+  } else if (lowercaseText.includes('radius') || lowercaseText.includes('emanation')) {
+    areaShape = 'radius';
+  } else if (lowercaseText.includes('line')) {
+    areaShape = 'line';
+  } else if (lowercaseText.includes('burst')) {
+    areaShape = 'burst';
+  }
+  if (!areaShape) {
+    return {};
+  }
+
+  let areaSize: AreaSizeCode | undefined;
+  if (lowercaseText.includes('\\tinyarea') || lowercaseText.includes('tiny')) {
+    areaSize = 'tiny';
+  } else if (lowercaseText.includes('\\smallarea') || lowercaseText.includes('small')) {
+    areaSize = 'small';
+  } else if (lowercaseText.includes('\\medarea') || lowercaseText.includes('medium')) {
+    areaSize = 'med';
+  } else if (lowercaseText.includes('\\largearea') || lowercaseText.includes('large')) {
+    areaSize = 'large';
+  } else if (lowercaseText.includes('\\hugearea') || lowercaseText.includes('huge')) {
+    areaSize = 'huge';
+  } else if (lowercaseText.includes('\\gargarea') || lowercaseText.includes('gargantuan')) {
+    areaSize = 'gargantuan';
+  }
+
+  return { areaShape, ...(areaSize ? { areaSize } : {}) };
 }
 
 function parseAreaRank(text: string): number | null {

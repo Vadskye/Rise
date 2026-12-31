@@ -21,7 +21,9 @@
 |`frontends.ts`|3|Corpus adapters and canonical `unitKey` builders|
 |`parser/clause_patterns.ts`|3|Barrel combining `parser/patterns/*.ts` into `activeAbilityRegistry`|
 |`parser/patterns/shared.ts`|3|Shared enums, lookup maps, capture helpers, and pattern types|
+|`parser/patterns/archetype_standard_actions.ts`|3|Archetype standard-action embedded ability patterns and rank upgrades|
 |`parser/patterns/core_attack_defense.ts`|3|Strikes, attacks, defense overrides, hit/miss clauses|
+|`parser/patterns/feat_standard_actions.ts`|3|Feat standard-action embedded ability patterns (Versatile Blow, Battle Command, heals)|
 |`parser/patterns/maneuver_attacks.ts`|3|Multipliers, ranged sneak, area/line, natural weapon, exertion|
 |`parser/patterns/maneuver_brawling_followups.ts`|3|Brawling bases, grapple/pin/fling/disarm, followups, throws, shield bash|
 |`parser/patterns/maneuver_debuffs_shouts.ts`|3|Debuffs, executes, generators, shouts, DoTs, utility strikes|
@@ -65,8 +67,9 @@
 |`lower/augment_lower.ts`|3|`ParsedAugment` → `CompiledAugmentIR` and augment delta scaling|
 |`compile_build.ts`|4|Root orchestrator compiling build units into `CompiledBuildIR`|
 
-### Outside Pure `src/compiler/` (`typescript/src/scripts/`)
+### Outside Pure `src/compiler/` (`typescript/src/scripts/` & Combat Companions)
 
+- `src/combat/ability_behaviors.ts`: Pure inspection registry (`PREDICATE_BEHAVIORS` + `ABILITY_BEHAVIOR_REGISTRY`) keyed by `unitKey` with capability bitmasks for legality, target inspection, adjustments, and defense eligibility (zero closures in IR/`FightState`).
 - `audit_rules.ts`: 6-corpus audit engine using `ts.createSourceFile` (no runtime `builds/` or `classes/archetypes/` imports), LaTeX macro/clustering/Rule-of-Two reports.
 - `audit_rules_stats.ts`: Combat active-ability lowering bucket & failure sub-counter summary (`--stats`).
 - `audit_rules_unparsed.ts`: Filtered unparsed-unit helper for `--unparsed` (incl. `--names <csv>`).

@@ -28,9 +28,83 @@ export function foldClauseItem(
     } else if (item.kind === 'rank_extra_damage') {
       acc.rankUpgrades.push({
         level: segment.rankLevel,
-        kind: 'extra_damage',
+        kind: item.dice ? 'extra_damage' : 'extra_damage_power_factor',
         ...(item.dice ? { dice: item.dice } : {}),
         powerFactor: item.powerFactor,
+      });
+    } else if (item.kind === 'rank_weapon_multiplier') {
+      acc.rankUpgrades.push({
+        level: segment.rankLevel,
+        kind: 'weapon_multiplier',
+        multiplier: item.multiplier,
+      });
+    } else if (item.kind === 'rank_global_multiplier') {
+      acc.rankUpgrades.push({
+        level: segment.rankLevel,
+        kind: 'global_multiplier',
+        multiplier: item.multiplier,
+      });
+    } else if (item.kind === 'strike_multiplier') {
+      if (item.weaponMultiplier !== undefined) {
+        const mult = item.weaponMultiplier;
+        if (mult === 2 || mult === 3 || mult === 4 || mult === 5 || mult === 6 || mult === 8) {
+          acc.rankUpgrades.push({
+            level: segment.rankLevel,
+            kind: 'weapon_multiplier',
+            multiplier: mult,
+          });
+        } else {
+          acc.unparsedClauses.push(segment.text);
+        }
+      } else if (item.globalMultiplier !== undefined) {
+        const mult = item.globalMultiplier;
+        if (mult === 2 || mult === 3) {
+          acc.rankUpgrades.push({
+            level: segment.rankLevel,
+            kind: 'global_multiplier',
+            multiplier: mult,
+          });
+        } else {
+          acc.unparsedClauses.push(segment.text);
+        }
+      } else {
+        acc.unparsedClauses.push(segment.text);
+      }
+    } else if (item.kind === 'rank_accuracy_bonus') {
+      acc.rankUpgrades.push({
+        level: segment.rankLevel,
+        kind: 'accuracy_bonus',
+        value: item.value,
+        ...(item.replace ? { replace: true } : {}),
+      });
+    } else if (item.kind === 'rank_extra_damage_power_per_die') {
+      acc.rankUpgrades.push({
+        level: segment.rankLevel,
+        kind: 'extra_damage_power_per_die',
+        powerPerDie: { dieSize: item.dieSize, powerDivisor: item.powerDivisor },
+      });
+    } else if (item.kind === 'rank_conditional_multiplier_upgrade') {
+      acc.rankUpgrades.push({
+        level: segment.rankLevel,
+        kind: 'conditional_multiplier_upgrade',
+        multiplier: item.multiplier,
+      });
+    } else if (item.kind === 'rank_versatile_blow_upgrade') {
+      acc.rankUpgrades.push({
+        level: segment.rankLevel,
+        kind: 'versatile_blow_upgrade',
+        accuracyBonus: item.accuracyBonus,
+        dice: item.extraDamageDice,
+        ...(item.extraDamagePowerFactor !== undefined
+          ? { powerFactor: item.extraDamagePowerFactor }
+          : {}),
+        ...(item.extraDamagePowerPerDie ? { powerPerDie: item.extraDamagePowerPerDie } : {}),
+      });
+    } else if (item.kind === 'rank_heal_dice') {
+      acc.rankUpgrades.push({
+        level: segment.rankLevel,
+        kind: 'heal_dice',
+        dice: item.dice,
       });
     } else {
       acc.unparsedClauses.push(segment.text);
@@ -77,8 +151,20 @@ export function foldClauseItem(
       if (item.isAdditional) {
         opts.strikeCount = (opts.strikeCount ?? 1) + 1;
       }
+      if (item.extraDamageDice) {
+        opts.extraDamage = {
+          ...opts.extraDamage,
+          dice: item.extraDamageDice,
+        };
+      }
       if (item.extraDamagePowerFactor !== undefined) {
         acc.extraDamagePowerFactor = item.extraDamagePowerFactor;
+      }
+      if (item.extraDamagePowerPerDie) {
+        opts.extraDamage = {
+          ...opts.extraDamage,
+          powerPerDie: item.extraDamagePowerPerDie,
+        };
       }
       if (item.area) {
         acc.areaSpec = toParsedAreaSpec(item.area);
@@ -174,7 +260,12 @@ export function foldClauseItem(
       opts.conditionalExtra = {
         ...opts.conditionalExtra,
         defense: item.defense,
-        extraDamagePowerFactor: item.extraDamagePowerFactor,
+        ...(item.extraDamagePowerFactor !== undefined
+          ? { extraDamagePowerFactor: item.extraDamagePowerFactor }
+          : {}),
+        ...(item.extraDamagePowerPerDie !== undefined
+          ? { extraDamagePowerPerDie: item.extraDamagePowerPerDie }
+          : {}),
       };
       return;
     case 'miss_accuracy_penalty':
@@ -210,6 +301,15 @@ export function foldClauseItem(
     case 'extra_damage_prone':
       opts.extraDamage = { requires: 'prone', powerFactor: item.powerFactor };
       return;
+    case 'extra_damage_conditional':
+      opts.extraDamage = {
+        ...opts.extraDamage,
+        requires: item.requires,
+        ...(item.dice ? { dice: item.dice } : {}),
+        ...(item.powerFactor !== undefined ? { powerFactor: item.powerFactor } : {}),
+        ...(item.powerPerDie ? { powerPerDie: item.powerPerDie } : {}),
+      };
+      return;
     case 'extra_damage_sneak':
       opts.extraDamage = { requires: 'unaware_or_ally', dice: item.dice };
       return;
@@ -242,7 +342,6 @@ export function foldClauseItem(
         duration: 'brief',
         formula: { kind: 'strike_damage' },
       });
-      acc.bespokeRider = { kind: 'bleed_equal_to_strike_damage', trigger: 'hit' };
       return;
     case 'brief_effect_target':
       if (!acc.hasAttack && acc.targetScope !== undefined) {
@@ -336,7 +435,87 @@ export function foldClauseItem(
       return;
     case 'rank_double_weapon_damage':
     case 'rank_extra_damage':
+    case 'rank_weapon_multiplier':
+    case 'rank_global_multiplier':
+    case 'rank_accuracy_bonus':
+    case 'rank_extra_damage_power_per_die':
+    case 'rank_conditional_multiplier_upgrade':
+    case 'rank_versatile_blow_upgrade':
+    case 'rank_heal_dice':
       acc.unparsedClauses.push(segment.text);
+      return;
+    case 'variant_versatile_choice':
+      acc.hasAttack = true;
+      opts.isStrike = true;
+      acc.versatileChoicePending = true;
+      return;
+    case 'versatile_precision_bonus':
+      if (!acc.versatileChoicePending) {
+        acc.unparsedClauses.push(segment.text);
+        return;
+      }
+      acc.versatilePrecisionBonus = item.accuracyBonus;
+      opts.variantChoices = [
+        { label: 'Precision', accuracyModifierDelta: item.accuracyBonus },
+        ...(acc.versatilePowerFactor !== undefined
+          ? [{ label: 'Power', extraDamagePowerFactor: acc.versatilePowerFactor }]
+          : []),
+      ];
+      return;
+    case 'versatile_power_extra_damage':
+      if (!acc.versatileChoicePending) {
+        acc.unparsedClauses.push(segment.text);
+        return;
+      }
+      acc.versatilePowerFactor = item.powerFactor;
+      opts.variantChoices = [
+        ...(acc.versatilePrecisionBonus !== undefined
+          ? [{ label: 'Precision', accuracyModifierDelta: acc.versatilePrecisionBonus }]
+          : []),
+        { label: 'Power', extraDamagePowerFactor: item.powerFactor },
+      ];
+      return;
+    case 'heal_double_if_vital_wound':
+      acc.doubleIfGainedVitalWoundSinceLastTurn = true;
+      return;
+    case 'heal_defer_excess_to_end_of_next_turn':
+      acc.deferExcessHealingToEndOfNextTurn = true;
+      return;
+    case 'heal_excess_lost_note':
+      if (!acc.deferExcessHealingToEndOfNextTurn) {
+        acc.unparsedClauses.push(segment.text);
+      }
+      return;
+    case 'heal_medicine_poison_rider_note':
+      // Documented unmodeled skill-check rider (Healing Touch: Medicine check vs DV 10 + 2 * poison rank).
+      return;
+    case 'cannot_explode':
+      opts.cannotExplode = true;
+      return;
+    case 'variant_tag_choice':
+      opts.variantChoices = item.append
+        ? [...(opts.variantChoices ?? []), ...item.choices]
+        : item.choices;
+      return;
+    case 'variant_tag_note':
+      if (!opts.variantChoices) {
+        acc.unparsedClauses.push(segment.text);
+      }
+      return;
+    case 'conditional_multiplier':
+      opts.conditionalMultiplier = {
+        requires: item.requires,
+        multiplier: item.multiplier,
+      };
+      return;
+    case 'brief_condition_immunity_self':
+      acc.briefConditionImmunity = true;
+      return;
+    case 'brief_half_hp_loss_below_injury_point':
+      acc.briefHalfHpLossBelowInjuryPoint = true;
+      return;
+    case 'goaded_upgrade_short_rest':
+      acc.goadedUpgradeShortRest = true;
       return;
     case 'brawling_attack':
       acc.hasAttack = true;
@@ -521,6 +700,19 @@ export function foldClauseItem(
     case 'cleanse_clause':
       if (item.isConditional) {
         acc.conditionalCleanseSeen = true;
+        if (item.cleanseMode === 'prevent_next_condition') {
+          acc.preventNextCondition = true;
+        } else if (item.cleanseMode === 'roll_d10') {
+          if (!acc.conditionalCleanseSpecs.some((s) => s.mode === 'roll_d10')) {
+            acc.conditionalCleanseSpecs.push({ mode: 'roll_d10' });
+          }
+        } else if (item.cleanseMode === 'auto_by_tag') {
+          acc.conditionalCleanseSpecs.push({
+            mode: 'auto_by_tag',
+            removeCount: item.count,
+            ...(item.tags ? { tags: item.tags } : {}),
+          });
+        }
         return;
       }
       acc.removeConditions = (acc.removeConditions ?? 0) + item.count;
@@ -536,6 +728,9 @@ export function foldClauseItem(
         for (const effect of item.effects) {
           acc.preEffects.push({ effect, duration: item.duration ?? 'brief' });
         }
+      }
+      if (item.accuracyBonus !== undefined) {
+        acc.accuracyBonus = item.accuracyBonus;
       }
       return;
     case 'casting_meta': {

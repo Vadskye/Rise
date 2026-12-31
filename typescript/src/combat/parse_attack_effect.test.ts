@@ -86,6 +86,8 @@ describe('parseAttackEffect', () => {
     const parsed = parseAttackEffect(ability, creature);
     expect(parsed, 'should parse Flame Breath').toBeTruthy();
     expect(parsed?.areaRank, 'should have correct area rank (Medium cone)').toBe(2);
+    expect(parsed?.areaShape).toBe('cone');
+    expect(parsed?.areaSize).toBe('med');
     expect(parsed?.cooldown, 'should parse "briefly" cooldown').toBe(2);
     expect(parsed?.damage.toString(), 'should calculate correct damage').toBe('2d6+3');
   });
@@ -232,5 +234,14 @@ describe('parseAttackEffect', () => {
       { type: 'prone', duration: 'fixed', durationRemaining: 2, requirement: 'injured' },
       { type: 'dazed', duration: 'fixed', durationRemaining: 2, requirement: 'injured' },
     ]);
+  });
+
+  it('Ground Slam (Maneuver)', () => {
+    const ability = { ...creature.getActiveAbility('Ground Slam')! };
+    const parsed = parseAttackEffect(ability, creature);
+    expect(parsed, 'should parse Ground Slam').toBeTruthy();
+    expect(parsed?.areaRank, 'keeps standard area rank 0 for small cone').toBe(0);
+    expect(parsed?.areaShape).toBe('cone');
+    expect(parsed?.areaSize).toBe('small');
   });
 });

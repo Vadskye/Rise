@@ -3,6 +3,7 @@ import { RiseAbilityDefinitionTag } from '@src/character_sheet/rise_data';
 import { AbilityRole } from '@src/abilities';
 import { MonsterWeapon } from '@src/monsters/weapons';
 import { SphereName } from '@src/abilities/mystic_spheres';
+import type { AreaSizeCode } from '@src/compiler/ast';
 import { RiseDefense } from '@src/core_mechanics/attributes';
 import { DicePool } from '@src/core_mechanics/dice_pool';
 
@@ -130,6 +131,10 @@ export interface SimulatorReadyAttack {
   defenses: RiseDefense[];
   /** Area rank, as defined in docs/standard_area_ranks.md. Used to estimate how many targets an ability hits in combat. Larger areas can hit more enemies, though we won't actually simulate a battlemap or creature positions. If null, the attack is single target. */
   areaRank: number | null;
+  /** Optional area shape metadata used by AI targeting (e.g. cone target counts). */
+  areaShape?: 'cone' | 'radius' | 'line' | 'burst';
+  /** Optional area size metadata used by AI targeting (e.g. cone target counts). */
+  areaSize?: AreaSizeCode;
   /** Attack-local accuracy modifier. */
   accuracyModifier: number;
   /** How much damage the attack deals on a hit. */

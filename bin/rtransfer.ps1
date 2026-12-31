@@ -3,7 +3,7 @@
 
 # Ensure we are in the script directory
 $repoRoot = Resolve-Path "$PSScriptRoot\.."
-$transferPath = "C:\Users\vadsk\Documents\ubuntu_transfer"
+$transferPath = "C:\kevin\utransfer"
 
 if (-not (Test-Path $transferPath)) {
     Write-Host "Creating transfer directory: $transferPath" -ForegroundColor Cyan
@@ -27,7 +27,8 @@ foreach ($item in $itemsToCopy) {
     if (Test-Path $sourcePath) {
         Write-Host "Copying $(Split-Path $sourcePath -Leaf)..." -ForegroundColor Gray
         Copy-Item -Path $sourcePath -Destination $transferPath -Recurse -Force
-    } else {
+    }
+    else {
         Write-Warning "Source not found: $sourcePath"
     }
 }

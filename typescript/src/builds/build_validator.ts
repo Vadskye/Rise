@@ -1,5 +1,6 @@
 import type { RiseAttribute } from '@src/character_sheet/rise_data';
 import {
+  getBonusArchetypeRanksFromFeats,
   validateAbilitiesCore,
   validateArchetypes,
   validateBaseClass,
@@ -106,7 +107,8 @@ export function validateNormalizedBuildSpec(normalized: unknown): ParseBuildResu
     }
   }
 
-  validateArchetypes(normalized.archetypes, validLevel, diagnostics);
+  const bonusArchetypeRanks = getBonusArchetypeRanksFromFeats(normalized.feats, validLevel);
+  validateArchetypes(normalized.archetypes, validLevel, diagnostics, bonusArchetypeRanks);
   validateFeats(normalized.feats, diagnostics);
   validateEquipmentCore(normalized, diagnostics);
   validateAbilitiesCore(normalized, diagnostics);
@@ -182,8 +184,16 @@ export function validateNormalizedBuildSpec(normalized: unknown): ParseBuildResu
 }
 
 export function parseBuildSpec(raw: unknown): ParseBuildResult {
-  const normalized = normalizeBuildSpec(raw);
-  return validateNormalizedBuildSpec(normalized);
+  const normDiagnostics: BuildDiagnostic[] = [];
+  const normalized = normalizeBuildSpec(raw, normDiagnostics);
+  const result = validateNormalizedBuildSpec(normalized);
+  if (normDiagnostics.length === 0) {
+    return result;
+  }
+  return {
+    spec: result.spec,
+    diagnostics: [...normDiagnostics, ...result.diagnostics],
+  };
 }
 
 export function assertValidBuildSpec(

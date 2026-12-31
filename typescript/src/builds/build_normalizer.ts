@@ -1,9 +1,10 @@
 import type { RiseBaseClass } from '@src/character_sheet/rise_data';
-import { BODY_ARMORS, SHIELDS } from '@src/monsters/equipment';
+import { BODY_ARMORS, SHIELDS } from '@src/equipment/armor';
 import { MONSTER_WEAPONS } from '@src/monsters/weapons';
 import { lookupManeuverCanonicalName, lookupSpellCanonicalName } from './ability_index';
 import { resolveArchetypeKey } from './archetype_registry';
 import { ensureFeatMaps } from './build_domain_validators';
+import type { BuildDiagnostic } from './build_spec_types';
 import { isPlainObject, pushUniqueString } from './build_validation_utils';
 
 function escapeRegExp(value: string): string {
@@ -42,6 +43,43 @@ export function sanitizeRawName(raw: string): string {
     .trim();
 }
 
+export function splitFeatSubChoice(rawName: string): { name: string; subChoice?: string } {
+  const sanitized = sanitizeRawName(rawName);
+  const match = sanitized.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+  if (!match) {
+    return { name: sanitized };
+  }
+  const name = match[1].trim();
+  const subChoice = match[2].trim();
+  if (!name || !subChoice) {
+    return { name: sanitized };
+  }
+  return { name, subChoice };
+}
+
+interface EquipmentMatchResult {
+  readonly canonical: string;
+  readonly stripped: boolean;
+}
+
+function matchEquipmentCanonicalName(
+  raw: string,
+  candidates: ReadonlySet<string>,
+  compiled: ReadonlyArray<{ name: string; pattern: RegExp }>,
+): EquipmentMatchResult {
+  const sanitized = sanitizeRawName(raw);
+  const lower = sanitized.toLowerCase();
+  if (candidates.has(lower)) {
+    return { canonical: lower, stripped: false };
+  }
+  for (const entry of compiled) {
+    if (entry.pattern.test(sanitized)) {
+      return { canonical: entry.name, stripped: lower !== entry.name };
+    }
+  }
+  return { canonical: raw, stripped: false };
+}
+
 /**
  * Resolves a raw equipment string against a canonical candidate list:
  * 1. Sanitize emoji/nonstandard characters, collapse whitespace, and trim.
@@ -54,33 +92,26 @@ export function resolveEquipmentCanonicalName(
   candidates: ReadonlySet<string>,
   compiled: ReadonlyArray<{ name: string; pattern: RegExp }>,
 ): string {
-  const sanitized = sanitizeRawName(raw);
-  const lower = sanitized.toLowerCase();
-  if (candidates.has(lower)) {
-    return lower;
-  }
-  for (const entry of compiled) {
-    if (entry.pattern.test(sanitized)) {
-      return entry.name;
-    }
-  }
-  return raw;
+  return matchEquipmentCanonicalName(raw, candidates, compiled).canonical;
 }
 
-function resolveShieldCanonicalName(raw: string): string {
+function resolveShieldCanonicalMatch(raw: string): EquipmentMatchResult {
   const lower = sanitizeRawName(raw).toLowerCase();
   if (lower in SHIELD_EXACT_ALIASES) {
-    return SHIELD_EXACT_ALIASES[lower];
+    return { canonical: SHIELD_EXACT_ALIASES[lower], stripped: false };
   }
-  return resolveEquipmentCanonicalName(raw, SHIELDS, SHIELD_CANDIDATES);
+  return matchEquipmentCanonicalName(raw, SHIELDS, SHIELD_CANDIDATES);
 }
 
-function resolveWeaponCanonicalName(raw: string): string {
-  const resolved = resolveEquipmentCanonicalName(raw, MONSTER_WEAPONS, WEAPON_CANDIDATES);
-  return WEAPON_CANONICAL_ALIASES[resolved] ?? resolved;
+function resolveWeaponCanonicalMatch(raw: string): EquipmentMatchResult {
+  const match = matchEquipmentCanonicalName(raw, MONSTER_WEAPONS, WEAPON_CANDIDATES);
+  return {
+    canonical: WEAPON_CANONICAL_ALIASES[match.canonical] ?? match.canonical,
+    stripped: match.stripped,
+  };
 }
 
-export function normalizeBuildSpec(raw: unknown): unknown {
+export function normalizeBuildSpec(raw: unknown, diagnostics?: BuildDiagnostic[]): unknown {
   if (!isPlainObject(raw)) {
     return raw;
   }
@@ -129,15 +160,23 @@ export function normalizeBuildSpec(raw: unknown): unknown {
     delete clone.rawArchetypes;
   }
 
-  // Silently canonicalize feat names (case-insensitive + sanitized)
+  // Silently canonicalize feat names (case-insensitive + sanitized) and split trailing sub-choice
   if (Array.isArray(raw.feats)) {
     const featMaps = ensureFeatMaps();
     clone.feats = raw.feats.map((entry) => {
       if (!isPlainObject(entry) || typeof entry.name !== 'string') {
         return entry;
       }
-      const canonical = featMaps.lower.get(sanitizeRawName(entry.name).toLowerCase())?.name;
-      return canonical ? { ...entry, name: canonical } : entry;
+      const hasSubChoice = typeof entry.subChoice === 'string' && entry.subChoice.trim().length > 0;
+      const split = hasSubChoice
+        ? { name: sanitizeRawName(entry.name) }
+        : splitFeatSubChoice(entry.name);
+      const canonical = featMaps.lower.get(split.name.toLowerCase())?.name ?? split.name;
+      const next: Record<string, unknown> = { ...entry, name: canonical };
+      if (!hasSubChoice && split.subChoice) {
+        next.subChoice = split.subChoice;
+      }
+      return next;
     });
   }
 
@@ -145,23 +184,53 @@ export function normalizeBuildSpec(raw: unknown): unknown {
   if (isPlainObject(raw.equipment)) {
     const nextEquipment: Record<string, unknown> = { ...raw.equipment };
     if (typeof raw.equipment.bodyArmor === 'string') {
-      nextEquipment.bodyArmor = resolveEquipmentCanonicalName(
+      const match = matchEquipmentCanonicalName(
         raw.equipment.bodyArmor,
         BODY_ARMORS,
         BODY_ARMOR_CANDIDATES,
       );
+      nextEquipment.bodyArmor = match.canonical;
+      if (match.stripped && diagnostics) {
+        diagnostics.push({
+          severity: 'warning',
+          code: 'EQUIPMENT_MODIFIER_STRIPPED',
+          path: 'equipment.bodyArmor',
+          message: `Equipment modifier text stripped from "${raw.equipment.bodyArmor}" -> "${match.canonical}".`,
+        });
+      }
     }
     if (typeof raw.equipment.shield === 'string') {
-      nextEquipment.shield = resolveShieldCanonicalName(raw.equipment.shield);
+      const match = resolveShieldCanonicalMatch(raw.equipment.shield);
+      nextEquipment.shield = match.canonical;
+      if (match.stripped && diagnostics) {
+        diagnostics.push({
+          severity: 'warning',
+          code: 'EQUIPMENT_MODIFIER_STRIPPED',
+          path: 'equipment.shield',
+          message: `Equipment modifier text stripped from "${raw.equipment.shield}" -> "${match.canonical}".`,
+        });
+      }
     }
     if (Array.isArray(raw.equipment.weapons)) {
-      nextEquipment.weapons = raw.equipment.weapons.map((w) =>
-        typeof w === 'string' ? resolveWeaponCanonicalName(w) : w,
-      );
+      nextEquipment.weapons = raw.equipment.weapons.map((w, idx) => {
+        if (typeof w !== 'string') {
+          return w;
+        }
+        const match = resolveWeaponCanonicalMatch(w);
+        if (match.stripped && diagnostics) {
+          diagnostics.push({
+            severity: 'warning',
+            code: 'EQUIPMENT_MODIFIER_STRIPPED',
+            path: `equipment.weapons[${idx}]`,
+            message: `Equipment modifier text stripped from "${w}" -> "${match.canonical}".`,
+          });
+        }
+        return match.canonical;
+      });
     }
     if (Array.isArray(raw.equipment.weaponMults)) {
       nextEquipment.weaponMults = raw.equipment.weaponMults.map((w) =>
-        typeof w === 'string' ? resolveWeaponCanonicalName(w) : w,
+        typeof w === 'string' ? resolveWeaponCanonicalMatch(w).canonical : w,
       );
     }
     clone.equipment = nextEquipment;
@@ -172,13 +241,13 @@ export function normalizeBuildSpec(raw: unknown): unknown {
     const nextAbilities: Record<string, unknown> = { ...raw.abilities };
     const maneuvers = Array.isArray(raw.abilities.maneuvers)
       ? raw.abilities.maneuvers.map((m) =>
-        typeof m === 'string' ? (lookupManeuverCanonicalName(sanitizeRawName(m)) ?? m) : m,
-      )
+          typeof m === 'string' ? (lookupManeuverCanonicalName(sanitizeRawName(m)) ?? m) : m,
+        )
       : raw.abilities.maneuvers;
     const spells = Array.isArray(raw.abilities.spells)
       ? raw.abilities.spells.map((s) =>
-        typeof s === 'string' ? (lookupSpellCanonicalName(sanitizeRawName(s)) ?? s) : s,
-      )
+          typeof s === 'string' ? (lookupSpellCanonicalName(sanitizeRawName(s)) ?? s) : s,
+        )
       : raw.abilities.spells;
 
     if (Array.isArray(raw.abilities.unmappedRaw)) {

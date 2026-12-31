@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
 import type { ClassArchetype } from '@src/classes/types';
 import { STAGE_5G1_ARCHETYPES } from '@src/compiler/lower/archetype_passive_lower';
-import type { BodyArmor, Shield } from '@src/monsters/equipment';
+import type { BodyArmor, Shield } from '@src/equipment/armor';
 import { withBuiltCreature } from './build_loader';
 import { diffCreatures, type CreatureStatKey } from './build_parity';
 import type { BuildAttributes, CharacterBuildSpec } from './build_spec_types';

@@ -776,4 +776,94 @@ describe('materials & augments end-to-end integration', () => {
       ),
     ).toBe(true);
   });
+
+  it('defers purely target-gated maneuver augments while keeping Superior Maneuver active', () => {
+    const spec = makeMartialSpec({
+      archetypes: [
+        { archetype: 'PrimalWarrior', rank: 4 },
+        { archetype: 'CombatTrickster', rank: 4 },
+        { archetype: 'MartialMastery', rank: 4 },
+      ],
+      abilities: {
+        maneuvers: ['Ground Slam'],
+        spells: [],
+        augments: [
+          {
+            augment: 'Overpowering Maneuver',
+            targetAbility: 'Ground Slam',
+            archetype: 'PrimalWarrior',
+          },
+          { augment: 'Slick Maneuver', targetAbility: 'Ground Slam', archetype: 'CombatTrickster' },
+          {
+            augment: 'Finishing Maneuver',
+            targetAbility: 'Ground Slam',
+            archetype: 'PrimalWarrior',
+          },
+          {
+            augment: 'Superior Maneuver',
+            targetAbility: 'Ground Slam',
+            archetype: 'MartialMastery',
+          },
+        ],
+      },
+    });
+
+    const baseLoaded = loadBuildSpec(
+      makeMartialSpec({
+        archetypes: [
+          { archetype: 'PrimalWarrior', rank: 4 },
+          { archetype: 'CombatTrickster', rank: 4 },
+          { archetype: 'MartialMastery', rank: 4 },
+        ],
+        abilities: { maneuvers: ['Ground Slam'], spells: [] },
+      }),
+      { useCompiler: true },
+    );
+    const loaded = loadBuildSpec(spec, { useCompiler: true });
+
+    const baseSlam = baseLoaded.snapshot.actions.find(
+      (a): a is AttackActionSpec => a.kind === 'attack' && a.name === 'Ground Slam',
+    );
+    const augSlam = loaded.snapshot.actions.find(
+      (a): a is AttackActionSpec => a.kind === 'attack' && a.name === 'Ground Slam',
+    );
+    expect(baseSlam).toBeDefined();
+    expect(augSlam).toBeDefined();
+
+    // Ground Slam is rank 1, archetype rank 4 -> excessRank = 3.
+    // Superior Maneuver adds +3 accuracy and +3 extra damage (unconditional 1x base bonus).
+    // Overpowering, Slick, and Finishing Maneuver are deferred and add 0 accuracy.
+    expect(augSlam!.accuracyModifier).toBe(baseSlam!.accuracyModifier + 3);
+    expect(
+      augSlam!.hooks.some(
+        (h) =>
+          h.trigger === 'onAttackRoll' &&
+          h.effect.kind === 'extra_damage' &&
+          h.effect.source === 'augment' &&
+          h.effect.flat === 3,
+      ),
+    ).toBe(true);
+
+    expect(loaded.augmentMetadata).toBeDefined();
+    const byName = new Map(loaded.augmentMetadata!.map((m) => [m.augment, m]));
+    expect(byName.get('Overpowering Maneuver')).toMatchObject({
+      deferred: true,
+      conditionKind: 'lower_strength_target',
+      excessRank: 3,
+    });
+    expect(byName.get('Slick Maneuver')).toMatchObject({
+      deferred: true,
+      conditionKind: 'lower_dexterity_target',
+      excessRank: 3,
+    });
+    expect(byName.get('Finishing Maneuver')).toMatchObject({
+      deferred: true,
+      conditionKind: 'injured_target',
+      excessRank: 3,
+    });
+    expect(byName.get('Superior Maneuver')).toMatchObject({
+      deferred: false,
+      excessRank: 3,
+    });
+  });
 });

@@ -733,7 +733,7 @@ const FEAT_PATTERN_RULES: readonly FeatPatternRule[] = [
   {
     re: /^You gain a \+(\d+) bonus to vital rolls and a \+(\d+) bonus to your durability\.?$/i,
     build: (m) => [
-      { kind: 'roll_rule', rule: 'action_economy', value: n(m[1]), note: 'vital_roll_bonus' },
+      { kind: 'derived_stat', stat: 'vital_rolls', value: n(m[1]) },
       { kind: 'derived_stat', stat: 'durability', value: n(m[2]) },
     ],
   },

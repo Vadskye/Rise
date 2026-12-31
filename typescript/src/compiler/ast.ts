@@ -33,6 +33,15 @@ export type TurnOwner = 'actor' | 'target';
 export type DurationEndEvent = 'save' | 'attack' | 'hit' | 'end_of_encounter';
 export type TriggerTiming = 'on_hit' | 'on_crit' | 'on_miss' | 'start_of_turn' | 'end_of_turn';
 
+export type SpatialExclusionKind =
+  | 'adjacency_flanking'
+  | 'knockback_fling'
+  | 'movement_path'
+  | 'vertical_height'
+  | 'target_bounce'
+  | 'companion_entity'
+  | 'narrative_social';
+
 export type TargetAst =
   | { readonly kind: 'target_self'; readonly span?: SourceSpan }
   | {
@@ -146,19 +155,65 @@ export interface AttackRerollOptions {
   readonly accuracyBonus?: number;
 }
 
-/** Conditional extra damage options attached to a `clause_attack` node. */
+/** Condition gating extra damage on a `clause_attack` node. */
+export type ExtraDamageRequirement =
+  | 'unaware_or_ally'
+  | 'prone'
+  | 'always'
+  | 'hit_last_turn'
+  | 'moved_straight_20ft';
+
+/** Condition gating a conditional damage multiplier on a `clause_attack` node. */
+export type ConditionalMultiplierRequirement =
+  | 'injured'
+  | 'prone'
+  | 'damaged_you_since_last_turn'
+  | 'hit_last_turn'
+  | 'moved_straight_20ft'
+  | 'no_attack_and_healed_last_turn'
+  | 'vulnerable_or_injured';
+
+/** Weapon-tag choice granted by an adaptive action variant. */
+export type AdaptiveTagChoice = 'keen' | 'impact' | 'subdual' | 'sweeping';
+
+/** Extra damage dice scaled by floor(power / powerDivisor). */
+export interface PowerPerDieSpec {
+  readonly dieSize: number;
+  readonly powerDivisor: number;
+}
+
+/** Conditional or unconditional extra damage options attached to a `clause_attack` node. */
 export interface AttackExtraDamageOptions {
-  readonly requires: 'unaware_or_ally' | 'prone';
+  readonly requires?: ExtraDamageRequirement; // omit or 'always' = unconditional
   readonly dice?: DicePool;
   readonly powerFactor?: 0.5 | 1;
+  readonly powerPerDie?: PowerPerDieSpec;
   readonly doubleIfFullyUnaware?: boolean;
   readonly noIfCritImmune?: boolean;
+}
+
+/** Conditional damage multiplier attached to a `clause_attack` node. */
+export interface AttackConditionalMultiplier {
+  readonly requires: ConditionalMultiplierRequirement;
+  readonly multiplier: 2 | 3;
+}
+
+/** One selectable variant option for adaptive/choice attacks. */
+export interface ActionVariantChoiceIR {
+  readonly label: string; // e.g. 'Impact', 'Keen', 'Subdual', 'Precision', 'Power'
+  readonly addTag?: AdaptiveTagChoice;
+  readonly accuracyModifierDelta?: number;
+  readonly weaponMultiplierOverride?: number;
+  readonly extraDamageDice?: DicePool;
+  readonly extraDamagePowerFactor?: 0.5 | 1;
+  readonly extraDamagePowerPerDie?: PowerPerDieSpec;
 }
 
 /** Secondary defense check triggered by an attack clause. */
 export interface ConditionalSecondaryDefenseIR {
   readonly defense: RiseDefense;
   readonly extraDamagePowerFactor?: 0.5 | 1;
+  readonly extraDamagePowerPerDie?: PowerPerDieSpec;
   readonly missAccuracyPenalty?: number;
   readonly missPenaltyDuration?: 'fixed' | 'circumstance';
   readonly hitConditionEffect?: EngineEffectId;
@@ -177,10 +232,13 @@ export interface AttackClauseOptions {
   readonly globalMultiplier?: number;
   readonly halfOnMiss?: boolean;
   readonly cannotCrit?: boolean;
+  readonly cannotExplode?: boolean;
   readonly cannotDesperateExertion?: boolean;
   readonly staminaCost?: number;
   readonly reroll?: AttackRerollOptions;
   readonly extraDamage?: AttackExtraDamageOptions;
+  readonly conditionalMultiplier?: AttackConditionalMultiplier;
+  readonly variantChoices?: readonly ActionVariantChoiceIR[];
   readonly conditionalExtra?: ConditionalSecondaryDefenseIR;
 }
 

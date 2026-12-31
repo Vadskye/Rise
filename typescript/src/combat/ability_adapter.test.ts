@@ -218,6 +218,44 @@ describe('adaptActiveAbilityToActionSpec', () => {
     expect(spec!.impactMissThreshold).toBe(5);
     expect(spec!.staminaCost).toBe(1);
     expect(spec!.sourceKind).toBe('maneuver');
+    expect(spec!.weaponIndex).toBe(0);
+  });
+
+  it('binds weaponIndex to the matching weapon snapshot and omits it for synthesized fallbacks', () => {
+    const fighter = makePc('fighter', 7);
+    fighter.addWeapon('smallsword');
+    fighter.addWeapon('warhammer');
+    const snap = snapshotCreature(fighter, 'PCs', []);
+
+    const offhandStrike = standardizeManeuver({
+      name: 'Hammer Blow',
+      rank: 1,
+      roles: ['burst'],
+      weapon: 'warhammer',
+      effect: 'Make a melee strike.',
+    });
+    const offhandSpec = adaptActiveAbilityToActionSpec(offhandStrike, fighter, snap.weapons);
+    expect(offhandSpec!.weaponIndex).toBe(1);
+
+    const fallbackStrike = standardizeManeuver({
+      name: 'Fallback Claw',
+      rank: 1,
+      roles: ['burst'],
+      weapon: 'greatsword',
+      effect: 'Make a melee strike.',
+    });
+    const fallbackSpec = adaptActiveAbilityToActionSpec(fallbackStrike, fighter, snap.weapons);
+    expect(fallbackSpec!.weaponIndex).toBeUndefined();
+  });
+
+  it('omits implicit Mighty Maneuver scaling when addManeuver is called with defaultScaling: false', () => {
+    const fighterDefault = makePc('fighter', 7); // Rank 3
+    fighterDefault.addManeuver('Ground Slam'); // Rank 1 strike maneuver
+    expect(fighterDefault.getActiveAbility('Ground Slam')?.scaling).toBe('damage');
+
+    const fighterOptOut = makePc('fighter', 7);
+    fighterOptOut.addManeuver('Ground Slam', { defaultScaling: false });
+    expect(fighterOptOut.getActiveAbility('Ground Slam')?.scaling).toBeUndefined();
   });
 
   it('normalizes plural weapons on strike abilities and preserves spell DR pools with powerMultiplier = 0', () => {
@@ -269,5 +307,35 @@ describe('adaptActiveAbilityToActionSpec', () => {
     expect(spec.sourceKind).toBe('default');
     expect(spec.powerMultiplier).toBe(0);
     expect(spec.damageDice).toBe(def.damage);
+  });
+
+  it('auto-binds unbound strike abilities to best weapon instead of shield', () => {
+    const fighter = makePc('fighter', 5);
+    fighter.addWeapon('standard shield');
+    fighter.addWeapon('heavy pick');
+    const snap = snapshotCreature(fighter, 'Party', []);
+
+    const strike = standardizeManeuver({
+      name: 'Power Blow',
+      rank: 1,
+      roles: ['burst'],
+      effect: 'Make a melee strike.',
+    });
+    const spec = adaptActiveAbilityToActionSpec(strike, fighter, snap.weapons);
+    expect(spec).not.toBeNull();
+    expect(spec!.weaponBinding).toBe('auto');
+    expect(snap.weapons[spec!.weaponIndex!].name).toBe('heavy pick');
+    expect(snap.weapons.some((w) => w.name === 'standard shield')).toBe(true);
+
+    const explicitStrike = standardizeManeuver({
+      name: 'Shield Bash',
+      rank: 1,
+      roles: ['maim'],
+      weapon: 'standard shield',
+      effect: 'Make a melee strike.',
+    });
+    const explicitSpec = adaptActiveAbilityToActionSpec(explicitStrike, fighter, snap.weapons);
+    expect(explicitSpec!.weaponBinding).toBe('explicit');
+    expect(snap.weapons[explicitSpec!.weaponIndex!].name).toBe('standard shield');
   });
 });

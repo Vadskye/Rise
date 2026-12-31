@@ -88,7 +88,13 @@ const MB_SIMPLE: readonly (readonly [string, string, ParsedClauseItem])[] = [
   [
     'spell_mb_perseverance_remove_cond',
     'whenever each target would gain a condition , that condition is automatically removed , and this ability is dismissed for that creature',
-    { kind: 'cleanse_clause', count: 1, targetScope: 'ally', isConditional: true },
+    {
+      kind: 'cleanse_clause',
+      count: 1,
+      targetScope: 'ally',
+      isConditional: true,
+      cleanseMode: 'prevent_next_condition',
+    },
   ],
   [
     'spell_mb_cleanse_stamina_cost',
@@ -119,11 +125,6 @@ const MB_SIMPLE: readonly (readonly [string, string, ParsedClauseItem])[] = [
     'spell_mb_dismiss_after_negate_vital',
     'after negating a vital wound for a creature in this way , this ability is dismissed for that creature',
     { kind: 'sustain_trigger_spec', phase: 'on_attack_roll', dismissOnUse: true },
-  ],
-  [
-    'spell_mb_exalted_excision_acc',
-    'you gain a {sign:sign} {amt:int} accuracy bonus with the strike for each spell from the channel divinity and prayer mystic spheres that you are attuned to',
-    { kind: 'unmodeled_domain', domain: 'modifier_rule' },
   ],
   [
     'spell_mb_close_eyes_strike',
@@ -620,6 +621,12 @@ export const SPELL_METADATA_BOON_PATTERNS: readonly PatternDef<ParsedClauseItem>
 
   // --- Worker B patterns (compact table + dynamic builders) ---
   ...MB_SIMPLE.map(([id, tmpl, item]) => pat(id, tmpl, () => item)),
+  pat(
+    'spell_mb_exalted_excision_acc',
+    'you gain a {sign:sign} {amt:int} accuracy bonus with the strike for each spell from the channel divinity and prayer mystic spheres that you are attuned to',
+    () => ({ kind: 'unmodeled_domain', domain: 'modifier_rule' }),
+    { priorityGroup: 'accuracy_bonus_strike', priority: 10 },
+  ),
   pat(
     'spell_mb_greater_foresee_safety',
     'at the end of your next turn , you become briefly braced , and you cannot be partially unaware or unaware of attacks',

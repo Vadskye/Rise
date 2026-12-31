@@ -55,6 +55,7 @@ export function createAccumulator(): AbilityAccumulator {
     retaliateSpecs: [],
     rawHealSpecs: [],
     conditionalCleanseSeen: false,
+    conditionalCleanseSpecs: [],
   };
 }
 

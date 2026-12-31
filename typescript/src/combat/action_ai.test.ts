@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { buildD10Pmf, scoreActionForTargets, selectBestAction } from '@src/combat/action_ai';
+import {
+  computeDamageBreakdown,
+  evaluateConditionalMultiplier,
+  evaluateSecondaryConditionalExtraDamage,
+  evaluateUnconditionalExtraDamage,
+} from '@src/combat/combat_math';
 import type {
   AttackActionSpec,
   CombatantRuntimeState,
@@ -666,5 +672,390 @@ describe('scoreActionForTargets', () => {
       secondChoice?.action.name,
       'prebuff should be skipped once all its effects are active',
     ).toBe('Strike');
+  });
+
+  it('evaluates cannotExplode PMF suppression without tail above 10', () => {
+    const pmf = buildD10Pmf(
+      {
+        firstDie: (roll) => roll >= 10,
+        bonusDie: (roll) => roll >= 10,
+        maxExplosions: 2,
+        suppressed: true,
+      },
+      'normal',
+    );
+    for (let total = 11; total < pmf.length; total++) {
+      expect(pmf[total]).toBe(0);
+    }
+    expect(pmf[10]).toBeCloseTo(0.1, 6);
+  });
+
+  it('evaluates unconditional extraDamagePowerFactor and extraDamagePowerPerDie', () => {
+    const half = evaluateUnconditionalExtraDamage(7, { extraDamagePowerFactor: 0.5 });
+    expect(half.flatBonus).toBe(3);
+    expect(half.extraDice.dice).toHaveLength(0);
+
+    const full = evaluateUnconditionalExtraDamage(7, { extraDamagePowerFactor: 1 });
+    expect(full.flatBonus).toBe(7);
+
+    const perDie = evaluateUnconditionalExtraDamage(7, {
+      extraDamagePowerPerDie: { dieSize: 6, powerDivisor: 2 },
+    });
+    expect(perDie.flatBonus).toBe(0);
+    expect(perDie.extraDice.toString()).toBe('3d6');
+  });
+
+  it('evaluates conditionalMultiplier across closed requirement union', () => {
+    const attacker = makeSnapshot({ id: 'hero', teamName: 'Team A' });
+    const target = makeSnapshot({
+      id: 't1',
+      teamName: 'Team B',
+      isMonster: true,
+      maxHp: 40,
+      injuryPoint: 20,
+    });
+    const injuredState = makeRuntime({ hp: 20 });
+    const healthyState = makeRuntime({ hp: 40 });
+    const proneState = makeRuntime({
+      effects: [
+        {
+          instanceId: 'p1',
+          effectId: 'prone',
+          sourceKey: 'prone',
+          sourceId: 'hero',
+          order: 1,
+          duration: 'condition',
+        },
+      ],
+    });
+    const vulnerableState = makeRuntime({
+      hp: 40,
+      effects: [
+        {
+          instanceId: 'v1',
+          effectId: 'vulnerable',
+          sourceKey: 'vulnerable',
+          sourceId: 'hero',
+          order: 1,
+          duration: 'condition',
+        },
+      ],
+    });
+
+    expect(
+      evaluateConditionalMultiplier(
+        { conditionalMultiplier: { requires: 'injured', multiplier: 2 } },
+        attacker,
+        makeRuntime(),
+        target,
+        injuredState,
+      ),
+    ).toBe(2);
+    expect(
+      evaluateConditionalMultiplier(
+        { conditionalMultiplier: { requires: 'injured', multiplier: 2 } },
+        attacker,
+        makeRuntime(),
+        target,
+        healthyState,
+      ),
+    ).toBe(1);
+    expect(
+      evaluateConditionalMultiplier(
+        { conditionalMultiplier: { requires: 'prone', multiplier: 3 } },
+        attacker,
+        makeRuntime(),
+        target,
+        proneState,
+      ),
+    ).toBe(3);
+    expect(
+      evaluateConditionalMultiplier(
+        { conditionalMultiplier: { requires: 'vulnerable_or_injured', multiplier: 2 } },
+        attacker,
+        makeRuntime(),
+        target,
+        vulnerableState,
+      ),
+    ).toBe(2);
+    expect(
+      evaluateConditionalMultiplier(
+        { conditionalMultiplier: { requires: 'damaged_you_since_last_turn', multiplier: 2 } },
+        attacker,
+        makeRuntime({ lastDamagedByIds: ['t1'] }),
+        target,
+        healthyState,
+      ),
+    ).toBe(2);
+    expect(
+      evaluateConditionalMultiplier(
+        { conditionalMultiplier: { requires: 'hit_last_turn', multiplier: 2 } },
+        attacker,
+        makeRuntime({ lastTurnHitTargetIds: ['t1'] }),
+        target,
+        healthyState,
+      ),
+    ).toBe(2);
+    expect(
+      evaluateConditionalMultiplier(
+        { conditionalMultiplier: { requires: 'no_attack_and_healed_last_turn', multiplier: 2 } },
+        attacker,
+        makeRuntime({ lastTurnAttacked: false, lastTurnHealed: true }),
+        target,
+        healthyState,
+      ),
+    ).toBe(2);
+    expect(
+      evaluateConditionalMultiplier(
+        { conditionalMultiplier: { requires: 'moved_straight_20ft', multiplier: 2 } },
+        attacker,
+        makeRuntime(),
+        target,
+        healthyState,
+      ),
+    ).toBe(1);
+  });
+
+  it('excludes Fake Out+ secondary conditional extra damage from globalMultiplier scaling in both paths', () => {
+    const hero = makeSnapshot({
+      id: 'hero',
+      teamName: 'Team A',
+      mundanePower: 8,
+      baseAccuracy: 20,
+    });
+    const target = makeSnapshot({
+      id: 't1',
+      teamName: 'Team B',
+      isMonster: true,
+      defenses: { armor_defense: 10, brawn: 10, fortitude: 10, reflex: 10, mental: 10 },
+    });
+    const state = makeFightState({ hero, t1: target }, { hero: makeRuntime(), t1: makeRuntime() });
+
+    const secondary = evaluateSecondaryConditionalExtraDamage(
+      8,
+      { defense: 'reflex', extraDamagePowerFactor: 0.5 },
+      true,
+      true,
+    );
+    expect(secondary).toMatchObject({ flatBonus: 4, scaleWithGlobal: false });
+    expect(secondary.extraDice.dice).toEqual([]);
+
+    const bd = computeDamageBreakdown({
+      degree: 'Hit',
+      critCount: 0,
+      baseDice: DicePool.flat(5),
+      weaponMultiplier: 1,
+      globalMultiplier: 2,
+      powerBonus: 0,
+      unscaledExtraFlat: secondary.flatBonus,
+      rng: createSeededRng(1),
+    });
+    // Base 5 * 2 = 10, plus unscaled Fake Out+ 4 = 14 (NOT 18).
+    expect(bd.breakdown.finalDamage).toBe(14);
+    expect(bd.breakdown.extraFlat).toBe(4);
+
+    const baseAction = makeAction({
+      name: 'Base',
+      damageDice: DicePool.flat(5),
+      globalMultiplier: 2,
+      powerMultiplier: 0,
+      cannotCrit: true,
+    });
+    const fakeOutAction = makeAction({
+      name: 'FakeOut',
+      damageDice: DicePool.flat(5),
+      globalMultiplier: 2,
+      powerMultiplier: 0,
+      cannotCrit: true,
+      conditionalExtra: { defense: 'reflex', extraDamagePowerFactor: 0.5 },
+    });
+    const baseScore = selectBestAction(state, 'hero', [baseAction], ['t1']);
+    const fakeOutScore = selectBestAction(state, 'hero', [fakeOutAction], ['t1']);
+    expect(fakeOutScore!.expectedValue - baseScore!.expectedValue).toBeCloseTo(4, 6);
+  });
+
+  it('targets 2/4/6 enemies for small/med/large cones and allows dual strike on area strikes', () => {
+    const lightWeapon = makeWeapon({
+      name: 'talon',
+      accuracy: 2,
+      damageDice: DicePool.xdy(1, 8),
+      powerMultiplier: 0.5,
+      rawTags: ['Light'],
+      isLight: true,
+      isNatural: true,
+    });
+    const attacker = makeSnapshot({
+      id: 'hero',
+      teamName: 'PCs',
+      dexterity: 2,
+      baseAccuracy: 8,
+      mundanePower: 10,
+      weapons: [{ ...lightWeapon }, { ...lightWeapon }],
+      hasShield: false,
+    });
+    const enemies = Array.from({ length: 7 }, (_, i) =>
+      makeSnapshot({
+        id: `t${i}`,
+        teamName: 'Monsters',
+        isMonster: true,
+        defenses: { armor_defense: 9, brawn: 9, fortitude: 9, reflex: 9, mental: 9 },
+      }),
+    );
+    const snapshots: Record<string, CombatantSnapshot> = { hero: attacker };
+    const combatants: Record<string, CombatantRuntimeState> = { hero: makeRuntime() };
+    const candidateIds: string[] = [];
+    for (const enemy of enemies) {
+      snapshots[enemy.id] = enemy;
+      combatants[enemy.id] = makeRuntime();
+      candidateIds.push(enemy.id);
+    }
+    const state = makeFightState(snapshots, combatants);
+
+    const smallCone = makeAction({
+      name: 'Small Cone Slam',
+      isStrike: true,
+      areaRank: 0,
+      areaShape: 'cone',
+      areaSize: 'small',
+      damageDice: DicePool.xdy(1, 8),
+      weaponAccuracy: 2,
+      powerMultiplier: 0.5,
+    });
+    const smallScored = scoreActionForTargets(state, 'hero', smallCone, candidateIds);
+    expect(smallScored.targetIds).toHaveLength(2);
+    expect(smallScored.useDualStrike).toBe(true);
+
+    const medScored = scoreActionForTargets(
+      state,
+      'hero',
+      { ...smallCone, areaRank: 2, areaSize: 'med' },
+      candidateIds,
+    );
+    expect(medScored.targetIds).toHaveLength(4);
+
+    const largeScored = scoreActionForTargets(
+      state,
+      'hero',
+      { ...smallCone, areaRank: 4, areaSize: 'large' },
+      candidateIds,
+    );
+    expect(largeScored.targetIds).toHaveLength(6);
+  });
+
+  it('clamps probability mass below minimumDieRoll onto minimumDieRoll in buildD10Pmf', () => {
+    const noExp = {
+      firstDie: () => false,
+      bonusDie: () => false,
+      maxExplosions: 0,
+      suppressed: true,
+    };
+    const pmf = buildD10Pmf(noExp, 'normal', 5);
+    expect(pmf[1]).toBe(0);
+    expect(pmf[2]).toBe(0);
+    expect(pmf[3]).toBe(0);
+    expect(pmf[4]).toBe(0);
+    expect(pmf[5]).toBeCloseTo(0.5, 10);
+    expect(pmf[6]).toBeCloseTo(0.1, 10);
+    expect(pmf[10]).toBeCloseTo(0.1, 10);
+    const total = pmf.reduce((sum, p) => sum + p, 0);
+    expect(total).toBeCloseTo(1, 10);
+  });
+
+  it('wires evaluateAttackAdjustments for extraDamageRequires, noExtraIfCritImmune, and doubleExtraIfFullyUnaware in AI EV', () => {
+    const hero = makeSnapshot({ id: 'hero', teamName: 'A', baseAccuracy: 10, mundanePower: 0 });
+    const enemy = makeSnapshot({
+      id: 'e1',
+      teamName: 'B',
+      defenses: { armor_defense: 10, brawn: 10, fortitude: 10, mental: 10, reflex: 10 },
+    });
+    const action = makeAction({
+      damageDice: DicePool.flat(4),
+      extraDamageDice: DicePool.empty(),
+      extraDamageFlat: 6,
+      extraDamageRequires: 'prone',
+      doubleExtraIfFullyUnaware: true,
+      noExtraIfCritImmune: true,
+    });
+
+    const standingState = makeFightState(
+      { hero, e1: enemy },
+      { hero: makeRuntime(), e1: makeRuntime() },
+    );
+    const proneState = makeFightState(
+      { hero, e1: enemy },
+      {
+        hero: makeRuntime(),
+        e1: makeRuntime({
+          effects: [
+            {
+              instanceId: 'p1',
+              effectId: 'prone',
+              sourceKey: 'prone',
+              sourceId: 'hero',
+              order: 1,
+              duration: 'condition',
+            },
+          ],
+        }),
+      },
+    );
+    const unawareState = makeFightState(
+      { hero, e1: enemy },
+      {
+        hero: makeRuntime(),
+        e1: makeRuntime({
+          effects: [
+            {
+              instanceId: 'u1',
+              effectId: 'unaware',
+              sourceKey: 'unaware',
+              sourceId: 'hero',
+              order: 1,
+              duration: 'condition',
+            },
+          ],
+        }),
+      },
+    );
+    const steeledUnawareState = makeFightState(
+      { hero, e1: enemy },
+      {
+        hero: makeRuntime(),
+        e1: makeRuntime({
+          effects: [
+            {
+              instanceId: 'u1',
+              effectId: 'unaware',
+              sourceKey: 'unaware',
+              sourceId: 'hero',
+              order: 1,
+              duration: 'condition',
+            },
+            {
+              instanceId: 's1',
+              effectId: 'steeled',
+              sourceKey: 'steeled',
+              sourceId: 'e1',
+              order: 2,
+              duration: 'fixed',
+              durationRemaining: 2,
+            },
+          ],
+        }),
+      },
+    );
+
+    const standingEv = scoreActionForTargets(standingState, 'hero', action, ['e1']).expectedValue;
+    const proneEv = scoreActionForTargets(proneState, 'hero', action, ['e1']).expectedValue;
+    const unawareAction = { ...action, extraDamageRequires: undefined };
+    const unawareEv = scoreActionForTargets(unawareState, 'hero', unawareAction, [
+      'e1',
+    ]).expectedValue;
+    const steeledEv = scoreActionForTargets(steeledUnawareState, 'hero', unawareAction, [
+      'e1',
+    ]).expectedValue;
+
+    expect(proneEv).toBeGreaterThan(standingEv);
+    expect(unawareEv).toBeGreaterThan(steeledEv);
   });
 });

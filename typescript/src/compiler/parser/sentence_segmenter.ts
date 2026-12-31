@@ -67,6 +67,8 @@ const COST_VITAL_WOUND_NO_EFFECT_RE =
 const COST_SEE_TEXT_RE = /^cost\s*:\s*see text\.?\s*/i;
 const TYPE_SUSTAIN_RE = /^type\s*:\s*sustain\s*\((attunable,\s*)?(standard|minor|move)\)\s*/i;
 const TYPE_ATTUNE_RE = /^type\s*:\s*attune(?:\s*\((deep,\s*target|deep|target)\))?\s*/i;
+const TAGS_PREFIX_RE =
+  /^tags\s*:\s*[A-Za-z][A-Za-z0-9,\s-]*?(?=\s+(?:make|you|choose|if|the|as|remove|when|whenever|target|each|up|roll|gain|create)\b)/i;
 const EMBEDDED_TITLE_RE = /^[A-Z][A-Za-z0-9\s'-]+:\s*(?=make\b)/i;
 const PAREN_SEE_RE = /\s*\(see [^)]+\)/gi;
 
@@ -211,6 +213,11 @@ export function stripHeaderMetadata(input: string): {
     }
   }
 
+  const tagsMatch = TAGS_PREFIX_RE.exec(rest);
+  if (tagsMatch) {
+    rest = rest.slice(tagsMatch[0].length);
+  }
+
   const titleMatch = EMBEDDED_TITLE_RE.exec(rest);
   if (titleMatch) {
     rest = rest.slice(titleMatch[0].length);
@@ -281,6 +288,7 @@ export function segmentSentences(text: string): readonly RawSegment[] {
   let currentSection: ClauseSection = 'body';
   const cleaned = text
     .replace(/\\(?:begin|end)raggeditemize\b/g, ' ')
+    .replace(/(\bextra damage)\s+(?=\d+\s+[+-]\d+)/gi, '$1. ')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -292,7 +300,7 @@ export function segmentSentences(text: string): readonly RawSegment[] {
       body = body.slice(prefix[0].length).trim();
     }
 
-    const rankMatch = /^(\d+)\s+([A-Z].*)$/.exec(body);
+    const rankMatch = /^(\d+)\s+((?:[A-Z]|[+-]\d).*)$/.exec(body);
     if (rankMatch) {
       segments.push({
         section: currentSection,

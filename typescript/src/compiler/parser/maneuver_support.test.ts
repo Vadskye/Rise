@@ -186,7 +186,7 @@ describe('maneuver_support patterns', () => {
     }
   });
 
-  it('classifies Elite Cleanse as triggered conditionalCleanseOnly unsupported_engine_gap', () => {
+  it('lowers Elite Cleanse as triggered complete conditional_cleanse (roll_d10)', () => {
     const unit = findManeuverUnit('Non-Style Maneuvers', 'Elite Cleanse');
     expect(unit.usageTime).toBe('triggered');
     expect(unit.normalizedText).toContain('On an 7 or higher');
@@ -196,7 +196,7 @@ describe('maneuver_support patterns', () => {
     if (!parsed.ok) {
       return;
     }
-    expect(parsed.ability.conditionalCleanseOnly).toBe(true);
+    expect(parsed.ability.conditionalCleanseSpecs).toEqual([{ mode: 'roll_d10' }]);
 
     const lowered = lowerActiveAbility(parsed.ability, {
       corpus: unit.corpus,
@@ -204,8 +204,16 @@ describe('maneuver_support patterns', () => {
       name: unit.name,
       usageTime: unit.usageTime,
     });
-    expect(lowered.status).toBe('unsupported_engine_gap');
-    expect(lowered.diagnostics[0]?.reasonCode).toBe('UNPARSED_CLAUSE');
+    expect(lowered.status).toBe('complete');
+    if (lowered.output?.kind === 'self_buff') {
+      expect(lowered.output.hooks).toEqual([
+        {
+          trigger: 'onTurnEnd',
+          kind: 'conditional_cleanse',
+          cleanseMode: 'roll_d10',
+        },
+      ]);
+    }
   });
 
   it('preserves parameter invariance for dice, speed, and range captures', () => {

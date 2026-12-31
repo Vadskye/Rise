@@ -3,7 +3,14 @@
  * payload types for active-ability pattern modules (Layer 3, pure).
  */
 
-import type { AreaSizeCode, RangeBandCode } from '@src/compiler/ast';
+import type {
+  ActionVariantChoiceIR,
+  AreaSizeCode,
+  ConditionalMultiplierRequirement,
+  ExtraDamageRequirement,
+  PowerPerDieSpec,
+  RangeBandCode,
+} from '@src/compiler/ast';
 import type { BoilerplateConstantKey } from '@src/compiler/constants_match';
 import type {
   ExertionCondition,
@@ -227,7 +234,9 @@ export type ParsedClauseItem =
         | 'two_weapons'
         | 'grappling_creature';
       readonly isAdditional?: boolean;
+      readonly extraDamageDice?: DicePool;
       readonly extraDamagePowerFactor?: 0.5 | 1;
+      readonly extraDamagePowerPerDie?: PowerPerDieSpec;
       readonly area?: ParsedClauseArea;
       readonly targetStableSurface?: boolean;
       readonly surfaceExclusive?: boolean;
@@ -289,7 +298,8 @@ export type ParsedClauseItem =
   | {
       readonly kind: 'secondary_hit_damage';
       readonly defense: RiseDefense;
-      readonly extraDamagePowerFactor: 0.5;
+      readonly extraDamagePowerFactor?: 0.5 | 1;
+      readonly extraDamagePowerPerDie?: PowerPerDieSpec;
     }
   | {
       readonly kind: 'miss_accuracy_penalty';
@@ -305,6 +315,13 @@ export type ParsedClauseItem =
       readonly accuracyBonus: number;
     }
   | { readonly kind: 'extra_damage_prone'; readonly powerFactor: 0.5 }
+  | {
+      readonly kind: 'extra_damage_conditional';
+      readonly requires: ExtraDamageRequirement;
+      readonly dice?: DicePool;
+      readonly powerFactor?: 0.5 | 1;
+      readonly powerPerDie?: PowerPerDieSpec;
+    }
   | { readonly kind: 'extra_damage_sneak'; readonly dice: DicePool }
   | { readonly kind: 'extra_damage_double_unaware' }
   | { readonly kind: 'extra_damage_no_crit_immune' }
@@ -324,6 +341,52 @@ export type ParsedClauseItem =
     }
   | { readonly kind: 'rank_double_weapon_damage' }
   | { readonly kind: 'rank_extra_damage'; readonly dice?: DicePool; readonly powerFactor: 0.5 | 1 }
+  | { readonly kind: 'cannot_explode' }
+  | {
+      readonly kind: 'variant_tag_choice';
+      readonly choices: readonly ActionVariantChoiceIR[];
+      readonly append?: boolean;
+    }
+  | {
+      readonly kind: 'variant_tag_note';
+      readonly note: 'melee_spatial_exclusion' | 'chosen_tag_benefit';
+    }
+  | {
+      readonly kind: 'conditional_multiplier';
+      readonly requires: ConditionalMultiplierRequirement;
+      readonly multiplier: 2 | 3;
+    }
+  | { readonly kind: 'brief_condition_immunity_self' }
+  | { readonly kind: 'brief_half_hp_loss_below_injury_point' }
+  | { readonly kind: 'goaded_upgrade_short_rest' }
+  | { readonly kind: 'rank_weapon_multiplier'; readonly multiplier: 2 | 3 | 4 | 5 | 6 | 8 }
+  | { readonly kind: 'rank_global_multiplier'; readonly multiplier: 2 | 3 }
+  | {
+      readonly kind: 'rank_accuracy_bonus';
+      readonly value: number;
+      readonly replace?: boolean;
+    }
+  | {
+      readonly kind: 'rank_extra_damage_power_per_die';
+      readonly dieSize: number;
+      readonly powerDivisor: number;
+    }
+  | { readonly kind: 'rank_conditional_multiplier_upgrade'; readonly multiplier: 2 | 3 }
+  | { readonly kind: 'variant_versatile_choice' }
+  | { readonly kind: 'versatile_precision_bonus'; readonly accuracyBonus: number }
+  | { readonly kind: 'versatile_power_extra_damage'; readonly powerFactor: 0.5 | 1 }
+  | {
+      readonly kind: 'rank_versatile_blow_upgrade';
+      readonly accuracyBonus: number;
+      readonly extraDamageDice: DicePool;
+      readonly extraDamagePowerFactor?: 0.5 | 1;
+      readonly extraDamagePowerPerDie?: PowerPerDieSpec;
+    }
+  | { readonly kind: 'rank_heal_dice'; readonly dice: DicePool }
+  | { readonly kind: 'heal_double_if_vital_wound' }
+  | { readonly kind: 'heal_defer_excess_to_end_of_next_turn' }
+  | { readonly kind: 'heal_excess_lost_note' }
+  | { readonly kind: 'heal_medicine_poison_rider_note' }
   | { readonly kind: 'damage_formula'; readonly formula: ParsedDamageFormula }
   | { readonly kind: 'burn_for_damage'; readonly formula: ParsedDamageFormula }
   | { readonly kind: 'half_damage' }
@@ -525,12 +588,15 @@ export type ParsedClauseItem =
       readonly count: number;
       readonly targetScope?: IrSupportTargetScope;
       readonly isConditional?: boolean;
+      readonly cleanseMode?: 'roll_d10' | 'auto_by_tag' | 'prevent_next_condition';
+      readonly tags?: readonly string[];
     }
   | {
       readonly kind: 'ally_boon_target';
       readonly targetScope: IrSupportTargetScope;
       readonly effects?: readonly EngineEffectId[];
       readonly duration?: 'brief' | 'condition';
+      readonly accuracyBonus?: number;
     }
   | {
       readonly kind: 'casting_meta';

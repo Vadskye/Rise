@@ -8,7 +8,14 @@ import type {
 } from '@src/character_sheet/rise_data';
 import type { ClassArchetype } from '@src/classes/types';
 import type { CombatantSnapshot, SimHints } from '@src/combat/combat_types';
-import type { BodyArmor, Shield } from '@src/monsters/equipment';
+import type { BodyArmor, Shield } from '@src/equipment/armor';
+
+/**
+ * Evaluation mode for combat-active toggles such as Barbarian/Battlerager Rage.
+ * `'baseline'` (default) keeps static character parity tests untouched;
+ * `'in_combat'` is passed explicitly by combat simulators.
+ */
+export type BuildCombatState = 'baseline' | 'in_combat';
 
 export interface BuildAttributes {
   strength: number;
@@ -111,7 +118,6 @@ export interface RawArchetypeEntry {
 
 export interface RawModifierRow {
   section: 'permanent' | 'attuned' | 'temporary' | 'legacy';
-  rowId: string;
   isActive: boolean;
   isDeep?: boolean;
   name: string;
@@ -121,6 +127,44 @@ export interface RawModifierRow {
   resistant?: string;
   vulnerable?: string;
   attackHeader?: string;
+}
+
+export interface RawCalculationEntry {
+  value?: number;
+  explanation?: string;
+}
+
+export type AbilityRowSection =
+  | 'strikeattacks'
+  | 'otherdamagingattacks'
+  | 'nondamagingattacks'
+  | 'abilities'
+  | 'passiveabilities';
+
+export interface RawStrikeWeaponResult {
+  slot: number;
+  name?: string;
+  totalAccuracy?: string;
+  totalDamage?: string;
+}
+
+export interface RawAbilityRow {
+  section: AbilityRowSection;
+  name: string;
+  effect?: string;
+  tags?: string;
+  isMagical?: boolean;
+  isTargeted?: boolean;
+  attackAccuracy?: number;
+  attackDefense?: string;
+  attackExtraDamage?: string;
+  attackDamageDice?: string;
+  dicePool?: string;
+  weaponDamageMultiplier?: string;
+  damageMultiplier?: string;
+  calculatedAccuracy?: string;
+  calculatedDicePool?: string;
+  weaponResults?: RawStrikeWeaponResult[];
 }
 
 export interface SheetSnapshot {
@@ -144,6 +188,8 @@ export interface SheetSnapshot {
     weapon_dice_increment: number;
     durability: number;
   }>;
+  calculations?: Record<string, RawCalculationEntry>;
+  abilityRows?: RawAbilityRow[];
   attackDie?: string;
   checkDie?: string;
   modifiers: RawModifierRow[]; // Strictly for parity diffing; NEVER summed onto compiled stats
@@ -156,6 +202,7 @@ export interface CharacterBuildSpec {
   identity: {
     baseClass: RiseBaseClass;
     species?: string;
+    speciesAttributeChoices?: Partial<BuildAttributes>;
     level: number; // Integer 1..21
     size: RiseSize;
     alignment?: RiseAlignment;
@@ -197,6 +244,7 @@ export interface BuildDiagnostic {
   code:
     | 'SCHEMA_ERROR'
     | 'UNKNOWN_CLASS'
+    | 'UNKNOWN_SPECIES'
     | 'UNKNOWN_ARCHETYPE'
     | 'ILLEGAL_ARCHETYPE_RANK'
     | 'UNKNOWN_FEAT'
@@ -205,6 +253,7 @@ export interface BuildDiagnostic {
     | 'UNKNOWN_ARMOR'
     | 'UNKNOWN_SHIELD'
     | 'UNKNOWN_WEAPON'
+    | 'EQUIPMENT_MODIFIER_STRIPPED'
     | 'UNKNOWN_MATERIAL'
     | 'INVALID_DRAGON_TYPE'
     | 'MATERIAL_STRENGTH_WARNING'
@@ -234,8 +283,20 @@ export interface ParityDiffEntry {
   delta: number; // compiled - snapshot
 }
 
+export interface AugmentRuntimeMetadata {
+  readonly augment: string;
+  readonly targetAbility: string;
+  readonly targetKind: 'maneuver' | 'spell';
+  readonly deferred: boolean;
+  readonly conditionKind?: string;
+  readonly briefAllDefensesDelta?: number;
+  readonly excessRank?: number;
+  readonly archetypeRank?: number;
+}
+
 export interface LoadedBuild {
   compileSummary?: BuildCompileSummary;
+  augmentMetadata?: readonly AugmentRuntimeMetadata[];
   diagnostics: BuildDiagnostic[];
   parityDiffs: ParityDiffEntry[];
   snapshot: CombatantSnapshot;

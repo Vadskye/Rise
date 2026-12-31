@@ -75,15 +75,17 @@ describe('read_build_file', () => {
     expect(entry.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
   });
 
-  it('throws on invalid custom/sevrin.json by default', () => {
-    expect(() => readBuildFile('custom/sevrin.json')).toThrow(/Invalid build spec/);
+  it('validates custom/sevrin.json cleanly with Ascetic bonus archetype ranks', () => {
+    const entry = readBuildFile('custom/sevrin.json');
+    expect(entry.spec).not.toBeNull();
+    expect(entry.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
   });
 
-  it('returns spec: null and error diagnostics for custom/sevrin.json when throwOnError is false', () => {
+  it('returns spec without errors for custom/sevrin.json when throwOnError is false', () => {
     const entry = readBuildFile('custom/sevrin.json', { throwOnError: false });
-    expect(entry.spec).toBeNull();
+    expect(entry.spec).not.toBeNull();
     const errors = entry.diagnostics.filter((d) => d.severity === 'error');
-    expect(errors.length).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
   });
 
   it('reads all 5 valid stock builds via readBuildGroup', () => {

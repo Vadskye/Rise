@@ -737,4 +737,74 @@ describe('action_economy — Reactive Attacks', () => {
     expect(result.resolutions).toEqual({});
     expect(state.combatants.m1.hp).toBe(30);
   });
+
+  it('adds mundaneNonProjectileAccuracy to reactive mundane attacks only (not magical or projectile)', () => {
+    const state = makeFightState([
+      {
+        id: 'pc1',
+        snapshot: {
+          baseAccuracy: 7,
+          brawlingAccuracy: 8,
+          strikeAccuracyBonus: 0,
+          mundaneNonProjectileAccuracy: 2,
+        },
+      },
+      { id: 'm1', snapshot: { teamName: 'Monsters', isMonster: true } },
+    ]);
+    const sharedRoll: D10RollResult = { rolls: [5], total: 5, explosions: 0, explosionBonus: 0 };
+
+    const mundane = executeReactiveAttack(
+      state,
+      'pc1',
+      ['m1'],
+      makeAttackAction({
+        isMagical: false,
+        isProjectile: false,
+        isBrawling: false,
+        weaponAccuracy: 0,
+      }),
+      { isReactive: true, depth: 1, sharedRoll },
+    );
+    const brawling = executeReactiveAttack(
+      state,
+      'pc1',
+      ['m1'],
+      makeAttackAction({
+        isMagical: false,
+        isProjectile: false,
+        isBrawling: true,
+        weaponAccuracy: 0,
+      }),
+      { isReactive: true, depth: 1, sharedRoll },
+    );
+    const magical = executeReactiveAttack(
+      state,
+      'pc1',
+      ['m1'],
+      makeAttackAction({
+        isMagical: true,
+        isProjectile: false,
+        isBrawling: false,
+        weaponAccuracy: 0,
+      }),
+      { isReactive: true, depth: 1, sharedRoll },
+    );
+    const projectile = executeReactiveAttack(
+      state,
+      'pc1',
+      ['m1'],
+      makeAttackAction({
+        isMagical: false,
+        isProjectile: true,
+        isBrawling: false,
+        weaponAccuracy: 0,
+      }),
+      { isReactive: true, depth: 1, sharedRoll },
+    );
+
+    expect(mundane.resolutions.m1.totalAccuracy).toBe(7 + 2 + 5);
+    expect(brawling.resolutions.m1.totalAccuracy).toBe(8 + 2 + 5);
+    expect(magical.resolutions.m1.totalAccuracy).toBe(7 + 5);
+    expect(projectile.resolutions.m1.totalAccuracy).toBe(7 + 5);
+  });
 });

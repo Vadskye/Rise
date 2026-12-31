@@ -53,7 +53,7 @@ import { normalizeUnitText } from '@src/compiler/normalize';
 import { buildAbilityIndex } from '@src/compiler/resolve_functions_like';
 import type { IntermediateUnit } from '@src/compiler/types';
 import { DicePool } from '@src/core_mechanics/dice_pool';
-import { getArmorBaseDefinition, type ArmorKind, type ArmorUsageClass } from '@src/equipment/armor';
+import { getArmorBaseDefinition, lookupArmorKindByName } from '@src/equipment/armor';
 import { FEATS_DATA } from '@src/generated/feats.generated';
 import { ARCHETYPE_REGISTRY } from './archetype_registry';
 import type {
@@ -62,6 +62,7 @@ import type {
   SnapshotPassiveMod,
 } from './build_spec_types';
 import { extractAugmentUnits, extractMaterialEntries } from './material_augment_adapter';
+import type { SpeciesDefinition } from './species_registry';
 
 // Mirrors PLURAL_WEAPONS normalization from src/combat/ability_adapter.ts:33-39.
 const PLURAL_WEAPONS: Readonly<Record<string, string>> = {
@@ -70,24 +71,6 @@ const PLURAL_WEAPONS: Readonly<Record<string, string>> = {
   talons: 'talon',
   darts: 'dart',
   fists: 'fist',
-};
-
-const BODY_ARMOR_TO_KIND: Readonly<Record<string, ArmorKind>> = {
-  'buff leather': 'BuffLeather',
-  'mail shirt': 'MailShirt',
-  rawhide: 'Rawhide',
-  'leather lamellar': 'LeatherLamellar',
-  scale: 'Scale',
-  brigandine: 'Brigandine',
-  breastplate: 'Breastplate',
-  'half plate': 'HalfPlate',
-  'full plate': 'FullPlate',
-};
-
-const SHIELD_TO_KIND: Readonly<Record<string, ArmorKind>> = {
-  buckler: 'Buckler',
-  'standard shield': 'StandardShield',
-  'tower shield': 'TowerShield',
 };
 
 const IR_DURATION_TO_ABILITY_DURATION: Readonly<
@@ -134,17 +117,6 @@ export function normalizeWeaponName(name: string): string {
   return PLURAL_WEAPONS[lower] ?? lower;
 }
 
-function getArmorUsageClass(
-  name: string | undefined,
-  map: Readonly<Record<string, ArmorKind>>,
-): ArmorUsageClass | undefined {
-  if (!name) {
-    return undefined;
-  }
-  const kind = map[name.trim().toLowerCase()];
-  return kind ? getArmorBaseDefinition(kind).usageClass : undefined;
-}
-
 /**
  * Evaluates `Armor Expertise` across Light/unarmored, Medium, and Heavy armor classes
  * using `src/equipment/armor.ts` (replacing legacy `fighter.ts:573-582`'s Light hardcode).
@@ -157,8 +129,10 @@ export function resolveArmorExpertiseDelta(
   mod: Extract<PassiveModPayload, { kind: 'armor_class_conditional' }>,
   sourceKey: string,
 ): CreaturePassiveMod[] {
-  const bodyUsage = getArmorUsageClass(spec.equipment.bodyArmor, BODY_ARMOR_TO_KIND) ?? 'light';
-  const shieldUsage = getArmorUsageClass(spec.equipment.shield, SHIELD_TO_KIND);
+  const bodyKind = lookupArmorKindByName(spec.equipment.bodyArmor);
+  const bodyUsage = (bodyKind ? getArmorBaseDefinition(bodyKind).usageClass : undefined) ?? 'light';
+  const shieldKind = lookupArmorKindByName(spec.equipment.shield);
+  const shieldUsage = shieldKind ? getArmorBaseDefinition(shieldKind).usageClass : undefined;
 
   if (bodyUsage === 'heavy') {
     return [
@@ -217,6 +191,59 @@ export function resolveGhostbladeHpDelta(creature: Creature): number {
   const rank = creature.calculateRank();
   const effectiveAttr = Math.max(con, Math.min(dex, wil));
   return (effectiveAttr - con) * rank;
+}
+
+/**
+ * Evaluates `Ascetic:1:3` (`Sanctified Garb`) post-attribute-recalculation using
+ * barding-adjusted `max()` semantics between worn body armor and Sanctified Garb:
+ * - Base garb defense scales at L12 (`3`, otherwise `2`); barding species (`usesBarding`)
+ *   subtract `1` from any positive worn armor defense and from garb defense before `max()`,
+ *   ensuring zero double-penalty when ordinary body armor is also equipped.
+ * - Garb durability is `1 + attunementCount * (level >= 18 ? 3 : 2)` for active
+ *   `'sanctified garb'` attunements, placed inside `max(equippedArmorDur, garbDur)`.
+ * Returns net `armor_defense` and `durability` deltas against the equipped body armor
+ * (`creature.body_armor_defense ?? 0` / `creature.body_armor_durability ?? 0`).
+ */
+export function resolveSanctifiedGarbDelta(
+  spec: CharacterBuildSpec,
+  speciesDef: SpeciesDefinition | undefined,
+  creature: Creature,
+  level: number,
+  sourceKey: string,
+): CreaturePassiveMod[] {
+  const equippedArmorDef = creature.body_armor_defense ?? 0;
+  const equippedArmorDur = creature.body_armor_durability ?? 0;
+  const effectiveEquippedDef = Math.max(
+    0,
+    equippedArmorDef - (speciesDef?.usesBarding && equippedArmorDef > 0 ? 1 : 0),
+  );
+  const attunementCount = (spec.equipment.attunements ?? []).filter(
+    (entry) => entry.active === true && entry.name.trim().toLowerCase() === 'sanctified garb',
+  ).length;
+  const garbRawDef = level >= 12 ? 3 : 2;
+  const effectiveGarbDef = Math.max(0, garbRawDef - (speciesDef?.usesBarding ? 1 : 0));
+  const garbDur = 1 + attunementCount * (level >= 18 ? 3 : 2);
+  const targetDef = Math.max(effectiveEquippedDef, effectiveGarbDef);
+  const targetDur = Math.max(equippedArmorDur, garbDur);
+
+  const mods: CreaturePassiveMod[] = [];
+  if (targetDef - equippedArmorDef !== 0) {
+    mods.push({
+      kind: 'derived_stat',
+      stat: 'armor_defense',
+      value: targetDef - equippedArmorDef,
+      sourceKey,
+    });
+  }
+  if (targetDur - equippedArmorDur !== 0) {
+    mods.push({
+      kind: 'derived_stat',
+      stat: 'durability',
+      value: targetDur - equippedArmorDur,
+      sourceKey,
+    });
+  }
+  return mods;
 }
 
 function findMatchingWeaponIndices(
@@ -457,6 +484,9 @@ function mapConditionalSecondaryDefense(
     ...(ir.extraDamagePowerFactor !== undefined
       ? { extraDamagePowerFactor: ir.extraDamagePowerFactor }
       : {}),
+    ...(ir.extraDamagePowerPerDie !== undefined
+      ? { extraDamagePowerPerDie: ir.extraDamagePowerPerDie }
+      : {}),
     ...(ir.missAccuracyPenalty !== undefined
       ? { missAccuracyPenalty: ir.missAccuracyPenalty }
       : {}),
@@ -529,6 +559,32 @@ function translateHookIr(hook: CompiledHookIR, power: number): CombatHookEntry {
         },
       };
     }
+    case 'conditional_cleanse':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'conditional_cleanse',
+          mode: hook.cleanseMode ?? 'roll_d10',
+          ...(hook.removeCount !== undefined ? { removeCount: hook.removeCount } : {}),
+          ...(hook.tags ? { tags: [...hook.tags] } : {}),
+        },
+      };
+    case 'prevent_next_condition':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'prevent_next_condition',
+          dismissSourceKey: hook.dismissSourceKey ?? '',
+        },
+      };
+    case 'bleed_equal_to_damage':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'bleed_equal_to_damage',
+          duration: hook.duration === 'brief' ? 'fixed' : (hook.duration ?? 'fixed'),
+        },
+      };
   }
 }
 
@@ -556,6 +612,7 @@ export function translateActionIr(
     const hooks = (ir.hooks ?? []).map((h) => translateHookIr(h, power));
     const spec: SelfBuffActionSpec = {
       kind: 'self_buff',
+      unitKey: ir.unitKey,
       name: ir.name,
       usageTime,
       cooldown: 0,
@@ -565,6 +622,7 @@ export function translateActionIr(
       rank: ctx.defaultRank,
       ...(durationType ? { durationType } : {}),
       hooks,
+      provenance: 'compiled',
       sourceKind: ir.sourceKind,
       effectsToApply: ir.effects.map((eff) => ({
         effectId: eff.effectId,
@@ -586,6 +644,7 @@ export function translateActionIr(
     const totalFlat = (ir.flat ?? 0) + flatPower;
     const spec: HealActionSpec = {
       kind: 'heal',
+      unitKey: ir.unitKey,
       name: ir.name,
       usageTime,
       cooldown: 0,
@@ -595,6 +654,7 @@ export function translateActionIr(
       rank: ctx.defaultRank,
       ...(durationType ? { durationType } : {}),
       hooks,
+      provenance: 'compiled',
       sourceKind: ir.sourceKind,
       ...(ir.dice ? { dice: ir.dice } : {}),
       ...(totalFlat > 0 ? { flat: totalFlat } : {}),
@@ -609,6 +669,7 @@ export function translateActionIr(
   const conditionalExtra = mapConditionalSecondaryDefense(opts.conditionalExtra);
   const attackSpec: AttackActionSpec = {
     kind: 'attack',
+    unitKey: ir.unitKey,
     name: ir.name,
     usageTime,
     cooldown: ir.cooldown ?? 0,
@@ -618,6 +679,7 @@ export function translateActionIr(
     rank: Math.min(7, Math.max(0, ir.rank)) as ActiveAbilityRank,
     ...(durationType ? { durationType } : {}),
     hooks,
+    provenance: 'compiled',
     sourceKind: ir.sourceKind,
     isBrawling: false,
     isStrike: Boolean(opts.isStrike),
@@ -626,6 +688,8 @@ export function translateActionIr(
     ...(ir.useHigherPower ? { useHigherPower: true } : {}),
     defenses: [...ir.defenses],
     areaRank: ir.areaSize ? 1 : null,
+    ...(ir.areaShape ? { areaShape: ir.areaShape } : {}),
+    ...(ir.areaSize ? { areaSize: ir.areaSize } : {}),
     weaponAccuracy: 0,
     scalingAccuracyBonus: 0,
     accuracyModifier: opts.accuracyModifier ?? 0,
@@ -652,9 +716,21 @@ export function translateActionIr(
     ...(opts.cannotDesperateExertion ? { cannotDesperateExertion: true } : {}),
     ...(ir.cannotDualStrike ? { cannotDualStrike: true } : {}),
     ...(opts.cannotCrit ? { cannotCrit: true } : {}),
+    ...(opts.cannotExplode ? { cannotExplode: true } : {}),
     ...(opts.strikeCount !== undefined ? { strikeCount: opts.strikeCount } : {}),
     ...(opts.isDualStrike ? { isDualStrike: true } : {}),
-    ...(opts.extraDamage?.requires ? { extraDamageRequires: opts.extraDamage.requires } : {}),
+    ...(opts.extraDamage?.requires && opts.extraDamage.requires !== 'always'
+      ? { extraDamageRequires: opts.extraDamage.requires }
+      : {}),
+    ...(opts.extraDamage?.powerFactor !== undefined
+      ? { extraDamagePowerFactor: opts.extraDamage.powerFactor }
+      : {}),
+    ...(opts.extraDamage?.powerPerDie !== undefined
+      ? { extraDamagePowerPerDie: opts.extraDamage.powerPerDie }
+      : {}),
+    ...(opts.conditionalMultiplier !== undefined
+      ? { conditionalMultiplier: opts.conditionalMultiplier }
+      : {}),
     ...(opts.extraDamage?.doubleIfFullyUnaware ? { doubleExtraIfFullyUnaware: true } : {}),
     ...(opts.extraDamage?.noIfCritImmune ? { noExtraIfCritImmune: true } : {}),
     ...(conditionalExtra ? { conditionalExtra } : {}),
@@ -663,9 +739,131 @@ export function translateActionIr(
 }
 
 /**
+ * Expands a `CompiledActionIR` into one `CombatActionSpec` per selectable variant
+ * when `options.variantChoices` is present; otherwise returns `[translateActionIr(ir, ctx)]`.
+ */
+export function expandActionIrVariants(
+  ir: CompiledActionIR,
+  ctx: TranslateActionContext,
+): CombatActionSpec[] {
+  if (
+    ir.kind !== 'attack' ||
+    !ir.options.variantChoices ||
+    ir.options.variantChoices.length === 0
+  ) {
+    return [translateActionIr(ir, ctx)];
+  }
+  const base = translateActionIr(ir, ctx) as AttackActionSpec;
+  return ir.options.variantChoices.map((variant) => ({
+    ...base,
+    name: `${ir.name} (${variant.label})`,
+    tags: [...base.tags],
+    defenses: [...base.defenses],
+    hooks: [...base.hooks],
+    debuffsToApply: [...base.debuffsToApply],
+    ...(variant.addTag === 'keen' ? { critAccuracyBonus: base.critAccuracyBonus + 2 } : {}),
+    ...(variant.addTag === 'impact' ? { impactMissThreshold: 5 as const } : {}),
+    ...(variant.addTag === 'subdual' ? { isSubdual: true } : {}),
+    ...(variant.addTag === 'sweeping' && !base.isRanged
+      ? { sweepingCount: Math.max(base.sweepingCount, 1) }
+      : {}),
+    ...(variant.accuracyModifierDelta !== undefined
+      ? { accuracyModifier: base.accuracyModifier + variant.accuracyModifierDelta }
+      : {}),
+    ...(variant.weaponMultiplierOverride !== undefined
+      ? { weaponMultiplier: variant.weaponMultiplierOverride }
+      : {}),
+    ...(variant.extraDamageDice !== undefined ? { extraDamageDice: variant.extraDamageDice } : {}),
+    ...(variant.extraDamagePowerFactor !== undefined
+      ? { extraDamagePowerFactor: variant.extraDamagePowerFactor }
+      : {}),
+    ...(variant.extraDamagePowerPerDie !== undefined
+      ? { extraDamagePowerPerDie: variant.extraDamagePowerPerDie }
+      : {}),
+  }));
+}
+
+function mergeAttackActionSpec(
+  existing: AttackActionSpec,
+  compiled: AttackActionSpec,
+): AttackActionSpec {
+  // Preserve resolved snapshot damageDice (weapon dice for strikes and DR/power-scaled
+  // spell dice) rather than overwriting with unscaled compiled base dice.
+  const hasExistingDice =
+    existing.damageDice.dice.length > 0 || existing.damageDice.flatModifier !== 0;
+  const hasCompiledDice =
+    compiled.damageDice.dice.length > 0 || compiled.damageDice.flatModifier !== 0;
+  const keepExistingDice = hasExistingDice || !hasCompiledDice;
+  const hasCompiledExtraDice =
+    compiled.extraDamageDice.dice.length > 0 || compiled.extraDamageDice.flatModifier !== 0;
+  return {
+    ...existing,
+    ...(compiled.unitKey
+      ? { unitKey: compiled.unitKey }
+      : existing.unitKey
+        ? { unitKey: existing.unitKey }
+        : {}),
+    name: compiled.name,
+    defenses: compiled.defenses,
+    usageTime: compiled.usageTime,
+    durationType: compiled.durationType ?? existing.durationType,
+    useHigherPower: compiled.useHigherPower ?? existing.useHigherPower,
+    halfOnMiss: compiled.halfOnMiss || existing.halfOnMiss,
+    critAccuracyBonus: Math.max(existing.critAccuracyBonus, compiled.critAccuracyBonus),
+    impactMissThreshold: Math.max(existing.impactMissThreshold, compiled.impactMissThreshold) as
+      | 0
+      | 5
+      | 8,
+    isSubdual: compiled.isSubdual || existing.isSubdual,
+    weaponMultiplier: compiled.weaponMultiplier,
+    globalMultiplier: compiled.globalMultiplier,
+    ...(compiled.powerMultiplier > 0 ? { powerMultiplier: compiled.powerMultiplier } : {}),
+    hooks: compiled.hooks.length > 0 ? compiled.hooks : existing.hooks,
+    ...(keepExistingDice ? {} : { damageDice: compiled.damageDice }),
+    ...(hasCompiledExtraDice ? { extraDamageDice: compiled.extraDamageDice } : {}),
+    ...(compiled.extraDamageFlat !== 0 ? { extraDamageFlat: compiled.extraDamageFlat } : {}),
+    ...(compiled.rerollMode ? { rerollMode: compiled.rerollMode } : {}),
+    ...(compiled.rerollStaminaCost !== undefined
+      ? { rerollStaminaCost: compiled.rerollStaminaCost }
+      : {}),
+    ...(compiled.rerollAccuracyBonus !== undefined
+      ? { rerollAccuracyBonus: compiled.rerollAccuracyBonus }
+      : {}),
+    ...(compiled.cannotDesperateExertion ? { cannotDesperateExertion: true } : {}),
+    ...(compiled.cannotDualStrike ? { cannotDualStrike: true } : {}),
+    ...(compiled.cannotExplode ? { cannotExplode: true } : {}),
+    ...(compiled.cooldown > 0 ? { cooldown: compiled.cooldown } : {}),
+    ...(compiled.weaponIndex !== undefined ? { weaponIndex: compiled.weaponIndex } : {}),
+    ...(compiled.sweepingCount > 0 && !existing.isRanged
+      ? { sweepingCount: Math.max(existing.sweepingCount, compiled.sweepingCount) }
+      : {}),
+    ...(compiled.areaShape ? { areaShape: compiled.areaShape } : {}),
+    ...(compiled.areaSize ? { areaSize: compiled.areaSize } : {}),
+    ...(compiled.cannotCrit ? { cannotCrit: true } : {}),
+    ...(compiled.strikeCount !== undefined ? { strikeCount: compiled.strikeCount } : {}),
+    ...(compiled.isDualStrike ? { isDualStrike: true } : {}),
+    ...(compiled.extraDamageRequires ? { extraDamageRequires: compiled.extraDamageRequires } : {}),
+    ...(compiled.extraDamagePowerFactor !== undefined
+      ? { extraDamagePowerFactor: compiled.extraDamagePowerFactor }
+      : {}),
+    ...(compiled.extraDamagePowerPerDie !== undefined
+      ? { extraDamagePowerPerDie: compiled.extraDamagePowerPerDie }
+      : {}),
+    ...(compiled.conditionalMultiplier !== undefined
+      ? { conditionalMultiplier: compiled.conditionalMultiplier }
+      : {}),
+    ...(compiled.doubleExtraIfFullyUnaware ? { doubleExtraIfFullyUnaware: true } : {}),
+    ...(compiled.noExtraIfCritImmune ? { noExtraIfCritImmune: true } : {}),
+    ...(compiled.conditionalExtra ? { conditionalExtra: compiled.conditionalExtra } : {}),
+  };
+}
+
+/**
  * Merges compiled `CombatActionSpec[]` onto snapshot actions, replacing matching
  * entries by lowercase name (preserving existing strike/area metadata where applicable)
  * and appending new actions such as `SelfBuffActionSpec` buffs or feat abilities.
+ * When compiled variants like `Parent (Variant)` are emitted, any unexpanded legacy
+ * parent named `Parent` is replaced by the variants and removed.
  */
 export function mergeCompiledActions(
   snapshotActions: readonly CombatActionSpec[],
@@ -677,10 +875,27 @@ export function mergeCompiledActions(
     indexByName.set(merged[i].name.trim().toLowerCase(), i);
   }
 
+  const compiledExactKeys = new Set(compiledActions.map((a) => a.name.trim().toLowerCase()));
+  const variantParentsToRemove = new Set<string>();
+
   for (const compiled of compiledActions) {
     const key = compiled.name.trim().toLowerCase();
     const existingIdx = indexByName.get(key);
     if (existingIdx === undefined) {
+      const parentMatch = /^(.+) \([^()]+\)$/.exec(compiled.name.trim());
+      const parentKey = parentMatch ? parentMatch[1].trim().toLowerCase() : undefined;
+      if (parentKey && !compiledExactKeys.has(parentKey)) {
+        const parentIdx = indexByName.get(parentKey);
+        if (parentIdx !== undefined) {
+          variantParentsToRemove.add(parentKey);
+          const parentExisting = merged[parentIdx];
+          if (parentExisting.kind === 'attack' && compiled.kind === 'attack') {
+            indexByName.set(key, merged.length);
+            merged.push(mergeAttackActionSpec(parentExisting, compiled));
+            continue;
+          }
+        }
+      }
       indexByName.set(key, merged.length);
       merged.push(compiled);
       continue;
@@ -688,52 +903,16 @@ export function mergeCompiledActions(
 
     const existing = merged[existingIdx];
     if (existing.kind === 'attack' && compiled.kind === 'attack') {
-      // Preserve resolved snapshot damageDice (weapon dice for strikes and DR/power-scaled
-      // spell dice) rather than overwriting with unscaled compiled base dice.
-      const hasExistingDice =
-        existing.damageDice.dice.length > 0 || existing.damageDice.flatModifier !== 0;
-      const hasCompiledDice =
-        compiled.damageDice.dice.length > 0 || compiled.damageDice.flatModifier !== 0;
-      const keepExistingDice = hasExistingDice || !hasCompiledDice;
-      merged[existingIdx] = {
-        ...existing,
-        defenses: compiled.defenses,
-        usageTime: compiled.usageTime,
-        durationType: compiled.durationType ?? existing.durationType,
-        useHigherPower: compiled.useHigherPower ?? existing.useHigherPower,
-        halfOnMiss: compiled.halfOnMiss || existing.halfOnMiss,
-        critAccuracyBonus: Math.max(existing.critAccuracyBonus, compiled.critAccuracyBonus),
-        weaponMultiplier: compiled.weaponMultiplier,
-        globalMultiplier: compiled.globalMultiplier,
-        hooks: compiled.hooks.length > 0 ? compiled.hooks : existing.hooks,
-        ...(keepExistingDice ? {} : { damageDice: compiled.damageDice }),
-        ...(compiled.rerollMode ? { rerollMode: compiled.rerollMode } : {}),
-        ...(compiled.rerollStaminaCost !== undefined
-          ? { rerollStaminaCost: compiled.rerollStaminaCost }
-          : {}),
-        ...(compiled.rerollAccuracyBonus !== undefined
-          ? { rerollAccuracyBonus: compiled.rerollAccuracyBonus }
-          : {}),
-        ...(compiled.cannotDesperateExertion ? { cannotDesperateExertion: true } : {}),
-        ...(compiled.cannotDualStrike ? { cannotDualStrike: true } : {}),
-        ...(compiled.cooldown > 0 ? { cooldown: compiled.cooldown } : {}),
-        ...(compiled.weaponIndex !== undefined ? { weaponIndex: compiled.weaponIndex } : {}),
-        ...(compiled.cannotCrit ? { cannotCrit: true } : {}),
-        ...(compiled.strikeCount !== undefined ? { strikeCount: compiled.strikeCount } : {}),
-        ...(compiled.isDualStrike ? { isDualStrike: true } : {}),
-        ...(compiled.extraDamageRequires
-          ? { extraDamageRequires: compiled.extraDamageRequires }
-          : {}),
-        ...(compiled.doubleExtraIfFullyUnaware ? { doubleExtraIfFullyUnaware: true } : {}),
-        ...(compiled.noExtraIfCritImmune ? { noExtraIfCritImmune: true } : {}),
-        ...(compiled.conditionalExtra ? { conditionalExtra: compiled.conditionalExtra } : {}),
-      };
+      merged[existingIdx] = mergeAttackActionSpec(existing, compiled);
     } else {
       merged[existingIdx] = compiled;
     }
   }
 
-  return merged;
+  if (variantParentsToRemove.size === 0) {
+    return merged;
+  }
+  return merged.filter((action) => !variantParentsToRemove.has(action.name.trim().toLowerCase()));
 }
 
 /**
@@ -752,7 +931,7 @@ export function extractBuildCompileInput(spec: CharacterBuildSpec): BuildCompile
         corpus: 'archetype',
         unitKey: buildArchetypeUnitKey(choice.archetype, ability.rank, ability.name, 0),
         name: ability.name,
-        rank: ability.rank,
+        rank: choice.rank,
         rawText: ability.description,
         normalizedText: normalizeUnitText(ability.description),
       });

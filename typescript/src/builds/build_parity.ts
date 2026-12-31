@@ -11,7 +11,11 @@ import type {
   SheetSnapshot,
   SnapshotPassiveMod,
 } from './build_spec_types';
-import { mergeCompiledActions, translateActionIr, translatePassiveMod } from './compiler_adapter';
+import {
+  expandActionIrVariants,
+  mergeCompiledActions,
+  translatePassiveMod,
+} from './compiler_adapter';
 import { applySnapshotPassives } from './static_passives';
 
 type DerivedStatKey = keyof SheetSnapshot['derivedStats'];
@@ -299,8 +303,8 @@ function applyCompiledSnapshotExtras(
   baseSnapshot: CombatantSnapshot,
   compiled: CompiledBuildIR,
 ): CombatantSnapshot {
-  const compiledActions = compiled.actions.map((ir) =>
-    translateActionIr(ir, {
+  const compiledActions = compiled.actions.flatMap((ir) =>
+    expandActionIrVariants(ir, {
       magicalPower: baseSnapshot.magicalPower,
       mundanePower: baseSnapshot.mundanePower,
       defaultRank: baseSnapshot.rank,

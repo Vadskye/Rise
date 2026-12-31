@@ -1,3 +1,4 @@
+import type { RiseAttribute } from '@src/character_sheet/rise_data';
 import { Creature } from '@src/character_sheet/creature';
 import {
   createCharacterSheet,
@@ -5,13 +6,17 @@ import {
 } from '@src/character_sheet/current_character_sheet';
 import { applyArchetypeActiveAbilities } from '@src/classes/archetypes/apply_archetypes';
 import { buildSnapshotForCreature } from '@src/combat/combat_scenario';
+import { rebindUnboundStrikeActions } from '@src/combat/weapon_selection';
 import { compileBuildUnits } from '@src/compiler/compile_build';
+import type { PassiveModPayload } from '@src/compiler/ast';
 import type { CompiledBuildIR } from '@src/compiler/lower/ir';
 import type { MonsterWeapon } from '@src/monsters/weapons';
 import { lookupManeuverCanonicalName, lookupSpellCanonicalName } from './ability_index';
 import { ARCHETYPE_REGISTRY } from './archetype_registry';
 import { diffSheetSnapshot } from './build_parity';
 import type {
+  AugmentRuntimeMetadata,
+  BuildCombatState,
   BuildCompileSummary,
   BuildDiagnostic,
   CharacterBuildSpec,
@@ -21,11 +26,13 @@ import type {
 } from './build_spec_types';
 import { assertValidBuildSpec, parseBuildSpec } from './build_validator';
 import {
+  expandActionIrVariants,
   extractBuildCompileInput,
   mergeCompiledActions,
   resolveArmorExpertiseDelta,
   resolveGhostbladeHpDelta,
   resolveMageArmorDelta,
+  resolveSanctifiedGarbDelta,
   translateActionIr,
   translatePassiveMod,
 } from './compiler_adapter';
@@ -34,6 +41,7 @@ import {
   applyCompiledMaterialsToSnapshot,
   bindWeaponIndicesOnSnapshot,
 } from './material_augment_adapter';
+import { getSpeciesDefinition, type SpeciesDefinition } from './species_registry';
 import { applySnapshotPassives, applyStaticPassivesToCreature } from './static_passives';
 
 export interface LoadBuildOptions {
@@ -42,6 +50,7 @@ export interface LoadBuildOptions {
   strict?: boolean;
   useCompiler?: boolean;
   actionMode?: 'strict' | 'fallback';
+  combatState?: BuildCombatState;
   creaturePassives?: readonly CreaturePassiveMod[];
   snapshotPassives?: readonly SnapshotPassiveMod[];
   initialDiagnostics?: readonly BuildDiagnostic[];
@@ -61,15 +70,31 @@ function nextStagingSheetId(): string {
   return `__build_loader_${stagingCounter}`;
 }
 
-function resolveFeatSubChoice(spec: CharacterBuildSpec, unitKey: string): string | undefined {
+function resolveFeatSubChoice(
+  spec: CharacterBuildSpec,
+  unitKey: string,
+  mod?: PassiveModPayload,
+): string | undefined {
   if (!unitKey.startsWith('feat_feature:')) {
     return undefined;
   }
   const rest = unitKey.slice('feat_feature:'.length);
   for (const feat of spec.feats) {
     if (rest.startsWith(`${feat.name}:`)) {
-      return feat.subChoice;
+      if (feat.subChoice) {
+        return feat.subChoice;
+      }
+      break;
     }
+  }
+  if (
+    mod &&
+    'requiresSubChoice' in mod &&
+    mod.requiresSubChoice === true &&
+    spec.equipment.weapons.length === 1 &&
+    unitKey.startsWith('feat_feature:Weapon Focus:')
+  ) {
+    return spec.equipment.weapons[0];
   }
   return undefined;
 }
@@ -95,11 +120,23 @@ function collectPreRecalcCompiledPassives(
 
 function collectPostRecalcCompiledPassives(
   spec: CharacterBuildSpec,
+  speciesDef: SpeciesDefinition | undefined,
   creature: Creature,
   compiled: CompiledBuildIR,
 ): CreaturePassiveMod[] {
   const mods: CreaturePassiveMod[] = [];
   for (const passive of compiled.passives) {
+    if (passive.unitKey === 'feat_feature:Ascetic:1:3') {
+      mods.push(
+        ...resolveSanctifiedGarbDelta(
+          spec,
+          speciesDef,
+          creature,
+          spec.identity.level,
+          passive.unitKey,
+        ),
+      );
+    }
     for (const mod of passive.mods) {
       if (mod.kind === 'armor_class_conditional') {
         mods.push(...resolveArmorExpertiseDelta(spec, creature.dexterity, mod, passive.unitKey));
@@ -137,8 +174,8 @@ function collectCompiledSnapshotPassives(
 ): SnapshotPassiveMod[] {
   const mods: SnapshotPassiveMod[] = [];
   for (const passive of compiled.passives) {
-    const subChoice = resolveFeatSubChoice(spec, passive.unitKey);
     for (const mod of passive.mods) {
+      const subChoice = resolveFeatSubChoice(spec, passive.unitKey, mod);
       mods.push(
         ...translatePassiveMod(mod, {
           sourceKey: passive.unitKey,
@@ -156,6 +193,9 @@ function collectCompiledSnapshotPassives(
  * Constructs a staging `Creature` from an already-validated `CharacterBuildSpec` on an isolated
  * CharacterSheet, invoking `fn` and guaranteeing sheet cleanup in a `finally` block.
  * Shared with parity checks so staging setup is never duplicated.
+ *
+ * Invariant: `spec.sheetSnapshot.modifiers` is strictly parity-only and is never read during
+ * build math.
  */
 export function withBuiltCreature<T>(
   spec: CharacterBuildSpec,
@@ -233,6 +273,51 @@ export function withBuiltCreature<T>(
       } => choice.archetype !== 'Blank' && choice.rank >= 1,
     );
 
+    const speciesDef = getSpeciesDefinition(spec.identity.species);
+    if (speciesDef) {
+      const speciesPreMods: CreaturePassiveMod[] = [];
+      for (const [attr, value] of Object.entries(speciesDef.attributes)) {
+        if (value !== undefined && value !== 0) {
+          speciesPreMods.push({
+            kind: 'attribute',
+            attribute: attr as RiseAttribute,
+            value,
+            sourceKey: `species:${speciesDef.id}:attributes`,
+          });
+        }
+      }
+      if (spec.identity.speciesAttributeChoices) {
+        for (const [attr, value] of Object.entries(spec.identity.speciesAttributeChoices)) {
+          if (value !== undefined && value !== 0) {
+            speciesPreMods.push({
+              kind: 'attribute',
+              attribute: attr as RiseAttribute,
+              value,
+              sourceKey: `species:${speciesDef.id}:attributeChoices`,
+            });
+          }
+        }
+      }
+      // Winged Agility+ (Harpy rank 3+) replaces the base +2 Armor bonus with +3 rather than stacking.
+      const hasWingedAgilityPlus =
+        speciesDef.id === 'harpy' &&
+        activeArchetypes.some((choice) => choice.archetype === 'Harpy' && choice.rank >= 3);
+      for (const passive of speciesDef.basePassives) {
+        if (
+          hasWingedAgilityPlus &&
+          passive.kind === 'derived_stat' &&
+          passive.sourceKey === 'species:harpy:Winged Agility'
+        ) {
+          speciesPreMods.push({ ...passive, value: 3 });
+        } else {
+          speciesPreMods.push(passive);
+        }
+      }
+      if (speciesPreMods.length > 0) {
+        applyStaticPassivesToCreature(creature, speciesPreMods);
+      }
+    }
+
     let compiled: CompiledBuildIR | undefined;
     if (useCompiler) {
       compiled = compileBuildUnits({ ...extractBuildCompileInput(spec), actionMode });
@@ -265,7 +350,10 @@ export function withBuiltCreature<T>(
       creature.addWeaponMult(weapon as MonsterWeapon);
     }
     for (const maneuver of spec.abilities.maneuvers) {
-      creature.addManeuver(lookupManeuverCanonicalName(maneuver) ?? maneuver);
+      // Player builds opt out of implicit Mighty Maneuver scaling; explicit augments are declared in spec.abilities.augments.
+      creature.addManeuver(lookupManeuverCanonicalName(maneuver) ?? maneuver, {
+        defaultScaling: false,
+      });
     }
     for (const spell of spec.abilities.spells) {
       creature.addSpell(lookupSpellCanonicalName(spell) ?? spell);
@@ -277,12 +365,53 @@ export function withBuiltCreature<T>(
 
     sheet.triggerRecalculation();
 
+    const postMods: CreaturePassiveMod[] = [];
     if (compiled) {
-      const postMods = collectPostRecalcCompiledPassives(spec, creature, compiled);
-      if (postMods.length > 0) {
-        applyStaticPassivesToCreature(creature, postMods);
-        sheet.triggerRecalculation();
-      }
+      postMods.push(...collectPostRecalcCompiledPassives(spec, speciesDef, creature, compiled));
+    }
+    const hasSanctifiedGarb =
+      compiled?.passives.some((p) => p.unitKey === 'feat_feature:Ascetic:1:3') ?? false;
+    // Skip standalone barding when Sanctified Garb is present so Step 2 applies it at most once inside max().
+    if (speciesDef?.usesBarding && !hasSanctifiedGarb && (creature.body_armor_defense ?? 0) > 0) {
+      postMods.push({
+        kind: 'derived_stat',
+        stat: 'armor_defense',
+        value: -1,
+        sourceKey: `species:${speciesDef.id}:barding`,
+      });
+    }
+    // Cancel negative body_armor_speed penalties via an explicit offset rather than modifying sheet_worker.ts's shared speed formula.
+    if (speciesDef?.ignoresArmorSpeedPenalty && (creature.body_armor_speed ?? 0) < 0) {
+      postMods.push({
+        kind: 'derived_stat',
+        stat: 'speed',
+        value: -(creature.body_armor_speed ?? 0),
+        sourceKey: `species:${speciesDef.id}:Slow and Steady:armor_offset`,
+      });
+    }
+    const combatState = options.combatState ?? 'baseline';
+    const hasBattleragerRage =
+      combatState === 'in_combat' &&
+      activeArchetypes.some((choice) => choice.archetype === 'Battlerager' && choice.rank >= 1);
+    if (hasBattleragerRage) {
+      postMods.push(
+        {
+          kind: 'derived_stat',
+          stat: 'armor_defense',
+          value: -2,
+          sourceKey: 'combat_state:Battlerager:Rage',
+        },
+        {
+          kind: 'derived_stat',
+          stat: 'reflex',
+          value: -2,
+          sourceKey: 'combat_state:Battlerager:Rage',
+        },
+      );
+    }
+    if (postMods.length > 0) {
+      applyStaticPassivesToCreature(creature, postMods);
+      sheet.triggerRecalculation();
     }
 
     return fn({ spec, creature, diagnostics, compiled });
@@ -291,13 +420,21 @@ export function withBuiltCreature<T>(
   }
 }
 
+export interface LoadedBuildContext {
+  readonly creature: Creature;
+  readonly loaded: LoadedBuild;
+  readonly compiled?: CompiledBuildIR;
+}
+
 /**
- * Compiles a validated build spec on an isolated staging CharacterSheet and snapshots it.
+ * Compiles a validated build spec on an isolated staging CharacterSheet, computes the
+ * post-passive snapshot, and invokes `fn` with both `creature` and `loaded` before cleanup.
  */
-export function loadBuildSpec(
+export function withLoadedBuild<T>(
   spec: CharacterBuildSpec,
-  options: LoadBuildOptions = {},
-): LoadedBuild {
+  options: LoadBuildOptions,
+  fn: (ctx: LoadedBuildContext) => T,
+): T {
   const teamName = options.teamName ?? 'Party';
   const throwOnError = options.throwOnError ?? true;
   const strict = options.strict ?? false;
@@ -324,6 +461,7 @@ export function loadBuildSpec(
         buildSnapshotForCreature(creature, teamName, spec.simHints),
       );
       let compileSummary: BuildCompileSummary | undefined;
+      let augmentMetadata: AugmentRuntimeMetadata[] = [];
       if (compiled) {
         const legacyActionNames = new Set(
           snapshot.actions
@@ -369,7 +507,9 @@ export function loadBuildSpec(
           mundanePower: snapshot.mundanePower,
           defaultRank: snapshot.rank,
         };
-        const compiledActions = compiled.actions.map((ir) => translateActionIr(ir, actionCtx));
+        const compiledActions = compiled.actions.flatMap((ir) =>
+          expandActionIrVariants(ir, actionCtx),
+        );
         snapshot = {
           ...snapshot,
           actions: mergeCompiledActions(snapshot.actions, compiledActions),
@@ -391,13 +531,29 @@ export function loadBuildSpec(
             actionCtx,
           ).snapshot;
         }
+        // Rebind auto-bound strikes after passives (e.g. Weapon Focus) and material upgrades,
+        // before augments so best-weapon selection and weapon-derived stats reflect both.
+        snapshot = rebindUnboundStrikeActions(snapshot);
         if (compiled.augments && compiled.augments.length > 0) {
-          snapshot = applyCompiledAugmentsToSnapshot(snapshot, spec, compiled.augments).snapshot;
+          const augmentResult = applyCompiledAugmentsToSnapshot(snapshot, spec, compiled.augments);
+          snapshot = augmentResult.snapshot;
+          augmentMetadata = augmentResult.metadata;
         }
       }
 
       if (options.snapshotPassives && options.snapshotPassives.length > 0) {
         snapshot = applySnapshotPassives(snapshot, options.snapshotPassives);
+      }
+      // Keep baseAccuracy/brawlingAccuracy at baseline so Rage never leaks into magical or projectile attacks.
+      const combatState = options.combatState ?? 'baseline';
+      const hasBattleragerRage =
+        combatState === 'in_combat' &&
+        spec.archetypes.some((choice) => choice.archetype === 'Battlerager' && choice.rank >= 1);
+      if (hasBattleragerRage) {
+        snapshot = {
+          ...snapshot,
+          mundaneNonProjectileAccuracy: (snapshot.mundaneNonProjectileAccuracy ?? 0) + 2,
+        };
       }
       const { parityDiffs, diagnostics: parityDiagnostics } = diffSheetSnapshot(
         creature,
@@ -409,15 +565,27 @@ export function loadBuildSpec(
         assertValidBuildSpec(diagnostics, strict);
       }
 
-      return {
+      const loaded: LoadedBuild = {
         ...(compileSummary ? { compileSummary } : {}),
+        ...(augmentMetadata.length > 0 ? { augmentMetadata } : {}),
         diagnostics,
         parityDiffs,
         snapshot,
         spec,
       };
+      return fn({ creature, loaded, compiled });
     },
   );
+}
+
+/**
+ * Compiles a validated build spec on an isolated staging CharacterSheet and snapshots it.
+ */
+export function loadBuildSpec(
+  spec: CharacterBuildSpec,
+  options: LoadBuildOptions = {},
+): LoadedBuild {
+  return withLoadedBuild(spec, options, ({ loaded }) => loaded);
 }
 
 /**

@@ -52,8 +52,8 @@ import ts from 'typescript';
  */
 const MIN_COMPILED = 1698;
 const MIN_MANEUVERS_PARSED = 302;
-const MIN_MANEUVERS_COMPLETE = 301;
-const MAX_MANEUVERS_ENGINE_GAP = 1;
+const MIN_MANEUVERS_COMPLETE = 302;
+const MAX_MANEUVERS_ENGINE_GAP = 0;
 const MIN_CANTRIPS_PARSED = 11;
 const MIN_SPELLS_PARSED = 924;
 const MIN_MARTIAL_ARCHETYPE_ROWS = 172;
@@ -62,7 +62,7 @@ const MIN_SPECIES_ARCHETYPE_ROWS = 90;
 const MIN_ARCHETYPE_SUBCHOICES = 8;
 const MIN_MARTIAL_FEAT_ROWS = 168;
 const MIN_CASTER_FEAT_ROWS = 169;
-const MAX_ESCAPE_HATCHES = 2;
+const MAX_ESCAPE_HATCHES = 1;
 
 const STAGE_5G2A_SUBCHOICE_SPECS: readonly {
   readonly archetypeId: string;
@@ -246,7 +246,7 @@ describe('corpus ratchet', () => {
       compiledUnitKeys.add(unit.unitKey);
     }
 
-    // Stage 5e: all 302 maneuvers parse cleanly; 301 complete, 1 engine gap (Elite Cleanse)
+    // Step 3: all 302 maneuvers parse and lower complete; 0 engine gaps (Elite Cleanse graduated)
     const maneuverIndex = buildAbilityIndex({ combatStyles: allCombatStyles });
     const allManeuvers = allCombatStyles.flatMap((style) => style.maneuvers);
     expect(allManeuvers).toHaveLength(MIN_MANEUVERS_PARSED);
@@ -299,7 +299,7 @@ describe('corpus ratchet', () => {
     expect(maneuversParsed).toBeGreaterThanOrEqual(MIN_MANEUVERS_PARSED);
     expect(maneuversComplete).toBe(MIN_MANEUVERS_COMPLETE);
     expect(engineGapUnitKeys).toHaveLength(MAX_MANEUVERS_ENGINE_GAP);
-    expect(engineGapUnitKeys).toEqual(['maneuver:elite cleanse']);
+    expect(engineGapUnitKeys).toEqual([]);
 
     // Stage 5g-1: 25 martial archetypes (172 RankAbility rows) compile with 0 UNPARSED_CLAUSE
     let martialArchetypeRows = 0;

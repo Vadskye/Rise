@@ -9,7 +9,10 @@ import type {
   AttackClauseOptions,
   PassiveModPayload,
   RangeBandCode,
+  SpatialExclusionKind,
 } from '@src/compiler/ast';
+
+export type { SpatialExclusionKind };
 import type { CompileReasonCode, CompileStatus, CorpusKind } from '@src/compiler/types';
 import type { RiseDefense } from '@src/core_mechanics/attributes';
 import type { DicePool } from '@src/core_mechanics/dice_pool';
@@ -71,8 +74,18 @@ export interface CompiledHookIR {
     | 'onMiss'
     | 'onAttacked'
     | 'onBeingHit'
-    | 'onMissAgainstSelf';
-  readonly kind: 'dot' | 'apply_effect' | 'retaliate' | 'delayed_damage' | 'multihit_crit' | 'heal';
+    | 'onMissAgainstSelf'
+    | 'onTurnEnd';
+  readonly kind:
+    | 'dot'
+    | 'apply_effect'
+    | 'retaliate'
+    | 'delayed_damage'
+    | 'multihit_crit'
+    | 'heal'
+    | 'conditional_cleanse'
+    | 'prevent_next_condition'
+    | 'bleed_equal_to_damage';
   readonly effectId?: EngineEffectId;
   readonly dice?: DicePool;
   readonly flat?: number;
@@ -83,6 +96,11 @@ export interface CompiledHookIR {
   readonly delayTurns?: number;
   readonly areaShape?: 'cone' | 'radius' | 'line' | 'burst';
   readonly areaSize?: AreaSizeCode;
+  readonly cleanseMode?: 'roll_d10' | 'auto_by_tag';
+  readonly removeCount?: number;
+  readonly tags?: readonly string[];
+  readonly dismissSourceKey?: string;
+  readonly duration?: 'brief' | 'fixed' | 'condition';
 }
 
 /** Closed discriminated union of compiled active combat actions. */
@@ -118,8 +136,11 @@ export type CompiledActionIR =
       readonly cooldown?: number;
       readonly escapeHatch?: boolean;
       readonly spatialRiders?: readonly SpatialControlRider[];
+      readonly spatialExclusions?: readonly SpatialExclusionKind[];
       readonly exertionConditions?: readonly ExertionCondition[];
       readonly removeConditions?: number;
+      readonly briefHalfHpLossBelowInjuryPoint?: boolean;
+      readonly goadedUpgradeShortRest?: boolean;
     }
   | {
       readonly kind: 'self_buff';
@@ -139,10 +160,13 @@ export type CompiledActionIR =
         readonly duration: 'fixed' | 'attuned' | 'sustained';
       }[];
       readonly speedBonus?: number;
+      readonly accuracyBonus?: number;
       readonly hooks?: readonly CompiledHookIR[];
       readonly exertionConditions?: readonly ExertionCondition[];
       readonly removeConditions?: number;
+      readonly briefConditionImmunity?: boolean;
       readonly spatialRiders?: readonly SpatialControlRider[];
+      readonly spatialExclusions?: readonly SpatialExclusionKind[];
     }
   | {
       readonly kind: 'heal';
@@ -157,11 +181,15 @@ export type CompiledActionIR =
       readonly flat?: number;
       readonly powerMultiplier?: 0 | 0.5 | 1;
       readonly staminaCost?: number;
+      readonly staminaCostFromTarget?: boolean;
+      readonly doubleIfGainedVitalWoundSinceLastTurn?: boolean;
+      readonly deferExcessHealingToEndOfNextTurn?: boolean;
       readonly exertionConditions?: readonly ExertionCondition[];
       readonly removeConditions?: number;
       readonly effects?: readonly EngineEffectId[];
       readonly hooks?: readonly CompiledHookIR[];
       readonly spatialRiders?: readonly SpatialControlRider[];
+      readonly spatialExclusions?: readonly SpatialExclusionKind[];
     };
 
 /** Compiled passive modifier group emitted for an archetype rank, feat feature, or material. */

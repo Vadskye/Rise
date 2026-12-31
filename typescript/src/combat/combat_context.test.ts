@@ -477,4 +477,66 @@ describe('deriveAttackContext', () => {
     expect(immCtx.isResistant).toBe(false);
     expect(immCtx.isVulnerable).toBe(false);
   });
+
+  it('adds mundaneNonProjectileAccuracy to mundane strikes and brawling attacks only', () => {
+    const attacker = makeSnapshot({
+      id: 'a1',
+      teamName: 'PCs',
+      baseAccuracy: 7,
+      brawlingAccuracy: 8,
+      strikeAccuracyBonus: 1,
+      mundaneNonProjectileAccuracy: 2,
+    });
+    const target = makeSnapshot({ id: 't1', teamName: 'Monsters', isMonster: true });
+    const state = makeFightState(
+      { a1: attacker, t1: target },
+      { a1: makeRuntime(), t1: makeRuntime() },
+    );
+
+    const meleeStrike = makeAction({ isMagical: false, isProjectile: false, isBrawling: false });
+    const brawling = makeAction({ isMagical: false, isProjectile: false, isBrawling: true });
+    const magical = makeAction({ isMagical: true, isProjectile: false, isBrawling: false });
+    const projectile = makeAction({ isMagical: false, isProjectile: true, isBrawling: false });
+
+    expect(
+      computeContextAccuracy(
+        attacker,
+        meleeStrike,
+        deriveAttackContext(state, 'a1', 't1', meleeStrike),
+      ),
+    ).toBe(7 + 2 + meleeStrike.weaponAccuracy + 1);
+    expect(
+      computeContextAccuracy(attacker, brawling, deriveAttackContext(state, 'a1', 't1', brawling)),
+    ).toBe(8 + 2 + brawling.weaponAccuracy + 1);
+    expect(
+      computeContextAccuracy(attacker, magical, deriveAttackContext(state, 'a1', 't1', magical)),
+    ).toBe(7 + magical.weaponAccuracy + 1);
+    expect(
+      computeContextAccuracy(
+        attacker,
+        projectile,
+        deriveAttackContext(state, 'a1', 't1', projectile),
+      ),
+    ).toBe(7 + projectile.weaponAccuracy + 1);
+  });
+
+  it('suppresses explosions when action.cannotExplode is true', () => {
+    const attacker = makeSnapshot({ id: 'a1', teamName: 'PCs' });
+    const target = makeSnapshot({ id: 't1', teamName: 'Monsters', isMonster: true });
+    const state = makeFightState(
+      { a1: attacker, t1: target },
+      { a1: makeRuntime(), t1: makeRuntime() },
+    );
+
+    const normalCtx = deriveAttackContext(state, 'a1', 't1', makeAction());
+    expect(normalCtx.explosionPredicate.suppressed).toBe(false);
+
+    const suppressedCtx = deriveAttackContext(
+      state,
+      'a1',
+      't1',
+      makeAction({ cannotExplode: true }),
+    );
+    expect(suppressedCtx.explosionPredicate.suppressed).toBe(true);
+  });
 });

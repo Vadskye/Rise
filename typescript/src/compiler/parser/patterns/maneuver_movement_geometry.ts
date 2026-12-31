@@ -144,10 +144,14 @@ export const MANEUVER_MOVEMENT_GEOMETRY_PATTERNS: readonly PatternDef<ParsedClau
   ),
 
   // --- Mobile Hunter: Momentous Impact ("deals deals" typo tolerated) ---
-  note(
+  pat(
     'momentous_impact_charge_bonus',
     'if you moved at least {feet:int} feet in a straight line towards your target this turn , the strike [dupDeals: deals] deals extra damage equal to half your power',
-    'charge_condition_bonus',
+    () => ({
+      kind: 'extra_damage_conditional',
+      requires: 'moved_straight_20ft',
+      powerFactor: 0.5,
+    }),
   ),
 
   // --- Mobile Hunter: Charges & Reaping Harvest/+ ---
