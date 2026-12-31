@@ -754,7 +754,6 @@ function formatCompilerSummary(ctx: BuildExplainContext, verbose = false): void 
 }
 
 export function explainCharacter(creature: Creature, options: ExplainCharacterOptions = {}) {
-  const sheet = creature['sheet'];
   const label = options.label ?? (options.buildContext ? 'Build Character' : 'Character');
 
   console.log('='.repeat(80));
@@ -781,9 +780,9 @@ export function explainCharacter(creature: Creature, options: ExplainCharacterOp
   // Power
   console.log('\n--- Power ---');
   const magPower = creature.magical_power;
-  const magExp = sheet.getPropertyValue('magical_power_explanation') || '(none)';
-  const magPermMod = Number(sheet.getPropertyValue('magical_power_permanent_modifier') || 0);
-  const magAttunedMod = Number(sheet.getPropertyValue('magical_power_attuned_modifier') || 0);
+  const magExp = creature.magical_power_explanation || '(none)';
+  const magPermMod = Number(creature.magical_power_permanent_modifier || 0);
+  const magAttunedMod = Number(creature.magical_power_attuned_modifier || 0);
   const magExtras = [
     ...(magPermMod !== 0 ? [`perm: ${formatSigned(magPermMod)}`] : []),
     ...(magAttunedMod !== 0 ? [`attuned: ${formatSigned(magAttunedMod)}`] : []),
@@ -793,9 +792,9 @@ export function explainCharacter(creature: Creature, options: ExplainCharacterOp
   );
 
   const munPower = creature.mundane_power;
-  const munExp = sheet.getPropertyValue('mundane_power_explanation') || '(none)';
-  const munPermMod = Number(sheet.getPropertyValue('mundane_power_permanent_modifier') || 0);
-  const munAttunedMod = Number(sheet.getPropertyValue('mundane_power_attuned_modifier') || 0);
+  const munExp = creature.mundane_power_explanation || '(none)';
+  const munPermMod = Number(creature.mundane_power_permanent_modifier || 0);
+  const munAttunedMod = Number(creature.mundane_power_attuned_modifier || 0);
   const munExtras = [
     ...(munPermMod !== 0 ? [`perm: ${formatSigned(munPermMod)}`] : []),
     ...(munAttunedMod !== 0 ? [`attuned: ${formatSigned(munAttunedMod)}`] : []),
@@ -863,33 +862,25 @@ export function explainCharacter(creature: Creature, options: ExplainCharacterOp
     const emptySections: string[] = [];
     for (const modType of ['permanent', 'attuned', 'legacy', 'temporary'] as const) {
       const section = `repeating_${modType}modifiers`;
-      const repSection = sheet.getRepeatingSection(section);
-      const rowIds = repSection.getRowIds();
-      if (rowIds.length === 0) {
+      const rows = creature.getModifierRows(modType);
+      if (rows.length === 0) {
         emptySections.push(section);
         continue;
       }
       const emptyNames: string[] = [];
       const activeLines: string[] = [];
-      for (const rowId of rowIds) {
-        const name = String(repSection.getRowValue(rowId, 'name') ?? '');
-        const isActive = repSection.getRowValue(rowId, 'is_active');
-        const effects: string[] = [];
-        for (let i = 0; i < 3; i++) {
-          const stat = repSection.getRowValue(rowId, `statistic${i}`);
-          const val = repSection.getRowValue(rowId, `value${i}`);
-          if (stat) {
-            effects.push(`${stat}: ${formatSigned(Number(val))}`);
-          }
-        }
+      for (const row of rows) {
+        const effects = row.effects.map((e) => `${e.statistic}: ${formatSigned(e.value)}`);
         if (effects.length === 0 && options.buildContext) {
-          emptyNames.push(name);
+          emptyNames.push(row.name);
         } else {
-          const activeStr = isActive !== undefined ? ` (is_active: ${isActive})` : '';
-          activeLines.push(`    - Row ${rowId}: "${name}"${activeStr} -> [${effects.join(', ')}]`);
+          const activeStr = row.isActive !== undefined ? ` (is_active: ${row.isActive})` : '';
+          activeLines.push(
+            `    - Row ${row.rowId}: "${row.name}"${activeStr} -> [${effects.join(', ')}]`,
+          );
         }
       }
-      console.log(`  [${section}] (${rowIds.length} row(s)):`);
+      console.log(`  [${section}] (${rows.length} row(s)):`);
       for (const line of activeLines) {
         console.log(line);
       }
@@ -905,15 +896,9 @@ export function explainCharacter(creature: Creature, options: ExplainCharacterOp
   }
 
   // Only emit custom modifier warning when unprocessed magical_power rows exist.
-  const permSection = sheet.getRepeatingSection('repeating_permanentmodifiers');
-  const hasMagPowerPermRow = permSection.getRowIds().some((rowId) => {
-    for (let i = 0; i < 3; i++) {
-      if (permSection.getRowValue(rowId, `statistic${i}`) === 'magical_power') {
-        return true;
-      }
-    }
-    return false;
-  });
+  const hasMagPowerPermRow = creature
+    .getModifierRows('permanent')
+    .some((row) => row.effects.some((e) => e.statistic === 'magical_power'));
   if (magPermMod === 0 && hasMagPowerPermRow) {
     console.log('\n--- Custom Modifier Status ---');
     console.log(

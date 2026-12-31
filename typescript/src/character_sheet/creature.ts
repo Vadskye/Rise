@@ -96,8 +96,12 @@ type NumericCreatureProperty =
   | 'hit_points'
   | 'durability'
   | 'injury_point'
-  | 'mundane_power'
   | 'magical_power'
+  | 'magical_power_permanent_modifier'
+  | 'magical_power_attuned_modifier'
+  | 'mundane_power'
+  | 'mundane_power_permanent_modifier'
+  | 'mundane_power_attuned_modifier'
   | 'speed'
   | 'vital_rolls'
   | 'weapon_dice_increment'
@@ -139,7 +143,9 @@ type CalcExplanation =
   | 'armor_defense_explanation'
   | 'brawn_explanation'
   | 'fortitude_explanation'
+  | 'magical_power_explanation'
   | 'mental_explanation'
+  | 'mundane_power_explanation'
   | 'reflex_explanation'
   | 'speed_explanation';
 
@@ -195,6 +201,20 @@ type CreatureProperty =
 // These are the defenses as displayed in attacks, not the defense statistics on
 // characters
 export type RiseDefenseHumanReadable = 'Armor' | 'Brawn' | 'Fortitude' | 'Reflex' | 'Mental';
+
+export type ModifierSectionType = 'permanent' | 'attuned' | 'legacy' | 'temporary';
+
+export interface ModifierRowEffect {
+  statistic: string;
+  value: number;
+}
+
+export interface ModifierRow {
+  rowId: string;
+  name: string;
+  isActive?: SimpleValue;
+  effects: ModifierRowEffect[];
+}
 
 export interface CustomModifierConfig {
   immune?: string;
@@ -872,6 +892,26 @@ export class Creature implements CreaturePropertyMap {
     return this.sheet.getRepeatingSectionValues('permanentmodifiers', 'name') as string[];
   }
 
+  getModifierRows(modType: ModifierSectionType): ModifierRow[] {
+    const repSection = this.sheet.getRepeatingSection(`repeating_${modType}modifiers`);
+    return repSection.getRowIds().map((rowId) => {
+      const effects: ModifierRowEffect[] = [];
+      for (let i = 0; i < 3; i++) {
+        const stat = repSection.getRowValue(rowId, `statistic${i}`);
+        const val = repSection.getRowValue(rowId, `value${i}`);
+        if (stat) {
+          effects.push({ statistic: String(stat), value: Number(val) });
+        }
+      }
+      return {
+        rowId,
+        name: String(repSection.getRowValue(rowId, 'name') ?? ''),
+        isActive: repSection.getRowValue(rowId, 'is_active'),
+        effects,
+      };
+    });
+  }
+
   getStandardTraits(): RiseTrait[] {
     return this.getModifierNames().filter(isTrait);
   }
@@ -1228,8 +1268,24 @@ export class Creature implements CreaturePropertyMap {
     return this.getPropertyValue('magical_power');
   }
 
+  public get magical_power_permanent_modifier() {
+    return this.getPropertyValue('magical_power_permanent_modifier');
+  }
+
+  public get magical_power_attuned_modifier() {
+    return this.getPropertyValue('magical_power_attuned_modifier');
+  }
+
   public get mundane_power() {
     return this.getPropertyValue('mundane_power');
+  }
+
+  public get mundane_power_permanent_modifier() {
+    return this.getPropertyValue('mundane_power_permanent_modifier');
+  }
+
+  public get mundane_power_attuned_modifier() {
+    return this.getPropertyValue('mundane_power_attuned_modifier');
   }
 
   public get is_monster() {
@@ -1646,8 +1702,16 @@ export class Creature implements CreaturePropertyMap {
     return this.getPropertyValue('fortitude_explanation');
   }
 
+  public get magical_power_explanation() {
+    return this.getPropertyValue('magical_power_explanation');
+  }
+
   public get mental_explanation() {
     return this.getPropertyValue('mental_explanation');
+  }
+
+  public get mundane_power_explanation() {
+    return this.getPropertyValue('mundane_power_explanation');
   }
 
   public get reflex_explanation() {
