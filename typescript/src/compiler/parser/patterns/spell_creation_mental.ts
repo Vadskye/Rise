@@ -10,6 +10,7 @@ import {
   parseDiceToken,
   pat,
   strCapture,
+  toRiseDefense,
   type ParsedClauseItem,
 } from '@src/compiler/parser/patterns/shared';
 
@@ -303,9 +304,16 @@ export const SPELL_CREATION_MENTAL_PATTERNS: readonly PatternDef<ParsedClauseIte
   pat(
     'spell_enhance_defense_and_element_resist',
     'you gain a + {bonus:int} enhancement bonus to your {def:defense} defense , and you are resistant to {element:element} attacks',
-    () => ({
-      kind: 'unmodeled_domain',
-      domain: 'damage_reduction',
+    (m) => ({
+      kind: 'damage_reduction_spec',
+      defenseModifiers: [
+        {
+          defense: toRiseDefense(strCapture(m, 'def')),
+          value: intCapture(m, 'bonus'),
+          sourceKind: 'enhancement',
+        },
+      ],
+      taggedEffects: [{ effectId: 'resistant', targetTag: strCapture(m, 'element').toLowerCase() }],
     }),
     { priorityGroup: 'enhance_defense_bonus', priority: 11 },
   ),
@@ -340,17 +348,25 @@ export const SPELL_CREATION_MENTAL_PATTERNS: readonly PatternDef<ParsedClauseIte
   pat(
     'spell_vuln_element_abilities',
     'however , you are [hasAlso: also] vulnerable to {element:element} abilities',
-    () => ({
-      kind: 'unmodeled_domain',
-      domain: 'damage_reduction',
+    (m) => ({
+      kind: 'damage_reduction_spec',
+      taggedEffects: [
+        { effectId: 'vulnerable', targetTag: strCapture(m, 'element').toLowerCase() },
+      ],
     }),
   ),
   pat(
     'spell_penalty_defense_however',
     'however , you also take a - {penalty:int} penalty to your {def:defense} defense',
-    () => ({
-      kind: 'clause_annotation',
-      tag: 'self_defense_penalty',
+    (m) => ({
+      kind: 'damage_reduction_spec',
+      defenseModifiers: [
+        {
+          defense: toRiseDefense(strCapture(m, 'def')),
+          value: -intCapture(m, 'penalty'),
+          sourceKind: 'condition',
+        },
+      ],
     }),
   ),
   pat(

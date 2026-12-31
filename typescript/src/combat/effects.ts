@@ -44,6 +44,12 @@ export interface DerivedEffectModifiers {
   handsOccupied: boolean;
   blocksHeavyAndDualStrikes: boolean;
   cannotTargetIds: Set<string>;
+  damageMultiplierTaken: 0.5 | 1;
+  missChanceAllAttacks: number;
+  missChanceTargetedOnly: number;
+  missChanceTargetedVisual: number;
+  evasionNoMissDamage: 'none' | 'armor_or_reflex' | 'any_defense';
+  hasCover: boolean;
 }
 
 export interface DotEvent {
@@ -158,6 +164,17 @@ export function applyEffect(
   }
 
   if (isTargetImmuneToEffect(snapshot, effect)) {
+    return false;
+  }
+
+  // Part 1 active-effect condition immunity (e.g. Blessing of Freedom -> immune to 'slowed').
+  // Only blocks the specific listed EffectIds; other conditions still apply normally.
+  if (
+    effect.duration === 'condition' &&
+    combatant.effects.some(
+      (existing) => !existing.suppressed && existing.conditionImmunity?.includes(effect.effectId),
+    )
+  ) {
     return false;
   }
 
@@ -297,6 +314,12 @@ export function deriveEffectModifiers(
   let vulnerableAll = false;
   let handsOccupied = false;
   let blocksHeavyAndDualStrikes = false;
+  let damageMultiplierTaken: 0.5 | 1 = 1;
+  let missChanceAllAttacks = 0;
+  let missChanceTargetedOnly = 0;
+  let missChanceTargetedVisual = 0;
+  let evasionNoMissDamage: 'none' | 'armor_or_reflex' | 'any_defense' = 'none';
+  let hasCover = false;
 
   let latestFocusedOrder = -1;
   let latestDistractedOrder = -1;
@@ -319,6 +342,44 @@ export function deriveEffectModifiers(
   let fearMentalPenalty = 0;
 
   for (const effect of combatant.effects) {
+    if (effect.suppressed) {
+      continue;
+    }
+    if (effect.damageMultiplierTaken === 0.5) {
+      damageMultiplierTaken = 0.5;
+    }
+    if (effect.missChanceValue !== undefined) {
+      if (!effect.missChanceRequiresShadowed || Boolean(combatant.shadowed)) {
+        if (effect.missChanceScope === 'targeted_attacks') {
+          if (effect.missChanceBypassedByVisualImmunity) {
+            if (effect.missChanceValue > missChanceTargetedVisual) {
+              missChanceTargetedVisual = effect.missChanceValue;
+            }
+          } else if (effect.missChanceValue > missChanceTargetedOnly) {
+            missChanceTargetedOnly = effect.missChanceValue;
+          }
+        } else if (effect.missChanceValue > missChanceAllAttacks) {
+          missChanceAllAttacks = effect.missChanceValue;
+        }
+      }
+    }
+    if (effect.evasionNoMissDamage === 'any_defense') {
+      evasionNoMissDamage = 'any_defense';
+    } else if (effect.evasionNoMissDamage === 'armor_or_reflex' && evasionNoMissDamage === 'none') {
+      evasionNoMissDamage = 'armor_or_reflex';
+    }
+    if (effect.grantCover) {
+      hasCover = true;
+    }
+    if (effect.defenseModifiers) {
+      for (const mod of effect.defenseModifiers) {
+        pushPerDefenseModifier(perDefenseModifiers, [mod.defense], {
+          sourceKey: `${effect.sourceKey}:${mod.defense}:${mod.sourceKind}`,
+          sourceKind: mod.sourceKind,
+          value: mod.value,
+        });
+      }
+    }
     switch (effect.effectId) {
       case 'braced':
         hasBraced = true;
@@ -491,6 +552,14 @@ export function deriveEffectModifiers(
       value: 2,
     });
   }
+  if (hasCover) {
+    // obstacles_and_cover.tex:22-25: non-stacking +2 to Armor and Brawn only.
+    pushPerDefenseModifier(perDefenseModifiers, ['armor_defense', 'brawn'], {
+      sourceKey: 'buff:cover',
+      sourceKind: 'condition',
+      value: 2,
+    });
+  }
   if (hasFortified) {
     pushPerDefenseModifier(perDefenseModifiers, ['brawn', 'fortitude', 'mental'], {
       sourceKey: 'buff:fortified',
@@ -639,6 +708,12 @@ export function deriveEffectModifiers(
     handsOccupied,
     blocksHeavyAndDualStrikes,
     cannotTargetIds,
+    damageMultiplierTaken,
+    missChanceAllAttacks,
+    missChanceTargetedOnly,
+    missChanceTargetedVisual,
+    evasionNoMissDamage,
+    hasCover,
   };
 }
 
@@ -766,6 +841,97 @@ export function removeConditions(combatant: CombatantRuntimeState, count: number
 
   combatant.effects = kept;
   return removed;
+}
+
+export interface DispelEffectOptions {
+  dispelMode: 'suppress' | 'end';
+  affectsCurses?: boolean;
+  affectsTargetScope?: 'random_active_magic' | 'all_sustained';
+}
+
+export interface DispelEffectResult {
+  dispelled: ActiveEffect[];
+  suppressed: ActiveEffect[];
+}
+
+const DISPELLABLE_DURATIONS = new Set<string>(['fixed', 'condition', 'sustained']);
+
+/**
+ * Dispels or suppresses active magical effects on `targetId` (non-grid abstraction).
+ * Excludes attuned/permanent effects and Curse effects unless `affectsCurses` is true.
+ * Clean no-op when the target has 0 eligible active magical effects.
+ */
+export function dispelActiveMagicEffect(
+  state: FightState,
+  targetId: string,
+  options: DispelEffectOptions,
+): DispelEffectResult {
+  const target = getCombatantOrThrow(state, targetId);
+  const eligible = target.effects.filter((eff) => {
+    if (eff.suppressed) {
+      return false;
+    }
+    if (!DISPELLABLE_DURATIONS.has(eff.duration)) {
+      return false;
+    }
+    if (options.affectsTargetScope === 'all_sustained' && eff.duration !== 'sustained') {
+      return false;
+    }
+    const isCurse = eff.isCurse === true || eff.targetTag?.toLowerCase() === 'curse';
+    if (isCurse && !options.affectsCurses) {
+      return false;
+    }
+    return true;
+  });
+
+  if (eligible.length === 0) {
+    return { dispelled: [], suppressed: [] };
+  }
+
+  const chosen: ActiveEffect[] =
+    options.affectsTargetScope === 'all_sustained'
+      ? eligible
+      : [eligible[state.rng.rollDie(eligible.length) - 1]];
+
+  const chosenIds = new Set(chosen.map((e) => e.instanceId));
+  const dispelled: ActiveEffect[] = [];
+  const suppressed: ActiveEffect[] = [];
+
+  // Invariant: removing/suppressing an effect clears matching entries from both
+  // `effects` and `sustainedAbilityNames` (plus non-locked `attunements`) so sustain state stays consistent.
+  const clearedNames = new Set<string>();
+  for (const eff of chosen) {
+    const abilityName = eff.sourceKey.split(':')[0];
+    if (abilityName) {
+      clearedNames.add(abilityName);
+    }
+    if (options.dispelMode === 'end') {
+      dispelled.push(eff);
+    } else {
+      eff.suppressed = true;
+      suppressed.push(eff);
+    }
+  }
+
+  if (options.dispelMode === 'end') {
+    target.effects = target.effects.filter((eff) => !chosenIds.has(eff.instanceId));
+  }
+
+  if (clearedNames.size > 0) {
+    target.sustainedAbilityNames = target.sustainedAbilityNames.filter(
+      (name) => !clearedNames.has(name),
+    );
+    if (target.sustainedMagicalAbilityNames) {
+      target.sustainedMagicalAbilityNames = target.sustainedMagicalAbilityNames.filter(
+        (name) => !clearedNames.has(name),
+      );
+    }
+    target.attunements = target.attunements.filter(
+      (att) => att.lockedUntilShortRest || !clearedNames.has(att.abilityName),
+    );
+  }
+
+  return { dispelled, suppressed };
 }
 
 export function combineDicePools(base: DicePool, addition: DicePool): DicePool {

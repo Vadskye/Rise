@@ -256,6 +256,43 @@ export interface ParsedAbility {
   readonly briefConditionImmunity?: boolean;
   readonly briefHalfHpLossBelowInjuryPoint?: boolean;
   readonly goadedUpgradeShortRest?: boolean;
+  readonly groundedAnchorImmunity?: boolean;
+  readonly groundedOptimal?: boolean;
+  readonly conditionImmunity?: readonly EngineEffectId[];
+  readonly immunePartiallyUnaware?: boolean;
+  readonly autoResistPoison?: boolean;
+  readonly rangedDefenseBonus?: number;
+  readonly magicDefenseBonus?: number;
+  readonly weaponTagGrant?: readonly string[];
+  readonly spellRangeBonusFt?: number;
+  readonly chainBonus?: number;
+  readonly dualChoiceBuff?: readonly [EngineEffectId, EngineEffectId];
+  readonly ignoreVitalWoundEffect?: boolean;
+  readonly grantedStandardAction?: boolean;
+  readonly metallicWeaponAndTarget?: boolean;
+  readonly damageReductionSpec?: {
+    readonly damageMultiplierTaken?: 0.5;
+    readonly missChanceValue?: 0.2 | 0.5;
+    readonly missChanceScope?: 'all_attacks' | 'targeted_attacks';
+    readonly missChanceRequiresShadowed?: boolean;
+    readonly missChanceBypassedByVisualImmunity?: boolean;
+    readonly evasionNoMissDamage?: 'armor_or_reflex' | 'any_defense';
+    readonly grantCover?: true;
+    readonly defenseModifiers?: readonly {
+      readonly defense: RiseDefense;
+      readonly value: number;
+      readonly sourceKind: 'enhancement' | 'condition' | 'misc';
+    }[];
+    readonly taggedEffects?: readonly {
+      readonly effectId: 'resistant' | 'vulnerable';
+      readonly targetTag: string;
+    }[];
+  };
+  readonly dispelSpec?: {
+    readonly dispelMode: 'suppress' | 'end';
+    readonly affectsCurses?: boolean;
+    readonly affectsTargetScope?: 'random_active_magic' | 'all_sustained';
+  };
 }
 
 /** Parse failure payload for malformed or unrecognized clauses. */
@@ -347,4 +384,41 @@ export interface AbilityAccumulator {
   briefConditionImmunity?: boolean;
   briefHalfHpLossBelowInjuryPoint?: boolean;
   goadedUpgradeShortRest?: boolean;
+  groundedAnchorImmunity?: boolean;
+  groundedOptimal?: boolean;
+  conditionImmunity?: EngineEffectId[];
+  immunePartiallyUnaware?: boolean;
+  autoResistPoison?: boolean;
+  rangedDefenseBonus?: number;
+  magicDefenseBonus?: number;
+  weaponTagGrant?: string[];
+  spellRangeBonusFt?: number;
+  chainBonus?: number;
+  dualChoiceBuff?: [EngineEffectId, EngineEffectId];
+  ignoreVitalWoundEffect?: boolean;
+  grantedStandardAction?: boolean;
+  metallicWeaponAndTarget?: boolean;
+  damageReductionSpec?: {
+    damageMultiplierTaken?: 0.5;
+    missChanceValue?: 0.2 | 0.5;
+    missChanceScope?: 'all_attacks' | 'targeted_attacks';
+    missChanceRequiresShadowed?: boolean;
+    missChanceBypassedByVisualImmunity?: boolean;
+    evasionNoMissDamage?: 'armor_or_reflex' | 'any_defense';
+    grantCover?: true;
+    defenseModifiers?: {
+      readonly defense: RiseDefense;
+      readonly value: number;
+      readonly sourceKind: 'enhancement' | 'condition' | 'misc';
+    }[];
+    taggedEffects?: {
+      readonly effectId: 'resistant' | 'vulnerable';
+      readonly targetTag: string;
+    }[];
+  };
+  dispelSpec?: {
+    dispelMode: 'suppress' | 'end';
+    affectsCurses?: boolean;
+    affectsTargetScope?: 'random_active_magic' | 'all_sustained';
+  };
 }

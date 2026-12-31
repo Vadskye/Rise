@@ -585,6 +585,43 @@ function translateHookIr(hook: CompiledHookIR, power: number): CombatHookEntry {
           duration: hook.duration === 'brief' ? 'fixed' : (hook.duration ?? 'fixed'),
         },
       };
+    case 'dispel_effect':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'dispel_effect',
+          dispelMode: hook.dispelMode ?? 'suppress',
+          ...(hook.affectsCurses !== undefined ? { affectsCurses: hook.affectsCurses } : {}),
+          ...(hook.affectsTargetScope !== undefined
+            ? { affectsTargetScope: hook.affectsTargetScope }
+            : {}),
+        },
+      };
+    case 'damage_reduction':
+      return {
+        trigger: hook.trigger,
+        effect: {
+          kind: 'damage_reduction',
+          ...(hook.damageMultiplierTaken !== undefined
+            ? { damageMultiplierTaken: hook.damageMultiplierTaken }
+            : {}),
+          ...(hook.missChanceValue !== undefined ? { missChanceValue: hook.missChanceValue } : {}),
+          ...(hook.missChanceScope !== undefined ? { missChanceScope: hook.missChanceScope } : {}),
+          ...(hook.missChanceRequiresShadowed !== undefined
+            ? { missChanceRequiresShadowed: hook.missChanceRequiresShadowed }
+            : {}),
+          ...(hook.missChanceBypassedByVisualImmunity !== undefined
+            ? { missChanceBypassedByVisualImmunity: hook.missChanceBypassedByVisualImmunity }
+            : {}),
+          ...(hook.evasionNoMissDamage !== undefined
+            ? { evasionNoMissDamage: hook.evasionNoMissDamage }
+            : {}),
+          ...(hook.grantCover ? { grantCover: true } : {}),
+          ...(hook.defenseModifiers && hook.defenseModifiers.length > 0
+            ? { defenseModifiers: hook.defenseModifiers }
+            : {}),
+        },
+      };
   }
 }
 
@@ -627,6 +664,7 @@ export function translateActionIr(
       effectsToApply: ir.effects.map((eff) => ({
         effectId: eff.effectId,
         duration: eff.duration,
+        ...(eff.targetTag !== undefined ? { targetTag: eff.targetTag } : {}),
         ...(ir.durationRemaining !== undefined ? { durationRemaining: ir.durationRemaining } : {}),
       })),
       ...(ir.speedBonus !== undefined ? { speedBonus: ir.speedBonus } : {}),
@@ -634,6 +672,42 @@ export function translateActionIr(
         ? { selfDamageFractionMaxHp: ir.selfDamageFractionMaxHp }
         : {}),
       ...(ir.requireInjured !== undefined ? { requireInjured: ir.requireInjured } : {}),
+      ...(ir.groundedAnchorImmunity ? { groundedAnchorImmunity: true } : {}),
+      ...(ir.groundedOptimal ? { groundedOptimal: true } : {}),
+      ...(ir.conditionImmunity && ir.conditionImmunity.length > 0
+        ? { conditionImmunity: ir.conditionImmunity }
+        : {}),
+      ...(ir.immunePartiallyUnaware ? { immunePartiallyUnaware: true } : {}),
+      ...(ir.autoResistPoison ? { autoResistPoison: true } : {}),
+      ...(ir.rangedDefenseBonus !== undefined ? { rangedDefenseBonus: ir.rangedDefenseBonus } : {}),
+      ...(ir.magicDefenseBonus !== undefined ? { magicDefenseBonus: ir.magicDefenseBonus } : {}),
+      ...(ir.weaponTagGrant && ir.weaponTagGrant.length > 0
+        ? { weaponTagGrant: ir.weaponTagGrant }
+        : {}),
+      ...(ir.spellRangeBonusFt !== undefined ? { spellRangeBonusFt: ir.spellRangeBonusFt } : {}),
+      ...(ir.chainBonus !== undefined ? { chainBonus: ir.chainBonus } : {}),
+      ...(ir.dualChoiceBuff ? { dualChoiceBuff: ir.dualChoiceBuff } : {}),
+      ...(ir.ignoreVitalWoundEffect ? { ignoreVitalWoundEffect: true } : {}),
+      ...(ir.grantedStandardAction ? { grantedStandardAction: true } : {}),
+      ...(ir.metallicWeaponAndTarget ? { metallicWeaponAndTarget: true } : {}),
+      ...(ir.damageMultiplierTaken !== undefined
+        ? { damageMultiplierTaken: ir.damageMultiplierTaken }
+        : {}),
+      ...(ir.missChanceValue !== undefined ? { missChanceValue: ir.missChanceValue } : {}),
+      ...(ir.missChanceScope !== undefined ? { missChanceScope: ir.missChanceScope } : {}),
+      ...(ir.missChanceRequiresShadowed !== undefined
+        ? { missChanceRequiresShadowed: ir.missChanceRequiresShadowed }
+        : {}),
+      ...(ir.missChanceBypassedByVisualImmunity !== undefined
+        ? { missChanceBypassedByVisualImmunity: ir.missChanceBypassedByVisualImmunity }
+        : {}),
+      ...(ir.evasionNoMissDamage !== undefined
+        ? { evasionNoMissDamage: ir.evasionNoMissDamage }
+        : {}),
+      ...(ir.grantCover ? { grantCover: true } : {}),
+      ...(ir.defenseModifiers && ir.defenseModifiers.length > 0
+        ? { defenseModifiers: ir.defenseModifiers }
+        : {}),
     };
     return spec;
   }

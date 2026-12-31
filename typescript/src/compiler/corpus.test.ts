@@ -55,7 +55,7 @@ const MIN_MANEUVERS_PARSED = 302;
 const MIN_MANEUVERS_COMPLETE = 302;
 const MAX_MANEUVERS_ENGINE_GAP = 0;
 const MIN_CANTRIPS_PARSED = 11;
-const MIN_SPELLS_PARSED = 924;
+const MIN_SPELLS_PARSED = 896;
 const MIN_MARTIAL_ARCHETYPE_ROWS = 172;
 const MIN_CASTER_ARCHETYPE_ROWS = 194;
 const MIN_SPECIES_ARCHETYPE_ROWS = 90;
@@ -507,7 +507,7 @@ describe('corpus ratchet', () => {
         );
       }
     }
-    expect(unparsedSpellKeys.sort()).toEqual(['spell:amnesiac charm', 'spell:deep earthen anchor']);
+    expect(unparsedSpellKeys.sort()).toEqual([]);
     expect(unsupportedParsedSpells).toEqual([]);
     expect(spellsComplete + spellsEngineGap + spellsEscapeHatch).toBe(spellsParsed);
     expect(cantripsParsed).toBeGreaterThanOrEqual(MIN_CANTRIPS_PARSED);

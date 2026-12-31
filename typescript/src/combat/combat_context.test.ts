@@ -3,6 +3,7 @@ import { tryEngageMeleeTarget } from '@src/combat/action_economy';
 import {
   computeContextAccuracy,
   deriveAttackContext,
+  isHalfOnMissSuppressed,
   resolveContextDefense,
 } from '@src/combat/combat_context';
 import { resolveModifiers } from '@src/combat/combat_math';
@@ -333,6 +334,139 @@ describe('deriveAttackContext', () => {
     expect(areaCtx.dazzledMissChance).toBe(0);
   });
 
+  it('ignores blur on area attacks and Visual-immune attackers; gates shadowed miss chance', () => {
+    const normalAttacker = makeSnapshot({ id: 'a1', teamName: 'PCs' });
+    const visualImmuneAttacker = makeSnapshot({
+      id: 'a2',
+      teamName: 'PCs',
+      tagDefenses: {
+        immune: new Set(['visual']),
+        resistant: new Set(),
+        vulnerable: new Set(),
+      },
+    });
+    const target = makeSnapshot({ id: 't1', teamName: 'Monsters', isMonster: true });
+    const state = makeFightState(
+      { a1: normalAttacker, a2: visualImmuneAttacker, t1: target },
+      { a1: makeRuntime(), a2: makeRuntime(), t1: makeRuntime() },
+    );
+
+    applyEffect(state, 't1', {
+      instanceId: 'blur-1',
+      effectId: 'failure chance',
+      sourceKey: 'spell:blur',
+      sourceId: 't1',
+      duration: 'attuned',
+      magnitude: 0,
+      missChanceValue: 0.2,
+      missChanceScope: 'targeted_attacks',
+      missChanceBypassedByVisualImmunity: true,
+    });
+
+    expect(deriveAttackContext(state, 'a1', 't1', makeAction({ areaRank: null })).missChance).toBe(
+      0.2,
+    );
+    expect(deriveAttackContext(state, 'a1', 't1', makeAction({ areaRank: 1 })).missChance).toBe(0);
+    expect(deriveAttackContext(state, 'a2', 't1', makeAction({ areaRank: null })).missChance).toBe(
+      0,
+    );
+
+    // Shadow-gated miss chance stays 0 until combatant.shadowed is true.
+    applyEffect(state, 't1', {
+      instanceId: 'shadow-1',
+      effectId: 'failure chance',
+      sourceKey: 'spell:shadow mantle',
+      sourceId: 't1',
+      duration: 'attuned',
+      magnitude: 0,
+      missChanceValue: 0.5,
+      missChanceScope: 'all_attacks',
+      missChanceRequiresShadowed: true,
+    });
+    expect(deriveAttackContext(state, 'a1', 't1', makeAction({ areaRank: 1 })).missChance).toBe(0);
+    state.combatants['t1'].shadowed = true;
+    expect(deriveAttackContext(state, 'a1', 't1', makeAction({ areaRank: 1 })).missChance).toBe(
+      0.5,
+    );
+    expect(deriveAttackContext(state, 'a2', 't1', makeAction({ areaRank: null })).missChance).toBe(
+      0.5,
+    );
+  });
+
+  it('accelerated evasion zeroes area miss damage matching defense set and grantCover gives +2 Armor/Brawn only', () => {
+    const attacker = makeSnapshot({ id: 'a1', teamName: 'PCs' });
+    const target = makeSnapshot({ id: 't1', teamName: 'Monsters', isMonster: true });
+    const state = makeFightState(
+      { a1: attacker, t1: target },
+      { a1: makeRuntime(), t1: makeRuntime() },
+    );
+
+    applyEffect(state, 't1', {
+      instanceId: 'evasion-1',
+      effectId: 'failure chance',
+      sourceKey: 'spell:accelerated evasion',
+      sourceId: 't1',
+      duration: 'attuned',
+      magnitude: 0,
+      evasionNoMissDamage: 'armor_or_reflex',
+    });
+
+    const areaReflex = makeAction({ areaRank: 1, defenses: ['reflex'] });
+    const areaMental = makeAction({ areaRank: 1, defenses: ['mental'] });
+    const singleReflex = makeAction({ areaRank: null, defenses: ['reflex'] });
+    const evasionCtx = deriveAttackContext(state, 'a1', 't1', areaReflex);
+    expect(isHalfOnMissSuppressed(evasionCtx, areaReflex)).toBe(true);
+    expect(isHalfOnMissSuppressed(evasionCtx, areaMental)).toBe(false);
+    expect(isHalfOnMissSuppressed(evasionCtx, singleReflex)).toBe(false);
+
+    // grantCover: non-stacking +2 to Armor and Brawn only; +0 to Reflex, Fortitude, Mental.
+    applyEffect(state, 't1', {
+      instanceId: 'cover-1',
+      effectId: 'failure chance',
+      sourceKey: 'spell:protective bubble',
+      sourceId: 't1',
+      duration: 'sustained',
+      magnitude: 0,
+      grantCover: true,
+    });
+    applyEffect(state, 't1', {
+      instanceId: 'cover-2',
+      effectId: 'failure chance',
+      sourceKey: 'spell:shared thorns',
+      sourceId: 't1',
+      duration: 'fixed',
+      magnitude: 0,
+      grantCover: true,
+    });
+    const coverCtx = deriveAttackContext(state, 'a1', 't1', singleReflex);
+    expect(
+      resolveContextDefense(coverCtx, target, ['armor_defense']).effectiveDefense -
+        target.defenses.armor_defense,
+    ).toBe(2);
+    expect(
+      resolveContextDefense(coverCtx, target, ['brawn']).effectiveDefense - target.defenses.brawn,
+    ).toBe(2);
+    expect(
+      resolveContextDefense(coverCtx, target, ['reflex']).effectiveDefense - target.defenses.reflex,
+    ).toBe(0);
+    expect(
+      resolveContextDefense(coverCtx, target, ['fortitude']).effectiveDefense -
+        target.defenses.fortitude,
+    ).toBe(0);
+    expect(
+      resolveContextDefense(coverCtx, target, ['mental']).effectiveDefense - target.defenses.mental,
+    ).toBe(0);
+    expect(
+      isHalfOnMissSuppressed(coverCtx, makeAction({ areaRank: null, defenses: ['armor_defense'] })),
+    ).toBe(true);
+    expect(
+      isHalfOnMissSuppressed(coverCtx, makeAction({ areaRank: null, defenses: ['brawn'] })),
+    ).toBe(true);
+    expect(
+      isHalfOnMissSuppressed(coverCtx, makeAction({ areaRank: null, defenses: ['fortitude'] })),
+    ).toBe(false);
+  });
+
   it('sets cannotTarget when panicked against the fear source only', () => {
     const attacker = makeSnapshot({ id: 'a1', teamName: 'PCs' });
     const fearSource = makeSnapshot({ id: 's1', teamName: 'Monsters', isMonster: true });
@@ -538,5 +672,39 @@ describe('deriveAttackContext', () => {
       makeAction({ cannotExplode: true }),
     );
     expect(suppressedCtx.explosionPredicate.suppressed).toBe(true);
+  });
+
+  it('wind screen grants +0 defense vs melee strikes and +2 vs ranged strikes', () => {
+    const attacker = makeSnapshot({ id: 'a1', teamName: 'PCs' });
+    const target = makeSnapshot({ id: 't1', teamName: 'Monsters', isMonster: true });
+    const state = makeFightState(
+      { a1: attacker, t1: target },
+      {
+        a1: makeRuntime(),
+        t1: makeRuntime({
+          effects: [
+            {
+              instanceId: 'ws1',
+              effectId: 'shielded',
+              sourceKey: 'spell:wind screen',
+              sourceId: 't1',
+              order: 1,
+              duration: 'attuned',
+              rangedDefenseBonus: 2,
+            },
+          ],
+        }),
+      },
+    );
+
+    const meleeCtx = deriveAttackContext(state, 'a1', 't1', makeAction({ isRanged: false }));
+    const rangedCtx = deriveAttackContext(state, 'a1', 't1', makeAction({ isRanged: true }));
+
+    const baseDef = resolveContextDefense(meleeCtx, target, ['armor_defense']).effectiveDefense;
+    const rangedDef = resolveContextDefense(rangedCtx, target, ['armor_defense']).effectiveDefense;
+    expect(
+      meleeCtx.defenseModifiers.some((m) => m.sourceKey === 'effect:ranged_defense_bonus'),
+    ).toBe(false);
+    expect(rangedDef - baseDef).toBe(2);
   });
 });

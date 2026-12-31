@@ -555,6 +555,89 @@ describe('computeDamageBreakdown', () => {
     expect(floored.finalDamage).toBe(1);
     assertAdditiveInvariant(floored);
   });
+
+  it('orders missChanceFailed -> isResistant/evasionNoMissDamage -> damageMultiplierTaken: 0.5 (never lifting 0 to 1)', () => {
+    const rng = createSeededRng(7);
+
+    // Hit with damageMultiplierTaken: 0.5 halves remaining positive damage (min 1)
+    const hitHalved = computeDamageBreakdown({
+      degree: 'Hit',
+      critCount: 0,
+      baseDice: DicePool.flat(10),
+      damageMultiplierTaken: 0.5,
+      rng,
+    }).breakdown;
+    expect(hitHalved.finalDamage).toBe(5);
+    assertAdditiveInvariant(hitHalved);
+
+    const hitMinOne = computeDamageBreakdown({
+      degree: 'Hit',
+      critCount: 0,
+      baseDice: DicePool.flat(1),
+      damageMultiplierTaken: 0.5,
+      rng,
+    }).breakdown;
+    expect(hitMinOne.finalDamage).toBe(1);
+    assertAdditiveInvariant(hitMinOne);
+
+    // Miss with halfOnMiss + damageMultiplierTaken: 0.5: floor(10/2)=5 -> max(1, floor(5*0.5))=2
+    const missHalved = computeDamageBreakdown({
+      degree: 'Miss',
+      critCount: 0,
+      baseDice: DicePool.flat(10),
+      halfOnMiss: true,
+      damageMultiplierTaken: 0.5,
+      rng,
+    }).breakdown;
+    expect(missHalved.halfOnMiss).toBe(2);
+    expect(missHalved.finalDamage).toBe(2);
+
+    // Miss with halfOnMiss yielding raw 1 -> max(1, floor(1*0.5)) = 1
+    const missRawOne = computeDamageBreakdown({
+      degree: 'Miss',
+      critCount: 0,
+      baseDice: DicePool.flat(2),
+      halfOnMiss: true,
+      damageMultiplierTaken: 0.5,
+      rng,
+    }).breakdown;
+    expect(missRawOne.finalDamage).toBe(1);
+
+    // Miss with halfOnMiss yielding raw 0 (1 halved -> 0) stays 0 (never lifted to 1)
+    const missRawZero = computeDamageBreakdown({
+      degree: 'Miss',
+      critCount: 0,
+      baseDice: DicePool.flat(1),
+      halfOnMiss: true,
+      damageMultiplierTaken: 0.5,
+      rng,
+    }).breakdown;
+    expect(missRawZero.finalDamage).toBe(0);
+
+    // Miss with evasionNoMissDamage stays 0 even with damageMultiplierTaken: 0.5
+    const missEvaded = computeDamageBreakdown({
+      degree: 'Miss',
+      critCount: 0,
+      baseDice: DicePool.flat(10),
+      halfOnMiss: true,
+      evasionNoMissDamage: true,
+      damageMultiplierTaken: 0.5,
+      rng,
+    }).breakdown;
+    expect(missEvaded.finalDamage).toBe(0);
+
+    // Miss with isResistant stays 0 even with damageMultiplierTaken: 0.5
+    const missResistant = computeDamageBreakdown({
+      degree: 'Miss',
+      critCount: 0,
+      baseDice: DicePool.flat(10),
+      halfOnMiss: true,
+      isResistant: true,
+      damageMultiplierTaken: 0.5,
+      rng,
+    }).breakdown;
+    expect(missResistant.finalDamage).toBe(0);
+  });
 });
 
 describe('combineDualStrike (Combat.tex L607-660)', () => {

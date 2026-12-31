@@ -56,7 +56,7 @@ describe('spell_chronomancy_resources patterns', () => {
       ),
     ).toMatchObject({
       ok: true,
-      value: { kind: 'unmodeled_domain', domain: 'damage_reduction' },
+      value: { kind: 'damage_reduction_spec', evasionNoMissDamage: 'armor_or_reflex' },
     });
     expect(matchClause('You draw 1 or 2 weapons into your free hands')).toMatchObject({
       ok: true,

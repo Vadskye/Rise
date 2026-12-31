@@ -33,6 +33,9 @@ export type SpellUnmodeledDomainKind =
   | 'dispel_suppress'
   | 'damage_reduction'
   | 'resource_economy'
+  | 'delayed_damage'
+  | 'zone_barrier'
+  | 'retaliation'
   | 'modifier_rule'
   | 'non_combat_utility';
 
@@ -645,6 +648,37 @@ export type ParsedClauseItem =
       readonly iceCrystalDelta?: -1 | 0 | 1;
     }
   | { readonly kind: 'generic_sphere_choice' }
+  | {
+      readonly kind: 'dispel_spec';
+      readonly dispelMode: 'suppress' | 'end';
+      readonly affectsCurses?: boolean;
+      readonly affectsTargetScope?: 'random_active_magic' | 'all_sustained';
+    }
+  | {
+      readonly kind: 'damage_reduction_spec';
+      readonly damageMultiplierTaken?: 0.5;
+      readonly missChanceValue?: 0.2 | 0.5;
+      readonly missChanceScope?: 'all_attacks' | 'targeted_attacks';
+      readonly missChanceRequiresShadowed?: boolean;
+      readonly missChanceBypassedByVisualImmunity?: boolean;
+      readonly evasionNoMissDamage?: 'armor_or_reflex' | 'any_defense';
+      readonly grantCover?: true;
+      readonly defenseModifiers?: readonly {
+        readonly defense: RiseDefense;
+        readonly value: number;
+        readonly sourceKind: 'enhancement' | 'condition' | 'misc';
+      }[];
+      readonly taggedEffects?: readonly {
+        readonly effectId: 'resistant' | 'vulnerable';
+        readonly targetTag: string;
+      }[];
+      readonly targetScope?: IrSupportTargetScope;
+      readonly preEffects?: readonly EngineEffectId[];
+      readonly reactiveAttack?: {
+        readonly defenses: readonly RiseDefense[];
+      };
+    }
+  | { readonly kind: 'weapon_tag_grant'; readonly tags: readonly string[] }
   | { readonly kind: 'unmodeled_domain'; readonly domain: SpellUnmodeledDomainKind };
 
 /** Builds a normalized `strike` clause outcome from common strike template flags. */

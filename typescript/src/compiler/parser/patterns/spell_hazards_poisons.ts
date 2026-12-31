@@ -184,13 +184,7 @@ const DOMAIN_CLAUSES: Readonly<
     spell_hp_shrapnel_disappear: 'if you do not throw the sphere , it disappears with no effect',
   },
   damage_reduction: {
-    spell_hp_protective_bubble_buff:
-      'the bubble makes you resistant to fire and grants you cover against all attacks',
-    spell_hp_attack_failure_chance:
-      '[lead: this causes] all attacks against you to have a {pct:int} % failure chance',
     spell_hp_vuln_ends_on_dmg: 'this vulnerability ends if it takes damage from a fire attack',
-    spell_hp_targeted_miss_chance:
-      'all targeted attacks against you [briefly: briefly] have a {pct:int} % miss chance',
   },
   resource_economy: {
     spell_hp_drink_regain_hp_stamina:
@@ -655,5 +649,33 @@ export const SPELL_HAZARD_POISON_PATTERNS: readonly PatternDef<ParsedClauseItem>
     () => ({ kind: 'sustain_trigger_spec', phase: 'end_of_turn', dismissOnUse: true }),
   ),
 
+  pat(
+    'spell_hp_protective_bubble_buff',
+    'the bubble makes you resistant to fire and grants you cover against all attacks',
+    () => ({
+      kind: 'damage_reduction_spec',
+      grantCover: true,
+      taggedEffects: [{ effectId: 'resistant', targetTag: 'fire' }],
+    }),
+  ),
+  pat(
+    'spell_hp_attack_failure_chance',
+    '[lead: this causes] all attacks against you to have a {pct:int} % failure chance',
+    (m) => ({
+      kind: 'damage_reduction_spec',
+      missChanceValue: intCapture(m, 'pct') === 50 ? 0.5 : 0.2,
+      missChanceScope: 'all_attacks',
+    }),
+  ),
+  pat(
+    'spell_hp_targeted_miss_chance',
+    'all targeted attacks against you [briefly: briefly] have a {pct:int} % miss chance',
+    (m) => ({
+      kind: 'damage_reduction_spec',
+      missChanceValue: intCapture(m, 'pct') === 50 ? 0.5 : 0.2,
+      missChanceScope: 'targeted_attacks',
+      missChanceBypassedByVisualImmunity: true,
+    }),
+  ),
   ...DOMAIN_PATTERNS,
 ];

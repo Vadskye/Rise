@@ -230,6 +230,26 @@ export function buildParsedAbility(
     ...(acc.briefConditionImmunity ? { briefConditionImmunity: true } : {}),
     ...(acc.briefHalfHpLossBelowInjuryPoint ? { briefHalfHpLossBelowInjuryPoint: true } : {}),
     ...(acc.goadedUpgradeShortRest ? { goadedUpgradeShortRest: true } : {}),
+    ...(acc.groundedAnchorImmunity ? { groundedAnchorImmunity: true } : {}),
+    ...(acc.groundedOptimal ? { groundedOptimal: true } : {}),
+    ...(acc.conditionImmunity && acc.conditionImmunity.length > 0
+      ? { conditionImmunity: acc.conditionImmunity }
+      : {}),
+    ...(acc.immunePartiallyUnaware ? { immunePartiallyUnaware: true } : {}),
+    ...(acc.autoResistPoison ? { autoResistPoison: true } : {}),
+    ...(acc.rangedDefenseBonus !== undefined ? { rangedDefenseBonus: acc.rangedDefenseBonus } : {}),
+    ...(acc.magicDefenseBonus !== undefined ? { magicDefenseBonus: acc.magicDefenseBonus } : {}),
+    ...(acc.weaponTagGrant && acc.weaponTagGrant.length > 0
+      ? { weaponTagGrant: acc.weaponTagGrant }
+      : {}),
+    ...(acc.spellRangeBonusFt !== undefined ? { spellRangeBonusFt: acc.spellRangeBonusFt } : {}),
+    ...(acc.chainBonus !== undefined ? { chainBonus: acc.chainBonus } : {}),
+    ...(acc.dualChoiceBuff ? { dualChoiceBuff: acc.dualChoiceBuff } : {}),
+    ...(acc.ignoreVitalWoundEffect ? { ignoreVitalWoundEffect: true } : {}),
+    ...(acc.grantedStandardAction ? { grantedStandardAction: true } : {}),
+    ...(acc.metallicWeaponAndTarget ? { metallicWeaponAndTarget: true } : {}),
+    ...(acc.damageReductionSpec ? { damageReductionSpec: acc.damageReductionSpec } : {}),
+    ...(acc.dispelSpec ? { dispelSpec: acc.dispelSpec } : {}),
   };
 }
 

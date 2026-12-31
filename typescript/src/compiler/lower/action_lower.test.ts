@@ -683,18 +683,18 @@ describe('Stage 5f-d Step 1: deterministic routing for all 15 previously UNPARSE
     ['cantrip:feather fall', 'unsupported_engine_gap', 'MISSING_HOOK_MOVEMENT_MODE'],
     ['cantrip:aquatic freedom', 'unsupported_engine_gap', 'MISSING_HOOK_MOVEMENT_MODE'],
     ['cantrip:crystal growth', 'unsupported_engine_gap', 'MISSING_HOOK_RESOURCE_ECONOMY'],
-    ['spell:wind screen', 'unsupported_engine_gap', 'MISSING_HOOK_MODIFIER_RULE'],
-    ['spell:greater wind screen', 'unsupported_engine_gap', 'MISSING_HOOK_MODIFIER_RULE'],
-    ['spell:endure tribulation', 'unsupported_engine_gap', 'MISSING_HOOK_DAMAGE_REDUCTION'],
-    ['spell:sudden jellification', 'unsupported_engine_gap', 'MISSING_HOOK_DAMAGE_REDUCTION'],
-    ['spell:kinetic ablation', 'unsupported_engine_gap', 'MISSING_HOOK_DAMAGE_REDUCTION'],
+    ['spell:wind screen', 'complete', undefined],
+    ['spell:greater wind screen', 'complete', undefined],
+    ['spell:endure tribulation', 'complete', undefined],
+    ['spell:sudden jellification', 'complete', undefined],
+    ['spell:kinetic ablation', 'complete', undefined],
     ['spell:daunting presence', 'complete', undefined],
     ['spell:efficient daunting presence', 'complete', undefined],
     ['spell:enduring fearsome aura', 'complete', undefined],
     ['spell:intense fearsome aura', 'complete', undefined],
-    ['spell:earthen anchor', 'unsupported_engine_gap', 'MISSING_HOOK_MODIFIER_RULE'],
-    ['spell:mass earthen anchor', 'unsupported_engine_gap', 'MISSING_HOOK_MODIFIER_RULE'],
-    ['spell:extra chain', 'unsupported_engine_gap', 'MISSING_HOOK_MODIFIER_RULE'],
+    ['spell:earthen anchor', 'complete', undefined],
+    ['spell:mass earthen anchor', 'complete', undefined],
+    ['spell:extra chain', 'complete', undefined],
   ] as const)('routes %s -> %s (%s)', (unitKey, expectedStatus, expectedReason) => {
     const unit = getUnit(unitKey);
     const parsed = parseAbilityFromUnit(unit);
@@ -717,7 +717,18 @@ describe('Stage 5f-d Step 1: deterministic routing for all 15 previously UNPARSE
     if (expectedReason) {
       expect(lowered.diagnostics[0]?.reasonCode).toBe(expectedReason);
     } else {
-      expect(lowered.output?.kind).toBe('attack');
+      const expectedKind =
+        unitKey === 'spell:endure tribulation' ||
+        unitKey === 'spell:sudden jellification' ||
+        unitKey === 'spell:kinetic ablation' ||
+        unitKey === 'spell:wind screen' ||
+        unitKey === 'spell:greater wind screen' ||
+        unitKey === 'spell:earthen anchor' ||
+        unitKey === 'spell:mass earthen anchor' ||
+        unitKey === 'spell:extra chain'
+          ? 'self_buff'
+          : 'attack';
+      expect(lowered.output?.kind).toBe(expectedKind);
     }
   });
 });
@@ -730,18 +741,17 @@ describe('Stage 5h-a Step 1: compileActiveAbilityResult & compileBuildUnits acti
       expect(complete.action.kind).toBe('attack');
     }
 
-    const gap = compileActiveAbilityResult(getUnit('spell:windblade'));
+    const gap = compileActiveAbilityResult(getUnit('spell:acidic blood'));
     expect(gap.ok).toBe(false);
     if (!gap.ok) {
-      expect(gap.fallback.unitKey).toBe('spell:windblade');
+      expect(gap.fallback.unitKey).toBe('spell:acidic blood');
       expect(gap.fallback.status).toBe('unsupported_engine_gap');
     }
 
     const unparsed = compileActiveAbilityResult(getUnit('spell:amnesiac charm'));
-    expect(unparsed.ok).toBe(false);
-    if (!unparsed.ok) {
-      expect(unparsed.fallback.unitKey).toBe('spell:amnesiac charm');
-      expect(unparsed.fallback.status).toBe('unsupported');
+    expect(unparsed.ok).toBe(true);
+    if (unparsed.ok) {
+      expect(unparsed.action.kind).toBe('attack');
     }
   });
 
@@ -749,8 +759,7 @@ describe('Stage 5h-a Step 1: compileActiveAbilityResult & compileBuildUnits acti
     const actionUnits = [
       getUnit('spell:fireball'),
       getUnit('spell:delayed fireball'),
-      getUnit('spell:windblade'),
-      getUnit('spell:amnesiac charm'),
+      getUnit('spell:acidic blood'),
     ];
 
     expect(() =>
@@ -782,14 +791,8 @@ describe('Stage 5h-a Step 1: compileActiveAbilityResult & compileBuildUnits acti
       'spell:delayed fireball',
     ]);
     expect(compiled.escapeHatchUnitKeys).toEqual(['spell:delayed fireball']);
-    expect(compiled.actionFallbacks?.map((f) => f.unitKey)).toEqual([
-      'spell:windblade',
-      'spell:amnesiac charm',
-    ]);
-    expect(compiled.actionFallbacks?.map((f) => f.status)).toEqual([
-      'unsupported_engine_gap',
-      'unsupported',
-    ]);
+    expect(compiled.actionFallbacks?.map((f) => f.unitKey)).toEqual(['spell:acidic blood']);
+    expect(compiled.actionFallbacks?.map((f) => f.status)).toEqual(['unsupported_engine_gap']);
   });
 
   it('omits actionFallbacks when every active ability compiles cleanly (including escape hatches)', () => {
@@ -912,6 +915,66 @@ describe('Stage 5h-a Step 1: compileActiveAbilityResult & compileBuildUnits acti
       expect(lowered.output?.spatialExclusions).toEqual(c.expected);
       if ('halfOnMiss' in c && c.halfOnMiss && lowered.output?.kind === 'attack') {
         expect(lowered.output.options.halfOnMiss).toBe(true);
+      }
+    }
+  });
+});
+
+describe('Step 2: amnesiac charm, deep earthen anchor, and dispel/suppress spells', () => {
+  it('parses and lowers spell:amnesiac charm as complete Mental attack', () => {
+    const res = compileActiveAbilityResult(getUnit('spell:amnesiac charm'));
+    expect(res.ok).toBe(true);
+    if (!res.ok) {
+      return;
+    }
+    expect(res.action.kind).toBe('attack');
+    if (res.action.kind === 'attack') {
+      expect(res.action.defenses).toEqual(['mental']);
+      expect(res.action.isMagical).toBe(true);
+      expect(res.action.durationType).toBe('sustain_minor');
+    }
+  });
+
+  it('parses and lowers spell:deep earthen anchor with optimal grounded toggle', () => {
+    const res = compileActiveAbilityResult(getUnit('spell:deep earthen anchor'));
+    expect(res.ok).toBe(true);
+    if (!res.ok) {
+      return;
+    }
+    expect(res.action.kind).toBe('self_buff');
+    if (res.action.kind === 'self_buff') {
+      expect(res.action.groundedAnchorImmunity).toBe(true);
+      expect(res.action.groundedOptimal).toBe(true);
+      expect(res.action.durationType).toBe('attune');
+    }
+  });
+
+  it('lowers suppress magic, greater suppress magic, and dispel magic with dispel_effect hook and area_square_random', () => {
+    const cases = [
+      { key: 'spell:suppress magic', dispelMode: 'suppress', affectsCurses: undefined },
+      { key: 'spell:greater suppress magic', dispelMode: 'suppress', affectsCurses: true },
+      { key: 'spell:dispel magic', dispelMode: 'end', affectsCurses: undefined },
+    ] as const;
+
+    for (const c of cases) {
+      const res = compileActiveAbilityResult(getUnit(c.key));
+      expect(res.ok, c.key).toBe(true);
+      if (!res.ok) {
+        continue;
+      }
+      expect(res.action.kind).toBe('attack');
+      if (res.action.kind === 'attack') {
+        expect(res.action.options.cannotExplode).toBe(true);
+        expect(res.action.spatialExclusions).toEqual(['area_square_random']);
+        expect(res.action.hooks).toEqual([
+          {
+            trigger: 'onHit',
+            kind: 'dispel_effect',
+            dispelMode: c.dispelMode,
+            ...(c.affectsCurses !== undefined ? { affectsCurses: c.affectsCurses } : {}),
+            affectsTargetScope: 'random_active_magic',
+          },
+        ]);
       }
     }
   });

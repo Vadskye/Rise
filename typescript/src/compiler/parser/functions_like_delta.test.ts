@@ -218,14 +218,11 @@ describe('functions_like_delta', () => {
       expect(trailingUnknown.unparsedClauses).toEqual(['the target dances a polka']);
     }
 
-    // Bespoke narrative deltas stay fail-closed
-    for (const bespokeName of ['Amnesiac Charm', 'Deep Earthen Anchor']) {
-      const { unit } = extractAbilityUnit('spell', findSpell(bespokeName), combinedIndex);
+    // Amnesiac Charm and Deep Earthen Anchor now parse cleanly (Part 1 Step 2).
+    for (const resolvedName of ['Amnesiac Charm', 'Deep Earthen Anchor']) {
+      const { unit } = extractAbilityUnit('spell', findSpell(resolvedName), combinedIndex);
       const parsed = parseAbilityFromUnit(unit);
-      expect(parsed.ok, `${bespokeName} should fail closed`).toBe(false);
-      if (!parsed.ok) {
-        expect(parsed.reasonCode).toBe('UNPARSED_CLAUSE');
-      }
+      expect(parsed.ok, `${resolvedName} should parse cleanly`).toBe(true);
     }
   });
 

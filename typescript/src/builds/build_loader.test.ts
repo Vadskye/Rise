@@ -434,13 +434,13 @@ describe('Stage 5h-a Step 2: default useCompiler: true and fallback diagnostics'
     expect(actionNames).toContain('Fire Shield');
   });
 
-  it('emits COMPILER_ACTION_FALLBACK and COMPILER_ACTION_DROPPED and tracks compileSummary accurately', () => {
+  it('emits COMPILER_ACTION_FALLBACK and tracks compileSummary accurately', () => {
     clearAllCharacterSheets();
 
     const spec = makeBaseFighterSpec({
       abilities: {
         maneuvers: ['Steady Slam'],
-        spells: ['Fireball', 'Delayed Fireball', 'Windblade', 'Amnesiac Charm'],
+        spells: ['Fireball', 'Delayed Fireball', 'Acidic Blood', 'Amnesiac Charm'],
       },
     });
 
@@ -451,14 +451,13 @@ describe('Stage 5h-a Step 2: default useCompiler: true and fallback diagnostics'
     const droppedWarnings = loaded.diagnostics.filter((d) => d.code === 'COMPILER_ACTION_DROPPED');
 
     expect(fallbackWarnings).toHaveLength(1);
-    expect(fallbackWarnings[0].path).toBe('spell:windblade');
-    expect(droppedWarnings).toHaveLength(1);
-    expect(droppedWarnings[0].path).toBe('spell:amnesiac charm');
+    expect(fallbackWarnings[0].path).toBe('spell:acidic blood');
+    expect(droppedWarnings).toHaveLength(0);
 
     expect(loaded.compileSummary).toMatchObject({
-      compiledActions: 3, // Steady Slam, Fireball, Delayed Fireball (escape hatch)
-      fallbackActions: 1, // Windblade
-      droppedActions: 1, // Amnesiac Charm
+      compiledActions: 4, // Steady Slam, Fireball, Delayed Fireball (escape hatch), Amnesiac Charm
+      fallbackActions: 1, // Acidic Blood (MISSING_HOOK_RETALIATION)
+      droppedActions: 0,
       escapeHatchUnitKeys: ['spell:delayed fireball'],
     });
 
@@ -471,7 +470,7 @@ describe('Stage 5h-a Step 2: default useCompiler: true and fallback diagnostics'
     const spec = makeBaseFighterSpec({
       abilities: {
         maneuvers: [],
-        spells: ['Windblade'],
+        spells: ['Acidic Blood'],
       },
     });
 

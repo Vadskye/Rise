@@ -394,9 +394,11 @@ export const SPELL_SUMMON_NICHE_PATTERNS: readonly PatternDef<ParsedClauseItem>[
   pat(
     'spell_armor_enhancement_bonus',
     'you gain a + {bonus:int} enhancement bonus to your armor defense',
-    () => ({
-      kind: 'sustain_trigger_spec',
-      phase: 'on_cast_or_sustain',
+    (m) => ({
+      kind: 'damage_reduction_spec',
+      defenseModifiers: [
+        { defense: 'armor_defense', value: intCapture(m, 'bonus'), sourceKind: 'enhancement' },
+      ],
     }),
     { priorityGroup: 'enhance_defense_bonus', priority: 0 },
   ),

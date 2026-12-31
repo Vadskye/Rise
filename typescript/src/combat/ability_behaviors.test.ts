@@ -73,8 +73,10 @@ const DUMMY_STATE = {} as FightState;
 describe('ability_behaviors', () => {
   it('exposes frozen PREDICATE_BEHAVIORS and registers the 6 non-grid maneuvers + 6 archetype behaviors', () => {
     expect(Object.isFrozen(PREDICATE_BEHAVIORS)).toBe(true);
-    expect(ABILITY_BEHAVIOR_REGISTRY.size).toBe(15);
+    expect(ABILITY_BEHAVIOR_REGISTRY.size).toBe(17);
     expect(getAbilityBehavior('maneuver:body bludgeon')).toBeDefined();
+    expect(getAbilityBehavior('spell:magnetic blade')).toBeDefined();
+    expect(getAbilityBehavior('spell:empowered magnetic blade')).toBeDefined();
     expect(getAbilityBehavior('maneuver:body bludgeon+')).toBeDefined();
     expect(getAbilityBehavior('maneuver:rain of arrows')).toBeDefined();
     expect(getAbilityBehavior('maneuver:rain of arrows+')).toBeDefined();
@@ -961,6 +963,46 @@ describe('ability_behaviors', () => {
         false,
       );
       expect(active.accuracyBonus).toBe(1);
+    });
+
+    it('magnetic blade grants +0 vs non-metallic target and +1 vs metallic target with metallic weapon', () => {
+      const makeMagState = (targetTags: string[]): FightState =>
+        ({
+          combatants: {
+            a: { effects: [] },
+            b: { effects: [] },
+          },
+          snapshots: {
+            a: { id: 'a', teamName: 'A', tags: [] },
+            b: { id: 'b', teamName: 'B', tags: targetTags },
+          },
+        }) as unknown as FightState;
+
+      const metalAction = makeAction({
+        unitKey: 'spell:magnetic blade',
+        tags: ['Metal' as never],
+      });
+      const nonMetalTarget = evaluateAttackAdjustments(
+        makeMagState([]),
+        'a',
+        'b',
+        metalAction,
+        DicePool.empty(),
+        0,
+        false,
+      );
+      expect(nonMetalTarget.accuracyBonus).toBe(0);
+
+      const metalTarget = evaluateAttackAdjustments(
+        makeMagState(['Metal']),
+        'a',
+        'b',
+        metalAction,
+        DicePool.empty(),
+        0,
+        false,
+      );
+      expect(metalTarget.accuracyBonus).toBe(1);
     });
   });
 });

@@ -305,6 +305,10 @@ export interface DamageBreakdownInput {
   missChanceFailed?: boolean;
   isImmune?: boolean;
   isResistant?: boolean;
+  /** When true, zeroes halfOnMiss/Impact damage on missed attacks (evasion or cover). */
+  evasionNoMissDamage?: boolean;
+  /** Target-side damage multiplier (0.5 halves remaining positive damage, floor >= 1). */
+  damageMultiplierTaken?: 0.5 | 1;
   isSteeled?: boolean;
   maximized?: boolean;
   rng: SeededRng;
@@ -435,6 +439,7 @@ export function computeDamageBreakdown(input: DamageBreakdownInput): DamageBreak
     const getsHalfOnMiss =
       !input.missChanceFailed &&
       !input.isResistant &&
+      !input.evasionNoMissDamage &&
       (Boolean(input.halfOnMiss) || impactTriggered);
     if (!getsHalfOnMiss) {
       return { breakdown: emptyBreakdown(multipliers, explosionBonus), impactTriggered: false };
@@ -493,10 +498,16 @@ export function computeDamageBreakdown(input: DamageBreakdownInput): DamageBreak
   if (isMiss) {
     // Half damage on miss (or Impact): floor(max(1, preDefenderDamage) / 2).
     // No second min-1 floor after halving, so 1 halved becomes 0.
+    // Then, if target takes half damage from all sources (damageMultiplierTaken: 0.5),
+    // halve remaining positive damage with floor >= 1 (never lifting 0 back to 1).
     const preDefender = hasFractionalGlobal
       ? floorAwayFromZero(nonCritUnscaledTotal * globalMultiplier)
       : nonCritUnscaledTotal;
-    const halfDamage = Math.floor(Math.max(1, preDefender) / 2);
+    const rawHalfDamage = Math.floor(Math.max(1, preDefender) / 2);
+    const halfDamage =
+      input.damageMultiplierTaken === 0.5 && rawHalfDamage > 0
+        ? Math.max(1, Math.floor(rawHalfDamage * 0.5))
+        : rawHalfDamage;
 
     return {
       breakdown: {
@@ -556,7 +567,11 @@ export function computeDamageBreakdown(input: DamageBreakdownInput): DamageBreak
     : nonCritUnscaledTotal + extraCritTotalUnscaled;
 
   // Minimum 1 damage on hit before defender effects (Combat.tex L106).
-  const finalDamage = Math.max(1, fullPreFloor);
+  const preDefenderFinal = Math.max(1, fullPreFloor);
+  const finalDamage =
+    input.damageMultiplierTaken === 0.5 && preDefenderFinal > 0
+      ? Math.max(1, Math.floor(preDefenderFinal * 0.5))
+      : preDefenderFinal;
 
   if (hasFractionalGlobal) {
     baseDamage = floorAwayFromZero(baseDamage * globalMultiplier);
@@ -602,7 +617,7 @@ export function computeDamageBreakdown(input: DamageBreakdownInput): DamageBreak
   if (effectiveCritCount > 0) {
     critBonus = finalDamage - nonCritSum;
   } else if (finalDamage !== nonCritSum) {
-    // Min-1 floor lifted a <=0 hit up to 1; absorb the lift into baseDamage to keep the sum invariant exact.
+    // Min-1 floor or damageMultiplierTaken: 0.5 adjusted the total; absorb the delta into baseDamage to keep sum invariant exact.
     baseDamage += finalDamage - nonCritSum;
   }
 

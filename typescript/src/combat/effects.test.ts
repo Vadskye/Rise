@@ -17,6 +17,7 @@ import {
   clearExposedOnAttack,
   clearSourceBoundEffects,
   deriveEffectModifiers,
+  dispelActiveMagicEffect,
   removeConditions,
   tickEndOfTurnEffects,
   tickStartOfTurnEffects,
@@ -1221,5 +1222,133 @@ describe('effects', () => {
     expect(state.combatants.hero.effects.map((e) => [e.sourceId, e.durationRemaining])).toEqual([
       ['viperB', 1],
     ]);
+  });
+
+  it('dispelActiveMagicEffect is a clean no-op when target has 0 eligible active magical effects', () => {
+    const heroSnap = makeSnapshot('hero');
+    const state = makeState([heroSnap], 3);
+    applyEffect(state, 'hero', {
+      instanceId: 'att1',
+      effectId: 'braced',
+      sourceKey: 'Stone Skin:braced',
+      sourceId: 'hero',
+      duration: 'attuned',
+      isMagical: true,
+    });
+    const result = dispelActiveMagicEffect(state, 'hero', {
+      dispelMode: 'end',
+      affectsTargetScope: 'random_active_magic',
+    });
+    expect(result.dispelled).toEqual([]);
+    expect(result.suppressed).toEqual([]);
+    expect(state.combatants.hero.effects).toHaveLength(1);
+  });
+
+  it('dispelActiveMagicEffect ends/suppresses active effects and clears sustainedAbilityNames', () => {
+    const heroSnap = makeSnapshot('hero');
+    const state = makeState([heroSnap], 5);
+    state.combatants.hero.sustainedAbilityNames = ['Arcane Shield', 'Other Spell'];
+    state.combatants.hero.sustainedMagicalAbilityNames = ['Arcane Shield'];
+    applyEffect(state, 'hero', {
+      instanceId: 'sus1',
+      effectId: 'shielded',
+      sourceKey: 'Arcane Shield:shielded',
+      sourceId: 'hero',
+      duration: 'sustained',
+      isMagical: true,
+    });
+
+    const suppressed = dispelActiveMagicEffect(state, 'hero', {
+      dispelMode: 'suppress',
+      affectsTargetScope: 'random_active_magic',
+    });
+    expect(suppressed.suppressed).toHaveLength(1);
+    expect(state.combatants.hero.effects[0].suppressed).toBe(true);
+    expect(state.combatants.hero.sustainedAbilityNames).toEqual(['Other Spell']);
+    expect(state.combatants.hero.sustainedMagicalAbilityNames).toEqual([]);
+    // Suppressed effect contributes zero defense modifier.
+    expect(
+      deriveEffectModifiers(state.combatants.hero, heroSnap, 'foe', false, false).defenseModifiers,
+    ).toEqual([]);
+
+    // Now test ending mode on a fresh sustained effect.
+    const state2 = makeState([heroSnap], 7);
+    state2.combatants.hero.sustainedAbilityNames = ['Arcane Shield'];
+    applyEffect(state2, 'hero', {
+      instanceId: 'sus2',
+      effectId: 'braced',
+      sourceKey: 'Arcane Shield:braced',
+      sourceId: 'hero',
+      duration: 'sustained',
+      isMagical: true,
+    });
+    const ended = dispelActiveMagicEffect(state2, 'hero', {
+      dispelMode: 'end',
+      affectsTargetScope: 'random_active_magic',
+    });
+    expect(ended.dispelled).toHaveLength(1);
+    expect(state2.combatants.hero.effects).toEqual([]);
+    expect(state2.combatants.hero.sustainedAbilityNames).toEqual([]);
+  });
+
+  it('greater suppress magic affects Curse effects while suppress magic does not', () => {
+    const heroSnap = makeSnapshot('hero');
+    const state = makeState([heroSnap], 9);
+    applyEffect(state, 'hero', {
+      instanceId: 'curse1',
+      effectId: 'exposed',
+      sourceKey: 'Blight Curse:exposed',
+      sourceId: 'foe',
+      duration: 'condition',
+      isMagical: true,
+      isCurse: true,
+    });
+
+    const baseSuppress = dispelActiveMagicEffect(state, 'hero', {
+      dispelMode: 'suppress',
+      affectsTargetScope: 'random_active_magic',
+    });
+    expect(baseSuppress.suppressed).toEqual([]);
+    expect(state.combatants.hero.effects[0].suppressed).toBeUndefined();
+
+    const greaterSuppress = dispelActiveMagicEffect(state, 'hero', {
+      dispelMode: 'suppress',
+      affectsCurses: true,
+      affectsTargetScope: 'random_active_magic',
+    });
+    expect(greaterSuppress.suppressed).toHaveLength(1);
+    expect(state.combatants.hero.effects[0].suppressed).toBe(true);
+  });
+
+  it('blessing of freedom blocks slowed while still allowing non-slowed conditions', () => {
+    const heroSnap = makeSnapshot('hero');
+    const state = makeState([heroSnap], 11);
+    applyEffect(state, 'hero', {
+      instanceId: 'bof1',
+      effectId: 'shielded',
+      sourceKey: 'spell:blessing of freedom',
+      sourceId: 'hero',
+      duration: 'attuned',
+      conditionImmunity: ['slowed'],
+    });
+
+    const slowedApplied = applyEffect(state, 'hero', {
+      instanceId: 's1',
+      effectId: 'slowed',
+      sourceKey: 'enemy:slow',
+      sourceId: 'foe',
+      duration: 'condition',
+    });
+    expect(slowedApplied).toBe(false);
+
+    const dazedApplied = applyEffect(state, 'hero', {
+      instanceId: 'd1',
+      effectId: 'dazed',
+      sourceKey: 'enemy:daze',
+      sourceId: 'foe',
+      duration: 'condition',
+    });
+    expect(dazedApplied).toBe(true);
+    expect(state.combatants.hero.effects.some((e) => e.effectId === 'dazed')).toBe(true);
   });
 });

@@ -65,8 +65,27 @@ export type ExertionCondition = 'unless_vital_wound' | 'no_move_rest_of_turn' | 
 /** Target scope for support (`self_buff` and `heal`) actions. */
 export type IrSupportTargetScope = 'self' | 'ally' | 'self_and_allies';
 
+/** Pure defense bonus/penalty attached to a buff effect (e.g. Barkskin +1 enh Armor, Stoneskin -1 Reflex). */
+export interface DefenseModifierSpec {
+  readonly defense: RiseDefense;
+  readonly value: number;
+  readonly sourceKind: 'enhancement' | 'condition' | 'misc';
+}
+
+/** Pure damage-reduction / miss-chance / evasion / cover flags shared across IR and runtime. */
+export interface DamageReductionFlags {
+  readonly damageMultiplierTaken?: 0.5;
+  readonly missChanceValue?: 0.2 | 0.5;
+  readonly missChanceScope?: 'all_attacks' | 'targeted_attacks';
+  readonly missChanceRequiresShadowed?: boolean;
+  readonly missChanceBypassedByVisualImmunity?: boolean;
+  readonly evasionNoMissDamage?: 'armor_or_reflex' | 'any_defense';
+  readonly grantCover?: true;
+  readonly defenseModifiers?: readonly DefenseModifierSpec[];
+}
+
 /** Serialized combat hook attached to a compiled attack, self-buff, or heal action. */
-export interface CompiledHookIR {
+export interface CompiledHookIR extends DamageReductionFlags {
   readonly trigger:
     | 'onHit'
     | 'onCrit'
@@ -85,7 +104,9 @@ export interface CompiledHookIR {
     | 'heal'
     | 'conditional_cleanse'
     | 'prevent_next_condition'
-    | 'bleed_equal_to_damage';
+    | 'bleed_equal_to_damage'
+    | 'dispel_effect'
+    | 'damage_reduction';
   readonly effectId?: EngineEffectId;
   readonly dice?: DicePool;
   readonly flat?: number;
@@ -101,6 +122,9 @@ export interface CompiledHookIR {
   readonly tags?: readonly string[];
   readonly dismissSourceKey?: string;
   readonly duration?: 'brief' | 'fixed' | 'condition';
+  readonly dispelMode?: 'suppress' | 'end';
+  readonly affectsCurses?: boolean;
+  readonly affectsTargetScope?: 'random_active_magic' | 'all_sustained';
 }
 
 /** Closed discriminated union of compiled active combat actions. */
@@ -158,6 +182,7 @@ export type CompiledActionIR =
       readonly effects: readonly {
         readonly effectId: EngineEffectId;
         readonly duration: 'fixed' | 'attuned' | 'sustained';
+        readonly targetTag?: string;
       }[];
       readonly speedBonus?: number;
       readonly accuracyBonus?: number;
@@ -165,6 +190,28 @@ export type CompiledActionIR =
       readonly exertionConditions?: readonly ExertionCondition[];
       readonly removeConditions?: number;
       readonly briefConditionImmunity?: boolean;
+      readonly groundedAnchorImmunity?: boolean;
+      readonly groundedOptimal?: boolean;
+      readonly conditionImmunity?: readonly EngineEffectId[];
+      readonly immunePartiallyUnaware?: boolean;
+      readonly autoResistPoison?: boolean;
+      readonly rangedDefenseBonus?: number;
+      readonly magicDefenseBonus?: number;
+      readonly weaponTagGrant?: readonly string[];
+      readonly spellRangeBonusFt?: number;
+      readonly chainBonus?: number;
+      readonly dualChoiceBuff?: readonly [EngineEffectId, EngineEffectId];
+      readonly ignoreVitalWoundEffect?: boolean;
+      readonly grantedStandardAction?: boolean;
+      readonly metallicWeaponAndTarget?: boolean;
+      readonly damageMultiplierTaken?: 0.5;
+      readonly missChanceValue?: 0.2 | 0.5;
+      readonly missChanceScope?: 'all_attacks' | 'targeted_attacks';
+      readonly missChanceRequiresShadowed?: boolean;
+      readonly missChanceBypassedByVisualImmunity?: boolean;
+      readonly evasionNoMissDamage?: 'armor_or_reflex' | 'any_defense';
+      readonly grantCover?: true;
+      readonly defenseModifiers?: readonly DefenseModifierSpec[];
       readonly spatialRiders?: readonly SpatialControlRider[];
       readonly spatialExclusions?: readonly SpatialExclusionKind[];
     }

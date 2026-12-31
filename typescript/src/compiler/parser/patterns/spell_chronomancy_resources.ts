@@ -474,11 +474,6 @@ const DOMAIN_CLAUSES: ReadonlyArray<readonly [string, string, SpellUnmodeledDoma
     'dispel_suppress',
   ],
   [
-    'spell_suppress_magic_attack',
-    'make an attack against a random magical effect active in that square , if any exist',
-    'dispel_suppress',
-  ],
-  [
     'spell_suppress_magic_targets',
     'this can only target magical effects that are sustained or which have a specific duration',
     'dispel_suppress',
@@ -513,6 +508,15 @@ const DOMAIN_CLAUSES: ReadonlyArray<readonly [string, string, SpellUnmodeledDoma
 
 /** Spell chronomancy and ice-crystal resource pattern definitions. */
 export const SPELL_CHRONOMANCY_RESOURCE_PATTERNS: readonly PatternDef<ParsedClauseItem>[] = [
+  pat(
+    'spell_suppress_magic_attack',
+    'make an attack against a random magical effect active in that square , if any exist',
+    () => ({
+      kind: 'dispel_spec',
+      dispelMode: 'suppress',
+      affectsTargetScope: 'random_active_magic',
+    }),
+  ),
   ...DOMAIN_CLAUSES.map(([id, tpl, domain]) =>
     pat(id, tpl, () => ({ kind: 'unmodeled_domain', domain })),
   ),
@@ -838,24 +842,24 @@ export const SPELL_CHRONOMANCY_RESOURCE_PATTERNS: readonly PatternDef<ParsedClau
     'spell_accelerated_evasion_pair_def',
     'you take no damage when an area ability attacks and misses your {def1:defense} or {def2:defense} defense',
     () => ({
-      kind: 'unmodeled_domain',
-      domain: 'damage_reduction',
+      kind: 'damage_reduction_spec',
+      evasionNoMissDamage: 'armor_or_reflex',
     }),
   ),
   pat(
     'spell_accelerated_evasion_any_def',
     'you take no damage when an area ability attacks and misses any of your defenses',
     () => ({
-      kind: 'unmodeled_domain',
-      domain: 'damage_reduction',
+      kind: 'damage_reduction_spec',
+      evasionNoMissDamage: 'any_defense',
     }),
   ),
   pat(
     'spell_accelerated_evasion_limits',
     'this does not protect you from any non-damaging effects of those abilities , or from abilities that affect multiple specific targets without affecting an area',
     () => ({
-      kind: 'unmodeled_domain',
-      domain: 'damage_reduction',
+      kind: 'clause_annotation',
+      tag: 'choose_target_note',
     }),
   ),
   pat(

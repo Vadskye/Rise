@@ -13,6 +13,7 @@ import type {
 import {
   applyEffect,
   combineDicePools,
+  dispelActiveMagicEffect,
   getCombatantOrThrow,
   getSnapshotOrThrow,
   removeConditions,
@@ -358,6 +359,14 @@ export function dispatchHooks(
             appliedEffects.push({ targetId, effectId: 'bleed' });
           }
         }
+        break;
+      }
+      case 'dispel_effect': {
+        dispelActiveMagicEffect(state, targetId, {
+          dispelMode: effect.dispelMode,
+          affectsCurses: effect.affectsCurses,
+          affectsTargetScope: effect.affectsTargetScope,
+        });
         break;
       }
     }

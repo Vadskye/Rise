@@ -77,6 +77,7 @@ export interface CombatantSnapshot {
   readonly isMonster: boolean;
   readonly elite: boolean;
   readonly hasMagicalAbilities?: boolean;
+  readonly tags?: readonly string[];
   readonly level: number;
   readonly rank: ActiveAbilityRank;
   readonly size: RiseSize;
@@ -172,6 +173,8 @@ export interface CombatantRuntimeState {
   lastTurnAttacked?: boolean;
   lastTurnHealed?: boolean;
   gainedVitalWoundSinceLastTurn?: boolean;
+  /** Environmental lighting flag: true when combatant is shadowed (defaults false). */
+  shadowed?: boolean;
 }
 
 export interface DprAttribution {
@@ -425,6 +428,27 @@ export type CombatHookEffect =
   | {
       kind: 'bleed_equal_to_damage';
       duration: ActiveEffectDuration;
+    }
+  | {
+      kind: 'dispel_effect';
+      dispelMode: 'suppress' | 'end';
+      affectsCurses?: boolean;
+      affectsTargetScope?: 'random_active_magic' | 'all_sustained';
+    }
+  | {
+      kind: 'damage_reduction';
+      damageMultiplierTaken?: 0.5;
+      missChanceValue?: 0.2 | 0.5;
+      missChanceScope?: 'all_attacks' | 'targeted_attacks';
+      missChanceRequiresShadowed?: boolean;
+      missChanceBypassedByVisualImmunity?: boolean;
+      evasionNoMissDamage?: 'armor_or_reflex' | 'any_defense';
+      grantCover?: true;
+      defenseModifiers?: readonly {
+        readonly defense: RiseDefense;
+        readonly value: number;
+        readonly sourceKind: 'enhancement' | 'condition' | 'misc';
+      }[];
     };
 
 export interface BaseActionSpec {
@@ -540,6 +564,34 @@ export interface SelfBuffActionSpec extends BaseActionSpec {
   selfDamageFractionMaxHp?: number;
   /** When true, effects only apply if post-cost `hp <= injuryPoint`. */
   requireInjured?: boolean;
+  /** While grounded, grants immunity to push, fling, and teleport effects from attacks. */
+  groundedAnchorImmunity?: boolean;
+  /** Within 30 ft of stable ground, treated as grounded or not grounded, whichever is more beneficial. */
+  groundedOptimal?: boolean;
+  conditionImmunity?: readonly EffectId[];
+  immunePartiallyUnaware?: boolean;
+  autoResistPoison?: boolean;
+  rangedDefenseBonus?: number;
+  magicDefenseBonus?: number;
+  weaponTagGrant?: readonly string[];
+  spellRangeBonusFt?: number;
+  chainBonus?: number;
+  dualChoiceBuff?: readonly [EffectId, EffectId];
+  ignoreVitalWoundEffect?: boolean;
+  grantedStandardAction?: boolean;
+  metallicWeaponAndTarget?: boolean;
+  damageMultiplierTaken?: 0.5;
+  missChanceValue?: 0.2 | 0.5;
+  missChanceScope?: 'all_attacks' | 'targeted_attacks';
+  missChanceRequiresShadowed?: boolean;
+  missChanceBypassedByVisualImmunity?: boolean;
+  evasionNoMissDamage?: 'armor_or_reflex' | 'any_defense';
+  grantCover?: true;
+  defenseModifiers?: readonly {
+    readonly defense: RiseDefense;
+    readonly value: number;
+    readonly sourceKind: 'enhancement' | 'condition' | 'misc';
+  }[];
 }
 
 export interface ZoneActionSpec extends BaseActionSpec {
@@ -604,8 +656,32 @@ export interface ActiveEffect {
   dotDice?: DicePool;
   clearsOnNextAttack?: boolean;
   anchoredToId?: string;
+  /** True when the active effect originates from a magical ability (eligible for dispel/suppress). */
+  isMagical?: boolean;
+  /** True when the active effect is a Curse (only affected by Greater Suppress Magic / equivalent). */
+  isCurse?: boolean;
+  /** True while suppressed by Suppress Magic or equivalent. */
+  suppressed?: boolean;
   /** Runtime combat hooks attached while this effect is active (e.g., Fire Shield retaliation). */
   hooks?: readonly CombatHookEntry[];
+  /** Pure damage-reduction flags (Step 3 DR spells). */
+  damageMultiplierTaken?: 0.5;
+  /** Part 1 condition immunity and ranged/magic defense bonuses. */
+  conditionImmunity?: readonly EffectId[];
+  immunePartiallyUnaware?: boolean;
+  rangedDefenseBonus?: number;
+  magicDefenseBonus?: number;
+  missChanceValue?: 0.2 | 0.5;
+  missChanceScope?: 'all_attacks' | 'targeted_attacks';
+  missChanceRequiresShadowed?: boolean;
+  missChanceBypassedByVisualImmunity?: boolean;
+  evasionNoMissDamage?: 'armor_or_reflex' | 'any_defense';
+  grantCover?: true;
+  defenseModifiers?: readonly {
+    readonly defense: RiseDefense;
+    readonly value: number;
+    readonly sourceKind: 'enhancement' | 'condition' | 'misc';
+  }[];
 }
 
 export interface ReactiveAttackContext {

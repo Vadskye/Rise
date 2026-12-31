@@ -104,8 +104,8 @@ describe('spell_support_sustain patterns', () => {
         'Whenever you cast or sustain this spell, you briefly take half damage from all sources.',
       ),
     ).toEqual({
-      kind: 'sustain_trigger_spec',
-      phase: 'on_cast_or_sustain',
+      kind: 'damage_reduction_spec',
+      damageMultiplierTaken: 0.5,
     });
     expect(
       matchClause(

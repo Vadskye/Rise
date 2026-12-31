@@ -150,7 +150,8 @@ describe('spell_attack_variants', () => {
       );
       expect(longTag.ok).toBe(true);
       if (longTag.ok) {
-        expect(longTag.ability.unmodeledDomain).toBe('modifier_rule');
+        expect(longTag.ability.unmodeledDomain).toBeUndefined();
+        expect(longTag.ability.weaponTagGrant).toEqual(['Air', 'Long']);
       }
 
       const reroll = parseActiveAbility(

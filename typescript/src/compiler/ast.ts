@@ -40,7 +40,8 @@ export type SpatialExclusionKind =
   | 'vertical_height'
   | 'target_bounce'
   | 'companion_entity'
-  | 'narrative_social';
+  | 'narrative_social'
+  | 'area_square_random';
 
 export type TargetAst =
   | { readonly kind: 'target_self'; readonly span?: SourceSpan }

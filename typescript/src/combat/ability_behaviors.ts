@@ -491,6 +491,38 @@ const FEAT_BEHAVIORS: readonly AbilityBehavior[] = [
   },
 ];
 
+function isMetallicWeaponAndTarget(
+  state: FightState,
+  actorId: string,
+  targetId: string,
+  action: AttackActionSpec,
+): boolean {
+  const actor = state.combatants[actorId];
+  const target = state.combatants[targetId];
+  const targetSnap = state.snapshots[targetId];
+  if (!actor || !target || !targetSnap) {
+    return false;
+  }
+  const hasMetallicWeapon =
+    action.tags.some((t) => String(t).toLowerCase() === 'metal') ||
+    actor.effects.some((e) => e.targetTag?.toLowerCase() === 'metal');
+  const isMetallicTarget =
+    targetSnap.tags?.some((t) => String(t).toLowerCase() === 'metal') === true ||
+    target.effects.some((e) => e.targetTag?.toLowerCase() === 'metal');
+  return hasMetallicWeapon && isMetallicTarget;
+}
+
+function createMagneticBladeBehavior(unitKey: string, bonus: number): AbilityBehavior {
+  return {
+    unitKey,
+    getAttackAdjustments({ state, actorId, targetId, action }) {
+      return isMetallicWeaponAndTarget(state, actorId, targetId, action)
+        ? { accuracyBonus: bonus }
+        : { accuracyBonus: 0 };
+    },
+  };
+}
+
 const REGISTERED_BEHAVIORS: readonly AbilityBehavior[] = [
   createBodyBludgeonBehavior('maneuver:body bludgeon', false),
   createBodyBludgeonBehavior('maneuver:body bludgeon+', true),
@@ -498,6 +530,8 @@ const REGISTERED_BEHAVIORS: readonly AbilityBehavior[] = [
   createRainOfArrowsBehavior('maneuver:rain of arrows+', true),
   createRicochetBehavior('maneuver:ricochet', false),
   createRicochetBehavior('maneuver:ricochet+', true),
+  createMagneticBladeBehavior('spell:magnetic blade', 1),
+  createMagneticBladeBehavior('spell:empowered magnetic blade', 2),
   ...ARCHETYPE_BEHAVIORS,
   ...FEAT_BEHAVIORS,
 ];

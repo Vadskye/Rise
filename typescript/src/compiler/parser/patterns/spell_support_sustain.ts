@@ -40,8 +40,8 @@ export const SPELL_SUPPORT_SUSTAIN_PATTERNS: readonly PatternDef<ParsedClauseIte
     'spell_sustain_half_damage_all',
     'whenever you cast or sustain this spell , you briefly take half damage from all sources',
     () => ({
-      kind: 'sustain_trigger_spec',
-      phase: 'on_cast_or_sustain',
+      kind: 'damage_reduction_spec',
+      damageMultiplierTaken: 0.5,
     }),
     { priorityGroup: 'spell_sustain_phase', priority: 10 },
   ),

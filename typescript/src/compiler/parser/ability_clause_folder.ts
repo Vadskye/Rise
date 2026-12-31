@@ -799,6 +799,83 @@ export function foldClauseItem(
     case 'generic_sphere_choice':
       acc.genericSphereChoice = true;
       return;
+    case 'dispel_spec':
+      acc.dispelSpec = {
+        dispelMode: item.dispelMode,
+        ...(item.affectsCurses !== undefined ? { affectsCurses: item.affectsCurses } : {}),
+        ...(item.affectsTargetScope !== undefined
+          ? { affectsTargetScope: item.affectsTargetScope }
+          : {}),
+      };
+      return;
+    case 'damage_reduction_spec': {
+      const dr = acc.damageReductionSpec ?? {};
+      if (item.damageMultiplierTaken !== undefined) {
+        dr.damageMultiplierTaken = item.damageMultiplierTaken;
+      }
+      if (item.missChanceValue !== undefined) {
+        dr.missChanceValue =
+          dr.missChanceValue !== undefined
+            ? (Math.max(dr.missChanceValue, item.missChanceValue) as 0.2 | 0.5)
+            : item.missChanceValue;
+      }
+      if (item.missChanceScope !== undefined) {
+        dr.missChanceScope = item.missChanceScope;
+      }
+      if (item.missChanceRequiresShadowed) {
+        dr.missChanceRequiresShadowed = true;
+      }
+      if (item.missChanceBypassedByVisualImmunity) {
+        dr.missChanceBypassedByVisualImmunity = true;
+      }
+      if (item.evasionNoMissDamage !== undefined) {
+        dr.evasionNoMissDamage = item.evasionNoMissDamage;
+      }
+      if (item.grantCover) {
+        dr.grantCover = true;
+      }
+      if (item.defenseModifiers && item.defenseModifiers.length > 0) {
+        dr.defenseModifiers = [...(dr.defenseModifiers ?? []), ...item.defenseModifiers];
+      }
+      if (item.taggedEffects && item.taggedEffects.length > 0) {
+        dr.taggedEffects = [...(dr.taggedEffects ?? []), ...item.taggedEffects];
+      }
+      acc.damageReductionSpec = dr;
+      if (item.targetScope && acc.targetScope !== 'self_and_allies') {
+        acc.targetScope = item.targetScope;
+      }
+      if (item.preEffects) {
+        for (const effect of item.preEffects) {
+          acc.preEffects.push({ effect, duration: 'brief' });
+        }
+      }
+      if (item.reactiveAttack) {
+        acc.reactiveAttack = {
+          defenses: item.reactiveAttack.defenses,
+          damageFormula: acc.damageFormula ?? {
+            dice: {
+              dice: [{ size: 6 }],
+              flatModifier: 0,
+              maximized: false,
+              multiplier: 1,
+              weak: false,
+            },
+            powerFactor: 0.5,
+          },
+        } as typeof acc.reactiveAttack;
+      }
+      return;
+    }
+    case 'weapon_tag_grant': {
+      const existing = acc.weaponTagGrant ?? [];
+      for (const tag of item.tags) {
+        if (!existing.includes(tag)) {
+          existing.push(tag);
+        }
+      }
+      acc.weaponTagGrant = existing;
+      return;
+    }
     case 'unmodeled_domain':
       acc.unmodeledDomain = acc.unmodeledDomain ?? item.domain;
       return;

@@ -8,11 +8,13 @@
 import type { PatternDef } from '@src/compiler/pattern_dsl';
 import {
   defenseList,
+  effectCapture,
   intCapture,
   parseDiceToken,
   pat,
   strCapture,
   toRangeBandCode,
+  toRiseDefense,
   type ParsedClauseItem,
   type SpellUnmodeledDomainKind,
 } from '@src/compiler/parser/patterns/shared';
@@ -658,11 +660,6 @@ export const SPELL_FORM_FLICKER_PATTERNS: readonly PatternDef<ParsedClauseItem>[
         'movement_mode',
       ],
       [
-        'spell_ff_shadow_mantle',
-        'while you are shadowed , attacks against you have a {pct:int} % failure chance',
-        'damage_reduction',
-      ],
-      [
         'spell_ff_only_dmg_shadowed',
         'it can only deal damage to shadowed creatures',
         'modifier_rule',
@@ -742,11 +739,6 @@ export const SPELL_FORM_FLICKER_PATTERNS: readonly PatternDef<ParsedClauseItem>[
         'spell_ff_shadowform_no_imm',
         'this form offers you no special immunity to damage , as creatures can simply attack the shadow',
         'natural_weapon_form',
-      ],
-      [
-        'spell_ff_shadow_cloak',
-        'whenever you cast or sustain this spell , attacks against you [allies: and all shadowed allies within a {size:areaSize} radius from you] briefly have a {pct:int} % failure chance',
-        'damage_reduction',
       ],
       ['spell_ff_no_immediate', 'the target suffers no immediate effect', 'modifier_rule'],
       [
@@ -849,18 +841,6 @@ export const SPELL_FORM_FLICKER_PATTERNS: readonly PatternDef<ParsedClauseItem>[
       [
         'spell_ff_shillelagh_size',
         "you cannot change the target's size by more than {n:int} size category",
-        'modifier_rule',
-      ],
-      ['spell_ff_thorns_cover_you', 'you are briefly covered in thorns', 'damage_reduction'],
-      ['spell_ff_thorns_cover_tgt', 'the target is briefly covered in thorns', 'damage_reduction'],
-      [
-        'spell_ff_thorns_grant',
-        'the thorns grant {obj:you|it} cover from all attacks',
-        'damage_reduction',
-      ],
-      [
-        'spell_ff_thorns_react_it',
-        'in addition , whenever a creature makes a melee attack against it using a free hand or non-long weapon , make a reactive attack vs . {def1:defense} against the attacking creature',
         'modifier_rule',
       ],
     ] as const
@@ -1148,9 +1128,55 @@ export const SPELL_FORM_FLICKER_PATTERNS: readonly PatternDef<ParsedClauseItem>[
     }),
   ),
   pat(
+    'spell_ff_shadow_mantle',
+    'while you are shadowed , attacks against you have a {pct:int} % failure chance',
+    (m) => ({
+      kind: 'damage_reduction_spec',
+      missChanceValue: intCapture(m, 'pct') === 50 ? 0.5 : 0.2,
+      missChanceScope: 'all_attacks',
+      missChanceRequiresShadowed: true,
+    }),
+  ),
+  pat(
+    'spell_ff_shadow_cloak',
+    'whenever you cast or sustain this spell , attacks against you [allies: and all shadowed allies within a {size:areaSize} radius from you] briefly have a {pct:int} % failure chance',
+    (m) => ({
+      kind: 'damage_reduction_spec',
+      targetScope: m.flags.allies ? 'self_and_allies' : 'self',
+      missChanceValue: intCapture(m, 'pct') === 50 ? 0.5 : 0.2,
+      missChanceScope: 'all_attacks',
+      missChanceRequiresShadowed: true,
+    }),
+  ),
+  pat('spell_ff_thorns_cover_you', 'you are briefly covered in thorns', () => ({
+    kind: 'clause_annotation',
+    tag: 'choose_target_note',
+  })),
+  pat('spell_ff_thorns_cover_tgt', 'the target is briefly covered in thorns', () => ({
+    kind: 'clause_annotation',
+    tag: 'choose_target_note',
+  })),
+  pat('spell_ff_thorns_grant', 'the thorns grant {obj:you|it} cover from all attacks', () => ({
+    kind: 'damage_reduction_spec',
+    grantCover: true,
+  })),
+  pat(
+    'spell_ff_thorns_react_it',
+    'in addition , whenever a creature makes a melee attack against it using a free hand or non-long weapon , make a reactive attack vs . {def1:defense} against the attacking creature',
+    (m) => ({
+      kind: 'damage_reduction_spec',
+      reactiveAttack: { defenses: [toRiseDefense(strCapture(m, 'def1'))] },
+    }),
+  ),
+  pat(
     'spell_ff_mass_vineward',
     'you and all allies within a {size:areaSize} radius from you are briefly {eff:effect}',
-    () => ({ kind: 'ally_boon_target', targetScope: 'self_and_allies' }),
+    (m) => ({
+      kind: 'ally_boon_target',
+      targetScope: 'self_and_allies',
+      effects: [effectCapture(m, 'eff')],
+      duration: 'brief',
+    }),
   ),
   pat(
     'spell_ff_shared_thorns_choose',

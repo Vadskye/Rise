@@ -28,6 +28,7 @@ import {
   type AbilityCostSpec,
   type AbilityTypeSpec,
 } from '@src/compiler/parser/sentence_segmenter';
+import { applyPart1SpellSpec } from '@src/compiler/parser/spell_part1_specs';
 import type { IntermediateUnit } from '@src/compiler/types';
 import { classifyEffectId, type EngineEffectId } from '@src/core_mechanics/effect_ids';
 
@@ -864,11 +865,63 @@ function tryApplySpellDelta(ability: ParsedAbility, norm: string): ParsedAbility
   ) {
     return { ...ability, unmodeledDomain: 'movement_mode' };
   }
+  if (/^it can also affect curse effects\.?$/i.test(norm)) {
+    return {
+      ...ability,
+      unmodeledDomain: undefined,
+      dispelSpec: {
+        dispelMode: ability.dispelSpec?.dispelMode ?? 'suppress',
+        affectsCurses: true,
+        affectsTargetScope: ability.dispelSpec?.affectsTargetScope ?? 'random_active_magic',
+      },
+    };
+  }
   if (/^it can also affect [a-z]+ effects\.?$/i.test(norm)) {
     return { ...ability, unmodeledDomain: 'dispel_suppress' };
   }
   if (/^on a hit,\s*the effect ends completely instead of being suppressed\.?$/i.test(norm)) {
-    return { ...ability, unmodeledDomain: 'dispel_suppress' };
+    return {
+      ...ability,
+      unmodeledDomain: undefined,
+      dispelSpec: {
+        dispelMode: 'end',
+        ...(ability.dispelSpec?.affectsCurses !== undefined
+          ? { affectsCurses: ability.dispelSpec.affectsCurses }
+          : {}),
+        affectsTargetScope: ability.dispelSpec?.affectsTargetScope ?? 'random_active_magic',
+      },
+    };
+  }
+  // Amnesiac Charm trailing amnesia prose is non-combat narrative after the Mental attack.
+  if (
+    /^when the effect ends,\s*the target forgets all events that transpired during the spell's duration\./i.test(
+      norm,
+    ) ||
+    /^it becomes aware of its surroundings as if waking up from a daydream\.?$/i.test(norm) ||
+    /^the target is not directly aware of any magical influence on its mind,/i.test(norm)
+  ) {
+    return ability;
+  }
+  // Deep Earthen Anchor: optimal grounded/not-grounded toggle within 30 feet of stable ground.
+  if (
+    /^as long as you are within 30 feet of stable ground,\s*you are always considered either grounded or not grounded,\s*whichever is more beneficial for you\b/i.test(
+      norm,
+    )
+  ) {
+    return {
+      ...ability,
+      unmodeledDomain: undefined,
+      groundedAnchorImmunity: true,
+      groundedOptimal: true,
+    };
+  }
+  if (
+    /^for example,\s*you would not take damage from the earthquake spell\.?$/i.test(norm) ||
+    /^you must still stand on appropriate materials for effects like rock throw which require a specific type of grounding\.?$/i.test(
+      norm,
+    )
+  ) {
+    return ability;
   }
   if (
     /^(?:you can repeat the teleportation and strike\.\s*)?this spell does not have somatic components\.?$/i.test(
@@ -1101,7 +1154,11 @@ export function parseAbilityFromUnit(unit: IntermediateUnit): AbilityParseResult
   const baseNormalizedText = unit.metadata?.baseNormalizedText;
 
   if (typeof functionsLikeBase !== 'string' || typeof baseNormalizedText !== 'string') {
-    return parseActiveAbility(unit.normalizedText, unit.unitKey);
+    const parsed = parseActiveAbility(unit.normalizedText, unit.unitKey);
+    if (!parsed.ok) {
+      return parsed;
+    }
+    return { ok: true, ability: applyPart1SpellSpec(parsed.ability, unit.unitKey) };
   }
 
   const baseParsed = parseActiveAbility(baseNormalizedText, functionsLikeBase);
@@ -1123,7 +1180,7 @@ export function parseAbilityFromUnit(unit: IntermediateUnit): AbilityParseResult
     ? stripHeaderMetadata(`Type: ${unit.type}`).abilityType
     : headerMeta.abilityType;
 
-  return applyFunctionsLikeDeltas({
+  const merged = applyFunctionsLikeDeltas({
     base: baseParsed.ability,
     exceptThatChain,
     ...(unit.metadata?.mass === true ? { mass: true } : {}),
@@ -1132,4 +1189,8 @@ export function parseAbilityFromUnit(unit: IntermediateUnit): AbilityParseResult
     ...(callerCost !== undefined ? { callerCost } : {}),
     ...(callerType !== undefined ? { callerType } : {}),
   });
+  if (!merged.ok) {
+    return merged;
+  }
+  return { ok: true, ability: applyPart1SpellSpec(merged.ability, unit.unitKey) };
 }

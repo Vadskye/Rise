@@ -252,4 +252,124 @@ export const COMBAT_RELEVANCE_OVERRIDES: Readonly<Record<string, RelevanceOverri
       reason:
         'Pure +1/+2 enhancement bonus to all skills with zero combat interaction (revelation.ts:242).',
     },
+    'spell:accelerated legerdemain': {
+      owner: 'excluded_non_combat',
+      reason: 'Pure Sleight of Hand skill bonus/training.',
+    },
+    'spell:alluring presence': {
+      owner: 'excluded_non_combat',
+      reason: 'Pure Persuasion skill bonus/training.',
+    },
+    "spell:artisan's touch": {
+      owner: 'excluded_non_combat',
+      reason: 'Pure Craft skill enhancement bonus.',
+    },
+    'spell:beacon of light': {
+      owner: 'excluded_non_combat',
+      reason: 'Non-combat light radius utility.',
+    },
+    'spell:blessing of physical prowess': {
+      owner: 'excluded_non_combat',
+      reason: 'Skill enhancement bonus and carrying weight limits only.',
+    },
+    'spell:blessing of recovery': {
+      owner: 'excluded_non_combat',
+      reason: 'Long-rest recovery utility outside tactical combat.',
+    },
+    'spell:blindsense': {
+      owner: 'excluded_non_combat',
+      reason: 'Non-light sensory utility.',
+    },
+    'spell:blindsight': {
+      owner: 'excluded_non_combat',
+      reason: 'Non-light sensory utility.',
+    },
+    'spell:camouflage': {
+      owner: 'excluded_non_combat',
+      reason: 'Pure Stealth skill bonus/training.',
+    },
+    'spell:conceal': {
+      owner: 'excluded_non_combat',
+      reason: 'Pure Stealth skill bonus/training.',
+    },
+    'spell:darkfriend': {
+      owner: 'excluded_non_combat',
+      reason: 'Darkvision sensory utility.',
+    },
+    'spell:divine authority': {
+      owner: 'excluded_non_combat',
+      reason: 'Pure Persuasion skill bonus/training.',
+    },
+    'spell:enhanced senses': {
+      owner: 'excluded_non_combat',
+      reason: 'Pure Awareness skill bonus/training.',
+    },
+    'spell:friend to animals': {
+      owner: 'excluded_non_combat',
+      reason: 'Pure Creature Handling skill bonus/training.',
+    },
+    'spell:gift of knowledge': {
+      owner: 'excluded_non_combat',
+      reason: 'Pure Knowledge skill bonus and hourly reroll.',
+    },
+    'spell:greater beacon of light': {
+      owner: 'excluded_non_combat',
+      reason: 'Non-combat light radius utility.',
+    },
+    'spell:lifesense': {
+      owner: 'excluded_non_combat',
+      reason: 'Non-light sensory utility.',
+    },
+    'spell:lifesight': {
+      owner: 'excluded_non_combat',
+      reason: 'Non-light sensory utility.',
+    },
+    'spell:mass blindsense': {
+      owner: 'excluded_non_combat',
+      reason: 'Non-light sensory utility.',
+    },
+    'spell:mass blindsight': {
+      owner: 'excluded_non_combat',
+      reason: 'Non-light sensory utility.',
+    },
+    'spell:minor bodymorph': {
+      owner: 'excluded_non_combat',
+      reason: 'Pure Str/Dex/Con skill enhancement bonus.',
+    },
+    'spell:ominous presence': {
+      owner: 'excluded_non_combat',
+      reason: 'Pure Intimidate skill bonus/training.',
+    },
+    'spell:proprioception': {
+      owner: 'excluded_non_combat',
+      reason: 'Non-light blindsense sensory utility.',
+    },
+    'spell:shadowsight': {
+      owner: 'excluded_non_combat',
+      reason: 'Low-light vision and Awareness skill bonus.',
+    },
+    'spell:slippery escapist': {
+      owner: 'excluded_non_combat',
+      reason: 'Pure Flexibility skill bonus/training.',
+    },
+    'spell:social intuition': {
+      owner: 'excluded_non_combat',
+      reason: 'Pure Social Insight skill bonus/training.',
+    },
+    'spell:survivalist': {
+      owner: 'excluded_non_combat',
+      reason: 'Pure Survival skill bonus/training.',
+    },
+    'spell:tremorsense': {
+      owner: 'excluded_non_combat',
+      reason: 'Non-light sensory utility.',
+    },
+    'spell:tremorsight': {
+      owner: 'excluded_non_combat',
+      reason: 'Non-light sensory utility.',
+    },
+    'spell:vital intuition': {
+      owner: 'excluded_non_combat',
+      reason: 'Pure Medicine skill bonus/training.',
+    },
   });

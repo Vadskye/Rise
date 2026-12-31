@@ -17,6 +17,7 @@ import {
 import {
   computeContextAccuracy,
   deriveAttackContext,
+  isHalfOnMissSuppressed,
   resolveContextDefense,
 } from '@src/combat/combat_context';
 import {
@@ -666,18 +667,63 @@ function selectAndExecuteAction(
     }
     const postCostInjured = attackerState.hp <= attackerSnapshot.injuryPoint;
     if (!action.requireInjured || postCostInjured) {
-      for (let i = 0; i < action.effectsToApply.length; i++) {
-        const effectSpec = action.effectsToApply[i];
+      const drFields = {
+        ...(action.damageMultiplierTaken !== undefined
+          ? { damageMultiplierTaken: action.damageMultiplierTaken }
+          : {}),
+        ...(action.missChanceValue !== undefined
+          ? { missChanceValue: action.missChanceValue }
+          : {}),
+        ...(action.missChanceScope !== undefined
+          ? { missChanceScope: action.missChanceScope }
+          : {}),
+        ...(action.missChanceRequiresShadowed !== undefined
+          ? { missChanceRequiresShadowed: action.missChanceRequiresShadowed }
+          : {}),
+        ...(action.missChanceBypassedByVisualImmunity !== undefined
+          ? { missChanceBypassedByVisualImmunity: action.missChanceBypassedByVisualImmunity }
+          : {}),
+        ...(action.evasionNoMissDamage !== undefined
+          ? { evasionNoMissDamage: action.evasionNoMissDamage }
+          : {}),
+        ...(action.grantCover ? { grantCover: true as const } : {}),
+        ...(action.defenseModifiers && action.defenseModifiers.length > 0
+          ? { defenseModifiers: action.defenseModifiers }
+          : {}),
+      };
+      const hasDrFields = Object.keys(drFields).length > 0;
+      if (action.effectsToApply.length > 0) {
+        for (let i = 0; i < action.effectsToApply.length; i++) {
+          const effectSpec = action.effectsToApply[i];
+          applyEffect(state, attackerId, {
+            instanceId: `${action.name}:${effectSpec.effectId}:${state.nextEffectOrder}`,
+            effectId: effectSpec.effectId,
+            sourceKey: `${action.name}:${effectSpec.effectId}`,
+            sourceId: attackerId,
+            duration: effectSpec.duration,
+            durationRemaining: effectSpec.durationRemaining,
+            magnitude: effectSpec.magnitude,
+            targetTag: effectSpec.targetTag,
+            ...(i === 0 && action.hooks.length > 0 ? { hooks: action.hooks } : {}),
+            ...(i === 0 && hasDrFields ? drFields : {}),
+          });
+        }
+      } else if (hasDrFields || action.hooks.length > 0) {
+        // Pure DR / retaliation buff without a standalone condition effect uses a zero-magnitude
+        // neutral carrier so no unrequested defense bonus is invented.
         applyEffect(state, attackerId, {
-          instanceId: `${action.name}:${effectSpec.effectId}:${state.nextEffectOrder}`,
-          effectId: effectSpec.effectId,
-          sourceKey: `${action.name}:${effectSpec.effectId}`,
+          instanceId: `${action.name}:dr:${state.nextEffectOrder}`,
+          effectId: 'failure chance',
+          sourceKey: action.unitKey ?? action.name,
           sourceId: attackerId,
-          duration: effectSpec.duration,
-          durationRemaining: effectSpec.durationRemaining,
-          magnitude: effectSpec.magnitude,
-          targetTag: effectSpec.targetTag,
-          ...(i === 0 && action.hooks.length > 0 ? { hooks: action.hooks } : {}),
+          duration: action.durationType?.startsWith('Attune')
+            ? 'attuned'
+            : action.durationType?.startsWith('Sustain')
+              ? 'sustained'
+              : 'fixed',
+          magnitude: 0,
+          ...(action.hooks.length > 0 ? { hooks: action.hooks } : {}),
+          ...drFields,
         });
       }
     }
@@ -1132,6 +1178,8 @@ export function resolveAttack(
         missChanceFailed,
         isImmune: defResult.isImmune,
         isResistant: defResult.effectiveResistant,
+        evasionNoMissDamage: isHalfOnMissSuppressed(ctx, action),
+        damageMultiplierTaken: ctx.damageMultiplierTaken,
         isSteeled: ctx.isSteeled,
         maximized: ctx.isMaximized,
         rng: state.rng,
@@ -1177,6 +1225,8 @@ export function resolveAttack(
             missChanceFailed: false,
             isImmune: false,
             isResistant: defResult.effectiveResistant,
+            evasionNoMissDamage: isHalfOnMissSuppressed(ctx, action),
+            damageMultiplierTaken: ctx.damageMultiplierTaken,
             isSteeled: ctx.isSteeled,
             maximized: ctx.isMaximized,
             rng: counterfactualRng,

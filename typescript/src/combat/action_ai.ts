@@ -11,6 +11,7 @@ import {
   computeContextAccuracy,
   deriveAttackContext,
   DerivedAttackContext,
+  isHalfOnMissSuppressed,
   resolveContextDefense,
 } from '@src/combat/combat_context';
 import {
@@ -517,9 +518,16 @@ function evaluateTargetEv(
       const missMargin = effectiveDefense - total;
       const impactTriggered =
         impactThreshold > 0 && missMargin > 0 && missMargin <= impactThreshold;
-      const getsHalfOnMiss = !ctx.isResistant && (action.halfOnMiss || impactTriggered);
+      const getsHalfOnMiss =
+        !ctx.isResistant &&
+        !isHalfOnMissSuppressed(ctx, action) &&
+        (action.halfOnMiss || impactTriggered);
       if (getsHalfOnMiss) {
-        const halfDmg = Math.floor(nonCritDamage / 2);
+        const rawHalfDmg = Math.floor(nonCritDamage / 2);
+        const halfDmg =
+          ctx.damageMultiplierTaken === 0.5 && rawHalfDmg > 0
+            ? Math.max(1, Math.floor(rawHalfDmg * 0.5))
+            : rawHalfDmg;
         expectedDamage += prob * successFactor * halfDmg;
       }
       continue;
@@ -545,10 +553,14 @@ function evaluateTargetEv(
           ? 0
           : expectedPoolDamage(secondaryEval.extraDice, 1, ctx.isMaximized))
       : 0;
-    const outcomeDamage =
+    const preTakenMultDamage =
       (effectiveCritCount > 0
         ? Math.max(1, nonCritUnscaled * (1 + effectiveCritCount) * globalScale)
         : nonCritDamage) + secondaryExtra;
+    const outcomeDamage =
+      ctx.damageMultiplierTaken === 0.5 && preTakenMultDamage > 0
+        ? Math.max(1, Math.floor(preTakenMultDamage * 0.5))
+        : preTakenMultDamage;
 
     expectedDamage += effectiveProb * outcomeDamage;
   }

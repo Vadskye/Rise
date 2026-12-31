@@ -53,6 +53,37 @@ export interface DerivedAttackContext {
   perDefenseModifiers: Partial<Record<RiseDefense, ModifierEntry[]>>;
   /** True when attacker's hands are occupied (e.g., grappled humanoid), blocking Heavy and Dual Strikes. */
   blocksHeavyAndDualStrikes: boolean;
+  /** Pure DR multiplier taken by target (0.5 halves remaining positive damage, min 1). */
+  damageMultiplierTaken: 0.5 | 1;
+  /** Evasion miss-damage suppression scope on area attacks against target. */
+  evasionNoMissDamage: 'none' | 'armor_or_reflex' | 'any_defense';
+  /** True when target has cover (zeroes halfOnMiss on missed Armor/Brawn attacks). */
+  hasCover: boolean;
+}
+
+/**
+ * Shared AI/resolution invariant: returns true when missed-attack `halfOnMiss` damage
+ * is zeroed by cover (Armor/Brawn) or accelerated evasion (area attacks matching defense set).
+ */
+export function isHalfOnMissSuppressed(
+  ctx: Pick<DerivedAttackContext, 'evasionNoMissDamage' | 'hasCover'>,
+  action: Pick<AttackActionSpec, 'areaRank' | 'defenses'>,
+): boolean {
+  if (ctx.hasCover && action.defenses.some((d) => d === 'armor_defense' || d === 'brawn')) {
+    return true;
+  }
+  if (action.areaRank !== null) {
+    if (ctx.evasionNoMissDamage === 'any_defense') {
+      return true;
+    }
+    if (
+      ctx.evasionNoMissDamage === 'armor_or_reflex' &&
+      action.defenses.some((d) => d === 'armor_defense' || d === 'reflex')
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function pushPerDefense(
@@ -227,6 +258,42 @@ export function deriveAttackContext(
     });
   }
 
+  // Part 1 ranged defense bonus (e.g. Wind Screen / Greater Wind Screen / Zephyr Shield).
+  // Applies only to ranged strikes; melee strikes receive +0.
+  if (action.isRanged) {
+    let bestRangedBonus = 0;
+    for (const eff of targetState.effects) {
+      if (!eff.suppressed && eff.rangedDefenseBonus && eff.rangedDefenseBonus > bestRangedBonus) {
+        bestRangedBonus = eff.rangedDefenseBonus;
+      }
+    }
+    if (bestRangedBonus > 0) {
+      defenseModifiers.push({
+        sourceKey: 'effect:ranged_defense_bonus',
+        sourceKind: 'enhancement',
+        value: bestRangedBonus,
+      });
+    }
+  }
+
+  // Part 1 magic defense bonus (e.g. Resist Magic).
+  // Applies only when the incoming action is magical; non-magical actions receive +0.
+  if (action.isMagical) {
+    let bestMagicBonus = 0;
+    for (const eff of targetState.effects) {
+      if (!eff.suppressed && eff.magicDefenseBonus && eff.magicDefenseBonus > bestMagicBonus) {
+        bestMagicBonus = eff.magicDefenseBonus;
+      }
+    }
+    if (bestMagicBonus > 0) {
+      defenseModifiers.push({
+        sourceKey: 'effect:magic_defense_bonus',
+        sourceKind: 'enhancement',
+        value: bestMagicBonus,
+      });
+    }
+  }
+
   // Shared AI/resolution invariant: action.cannotExplode suppresses explosions in both combat_turn.ts and action_ai.ts.
   const explosionPredicate = buildExplosionPredicate(
     action,
@@ -234,16 +301,24 @@ export function deriveAttackContext(
     attackerEffects.suppressExplosions || Boolean(action.cannotExplode),
   );
 
-  // Dazzled (0.2), Blinded (0.5), and target Invisible (0.5) apply ONLY on targeted (non-area) attacks.
+  // Dazzled (0.2), Blinded (0.5), target Invisible (0.5), and Blur (0.2, bypassed by Visual immunity)
+  // apply ONLY on targeted (non-area) attacks. `missChanceAllAttacks` (e.g. Blink, Shadow Cloak)
+  // applies to both targeted and area attacks.
   const isTargeted = action.areaRank === null;
+  const attackerImmuneToVisual = attackerSnapshot.tagDefenses.immune.has('visual');
   const dazzledMissChance = attackerEffects.dazzled && isTargeted ? DAZZLED_MISS_CHANCE : 0;
+  const blurMissChance =
+    isTargeted && !attackerImmuneToVisual ? targetEffects.missChanceTargetedVisual : 0;
   const missChance = isTargeted
     ? Math.max(
         dazzledMissChance,
         attackerEffects.blinded ? BLINDED_MISS_CHANCE : 0,
         targetEffects.invisible ? INVISIBLE_MISS_CHANCE : 0,
+        targetEffects.missChanceTargetedOnly,
+        targetEffects.missChanceAllAttacks,
+        blurMissChance,
       )
-    : 0;
+    : targetEffects.missChanceAllAttacks;
 
   // Deafened adds 0.2 failure chance on verbal spells/cantrips; max-wins with failure chance effect.
   const deafenedFailureChance =
@@ -287,6 +362,9 @@ export function deriveAttackContext(
     cannotTarget: attackerEffects.cannotTargetIds.has(targetId) || !targetLegality.allowed,
     perDefenseModifiers,
     blocksHeavyAndDualStrikes: attackerEffects.blocksHeavyAndDualStrikes,
+    damageMultiplierTaken: targetEffects.damageMultiplierTaken,
+    evasionNoMissDamage: targetEffects.evasionNoMissDamage,
+    hasCover: targetEffects.hasCover,
   };
 }
 

@@ -462,10 +462,23 @@ function lowerSelfBuffAbility(
         ? 'sustained'
         : 'fixed';
 
-  const effects = parsed.preEffects.map((eff) => ({
+  const effects: {
+    readonly effectId: EngineEffectId;
+    readonly duration: 'fixed' | 'attuned' | 'sustained';
+    readonly targetTag?: string;
+  }[] = parsed.preEffects.map((eff) => ({
     effectId: eff.effect,
     duration: effectDuration,
   }));
+  if (parsed.damageReductionSpec?.taggedEffects) {
+    for (const te of parsed.damageReductionSpec.taggedEffects) {
+      effects.push({
+        effectId: te.effectId,
+        duration: effectDuration,
+        targetTag: te.targetTag,
+      });
+    }
+  }
 
   const hooks: CompiledHookIR[] = [];
   if (parsed.reactiveAttack) {
@@ -542,6 +555,56 @@ function lowerSelfBuffAbility(
     ...(exertionConditions ? { exertionConditions } : {}),
     ...(removeConditions !== undefined ? { removeConditions } : {}),
     ...(parsed.briefConditionImmunity ? { briefConditionImmunity: true } : {}),
+    ...(parsed.groundedAnchorImmunity ? { groundedAnchorImmunity: true } : {}),
+    ...(parsed.groundedOptimal ? { groundedOptimal: true } : {}),
+    ...(parsed.conditionImmunity && parsed.conditionImmunity.length > 0
+      ? { conditionImmunity: parsed.conditionImmunity }
+      : {}),
+    ...(parsed.immunePartiallyUnaware ? { immunePartiallyUnaware: true } : {}),
+    ...(parsed.autoResistPoison ? { autoResistPoison: true } : {}),
+    ...(parsed.rangedDefenseBonus !== undefined
+      ? { rangedDefenseBonus: parsed.rangedDefenseBonus }
+      : {}),
+    ...(parsed.magicDefenseBonus !== undefined
+      ? { magicDefenseBonus: parsed.magicDefenseBonus }
+      : {}),
+    ...(parsed.weaponTagGrant && parsed.weaponTagGrant.length > 0
+      ? { weaponTagGrant: parsed.weaponTagGrant }
+      : {}),
+    ...(parsed.spellRangeBonusFt !== undefined
+      ? { spellRangeBonusFt: parsed.spellRangeBonusFt }
+      : {}),
+    ...(parsed.chainBonus !== undefined ? { chainBonus: parsed.chainBonus } : {}),
+    ...(parsed.dualChoiceBuff ? { dualChoiceBuff: parsed.dualChoiceBuff } : {}),
+    ...(parsed.ignoreVitalWoundEffect ? { ignoreVitalWoundEffect: true } : {}),
+    ...(parsed.grantedStandardAction ? { grantedStandardAction: true } : {}),
+    ...(parsed.metallicWeaponAndTarget ? { metallicWeaponAndTarget: true } : {}),
+    ...(parsed.damageReductionSpec?.damageMultiplierTaken !== undefined
+      ? { damageMultiplierTaken: parsed.damageReductionSpec.damageMultiplierTaken }
+      : {}),
+    ...(parsed.damageReductionSpec?.missChanceValue !== undefined
+      ? { missChanceValue: parsed.damageReductionSpec.missChanceValue }
+      : {}),
+    ...(parsed.damageReductionSpec?.missChanceScope !== undefined
+      ? { missChanceScope: parsed.damageReductionSpec.missChanceScope }
+      : {}),
+    ...(parsed.damageReductionSpec?.missChanceRequiresShadowed !== undefined
+      ? { missChanceRequiresShadowed: parsed.damageReductionSpec.missChanceRequiresShadowed }
+      : {}),
+    ...(parsed.damageReductionSpec?.missChanceBypassedByVisualImmunity !== undefined
+      ? {
+          missChanceBypassedByVisualImmunity:
+            parsed.damageReductionSpec.missChanceBypassedByVisualImmunity,
+        }
+      : {}),
+    ...(parsed.damageReductionSpec?.evasionNoMissDamage !== undefined
+      ? { evasionNoMissDamage: parsed.damageReductionSpec.evasionNoMissDamage }
+      : {}),
+    ...(parsed.damageReductionSpec?.grantCover ? { grantCover: true as const } : {}),
+    ...(parsed.damageReductionSpec?.defenseModifiers &&
+    parsed.damageReductionSpec.defenseModifiers.length > 0
+      ? { defenseModifiers: parsed.damageReductionSpec.defenseModifiers }
+      : {}),
   };
 
   return {
@@ -576,6 +639,56 @@ export function lowerActiveAbility(
   if (hasAttackClause(parsed)) {
     return lowerAttackAbility(parsed, meta, escapeHatches);
   }
+  if (parsed.dispelSpec) {
+    if (!isAttackSourceKind(meta.corpus)) {
+      return failActionResult(
+        meta,
+        'unsupported',
+        'UNPARSED_CLAUSE',
+        `Corpus "${meta.corpus}" cannot lower a dispel action.`,
+      );
+    }
+    const duration = resolveDurationType(parsed.abilityType);
+    if (!duration.ok) {
+      return failActionResult(meta, 'unsupported', 'UNPARSED_CLAUSE', duration.reason);
+    }
+    const usage = resolveUsageTime(meta.usageTime);
+    if (!usage.ok) {
+      return failActionResult(meta, 'unsupported', 'UNPARSED_CLAUSE', usage.reason);
+    }
+    const { dispelMode, affectsCurses, affectsTargetScope } = parsed.dispelSpec;
+    const output: CompiledActionIR = {
+      kind: 'attack',
+      unitKey: meta.unitKey,
+      name: meta.name,
+      sourceKind: meta.corpus,
+      rank: meta.rank ?? 0,
+      isMagical: meta.corpus === 'spell' || meta.corpus === 'cantrip',
+      defenses: ['mental'],
+      powerMultiplier: 0,
+      range: parsed.targetRange ?? 'medium',
+      usageTime: usage.usageTime,
+      ...(duration.durationType ? { durationType: duration.durationType } : {}),
+      options: { cannotExplode: true },
+      hooks: [
+        {
+          trigger: 'onHit',
+          kind: 'dispel_effect',
+          dispelMode,
+          ...(affectsCurses !== undefined ? { affectsCurses } : {}),
+          ...(affectsTargetScope !== undefined ? { affectsTargetScope } : {}),
+        },
+      ],
+      spatialExclusions: ['area_square_random'],
+    };
+    return {
+      corpus: meta.corpus,
+      unitKey: meta.unitKey,
+      status: 'complete',
+      output,
+      diagnostics: [],
+    };
+  }
   if (parsed.healSpec) {
     return lowerHealAbility(parsed, meta);
   }
@@ -587,7 +700,23 @@ export function lowerActiveAbility(
     parsed.selfHpLossFraction !== undefined ||
     parsed.removeConditions !== undefined ||
     Boolean(parsed.conditionalCleanseSpecs?.length) ||
-    parsed.preventNextCondition
+    parsed.preventNextCondition ||
+    parsed.groundedAnchorImmunity ||
+    parsed.groundedOptimal ||
+    Boolean(parsed.conditionImmunity?.length) ||
+    parsed.immunePartiallyUnaware ||
+    parsed.autoResistPoison ||
+    parsed.rangedDefenseBonus !== undefined ||
+    parsed.magicDefenseBonus !== undefined ||
+    Boolean(parsed.weaponTagGrant?.length) ||
+    parsed.spellRangeBonusFt !== undefined ||
+    parsed.chainBonus !== undefined ||
+    parsed.dualChoiceBuff !== undefined ||
+    parsed.ignoreVitalWoundEffect ||
+    parsed.grantedStandardAction ||
+    parsed.metallicWeaponAndTarget ||
+    parsed.damageReductionSpec !== undefined ||
+    parsed.accuracyBonus !== undefined
   ) {
     return lowerSelfBuffAbility(parsed, meta);
   }
@@ -641,31 +770,6 @@ export function lowerActiveAbility(
         'cantrip:feather fall': 'movement_mode',
         'cantrip:aquatic freedom': 'movement_mode',
         'cantrip:crystal growth': 'resource_economy',
-        'spell:endure tribulation': 'damage_reduction',
-        'spell:sudden jellification': 'damage_reduction',
-        'spell:kinetic ablation': 'damage_reduction',
-        'spell:zephyr shield': 'modifier_rule',
-        'spell:wind shear': 'modifier_rule',
-        'spell:extended sinews': 'modifier_rule',
-        'spell:greater extended sinews': 'modifier_rule',
-        'spell:boon of aggression': 'modifier_rule',
-        'spell:boon of precision': 'modifier_rule',
-        'spell:boon of deadly fortune': 'modifier_rule',
-        'spell:boon of living steel': 'modifier_rule',
-        'spell:boon of tempered steel': 'modifier_rule',
-        'spell:reveal victory': 'modifier_rule',
-        'spell:greater reveal victory': 'modifier_rule',
-        'spell:magnetic blade': 'modifier_rule',
-        'spell:empowered magnetic blade': 'modifier_rule',
-        'spell:call lightning': 'modifier_rule',
-        'spell:mighty call lightning': 'modifier_rule',
-        'spell:greater foresee safety': 'modifier_rule',
-        'spell:stoneskin': 'damage_reduction',
-        'spell:shadowguide': 'modifier_rule',
-        'spell:greater shadowguide': 'modifier_rule',
-        'spell:mass vineward': 'damage_reduction',
-        'spell:precognitive precision': 'modifier_rule',
-        'spell:greater precognitive precision': 'modifier_rule',
       } as Readonly<Record<string, SpellUnmodeledDomainKind | undefined>>
     )[meta.unitKey];
   if (fallbackDomain) {
@@ -677,6 +781,9 @@ export function lowerActiveAbility(
       dispel_suppress: 'MISSING_HOOK_DISPEL_SUPPRESS',
       damage_reduction: 'MISSING_HOOK_DAMAGE_REDUCTION',
       resource_economy: 'MISSING_HOOK_RESOURCE_ECONOMY',
+      delayed_damage: 'MISSING_HOOK_DELAYED_DMG',
+      zone_barrier: 'MISSING_HOOK_ZONE_BARRIER',
+      retaliation: 'MISSING_HOOK_RETALIATION',
       modifier_rule: 'MISSING_HOOK_MODIFIER_RULE',
       non_combat_utility: 'NON_COMBAT_CLAUSE',
     } as const satisfies Record<SpellUnmodeledDomainKind, CompileReasonCode>;

@@ -316,9 +316,9 @@ export const SPELL_ATTACK_VARIANT_PATTERNS: readonly PatternDef<ParsedClauseItem
   pat(
     'spell_melee_strikes_gain_long_tag',
     'your melee strikes gain the [hasAir: air tag and the] long weapon tag [extra: , allowing you to attack targets up to {reachFt:int} feet away from you]',
-    () => ({
-      kind: 'unmodeled_domain',
-      domain: 'modifier_rule',
+    (m) => ({
+      kind: 'weapon_tag_grant',
+      tags: m.flags.hasAir ? ['Air', 'Long'] : ['Long'],
     }),
   ),
   pat(
