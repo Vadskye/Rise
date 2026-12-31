@@ -42,10 +42,10 @@ function applyDruidBase(c: Creature, level: number) {
   const spells =
     rank1 >= 1
       ? [
-        `Armor Bolt Rank ${spellRank}`,
-        `Fortitude Bolt Rank ${spellRank}`,
-        `Reflex Cone Rank ${spellRank}`,
-      ]
+          `Armor Bolt Rank ${spellRank}`,
+          `Fortitude Bolt Rank ${spellRank}`,
+          `Reflex Cone Rank ${spellRank}`,
+        ]
       : [];
 
   applyCompiledArchetypeToCreature(
