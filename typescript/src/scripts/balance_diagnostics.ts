@@ -31,6 +31,13 @@ import {
 
 export type EncounterKind = 'average_stock' | 'std_monsters' | 'non_elite_squad' | 'solo_elite';
 
+export const ENCOUNTER_KINDS: readonly EncounterKind[] = [
+  'average_stock',
+  'std_monsters',
+  'non_elite_squad',
+  'solo_elite',
+];
+
 export const STANDARD_MONSTER_PARTY_ROLES: readonly RiseMonsterRole[] = [
   'brute',
   'leader',
@@ -85,6 +92,7 @@ export interface BalanceMatrixReport {
   buildGroups?: string[];
   cells: BalanceCellResult[];
   durationMs: number;
+  encounter?: EncounterKind;
   iterations: number;
   levels?: readonly number[];
   monsterRoles?: readonly RiseMonsterRole[];
@@ -96,12 +104,23 @@ export interface BalanceMatrixReport {
 
 export interface BalanceMatrixOptions {
   buildGroups?: string[];
+  encounter?: EncounterKind;
   iterations?: number;
   levels?: readonly number[];
   monsterRoles?: readonly RiseMonsterRole[];
   seed: number;
   thresholds?: Partial<OutlierThresholds>;
   verbose?: boolean;
+}
+
+export function parseEncounterKind(value: string): EncounterKind {
+  const normalized = value.trim().toLowerCase() as EncounterKind;
+  if (ENCOUNTER_KINDS.includes(normalized)) {
+    return normalized;
+  }
+  throw new Error(
+    `Invalid --encounter value: "${value}". Expected one of: ${ENCOUNTER_KINDS.join(', ')}.`,
+  );
 }
 
 export function parseMonsterRoles(value: string): RiseMonsterRole[] {
@@ -286,6 +305,7 @@ export function classifyOutliers(
 function collectBalanceCellJobs(options: {
   levels?: readonly number[];
   buildGroups?: string[];
+  encounter?: EncounterKind;
   monsterRoles?: readonly RiseMonsterRole[];
   iterations: number;
   seed: number;
@@ -297,6 +317,7 @@ function collectBalanceCellJobs(options: {
   const enemyTeamName = 'Enemies';
   const sharedOptions: SharedBalanceMatrixOptions = {
     stockMonsters,
+    encounter: options.encounter,
     monsterRoles: options.monsterRoles,
     partyTeamName,
     enemyTeamName,
@@ -336,6 +357,7 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
 
   const seed = options.seed;
   const levels = options.levels;
+  const encounter = options.encounter;
   const monsterRoles = options.monsterRoles;
   const verbose = options.verbose ?? false;
   const thresholds: OutlierThresholds = {
@@ -348,6 +370,7 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
   const jobs = collectBalanceCellJobs({
     levels,
     buildGroups: options.buildGroups,
+    encounter,
     monsterRoles,
     iterations,
     seed,
@@ -365,6 +388,7 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
     iterations,
     buildGroups: options.buildGroups,
     levels,
+    encounter,
     monsterRoles,
     thresholds,
     durationMs,
@@ -478,6 +502,7 @@ export async function runBalanceMatrixParallel(
 
   const seed = options.seed;
   const levels = options.levels;
+  const encounter = options.encounter;
   const monsterRoles = options.monsterRoles;
   const verbose = options.verbose ?? false;
   const thresholds: OutlierThresholds = {
@@ -490,6 +515,7 @@ export async function runBalanceMatrixParallel(
   const jobs = collectBalanceCellJobs({
     levels,
     buildGroups: options.buildGroups,
+    encounter,
     monsterRoles,
     iterations,
     seed,
@@ -521,6 +547,7 @@ export async function runBalanceMatrixParallel(
     iterations,
     buildGroups: options.buildGroups,
     levels,
+    encounter,
     monsterRoles,
     thresholds,
     durationMs,
@@ -536,6 +563,7 @@ interface AverageStockSquad {
 }
 
 interface SharedBalanceMatrixOptions {
+  encounter?: EncounterKind;
   enemyTeamName: string;
   monsterRoles?: readonly RiseMonsterRole[];
   stockMonsters: StockMonsters;
@@ -545,6 +573,10 @@ interface SharedBalanceMatrixOptions {
   verbose: boolean;
   warnings: string[];
   averageStockCache: Map<number, AverageStockSquad>;
+}
+
+function shouldRunEncounter(shared: SharedBalanceMatrixOptions, kind: EncounterKind): boolean {
+  return shared.encounter === undefined || shared.encounter === kind;
 }
 
 function getAverageStockSquad(
@@ -608,120 +640,142 @@ function collectEncounterCellJobsForTeam(
   };
 
   // 1. Average Stock (1-4 random stock characters vs 1-4 party members per fight)
-  const averageStock = getAverageStockSquad(shared, team.level);
-  jobs.push({
-    ...common,
-    encounter: 'average_stock',
-    enemyLabel: averageStock.label,
-    enemyMembers: averageStock.members,
-    randomizeTeamSizes: { min: 1, max: SQUAD_SIZE },
-  });
+  if (shouldRunEncounter(shared, 'average_stock')) {
+    const averageStock = getAverageStockSquad(shared, team.level);
+    jobs.push({
+      ...common,
+      encounter: 'average_stock',
+      enemyLabel: averageStock.label,
+      enemyMembers: averageStock.members,
+      randomizeTeamSizes: { min: 1, max: SQUAD_SIZE },
+    });
+  }
 
   if (shared.monsterRoles === undefined) {
+    if (shared.encounter === 'non_elite_squad') {
+      shared.warnings.push(
+        `Warning: Encounter "non_elite_squad" requires --monster-role; skipping non_elite_squad.`,
+      );
+    }
+
     // 2. Standard 4-role non-elite monster party (1-4 monsters vs 1-4 party members per fight)
-    const partyMonsters: CombatantSnapshot[] = [];
-    const missingNames: string[] = [];
-    for (const role of STANDARD_MONSTER_PARTY_ROLES) {
-      const built = buildStockMonsterSnapshot(
+    if (shouldRunEncounter(shared, 'std_monsters')) {
+      const partyMonsters: CombatantSnapshot[] = [];
+      const missingNames: string[] = [];
+      for (const role of STANDARD_MONSTER_PARTY_ROLES) {
+        const built = buildStockMonsterSnapshot(
+          shared.stockMonsters,
+          role,
+          team.level,
+          false,
+          shared.enemyTeamName,
+        );
+        if (built) {
+          partyMonsters.push(built.snapshot);
+        } else {
+          missingNames.push(formatStockMonsterName(role, team.level, false));
+        }
+      }
+      if (missingNames.length === 0) {
+        jobs.push({
+          ...common,
+          encounter: 'std_monsters',
+          enemyLabel: `Monster Party (L${team.level})`,
+          enemyMembers: partyMonsters,
+          randomizeTeamSizes: { min: 1, max: SQUAD_SIZE },
+        });
+      } else {
+        shared.warnings.push(
+          `Warning: Missing stock monster(s) ${missingNames.join(', ')}; skipping standard monster party.`,
+        );
+      }
+    }
+
+    // 3. Single default elite (leader)
+    if (shouldRunEncounter(shared, 'solo_elite')) {
+      const elite = buildStockMonsterSnapshot(
+        shared.stockMonsters,
+        DEFAULT_ELITE_ROLE,
+        team.level,
+        true,
+        shared.enemyTeamName,
+      );
+      if (elite) {
+        jobs.push({
+          ...common,
+          encounter: 'solo_elite',
+          monsterRole: DEFAULT_ELITE_ROLE,
+          enemyLabel: `1x ${elite.name}`,
+          enemyMembers: [elite.snapshot],
+        });
+      } else {
+        shared.warnings.push(
+          `Warning: Missing stock monster ${formatStockMonsterName(DEFAULT_ELITE_ROLE, team.level, true)}; skipping solo elite.`,
+        );
+      }
+    }
+
+    return jobs;
+  }
+
+  if (shared.encounter === 'std_monsters') {
+    shared.warnings.push(
+      `Warning: Encounter "std_monsters" is not used with --monster-role; skipping std_monsters.`,
+    );
+  }
+
+  for (const role of shared.monsterRoles) {
+    // 2. 4x Non-Elite Squad
+    if (shouldRunEncounter(shared, 'non_elite_squad')) {
+      const nonElite = buildStockMonsterSnapshot(
         shared.stockMonsters,
         role,
         team.level,
         false,
         shared.enemyTeamName,
       );
-      if (built) {
-        partyMonsters.push(built.snapshot);
+      if (nonElite) {
+        const squadSnapshots = withUniqueMemberIds(
+          Array.from({ length: SQUAD_SIZE }, () => nonElite.snapshot),
+          '_',
+          shared.enemyTeamName,
+        );
+        jobs.push({
+          ...common,
+          encounter: 'non_elite_squad',
+          monsterRole: role,
+          enemyLabel: `${SQUAD_SIZE}x ${nonElite.name}`,
+          enemyMembers: squadSnapshots,
+        });
       } else {
-        missingNames.push(formatStockMonsterName(role, team.level, false));
+        shared.warnings.push(
+          `Warning: Missing stock monster ${formatStockMonsterName(role, team.level, false)}; skipping squad.`,
+        );
       }
-    }
-    if (missingNames.length === 0) {
-      jobs.push({
-        ...common,
-        encounter: 'std_monsters',
-        enemyLabel: `Monster Party (L${team.level})`,
-        enemyMembers: partyMonsters,
-        randomizeTeamSizes: { min: 1, max: SQUAD_SIZE },
-      });
-    } else {
-      shared.warnings.push(
-        `Warning: Missing stock monster(s) ${missingNames.join(', ')}; skipping standard monster party.`,
-      );
-    }
-
-    // 3. Single default elite (leader)
-    const elite = buildStockMonsterSnapshot(
-      shared.stockMonsters,
-      DEFAULT_ELITE_ROLE,
-      team.level,
-      true,
-      shared.enemyTeamName,
-    );
-    if (elite) {
-      jobs.push({
-        ...common,
-        encounter: 'solo_elite',
-        monsterRole: DEFAULT_ELITE_ROLE,
-        enemyLabel: `1x ${elite.name}`,
-        enemyMembers: [elite.snapshot],
-      });
-    } else {
-      shared.warnings.push(
-        `Warning: Missing stock monster ${formatStockMonsterName(DEFAULT_ELITE_ROLE, team.level, true)}; skipping solo elite.`,
-      );
-    }
-
-    return jobs;
-  }
-
-  for (const role of shared.monsterRoles) {
-    // 2. 4x Non-Elite Squad
-    const nonElite = buildStockMonsterSnapshot(
-      shared.stockMonsters,
-      role,
-      team.level,
-      false,
-      shared.enemyTeamName,
-    );
-    if (nonElite) {
-      const squadSnapshots = withUniqueMemberIds(
-        Array.from({ length: SQUAD_SIZE }, () => nonElite.snapshot),
-        '_',
-        shared.enemyTeamName,
-      );
-      jobs.push({
-        ...common,
-        encounter: 'non_elite_squad',
-        monsterRole: role,
-        enemyLabel: `${SQUAD_SIZE}x ${nonElite.name}`,
-        enemyMembers: squadSnapshots,
-      });
-    } else {
-      shared.warnings.push(
-        `Warning: Missing stock monster ${formatStockMonsterName(role, team.level, false)}; skipping squad.`,
-      );
     }
 
     // 3. 1x Solo Elite
-    const elite = buildStockMonsterSnapshot(
-      shared.stockMonsters,
-      role,
-      team.level,
-      true,
-      shared.enemyTeamName,
-    );
-    if (elite) {
-      jobs.push({
-        ...common,
-        encounter: 'solo_elite',
-        monsterRole: role,
-        enemyLabel: `1x ${elite.name}`,
-        enemyMembers: [elite.snapshot],
-      });
-    } else {
-      shared.warnings.push(
-        `Warning: Missing stock monster ${formatStockMonsterName(role, team.level, true)}; skipping solo elite.`,
+    if (shouldRunEncounter(shared, 'solo_elite')) {
+      const elite = buildStockMonsterSnapshot(
+        shared.stockMonsters,
+        role,
+        team.level,
+        true,
+        shared.enemyTeamName,
       );
+      if (elite) {
+        jobs.push({
+          ...common,
+          encounter: 'solo_elite',
+          monsterRole: role,
+          enemyLabel: `1x ${elite.name}`,
+          enemyMembers: [elite.snapshot],
+        });
+      } else {
+        shared.warnings.push(
+          `Warning: Missing stock monster ${formatStockMonsterName(role, team.level, true)}; skipping solo elite.`,
+        );
+      }
     }
   }
 
@@ -1025,6 +1079,7 @@ export function buildMarkdownSummary(report: BalanceMatrixReport): string {
     `- Iterations: \`${report.iterations}\``,
     report.buildGroups ? `- Build groups: '${report.buildGroups.join(', ')}'` : '',
     report.levels ? `- Levels: \`${report.levels.join(', ')}\`` : '',
+    report.encounter ? `- Encounter: \`${report.encounter}\`` : '',
     report.monsterRoles
       ? `- Monster roles: \`${report.monsterRoles.join(', ')}\``
       : `- Monster roles: \`standard party (${STANDARD_MONSTER_PARTY_ROLES.join(', ')}) + elite ${DEFAULT_ELITE_ROLE}\``,

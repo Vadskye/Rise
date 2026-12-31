@@ -5,7 +5,9 @@ import {
   buildMarkdownSummary,
   DEFAULT_BALANCE_SORT,
   DEFAULT_OUTLIER_THRESHOLDS,
+  ENCOUNTER_KINDS,
   parseBalanceSort,
+  parseEncounterKind,
   parseMonsterRoles,
   runBalanceMatrixParallel,
   sortBalanceCells,
@@ -50,6 +52,7 @@ async function main() {
     .option('--seed <n>', 'Deterministic RNG seed')
     .option('--build-groups <buildGroups>', 'custom, stock, or outliers')
     .option('--levels <csv>', 'Comma-separated party benchmark levels')
+    .option('--encounter <kind>', `Encounter kind to run (${ENCOUNTER_KINDS.join(', ')})`)
     .option(
       '--monster-role <role>',
       'Stock monster role (brute, leader, skirmisher, sniper, warrior, or all). Omit for standard monster party + elite leader',
@@ -88,6 +91,8 @@ async function main() {
   const iterations = parsePositiveInt(String(cli.iterations), '--iterations');
   const seed = cli.seed ? parsePositiveInt(String(cli.seed), '--seed') : randomSeed();
   const levels = cli.levels && parseLevelsCsv(String(cli.levels));
+  const encounter =
+    cli.encounter !== undefined ? parseEncounterKind(String(cli.encounter)) : undefined;
   const monsterRoles =
     cli.monsterRole !== undefined ? parseMonsterRoles(String(cli.monsterRole)) : undefined;
   const highDprRatio = parsePositiveFloat(String(cli.highDprRatio), '--high-dpr-ratio');
@@ -106,6 +111,7 @@ async function main() {
       ? cli.buildGroups.split(',').map((g: string) => g.trim())
       : undefined,
     levels,
+    encounter,
     monsterRoles,
     thresholds: {
       highDprRatio,

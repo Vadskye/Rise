@@ -10,6 +10,7 @@ import {
   buildMarkdownSummary,
   classifyOutliers,
   parseBalanceSort,
+  parseEncounterKind,
   parseMonsterRoles,
   runBalanceMatrix,
   sortBalanceCells,
@@ -323,6 +324,18 @@ describe('parseMonsterRoles', () => {
   });
 });
 
+describe('parseEncounterKind', () => {
+  it('accepts valid encounter kinds case-insensitively and rejects invalid names', () => {
+    expect(parseEncounterKind('average_stock')).toBe('average_stock');
+    expect(parseEncounterKind('std_monsters')).toBe('std_monsters');
+    expect(parseEncounterKind('non_elite_squad')).toBe('non_elite_squad');
+    expect(parseEncounterKind('  SOLO_ELITE ')).toBe('solo_elite');
+    expect(() => parseEncounterKind('boss_rush')).toThrow(
+      /average_stock, std_monsters, non_elite_squad, solo_elite/i,
+    );
+  });
+});
+
 describe('runBalanceMatrix', () => {
   it('rejects non-positive iterations', () => {
     expect(() => runBalanceMatrix({ seed: 1, iterations: 0, levels: [11] })).toThrow(/iterations/i);
@@ -366,6 +379,62 @@ describe('runBalanceMatrix', () => {
     expect(partyCells.filter((c) => c.encounter === 'average_stock')).toHaveLength(1);
     expect(partyCells.filter((c) => c.encounter === 'non_elite_squad')).toHaveLength(5);
     expect(partyCells.filter((c) => c.encounter === 'solo_elite')).toHaveLength(5);
+  });
+
+  it('filters to solo_elite when encounter is set to solo_elite', () => {
+    const report = runBalanceMatrix({
+      seed: 7,
+      iterations: 1,
+      levels: [11],
+      encounter: 'solo_elite',
+    });
+    expect(report.warnings).toEqual([]);
+    expect(report.encounter).toBe('solo_elite');
+    expect(report.cells).toHaveLength(1);
+    expect(report.cells[0].encounter).toBe('solo_elite');
+    expect(report.cells[0].monsterRole).toBe('leader');
+
+    const md = buildMarkdownSummary(report);
+    expect(md).toContain('- Encounter: `solo_elite`');
+  });
+
+  it('filters to solo_elite across requested monsterRoles', () => {
+    const report = runBalanceMatrix({
+      seed: 7,
+      iterations: 1,
+      levels: [11],
+      encounter: 'solo_elite',
+      monsterRoles: ['brute', 'sniper'],
+    });
+    expect(report.warnings).toEqual([]);
+    expect(report.cells).toHaveLength(2);
+    expect(report.cells.every((c) => c.encounter === 'solo_elite')).toBe(true);
+    expect(report.cells.map((c) => c.monsterRole)).toEqual(['brute', 'sniper']);
+  });
+
+  it('warns when requested encounter is incompatible with monsterRoles setting', () => {
+    const missingRoleReport = runBalanceMatrix({
+      seed: 7,
+      iterations: 1,
+      levels: [11],
+      encounter: 'non_elite_squad',
+    });
+    expect(missingRoleReport.cells).toHaveLength(0);
+    expect(missingRoleReport.warnings).toEqual([
+      expect.stringContaining('Encounter "non_elite_squad" requires --monster-role'),
+    ]);
+
+    const withRoleReport = runBalanceMatrix({
+      seed: 7,
+      iterations: 1,
+      levels: [11],
+      encounter: 'std_monsters',
+      monsterRoles: ['brute'],
+    });
+    expect(withRoleReport.cells).toHaveLength(0);
+    expect(withRoleReport.warnings).toEqual([
+      expect.stringContaining('Encounter "std_monsters" is not used with --monster-role'),
+    ]);
   });
 
   it('duplicates build-group PCs 4x, reports per-character DPR, and stays deterministic', () => {
