@@ -6,11 +6,14 @@ import type {
   CombatActionSpec,
   CombatantSnapshot,
 } from '@src/combat/combat_types';
+import type { Creature } from '@src/character_sheet/creature';
 import {
   formatActionAiPreviewLines,
+  formatCharacterReportLines,
+  formatCombatantActions,
+  formatCombatantWeaponsLines,
   formatCompilerSummaryLines,
-  formatSnapshotActions,
-} from './explain_character';
+} from './explain_character_formatters';
 
 function makeSnapshot(
   actions: CombatActionSpec[],
@@ -120,7 +123,7 @@ function makeAttack(overrides: Partial<AttackActionSpec> = {}): AttackActionSpec
   };
 }
 
-describe('formatSnapshotActions', () => {
+describe('formatCombatantActions', () => {
   it('skips default/weapon actions and formats bound strike accuracy with mundaneNonProjectileAccuracy', () => {
     const snap = makeSnapshot([
       makeAttack({ name: 'Default Attack', sourceKind: 'default' }),
@@ -128,7 +131,7 @@ describe('formatSnapshotActions', () => {
       makeAttack(),
     ]);
 
-    const lines = formatSnapshotActions(snap);
+    const lines = formatCombatantActions(snap);
     expect(lines).toHaveLength(1);
     // eff = base(5) + mundaneNonProj(2) + weaponAcc(2) + strikeBonus(1) + accMod(-1) + scaling(0) = +9
     expect(lines[0]).toContain('Ground Slam (maneuver, rank 1, weapon=talon[0])');
@@ -151,7 +154,7 @@ describe('formatSnapshotActions', () => {
       }),
     ]);
 
-    const lines = formatSnapshotActions(snap);
+    const lines = formatCombatantActions(snap);
     expect(lines).toHaveLength(2);
     // magicalPower (11) > mundanePower (7) -> floorAwayFromZero(11 * 0.5) = +5
     expect(lines[0]).toContain('power=0.5x magical (+5)');
@@ -191,7 +194,7 @@ describe('formatSnapshotActions', () => {
       },
     ];
 
-    const lines = formatSnapshotActions(snap, meta);
+    const lines = formatCombatantActions(snap, meta);
     expect(lines[0]).toContain('augmentHooks=[extra_damage(+3)]');
     expect(lines[1]).toContain('augment: Superior Maneuver (excessRank=3)');
     expect(lines[2]).toContain(
@@ -216,7 +219,7 @@ describe('formatSnapshotActions', () => {
       } as unknown as CombatActionSpec,
     ]);
 
-    const lines = formatSnapshotActions(snap);
+    const lines = formatCombatantActions(snap);
     expect(lines).toEqual(['  - Ostentatious Flex [buff, maneuver]']);
   });
 
@@ -240,7 +243,7 @@ describe('formatSnapshotActions', () => {
       } as unknown as CombatActionSpec,
     ]);
 
-    const lines = formatSnapshotActions(snap);
+    const lines = formatCombatantActions(snap);
     expect(lines[0]).toContain('Disciplined Blow (maneuver, rank 1, legacy, weapon=talon[0])');
     expect(lines[1]).toContain('Fireball (spell, rank 1, compiled, weapon=talon[0])');
     expect(lines[2]).toBe('  - Arcane Surge [self_buff, spell, compiled]');
@@ -278,18 +281,18 @@ describe('formatSnapshotActions', () => {
 
     const withLegacy = formatCompilerSummaryLines({
       ...baseCtx,
-      snapshot: makeSnapshot([makeAttack({ provenance: 'legacy' })]),
+      combatant: makeSnapshot([makeAttack({ provenance: 'legacy' })]),
     });
     expect(withLegacy.some((l) => l.includes('used the legacy parser'))).toBe(true);
 
     const withoutLegacy = formatCompilerSummaryLines({
       ...baseCtx,
-      snapshot: makeSnapshot([makeAttack({ provenance: 'compiled' })]),
+      combatant: makeSnapshot([makeAttack({ provenance: 'compiled' })]),
     });
     expect(withoutLegacy.some((l) => l.includes('used the legacy parser'))).toBe(false);
   });
 
-  it('flags unbound strike actions explicitly in formatSnapshotActions', () => {
+  it('flags unbound strike actions explicitly in formatCombatantActions', () => {
     const snap = makeSnapshot([
       makeAttack({
         name: 'Adaptive Blow (Impact)',
@@ -300,7 +303,7 @@ describe('formatSnapshotActions', () => {
       }),
     ]);
 
-    const lines = formatSnapshotActions(snap);
+    const lines = formatCombatantActions(snap);
     expect(lines[0]).toContain('weapon=UNBOUND');
     expect(lines[0]).toContain('impact>=5');
   });
@@ -331,5 +334,92 @@ describe('formatSnapshotActions', () => {
     expect(lines[2]).toContain('talon');
     expect(lines[2]).toContain('2x(2d8)');
     expect(lines[2]).toContain('critAcc=+2');
+  });
+});
+
+describe('formatCombatantWeaponsLines', () => {
+  it('formats weapon accuracy and effective strike accuracy including mundaneNonProjectileAccuracy', () => {
+    const snap = makeSnapshot([]);
+    const lines = formatCombatantWeaponsLines(snap);
+    expect(lines[0]).toContain('Combatant Weapons & Strikes');
+    expect(lines[1]).toContain('mundaneNonProjectileAccuracy=+2');
+    // base(5) + weapon(2) + strike(1) + mundaneNonProj(2) = +10
+    expect(lines[2]).toContain('talon: damage=1d8, weaponAccuracy=+2, effectiveStrikeAccuracy=+10');
+  });
+
+  it('prints (none) when combatant has no weapons', () => {
+    const snap = makeSnapshot([], { weapons: [] });
+    const lines = formatCombatantWeaponsLines(snap);
+    expect(lines[2]).toBe('  (none)');
+  });
+});
+
+describe('formatCharacterReportLines', () => {
+  function makeStubCreature(): Creature {
+    return {
+      name: 'Test Fighter',
+      level: 1,
+      base_class: 'fighter',
+      is_monster: false,
+      elite: false,
+      monster_type: '',
+      strength: 2,
+      dexterity: 1,
+      constitution: 1,
+      intelligence: 0,
+      perception: 0,
+      willpower: 0,
+      magical_power: 0,
+      magical_power_explanation: '',
+      magical_power_permanent_modifier: 0,
+      magical_power_attuned_modifier: 0,
+      mundane_power: 2,
+      mundane_power_explanation: 'STR',
+      mundane_power_permanent_modifier: 0,
+      mundane_power_attuned_modifier: 0,
+      armor_defense: 14,
+      armor_defense_explanation: 'base',
+      brawn: 12,
+      brawn_explanation: 'base',
+      fortitude: 12,
+      fortitude_explanation: 'base',
+      mental: 10,
+      mental_explanation: 'base',
+      reflex: 11,
+      reflex_explanation: 'base',
+      vital_rolls: 0,
+      accuracy_with_strikes: 0,
+      explainProperty: (prop: string) => `${prop}=ok`,
+      calculateRank: () => 1,
+      getModifierRows: () => [],
+    } as unknown as Creature;
+  }
+
+  it('uses unified combatant path, hides falsy monster flags, and gates repeating modifiers behind verbose', () => {
+    const creature = makeStubCreature();
+    const combatant = makeSnapshot([makeAttack({ name: 'Power Strike' })]);
+
+    const compact = formatCharacterReportLines(creature, combatant, {
+      label: 'Stock Character',
+      verbose: false,
+    });
+    expect(compact.some((l) => l.includes('--- Attack Accuracy & Damage ---'))).toBe(true);
+    expect(compact.some((l) => l.includes('Power Strike'))).toBe(true);
+    expect(compact.some((l) => l.includes('Action AI Scoring Preview'))).toBe(true);
+    expect(compact.some((l) => l.includes('Combatant Weapons & Strikes'))).toBe(true);
+    expect(compact.some((l) => l.includes('Monster:'))).toBe(false);
+    expect(compact.some((l) => l.includes('Elite:'))).toBe(false);
+    expect(compact.some((l) => l.includes('Monster Type:'))).toBe(false);
+    expect(
+      compact.some((l) => l.includes('--- Repeating Modifier Rows Registered On Sheet ---')),
+    ).toBe(false);
+
+    const verbose = formatCharacterReportLines(creature, combatant, {
+      label: 'Stock Character',
+      verbose: true,
+    });
+    expect(
+      verbose.some((l) => l.includes('--- Repeating Modifier Rows Registered On Sheet ---')),
+    ).toBe(true);
   });
 });
