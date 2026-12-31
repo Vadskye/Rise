@@ -461,6 +461,9 @@ function lowerAttackAbility(
     ...(useHigherPower ? { useHigherPower: true } : {}),
     ...(parsed.areaSpec ? { areaShape: parsed.areaSpec.shape } : {}),
     ...(parsed.areaSpec ? { areaSize: parsed.areaSpec.size } : {}),
+    // areaRange is the area origin range (distinct from cast/attack range).
+    ...(parsed.areaSpec?.range ? { areaRange: parsed.areaSpec.range } : {}),
+    ...(parsed.areaSpec?.selector === 'enemies' ? { areaEnemiesOnly: true } : {}),
     ...(parsed.targetRange ? { range: parsed.targetRange } : {}),
     usageTime,
     ...(duration.durationType ? { durationType: duration.durationType } : {}),
@@ -950,6 +953,9 @@ export function lowerActiveAbility(
       powerMultiplier,
       ...(parsed.areaSpec ? { areaShape: parsed.areaSpec.shape } : {}),
       ...(parsed.areaSpec ? { areaSize: parsed.areaSpec.size } : {}),
+      // areaRange is the area origin range (distinct from cast/attack range).
+      ...(parsed.areaSpec?.range ? { areaRange: parsed.areaSpec.range } : {}),
+      ...(parsed.areaSpec?.selector === 'enemies' ? { areaEnemiesOnly: true } : {}),
       ...(parsed.targetRange ? { range: parsed.targetRange } : {}),
       usageTime: usage.usageTime,
       ...(duration.durationType ? { durationType: duration.durationType } : {}),

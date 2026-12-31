@@ -874,7 +874,7 @@ describe('scoreActionForTargets', () => {
     expect(fakeOutScore!.expectedValue - baseScore!.expectedValue).toBeCloseTo(4, 6);
   });
 
-  it('targets 2/4/6 enemies for small/med/large cones and allows dual strike on area strikes', () => {
+  it('targets 1/3/5 enemies for areaRank 0/2/4 cones and allows dual strike on area strikes', () => {
     const lightWeapon = makeWeapon({
       name: 'talon',
       accuracy: 2,
@@ -922,7 +922,7 @@ describe('scoreActionForTargets', () => {
       powerMultiplier: 0.5,
     });
     const smallScored = scoreActionForTargets(state, 'hero', smallCone, candidateIds);
-    expect(smallScored.targetIds).toHaveLength(2);
+    expect(smallScored.targetIds).toHaveLength(1);
     expect(smallScored.useDualStrike).toBe(true);
 
     const medScored = scoreActionForTargets(
@@ -931,7 +931,7 @@ describe('scoreActionForTargets', () => {
       { ...smallCone, areaRank: 2, areaSize: 'med' },
       candidateIds,
     );
-    expect(medScored.targetIds).toHaveLength(4);
+    expect(medScored.targetIds).toHaveLength(3);
 
     const largeScored = scoreActionForTargets(
       state,
@@ -939,7 +939,7 @@ describe('scoreActionForTargets', () => {
       { ...smallCone, areaRank: 4, areaSize: 'large' },
       candidateIds,
     );
-    expect(largeScored.targetIds).toHaveLength(6);
+    expect(largeScored.targetIds).toHaveLength(5);
   });
 
   it('clamps probability mass below minimumDieRoll onto minimumDieRoll in buildD10Pmf', () => {

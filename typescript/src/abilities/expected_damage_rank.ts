@@ -1,4 +1,5 @@
-import { AreaSize, SpellProfile, SpellRange } from './spell_profile';
+import { computeAreaRank } from '@src/core_mechanics/area_rank';
+import { SpellProfile, SpellRange } from './spell_profile';
 
 export interface DamageCalculationBreakdown {
   baseRank: number;
@@ -13,85 +14,6 @@ export interface DamageCalculationBreakdown {
   expectedDamageRank: number;
 }
 
-const CONE_AREA_SIZE_RANK: Partial<Record<AreaSize, number>> = {
-  tiny: 0,
-  small: 0,
-  medium: 2,
-  large: 4,
-  huge: 6,
-  gargantuan: 8,
-};
-
-const RADIUS_AREA_SIZE_RANK: Partial<Record<AreaSize, number>> = {
-  tiny: -1,
-  small: 0,
-  medium: 2,
-  large: 4,
-  huge: 6,
-  gargantuan: 8,
-};
-
-const RADIUS_RANGE_RANK: Partial<Record<SpellRange, number>> = {
-  short: 3,
-  medium: 5,
-  long: 7,
-  distant: 9,
-};
-
-const LINE_AREA_SIZE_RANK: Partial<Record<AreaSize, number>> = {
-  tiny: -1,
-  small: 0,
-  medium: 1,
-  large: 3,
-  huge: 4,
-  gargantuan: 5,
-};
-
-const WALL_AREA_SIZE_RANK: Partial<Record<AreaSize, number>> = {
-  small: 0,
-  medium: 0,
-  large: 1,
-  huge: 2,
-  gargantuan: 3,
-};
-
-const WALL_RANGE_RANK: Partial<Record<SpellRange, number>> = {
-  short: 0,
-  medium: 1,
-  long: 3,
-  distant: 5,
-};
-
-const MULTI_RANGE_RANK: Partial<Record<SpellRange, number>> = {
-  short: 1,
-  medium: 3,
-  long: 5,
-  distant: 7,
-};
-
-const MULTI_TARGET_RANK: Record<number, number> = {
-  2: 0,
-  3: 1,
-  4: 2,
-  5: 3,
-};
-
-const CHAIN_RANGE_RANK: Partial<Record<SpellRange, number>> = {
-  melee: 0,
-  short: 1,
-  medium: 3,
-  long: 5,
-  distant: 7,
-};
-
-const CHAIN_TARGET_RANK: Record<number, number> = {
-  2: 0,
-  3: 1,
-  4: 2,
-  5: 3,
-  6: 4,
-};
-
 const SINGLE_RANGE_MOD: Partial<Record<SpellRange, number>> = {
   melee: 2,
   short: 1,
@@ -101,38 +23,13 @@ const SINGLE_RANGE_MOD: Partial<Record<SpellRange, number>> = {
 };
 
 export function calculateAreaRank(profile: SpellProfile): number {
-  let areaRank = profile.enemiesOnly ? 1 : 0;
-  if (profile.area === 'cone') {
-    areaRank += CONE_AREA_SIZE_RANK[profile.areaSize] || 0;
-  } else if (profile.area === 'radius') {
-    areaRank += RADIUS_AREA_SIZE_RANK[profile.areaSize] || 0;
-    // Enemies-only personal radius counts as an extra area rank
-    if (profile.range === 'self' && profile.enemiesOnly) {
-      areaRank += 1;
-    }
-    // Radius areas can have range.
-    areaRank += RADIUS_RANGE_RANK[profile.range] || 0;
-    return areaRank;
-  } else if (profile.area === 'line') {
-    areaRank += LINE_AREA_SIZE_RANK[profile.areaSize] || 0;
-  } else if (profile.area === 'wall') {
-    // These are the values for *damaging* walls that don't block passage.
-    // Full blockage walls would use a different area scaling.
-    areaRank += WALL_AREA_SIZE_RANK[profile.areaSize] || 0;
-    // Walls basically always have a range
-    areaRank += WALL_RANGE_RANK[profile.range] || 0;
-  } else if (['multi'].includes(profile.area)) {
-    areaRank += MULTI_RANGE_RANK[profile.range] || 0;
-    areaRank += MULTI_TARGET_RANK[profile.maxTargets] || 0;
-  } else if (['chain'].includes(profile.area)) {
-    if (profile.maxTargets < 2) {
-      console.warn('Confusing chain max target count');
-    }
-    areaRank += CHAIN_RANGE_RANK[profile.range] || 0;
-    areaRank += CHAIN_TARGET_RANK[profile.maxTargets] || 0;
-  }
-
-  return areaRank;
+  return computeAreaRank({
+    shape: profile.area,
+    size: profile.areaSize,
+    range: profile.range,
+    enemiesOnly: profile.enemiesOnly,
+    maxTargets: profile.maxTargets,
+  });
 }
 
 function calculateRangeModifier(profile: SpellProfile): number {

@@ -295,6 +295,8 @@ export type CompiledActionIR =
       readonly useHigherPower?: boolean;
       readonly areaShape?: 'cone' | 'radius' | 'line' | 'burst';
       readonly areaSize?: AreaSizeCode;
+      readonly areaRange?: RangeBandCode;
+      readonly areaEnemiesOnly?: boolean;
       readonly lineWidthFt?: number;
       readonly range?: RangeBandCode;
       readonly usageTime: IrUsageTime;

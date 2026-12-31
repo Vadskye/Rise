@@ -292,4 +292,18 @@ describe('action_ir_translator', () => {
       'maneuver:adaptive_blow',
     ]);
   });
+
+  it('computes areaRank using shared standard_area_ranks rules instead of hardcoding 1', () => {
+    const getAreaRank = (overrides: Partial<Extract<CompiledActionIR, { kind: 'attack' }>>) =>
+      (translateActionIr(makeAttackIr(overrides), DEFAULT_CTX) as AttackActionSpec).areaRank;
+
+    expect(getAreaRank({})).toBeNull();
+    expect(getAreaRank({ areaShape: 'cone', areaSize: 'med' })).toBe(2);
+    expect(getAreaRank({ areaShape: 'cone', areaSize: 'small' })).toBe(0);
+    expect(getAreaRank({ areaShape: 'cone', areaSize: 'large', areaEnemiesOnly: true })).toBe(5);
+    expect(getAreaRank({ areaShape: 'radius', areaSize: 'small', areaRange: 'short' })).toBe(3);
+    expect(getAreaRank({ areaShape: 'radius', areaSize: 'med', areaEnemiesOnly: true })).toBe(4);
+    expect(getAreaRank({ areaShape: 'burst', areaSize: 'med' })).toBe(2);
+    expect(getAreaRank({ areaShape: 'line', areaSize: 'large' })).toBe(3);
+  });
 });

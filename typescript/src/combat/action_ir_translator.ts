@@ -19,6 +19,7 @@ import type {
   IrDurationType,
   IrUsageTime,
 } from '@src/compiler/lower/ir';
+import { computeAreaRank } from '@src/core_mechanics/area_rank';
 import { DicePool } from '@src/core_mechanics/dice_pool';
 
 const IR_DURATION_TO_ABILITY_DURATION: Readonly<
@@ -565,7 +566,14 @@ export function translateActionIr(
     isProjectile: false,
     ...(ir.useHigherPower ? { useHigherPower: true } : {}),
     defenses: [...ir.defenses],
-    areaRank: ir.areaSize ? 1 : null,
+    areaRank: ir.areaSize
+      ? computeAreaRank({
+          shape: ir.areaShape ?? 'radius',
+          size: ir.areaSize,
+          range: ir.areaRange ?? 'self',
+          enemiesOnly: Boolean(ir.areaEnemiesOnly),
+        })
+      : null,
     ...(ir.areaShape ? { areaShape: ir.areaShape } : {}),
     ...(ir.areaSize ? { areaSize: ir.areaSize } : {}),
     weaponAccuracy: 0,
