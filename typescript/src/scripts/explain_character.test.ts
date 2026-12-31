@@ -344,10 +344,69 @@ describe('formatCombatantActions', () => {
 
     const lines = formatActionAiPreviewLines(snap);
     expect(lines[0]).toContain('Action AI Scoring Preview');
+    expect(lines[1]).toContain('Acc');
+    expect(lines[1]).toContain('AvgHit');
     expect(lines[2]).toContain('* Power Strike');
     expect(lines[2]).toContain('talon');
     expect(lines[2]).toContain('2x(2d8)');
     expect(lines[2]).toContain('critAcc=+2');
+  });
+
+  it('shows dual-strike weapon, dice, accuracy, and conditional avgHit when dual-wielding', () => {
+    const lightWeapon = {
+      name: 'smallsword',
+      damageDice: DicePool.xdy(1, 4),
+      accuracy: 1,
+      powerMultiplier: 0.5 as const,
+      isLight: true,
+      isHeavy: false,
+      isProjectile: false,
+      isRanged: false,
+      isImpact: false,
+      impactMissThreshold: 0 as const,
+      critAccuracyBonus: 0,
+      enhancementBonus: 0,
+      isKeen: false,
+      isThrown: false,
+      isNatural: false,
+      sweepingCount: 0,
+      rawTags: ['Light' as const],
+    };
+    const snap = makeSnapshot(
+      [
+        makeAttack({
+          name: 'Sneak Attack',
+          weaponIndex: 0,
+          damageDice: DicePool.xdy(1, 4),
+          weaponAccuracy: 1,
+          accuracyModifier: 0,
+          weaponMultiplier: 2,
+          powerMultiplier: 0.5,
+          extraDamageDice: DicePool.xdy(1, 10),
+          extraDamageRequires: 'unaware_or_ally',
+        }),
+      ],
+      {
+        dexterity: 6,
+        mundanePower: 5,
+        baseAccuracy: 7,
+        strikeAccuracyBonus: 0,
+        mundaneNonProjectileAccuracy: 0,
+        hasShield: false,
+        weapons: [lightWeapon, lightWeapon],
+      },
+    );
+
+    const actionLines = formatCombatantActions(snap);
+    expect(actionLines[0]).toContain('avgHit=7.0 (+5.5 if unaware_or_ally)');
+    expect(actionLines[0]).toContain('dual[acc=+9, dice=2d4, avgHit=12.0 (+5.5 cond)]');
+
+    const previewLines = formatActionAiPreviewLines(snap);
+    expect(previewLines[0]).toContain('1v1 no allies');
+    expect(previewLines[2]).toContain('smallsword x2 (dual)');
+    expect(previewLines[2]).toContain('2x(2d4)');
+    expect(previewLines[2]).toContain('12 (+5.5)');
+    expect(previewLines[2]).toContain('+9');
   });
 });
 

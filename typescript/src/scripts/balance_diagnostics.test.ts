@@ -468,6 +468,37 @@ describe('buildMarkdownSummary', () => {
     );
   });
 
+  it('uses damageVariance.mean (damage per acting turn) in the DPR column when available', () => {
+    const md = buildMarkdownSummary({
+      seed: 1,
+      iterations: 10,
+      thresholds: { highDprRatio: 1.5, severeDprRatio: 2, fastTtkRatio: 0.67 },
+      durationMs: 100,
+      warnings: [],
+      outliers: [],
+      cells: [
+        makeCell({
+          buildName: 'Rogue 11',
+          level: 11,
+          encounter: 'solo_elite',
+          dpr: { ...emptyDprAttribution(), baseDamage: 12.26, totalDamage: 12.26 },
+          damageVariance: { turns: 150, mean: 19.2, stdDev: 5.5, cvPct: 28.6 },
+        }),
+        makeCell({
+          buildName: 'Fallback',
+          level: 11,
+          encounter: 'solo_elite',
+          dpr: { ...emptyDprAttribution(), baseDamage: 8.5, totalDamage: 8.5 },
+          damageVariance: undefined,
+        }),
+      ],
+    });
+    expect(md).toContain('- DPR: damage per acting combatant turn');
+    expect(md).toContain('19.20');
+    expect(md).not.toContain('12.26');
+    expect(md).toContain('8.50');
+  });
+
   it('generates stock_solo cells for each requested level when buildGroups includes stock', () => {
     const report = runBalanceMatrix({
       seed: 42,

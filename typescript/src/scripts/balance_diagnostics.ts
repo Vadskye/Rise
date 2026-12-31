@@ -865,6 +865,7 @@ export function buildMarkdownSummary(report: BalanceMatrixReport): string {
       ? `- Monster roles: \`${report.monsterRoles.join(', ')}\``
       : `- Monster roles: \`standard party (${STANDARD_MONSTER_PARTY_ROLES.join(', ')}) + elite ${DEFAULT_ELITE_ROLE}\``,
     `- Pipeline: \`compiler\``,
+    `- DPR: damage per acting combatant turn`,
     `- Thresholds: high DPR >= \`${report.thresholds.highDprRatio}\`, severe DPR >= \`${report.thresholds.severeDprRatio}\`, fast kill <= \`${report.thresholds.fastTtkRatio}\``,
     `- Cells: \`${report.cells.length}\` | Flagged outlier cells: \`${report.outliers.length}\``,
     `- Runtime: \`${(report.durationMs / 1000).toFixed(2)}s\``,
@@ -891,13 +892,18 @@ export function buildMarkdownSummary(report: BalanceMatrixReport): string {
     { header: 'Abilities', align: 'left' },
   ];
 
+  const fmtDpr = (cell: BalanceCellResult): string =>
+    cell.damageVariance && cell.damageVariance.turns > 0
+      ? cell.damageVariance.mean.toFixed(2)
+      : cell.dpr.totalDamage.toFixed(2);
+
   const rows = report.cells.map((cell) => [
     cell.buildName,
     String(cell.level),
     cell.encounter,
     `${cell.winRate.toFixed(1)}%`,
     cell.turns.average.toFixed(2),
-    cell.dpr.totalDamage.toFixed(2),
+    fmtDpr(cell),
     fmtCvPct(cell.damageVariance),
     fmtAccPct(cell.standardActionHitRate),
     fmtStandardActions(cell.standardActions),

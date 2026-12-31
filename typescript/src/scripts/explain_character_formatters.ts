@@ -8,9 +8,17 @@ import type {
   RawModifierRow,
 } from '@src/builds/build_spec_types';
 import type { Creature } from '@src/character_sheet/creature';
-import { scoreActionForTargets } from '@src/combat/action_ai';
+import {
+  buildDualStrikeAction,
+  scoreActionForTargets,
+  type ScoredAttackAction,
+} from '@src/combat/action_ai';
 import { buildSnapshotForCreature } from '@src/combat/combat_scenario';
-import { computeTotalAccuracy, floorAwayFromZero } from '@src/combat/combat_math';
+import {
+  computeTotalAccuracy,
+  evaluateUnconditionalExtraDamage,
+  floorAwayFromZero,
+} from '@src/combat/combat_math';
 import { createSeededRng } from '@src/combat/dice';
 import type {
   AttackActionSpec,
@@ -173,10 +181,97 @@ function getPreviewLeaderTarget(level: number): CombatantSnapshot | null {
   }
 }
 
+function resolveAttackPowerSource(
+  combatant: CombatantSnapshot,
+  action: AttackActionSpec,
+): { powerSource: 'mundane' | 'magical'; rawPower: number } {
+  if (action.useHigherPower) {
+    return combatant.magicalPower > combatant.mundanePower
+      ? { powerSource: 'magical', rawPower: combatant.magicalPower }
+      : { powerSource: 'mundane', rawPower: combatant.mundanePower };
+  }
+  if (action.isMagical) {
+    return { powerSource: 'magical', rawPower: combatant.magicalPower };
+  }
+  return { powerSource: 'mundane', rawPower: combatant.mundanePower };
+}
+
+function computeActionEffectiveAccuracy(
+  combatant: CombatantSnapshot,
+  action: AttackActionSpec,
+): number {
+  const baseAccuracy =
+    (action.isBrawling ? combatant.brawlingAccuracy : combatant.baseAccuracy) +
+    (!action.isMagical && !action.isProjectile ? (combatant.mundaneNonProjectileAccuracy ?? 0) : 0);
+  const strikeAccuracyBonus = action.isStrike ? combatant.strikeAccuracyBonus : 0;
+  return computeTotalAccuracy({
+    baseAccuracy,
+    weaponAccuracy: action.weaponAccuracy,
+    strikeAccuracyBonus,
+    attackModifier: action.accuracyModifier,
+    scalingAccuracyBonus: action.scalingAccuracyBonus,
+    modifiers: [],
+  });
+}
+
+function computeAverageHitDamage(
+  combatant: CombatantSnapshot,
+  action: AttackActionSpec,
+): { baseHitAvg: number; conditionalAvg: number } {
+  const { rawPower } = resolveAttackPowerSource(combatant, action);
+  const baseDiceAvg = action.damageDice.averageDamage() * action.weaponMultiplier;
+  const resolvedPower =
+    action.powerMultiplier > 0 ? floorAwayFromZero(rawPower * action.powerMultiplier) : 0;
+  const uncondExtra = evaluateUnconditionalExtraDamage(rawPower, action);
+  const uncondExtraAvg = uncondExtra.flatBonus + uncondExtra.extraDice.averageDamage();
+  const augmentFlat = action.hooks.reduce(
+    (sum, h) =>
+      h.effect.kind === 'extra_damage' && h.effect.source === 'augment'
+        ? sum + (h.effect.flat ?? 0)
+        : sum,
+    0,
+  );
+  const rawExtraAvg = action.extraDamageDice.averageDamage() + action.extraDamageFlat;
+  const hasConditionalExtra = action.extraDamageRequires !== undefined;
+  const uncondBody =
+    baseDiceAvg +
+    resolvedPower +
+    uncondExtraAvg +
+    augmentFlat +
+    (hasConditionalExtra ? 0 : rawExtraAvg);
+  const condBody = hasConditionalExtra ? rawExtraAvg : 0;
+  return {
+    baseHitAvg: uncondBody * action.globalMultiplier,
+    conditionalAvg: condBody * action.globalMultiplier,
+  };
+}
+
+function formatDualWeaponLabel(combatant: CombatantSnapshot): string | undefined {
+  if (combatant.weapons.length < 2) {
+    return undefined;
+  }
+  const primary = combatant.weapons[0].name;
+  const secondary = combatant.weapons[1].name;
+  return primary === secondary ? `${primary} x2 (dual)` : `${primary}+${secondary} (dual)`;
+}
+
+function formatHitDamageShort(hit: { baseHitAvg: number; conditionalAvg: number }): string {
+  const base = Number.isInteger(hit.baseHitAvg)
+    ? hit.baseHitAvg.toFixed(0)
+    : hit.baseHitAvg.toFixed(1);
+  if (hit.conditionalAvg <= 0) {
+    return base;
+  }
+  const cond = Number.isInteger(hit.conditionalAvg)
+    ? hit.conditionalAvg.toFixed(0)
+    : hit.conditionalAvg.toFixed(1);
+  return `${base} (+${cond})`;
+}
+
 function scoreAttackActionsAgainstTarget(
   attacker: CombatantSnapshot,
   target: CombatantSnapshot,
-): Map<string, number> {
+): Map<string, ScoredAttackAction> {
   const targetId = target.id === attacker.id ? `${target.id}__twin` : target.id;
   const resolvedTarget: CombatantSnapshot = {
     ...target,
@@ -204,13 +299,13 @@ function scoreAttackActionsAgainstTarget(
     log: [],
   } as unknown as FightState;
 
-  const scores = new Map<string, number>();
+  const scores = new Map<string, ScoredAttackAction>();
   for (const action of attacker.actions) {
     if (action.kind !== 'attack' || action.usageTime === 'elite') {
       continue;
     }
     const scored = scoreActionForTargets(state, attacker.id, action, [targetId]);
-    scores.set(action.name, scored.expectedValue);
+    scores.set(action.name, scored);
   }
   return scores;
 }
@@ -288,20 +383,7 @@ export function formatCombatantActions(
       continue;
     }
 
-    const baseAccuracy =
-      (action.isBrawling ? combatant.brawlingAccuracy : combatant.baseAccuracy) +
-      (!action.isMagical && !action.isProjectile
-        ? (combatant.mundaneNonProjectileAccuracy ?? 0)
-        : 0);
-    const strikeAccuracyBonus = action.isStrike ? combatant.strikeAccuracyBonus : 0;
-    const effectiveAccuracy = computeTotalAccuracy({
-      baseAccuracy,
-      weaponAccuracy: action.weaponAccuracy,
-      strikeAccuracyBonus,
-      attackModifier: action.accuracyModifier,
-      scalingAccuracyBonus: action.scalingAccuracyBonus,
-      modifiers: [],
-    });
+    const effectiveAccuracy = computeActionEffectiveAccuracy(combatant, action);
 
     const headerParts: string[] = [action.sourceKind];
     if (action.rank !== undefined) {
@@ -338,23 +420,7 @@ export function formatCombatantActions(
       dmgParts.push(`globalMult=${action.globalMultiplier}x`);
     }
     if (action.powerMultiplier > 0) {
-      let powerSource: 'mundane' | 'magical';
-      let rawPower: number;
-      if (action.useHigherPower) {
-        if (combatant.magicalPower > combatant.mundanePower) {
-          powerSource = 'magical';
-          rawPower = combatant.magicalPower;
-        } else {
-          powerSource = 'mundane';
-          rawPower = combatant.mundanePower;
-        }
-      } else if (action.isMagical) {
-        powerSource = 'magical';
-        rawPower = combatant.magicalPower;
-      } else {
-        powerSource = 'mundane';
-        rawPower = combatant.mundanePower;
-      }
+      const { powerSource, rawPower } = resolveAttackPowerSource(combatant, action);
       const resolvedPower = floorAwayFromZero(rawPower * action.powerMultiplier);
       dmgParts.push(
         `power=${action.powerMultiplier}x ${powerSource} (${formatSigned(resolvedPower)})`,
@@ -381,11 +447,30 @@ export function formatCombatantActions(
       dmgParts.push(`augmentHooks=[${hookStrs.join(', ')}]`);
     }
 
+    const hitAvg = computeAverageHitDamage(combatant, action);
+    const condSuffix =
+      hitAvg.conditionalAvg > 0 && action.extraDamageRequires
+        ? ` (+${hitAvg.conditionalAvg.toFixed(1)} if ${action.extraDamageRequires})`
+        : '';
+    dmgParts.push(`avgHit=${hitAvg.baseHitAvg.toFixed(1)}${condSuffix}`);
+
+    const dualAction = buildDualStrikeAction(combatant, action);
+    let dualSuffix = '';
+    if (dualAction) {
+      const dualAcc = computeActionEffectiveAccuracy(combatant, dualAction);
+      const dualHit = computeAverageHitDamage(combatant, dualAction);
+      const dualCond =
+        dualHit.conditionalAvg > 0 && dualAction.extraDamageRequires
+          ? ` (+${dualHit.conditionalAvg.toFixed(1)} cond)`
+          : '';
+      dualSuffix = ` dual[acc=${formatSigned(dualAcc)}, dice=${dualAction.damageDice.toString()}, avgHit=${dualHit.baseHitAvg.toFixed(1)}${dualCond}]`;
+    }
+
     const flagParts = formatAttackFlags(action);
     const flagSuffix = flagParts.length > 0 ? ` [${flagParts.join(', ')}]` : '';
 
     lines.push(
-      `  - ${action.name} (${headerParts.join(', ')}${weaponLabel}): acc[${accParts.join(', ')}] dmg[${dmgParts.join(', ')}]${flagSuffix}`,
+      `  - ${action.name} (${headerParts.join(', ')}${weaponLabel}): acc[${accParts.join(', ')}] dmg[${dmgParts.join(', ')}]${dualSuffix}${flagSuffix}`,
     );
 
     const metas = metadataByTarget.get(action.name.trim().toLowerCase()) ?? [];
@@ -435,23 +520,47 @@ export function formatActionAiPreviewLines(combatant: CombatantSnapshot): string
   const twinScores = scoreAttackActionsAgainstTarget(combatant, combatant);
 
   const rows = attacks.map((action) => {
-    const leaderEv = leaderScores?.get(action.name);
-    const twinEv = twinScores.get(action.name) ?? -Infinity;
+    const leaderScored = leaderScores?.get(action.name);
+    const twinScored = twinScores.get(action.name);
+    const leaderEv = leaderScored?.expectedValue;
+    const twinEv = twinScored?.expectedValue ?? -Infinity;
+    const primaryScored = leaderScored ?? twinScored;
     const primaryEv = leaderEv ?? twinEv;
+    const displayAction = primaryScored?.action ?? action;
+    const useDual = Boolean(primaryScored?.useDualStrike);
+    const useDe = Boolean(primaryScored?.useDesperateExertion);
     const weapon =
-      action.weaponIndex !== undefined ? combatant.weapons[action.weaponIndex] : undefined;
+      displayAction.weaponIndex !== undefined
+        ? combatant.weapons[displayAction.weaponIndex]
+        : undefined;
     const weaponLabel =
+      (useDual ? formatDualWeaponLabel(combatant) : undefined) ??
       weapon?.name ??
-      (action.isStrike ? 'UNBOUND' : action.sourceKind === 'default' ? 'default' : '-');
-    const multPrefix = action.weaponMultiplier !== 1 ? `${action.weaponMultiplier}x(` : '';
-    const multSuffix = action.weaponMultiplier !== 1 ? ')' : '';
-    const diceLabel = `${multPrefix}${action.damageDice.toString()}${multSuffix}`;
-    const flags = formatAttackFlags(action);
+      (displayAction.isStrike
+        ? 'UNBOUND'
+        : displayAction.sourceKind === 'default'
+          ? 'default'
+          : '-');
+    const multPrefix =
+      displayAction.weaponMultiplier !== 1 ? `${displayAction.weaponMultiplier}x(` : '';
+    const multSuffix = displayAction.weaponMultiplier !== 1 ? ')' : '';
+    const diceLabel = `${multPrefix}${displayAction.damageDice.toString()}${multSuffix}`;
+    const effAcc = computeActionEffectiveAccuracy(combatant, displayAction);
+    const hitAvgLabel = formatHitDamageShort(computeAverageHitDamage(combatant, displayAction));
+    const flags = formatAttackFlags(displayAction);
+    if (useDual) {
+      flags.unshift('dual');
+    }
+    if (useDe) {
+      flags.unshift('DE');
+    }
     return {
       name: action.name,
       leaderEv,
       twinEv,
       primaryEv,
+      effAccLabel: formatSigned(effAcc),
+      hitAvgLabel,
       weaponLabel,
       diceLabel,
       flagsLabel: flags.join(', '),
@@ -465,19 +574,20 @@ export function formatActionAiPreviewLines(combatant: CombatantSnapshot): string
   const formatEv = (val: number | undefined): string =>
     val === undefined || !Number.isFinite(val) ? '  n/a' : val.toFixed(2).padStart(6);
 
-  const out: string[] = ['\n--- Action AI Scoring Preview (Expected Value) ---'];
+  const out: string[] = ['\n--- Action AI Scoring Preview (Expected Value, 1v1 no allies) ---'];
   const nameWidth = Math.min(32, Math.max(20, ...rows.map((r) => r.name.length)));
-  const weaponWidth = Math.min(20, Math.max(8, ...rows.map((r) => r.weaponLabel.length)));
+  const weaponWidth = Math.min(24, Math.max(8, ...rows.map((r) => r.weaponLabel.length)));
   const diceWidth = Math.min(16, Math.max(8, ...rows.map((r) => r.diceLabel.length)));
+  const hitWidth = Math.max(6, ...rows.map((r) => r.hitAvgLabel.length));
   const leaderHeader = leaderCol ? `${leaderCol.padStart(14)}  ` : '';
   out.push(
-    `    ${'Action'.padEnd(nameWidth)}  ${leaderHeader}${twinCol.padStart(12)}  ${'Weapon'.padEnd(weaponWidth)}  ${'Dice'.padEnd(diceWidth)}  Flags`,
+    `    ${'Action'.padEnd(nameWidth)}  ${leaderHeader}${twinCol.padStart(12)}  ${'Acc'.padStart(4)}  ${'AvgHit'.padStart(hitWidth)}  ${'Weapon'.padEnd(weaponWidth)}  ${'Dice'.padEnd(diceWidth)}  Flags`,
   );
   for (const row of rows) {
     const marker = row.name === bestName ? '*' : ' ';
     const leaderCell = leaderCol ? `${formatEv(row.leaderEv).padStart(14)}  ` : '';
     out.push(
-      `  ${marker} ${row.name.slice(0, nameWidth).padEnd(nameWidth)}  ${leaderCell}${formatEv(row.twinEv).padStart(12)}  ${row.weaponLabel.slice(0, weaponWidth).padEnd(weaponWidth)}  ${row.diceLabel.slice(0, diceWidth).padEnd(diceWidth)}  ${row.flagsLabel}`,
+      `  ${marker} ${row.name.slice(0, nameWidth).padEnd(nameWidth)}  ${leaderCell}${formatEv(row.twinEv).padStart(12)}  ${row.effAccLabel.padStart(4)}  ${row.hitAvgLabel.padStart(hitWidth)}  ${row.weaponLabel.slice(0, weaponWidth).padEnd(weaponWidth)}  ${row.diceLabel.slice(0, diceWidth).padEnd(diceWidth)}  ${row.flagsLabel}`,
     );
   }
   return out;

@@ -707,7 +707,7 @@ function resolveMaxTargets(action: AttackActionSpec): number {
   return 1;
 }
 
-function buildDualStrikeAction(
+export function buildDualStrikeAction(
   attackerSnapshot: CombatantSnapshot,
   action: AttackActionSpec,
 ): AttackActionSpec | null {
