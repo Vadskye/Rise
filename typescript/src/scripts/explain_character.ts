@@ -775,7 +775,7 @@ export function explainCharacter(creature: Creature, options: ExplainCharacterOp
   }
 
   // Attributes
-  console.log(`\n  Attributes: ${ATTRIBUTE_NAMES.map((attr) => creature[attr] || '-').join('/')}`);
+  console.log(`\n  Attributes: ${ATTRIBUTE_NAMES.map((attr) => creature[attr] ?? '-').join('/')}`);
 
   // Power
   console.log('\n--- Power ---');
