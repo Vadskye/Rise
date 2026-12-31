@@ -8,6 +8,7 @@ import {
 import {
   adaptActiveAbilityToActionSpec,
   adaptDefaultAttackToActionSpec,
+  enrichCompiledAttackFromAbility,
   parseStaminaCost,
   snapshotCreature,
 } from '@src/combat/ability_adapter';
@@ -459,5 +460,59 @@ describe('adaptActiveAbilityToActionSpec', () => {
     const spec = adaptActiveAbilityToActionSpec(sneak, rogue, snap.weapons);
     expect(spec).not.toBeNull();
     expect(spec!.globalMultiplier).toBe(1);
+  });
+
+  it('zeros powerMultiplier when damage-rank scaling bakes power into damageDice', () => {
+    const caster = makePc('wizard', 11);
+    const power = caster.getRelevantPower(true);
+    const cone = standardizeSpell({
+      name: 'Test Reflex Cone',
+      rank: 4,
+      roles: ['clear'],
+      scaling: 'damage',
+      attack: {
+        targeting: 'Make an attack vs. Reflex against everything in a \\medarea cone from you.',
+        hit: '\\damagerankthree.',
+        halfOnMiss: true,
+      },
+    });
+    const spec = adaptActiveAbilityToActionSpec(cone, caster, []);
+    expect(spec, 'Spell should adapt').not.toBeNull();
+    expect(spec!.damageDice.flatModifier, 'Relevant power should be baked into damageDice').toBe(
+      power,
+    );
+    expect(spec!.powerMultiplier, 'powerMultiplier must be 0 to avoid double-counting power').toBe(
+      0,
+    );
+  });
+});
+
+describe('enrichCompiledAttackFromAbility', () => {
+  it('zeros powerMultiplier when replacing damageDice with calculateDamage', () => {
+    const caster = makePc('wizard', 11);
+    const power = caster.getRelevantPower(true);
+    const cone = standardizeSpell({
+      name: 'Test Compiled Cone',
+      rank: 4,
+      roles: ['clear'],
+      scaling: 'damage',
+      attack: {
+        targeting: 'Make an attack vs. Reflex against everything in a \\medarea cone from you.',
+        hit: '\\damagerankthree.',
+        halfOnMiss: true,
+      },
+    });
+    const baseSpec = adaptActiveAbilityToActionSpec(cone, caster, [])!;
+    const withStalePower = { ...baseSpec, powerMultiplier: 1 };
+
+    const enriched = enrichCompiledAttackFromAbility(withStalePower, cone, caster, []);
+    expect(
+      enriched.damageDice.flatModifier,
+      'Relevant power should be baked into enriched damageDice',
+    ).toBe(power);
+    expect(
+      enriched.powerMultiplier,
+      'powerMultiplier must be 0 to avoid double-counting power',
+    ).toBe(0);
   });
 });

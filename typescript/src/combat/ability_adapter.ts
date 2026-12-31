@@ -655,7 +655,7 @@ export function adaptActiveAbilityToActionSpec(
     damageDice: nonStrikeDamage,
     weaponMultiplier: 1,
     globalMultiplier: 1,
-    powerMultiplier: compiled ? compiled.powerMultiplier : 0,
+    powerMultiplier: compiled && !compiledDamageRankMatch ? compiled.powerMultiplier : 0,
     extraDamageDice: compiled?.extraDamageDice ?? DicePool.empty(),
     extraDamageFlat: 0,
     isIndirectDamage: false,
@@ -707,10 +707,13 @@ export function enrichCompiledAttackFromAbility(
   const damageRankSource = primaryHitText || (!spec.isStrike ? effectText : '');
   const damageRankMatch = damageRankSource.match(/\\(damage|hp)rank(\w+)/);
   let damageDice = spec.damageDice;
+  let powerMultiplier = spec.powerMultiplier;
   if (damageRankMatch) {
     const rankNum = parseDamageRank(damageRankMatch[2].replace('low', ''));
     const isLow = /low/.test(damageRankMatch[2]);
     damageDice = calculateDamage(creature, cloned, rankNum, isLow);
+    // calculateDamage already bakes relevant power into damageDice.
+    powerMultiplier = 0;
   }
 
   const hasAbilityImpact = normalizedTags.includes('impact');
@@ -725,7 +728,6 @@ export function enrichCompiledAttackFromAbility(
   let weaponBinding = spec.weaponBinding;
   let weaponIndex = spec.weaponIndex;
   let weaponAccuracy = spec.weaponAccuracy;
-  let powerMultiplier = spec.powerMultiplier;
   let isProjectile = spec.isProjectile;
   let sweepingCount = spec.sweepingCount;
   let critAccuracyBonus =
@@ -747,8 +749,8 @@ export function enrichCompiledAttackFromAbility(
       weaponAccuracy = resolvedWeapon.accuracy;
       if (!damageRankMatch) {
         damageDice = resolvedWeapon.damageDice;
+        powerMultiplier = resolvedWeapon.powerMultiplier;
       }
-      powerMultiplier = resolvedWeapon.powerMultiplier;
       isProjectile = resolvedWeapon.isProjectile;
       sweepingCount = resolvedWeapon.sweepingCount;
       if (resolvedWeapon.isKeen && !hasAbilityKeen && spec.critAccuracyBonus === 0) {
@@ -776,7 +778,9 @@ export function enrichCompiledAttackFromAbility(
     ...(weaponIndex !== undefined ? { weaponIndex } : {}),
     ...(spec.isStrike && cloned.weapon
       ? { weaponAccuracy, powerMultiplier, isProjectile, sweepingCount }
-      : {}),
+      : damageRankMatch
+        ? { powerMultiplier }
+        : {}),
   };
 }
 
