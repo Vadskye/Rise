@@ -151,6 +151,11 @@ export type DebuffDuration = 'fixed' | 'condition' | 'poison' | 'circumstance';
 export interface CombatSimulationOptions {
   seed: number;
   verbose?: boolean;
+  /**
+   * When provided, each iteration independently picks a random team size in [min, max]
+   * (clamped to each team's roster length) and samples that many members without replacement.
+   */
+  randomizeTeamSizes?: { min: number; max: number };
 }
 
 let nextGeneratedCreatureCounter = 1;
@@ -322,8 +327,20 @@ export class CombatScenario {
 
   private runSimulationIterations(
     iterations: number,
-    { seed, verbose }: CombatSimulationOptions,
+    { seed, verbose, randomizeTeamSizes }: CombatSimulationOptions,
   ): CombatSimulationResult {
+    if (randomizeTeamSizes) {
+      if (
+        !Number.isInteger(randomizeTeamSizes.min) ||
+        !Number.isInteger(randomizeTeamSizes.max) ||
+        randomizeTeamSizes.min < 1 ||
+        randomizeTeamSizes.max < randomizeTeamSizes.min
+      ) {
+        throw new Error(
+          `Invalid randomizeTeamSizes range: [${randomizeTeamSizes.min}, ${randomizeTeamSizes.max}]. Expected positive integers with min <= max.`,
+        );
+      }
+    }
     const snapshots = this.buildSnapshots();
     const teams = this.getNormalizedTeams();
     const rng = createSeededRng(seed);
@@ -364,7 +381,12 @@ export class CombatScenario {
     }
 
     for (let i = 0; i < iterations; i++) {
-      const result = this.simulateSingleFight(Boolean(verbose) && i === 0, snapshots, rng);
+      const result = this.simulateSingleFight(
+        Boolean(verbose) && i === 0,
+        snapshots,
+        rng,
+        randomizeTeamSizes,
+      );
       totalTurns += result.turns;
       allTurns.push(result.turns);
       if (result.winner) {
@@ -494,13 +516,19 @@ export class CombatScenario {
     verbose: boolean,
     snapshots: Readonly<Record<string, CombatantSnapshot>>,
     rng: SeededRng,
+    randomizeTeamSizes?: { min: number; max: number },
   ): {
     winner: string | null;
     turns: number;
     teamHpPercents: Record<string, number>;
     teamStats: Record<string, TeamFightStats>;
   } {
-    const state = this.initializeFightStateWithSnapshots(verbose, snapshots, rng);
+    const state = this.initializeFightStateWithSnapshots(
+      verbose,
+      snapshots,
+      rng,
+      randomizeTeamSizes,
+    );
     state.teamOrder = this.determineTeamInitiative(rng);
 
     let turns = 0;
@@ -542,6 +570,7 @@ export class CombatScenario {
     verbose: boolean,
     snapshots: Readonly<Record<string, CombatantSnapshot>>,
     rng: SeededRng,
+    randomizeTeamSizes?: { min: number; max: number },
   ): FightState {
     const combatants: Record<string, CombatantRuntimeState> = {};
     const aliveIdsByTeam: Record<string, string[]> = {};
@@ -553,7 +582,22 @@ export class CombatScenario {
       const aliveIds: string[] = [];
       let teamInitialHp = 0;
 
-      for (const memberId of team.memberIds) {
+      let selectedMemberIds = team.memberIds;
+      if (randomizeTeamSizes && team.memberIds.length > 0) {
+        const maxCount = Math.min(randomizeTeamSizes.max, team.memberIds.length);
+        const minCount = Math.min(randomizeTeamSizes.min, maxCount);
+        const count = minCount + Math.floor(rng.next() * (maxCount - minCount + 1));
+        if (count < team.memberIds.length) {
+          const pool = [...team.memberIds];
+          for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(rng.next() * (i + 1));
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+          }
+          selectedMemberIds = pool.slice(0, count);
+        }
+      }
+
+      for (const memberId of selectedMemberIds) {
         const snapshot = snapshots[memberId];
         combatants[memberId] = {
           hp: snapshot.maxHp,
@@ -634,7 +678,10 @@ export class CombatScenario {
     for (const team of this.getNormalizedTeams()) {
       let currentTeamHp = 0;
       for (const memberId of team.memberIds) {
-        currentTeamHp += Math.max(0, state.combatants[memberId].hp);
+        const combatant = state.combatants[memberId];
+        if (combatant) {
+          currentTeamHp += Math.max(0, combatant.hp);
+        }
       }
       const initialHp = state.teamStats[team.name].initialTotalHp;
       percents[team.name] = initialHp > 0 ? (currentTeamHp / initialHp) * 100 : 0;

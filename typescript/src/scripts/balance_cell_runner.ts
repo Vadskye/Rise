@@ -23,6 +23,7 @@ export interface SnapshotCellJob {
   iterations: number;
   seed: number;
   dprDivisor?: number;
+  randomizeTeamSizes?: { min: number; max: number };
   verbose: boolean;
 }
 
@@ -125,6 +126,7 @@ export function runSnapshotCell(params: SnapshotCellJob): BalanceCellResult {
   const result = scenario.simulate(params.iterations, {
     seed: params.seed,
     verbose: params.verbose,
+    ...(params.randomizeTeamSizes ? { randomizeTeamSizes: params.randomizeTeamSizes } : {}),
   });
   return buildCellFromResult({
     buildName: params.buildName,

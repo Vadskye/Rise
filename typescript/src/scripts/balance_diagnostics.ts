@@ -323,10 +323,10 @@ function collectBalanceCellJobs(options: {
 
 /**
  * Runs the balance benchmark matrix against StockMonsters across requested levels
- * and/or build groups using 4v4 encounters (or 4v1 against elite monsters).
- * When `monsterRoles` is omitted, each entry faces four random stock characters
- * (`average_stock`), a standard 4-role monster party (brute, leader, warrior, sniper),
- * and a single elite leader.
+ * and/or build groups.
+ * When `monsterRoles` is omitted, each entry faces random stock characters
+ * (`average_stock`) and a standard 4-role monster party (`std_monsters`) with
+ * both sides randomized to 1–4 combatants per fight, plus a single elite leader (4v1).
  */
 export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixReport {
   const iterations = options.iterations ?? 200;
@@ -607,17 +607,18 @@ function collectEncounterCellJobsForTeam(
     verbose: shared.verbose,
   };
 
-  // 1. Average Stock (4v4 against 4 random stock characters of the same level)
+  // 1. Average Stock (1-4 random stock characters vs 1-4 party members per fight)
   const averageStock = getAverageStockSquad(shared, team.level);
   jobs.push({
     ...common,
     encounter: 'average_stock',
     enemyLabel: averageStock.label,
     enemyMembers: averageStock.members,
+    randomizeTeamSizes: { min: 1, max: SQUAD_SIZE },
   });
 
   if (shared.monsterRoles === undefined) {
-    // 2. Standard 4-role non-elite monster party (brute, leader, warrior, sniper)
+    // 2. Standard 4-role non-elite monster party (1-4 monsters vs 1-4 party members per fight)
     const partyMonsters: CombatantSnapshot[] = [];
     const missingNames: string[] = [];
     for (const role of STANDARD_MONSTER_PARTY_ROLES) {
@@ -640,6 +641,7 @@ function collectEncounterCellJobsForTeam(
         encounter: 'std_monsters',
         enemyLabel: `Monster Party (L${team.level})`,
         enemyMembers: partyMonsters,
+        randomizeTeamSizes: { min: 1, max: SQUAD_SIZE },
       });
     } else {
       shared.warnings.push(

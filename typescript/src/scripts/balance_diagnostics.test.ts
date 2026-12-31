@@ -278,6 +278,35 @@ describe('withUniqueMemberIds', () => {
   });
 });
 
+describe('randomizeTeamSizes', () => {
+  it('validates min/max bounds and deterministically varies team sizes across fights', () => {
+    const party = [0, 1, 2, 3].map((i) => makeSnapshotStub(`p_${i}`, 'Party'));
+    const enemies = [0, 1, 2, 3].map((i) => makeSnapshotStub(`e_${i}`, 'Enemies'));
+    const scenario = CombatScenario.fromSnapshots([
+      { name: 'Party', members: party },
+      { name: 'Enemies', members: enemies },
+    ]);
+
+    expect(() => scenario.simulate(1, { seed: 1, randomizeTeamSizes: { min: 0, max: 4 } })).toThrow(
+      /Invalid randomizeTeamSizes range/,
+    );
+    expect(() => scenario.simulate(1, { seed: 1, randomizeTeamSizes: { min: 3, max: 2 } })).toThrow(
+      /Invalid randomizeTeamSizes range/,
+    );
+
+    const fixed = scenario.simulate(20, { seed: 123, randomizeTeamSizes: { min: 4, max: 4 } });
+    const baseline = scenario.simulate(20, { seed: 123 });
+    expect(fixed.averageTurns).toBe(baseline.averageTurns);
+
+    const variedA = scenario.simulate(20, { seed: 123, randomizeTeamSizes: { min: 1, max: 4 } });
+    const variedB = scenario.simulate(20, { seed: 123, randomizeTeamSizes: { min: 1, max: 4 } });
+    expect(variedA.winRates).toEqual(variedB.winRates);
+    expect(variedA.averageDprByTeam).toEqual(variedB.averageDprByTeam);
+    expect(variedA.averageHpPercentRemaining.Party).toBeGreaterThanOrEqual(0);
+    expect(variedA.averageHpPercentRemaining.Enemies).toBeGreaterThanOrEqual(0);
+  });
+});
+
 describe('parseMonsterRoles', () => {
   it('accepts all and valid single roles case-insensitively, rejecting invalid names', () => {
     expect(parseMonsterRoles('all')).toEqual([
@@ -403,7 +432,7 @@ describe('runBalanceMatrix', () => {
     const directResult = CombatScenario.fromSnapshots([
       { name: 'Party', members: squadMembers },
       { name: 'Enemies', members: avgEnemySnapshots },
-    ]).simulate(2, { seed: 42 });
+    ]).simulate(2, { seed: 42, randomizeTeamSizes: { min: 1, max: SQUAD_SIZE } });
     const cellForFirstStock = first.cells.find(
       (c) => c.buildName === loadedFirstStock.spec.name && c.encounter === 'average_stock',
     )!;
