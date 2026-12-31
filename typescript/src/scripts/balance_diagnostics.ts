@@ -23,11 +23,7 @@ import {
   StockMonsters,
 } from '@src/monsters/stock_monsters';
 
-export type EncounterKind =
-  | 'evil_twins'
-  | 'standard_monster_party'
-  | 'non_elite_squad'
-  | 'solo_elite';
+export type EncounterKind = 'evil_twins' | 'std_monsters' | 'non_elite_squad' | 'solo_elite';
 
 export const STANDARD_MONSTER_PARTY_ROLES: readonly RiseMonsterRole[] = [
   'brute',
@@ -310,9 +306,8 @@ function buildCellFromResult(params: {
         sharePct: totalDpr > 0 ? (abilityDpr / totalDpr) * 100 : 0,
       };
     })
-    .filter((entry) => entry.dpr > 0)
     .sort((a, b) => b.dpr - a.dpr)
-    .slice(0, 5);
+    .slice(0, 4);
 
   const rawActionCounts = result.standardActionCountsByTeam?.[teamName] ?? {};
   const totalStandardActions = Object.values(rawActionCounts).reduce(
@@ -555,7 +550,7 @@ function runEncounterCellsForTeam(
       cells.push(
         runSnapshotCell({
           ...common,
-          encounter: 'standard_monster_party',
+          encounter: 'std_monsters',
           enemyLabel: `Monster Party (L${team.level})`,
           enemyMembers: partyMonsters,
         }),
@@ -735,16 +730,44 @@ function fmtCvPct(variance: CombatantTurnDamageStats | undefined): string {
   return variance === undefined ? '-' : `${variance.cvPct.toFixed(0)}%`;
 }
 
-function fmtStandardActions(actions: BalanceCellResult['standardActions']): string {
+const MAX_ABILITIES_COLUMN_WIDTH = 80;
+
+function fmtStandardActions(
+  actions: BalanceCellResult['standardActions'],
+  maxWidth: number = MAX_ABILITIES_COLUMN_WIDTH,
+): string {
   if (!actions || actions.length === 0) {
     return '-';
   }
-  return actions
+  const formatted = actions
+    .filter((entry) => entry.usagePct > 1)
     .map((entry) => {
       const pct = entry.usagePct >= 0.5 ? `${Math.round(entry.usagePct)}%` : '<1%';
       return `${entry.ability} (${pct})`;
-    })
-    .join(', ');
+    });
+  const full = formatted.join(', ');
+  if (full.length <= maxWidth) {
+    return full;
+  }
+
+  const ellipsis = '...';
+  const suffix = `, ${ellipsis}`;
+  const kept: string[] = [];
+  let currentLength = 0;
+
+  for (const item of formatted) {
+    const nextLength = kept.length === 0 ? item.length : currentLength + 2 + item.length;
+    if (nextLength + suffix.length > maxWidth) {
+      break;
+    }
+    kept.push(item);
+    currentLength = nextLength;
+  }
+
+  if (kept.length === 0) {
+    return `${full.slice(0, Math.max(0, maxWidth - ellipsis.length))}${ellipsis}`;
+  }
+  return `${kept.join(', ')}${suffix}`;
 }
 
 type TableColumnAlign = 'left' | 'right';

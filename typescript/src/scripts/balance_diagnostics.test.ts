@@ -295,7 +295,7 @@ describe('runBalanceMatrix', () => {
     expect(() => runBalanceMatrix({ seed: 1, iterations: 0, levels: [11] })).toThrow(/iterations/i);
   });
 
-  it('defaults to evil_twins, standard_monster_party, and single elite leader with zero warnings', () => {
+  it('defaults to evil_twins, std_monsters, and single elite leader with zero warnings', () => {
     const report = runBalanceMatrix({
       seed: 7,
       iterations: 1,
@@ -307,7 +307,7 @@ describe('runBalanceMatrix', () => {
     expect(partyCells).toHaveLength(3);
     expect(partyCells.map((c) => c.encounter)).toEqual([
       'evil_twins',
-      'standard_monster_party',
+      'std_monsters',
       'solo_elite',
     ]);
     expect(partyCells[1].enemyLabel).toBe('Monster Party (L11)');
