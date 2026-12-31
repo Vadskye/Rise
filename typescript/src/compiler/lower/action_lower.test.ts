@@ -798,12 +798,17 @@ describe('compileActiveAbilityResult & compileBuildUnits strict compilation', ()
     }
   });
 
-  it('excludes allowlisted unmodeled cantrips into excludedUnitKeys and throws on unknown failures', () => {
+  it('excludes allowlisted unmodeled cantrips and narrative-only abilities into excludedUnitKeys and throws on unknown failures', () => {
+    const narrativeUnit: IntermediateUnit = {
+      ...getUnit('spell:instant copy'),
+      roles: ['narrative'],
+    };
     const actionUnits = [
       getUnit('spell:fireball'),
       getUnit('spell:delayed fireball'),
       getUnit('spell:acidic blood'),
       getUnit('cantrip:bramblepatch'),
+      narrativeUnit,
     ];
 
     const compiled = compileBuildUnits({
@@ -818,7 +823,7 @@ describe('compileActiveAbilityResult & compileBuildUnits strict compilation', ()
       'spell:acidic blood',
     ]);
     expect(compiled.escapeHatchUnitKeys).toEqual([]);
-    expect(compiled.excludedUnitKeys).toEqual(['cantrip:bramblepatch']);
+    expect(compiled.excludedUnitKeys).toEqual(['cantrip:bramblepatch', 'spell:instant copy']);
 
     const unknownUnit = {
       ...getUnit('cantrip:bramblepatch'),
@@ -832,6 +837,20 @@ describe('compileActiveAbilityResult & compileBuildUnits strict compilation', ()
         actionUnits: [unknownUnit],
       }),
     ).toThrow(StrictCompileError);
+  });
+
+  it('does not exclude mixed-role abilities that include narrative alongside a combat role', () => {
+    const mixedRoleUnit = {
+      ...getUnit('spell:fireball'),
+      roles: ['damage', 'narrative'],
+    };
+    const compiled = compileBuildUnits({
+      archetypeUnits: [],
+      featUnits: [],
+      actionUnits: [mixedRoleUnit],
+    });
+    expect(compiled.excludedUnitKeys).toEqual([]);
+    expect(compiled.actions.map((a) => a.unitKey)).toEqual(['spell:fireball']);
   });
 
   it('leaves excludedUnitKeys empty when every active ability compiles cleanly', () => {

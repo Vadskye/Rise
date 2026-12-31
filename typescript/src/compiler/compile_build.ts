@@ -49,6 +49,14 @@ export interface BuildCompileInput {
   readonly escapeHatches?: EscapeHatchRegistry;
 }
 
+const NARRATIVE_ONLY_ROLE = 'narrative';
+
+function isSolelyNarrativeAbility(unit: IntermediateUnit): boolean {
+  return Boolean(
+    unit.roles && unit.roles.length > 0 && unit.roles.every((role) => role === NARRATIVE_ONLY_ROLE),
+  );
+}
+
 /**
  * Compiles all active units of a character build strictly fail-closed into pure
  * `CompiledBuildIR`. Throws `StrictCompileError` if any unit fails strict compilation.
@@ -107,7 +115,7 @@ export function compileBuildUnits(input: BuildCompileInput): CompiledBuildIR {
   }
 
   for (const unit of input.actionUnits) {
-    if (EXCLUDED_UNMODELED_CANTRIP_KEYS.has(unit.unitKey)) {
+    if (EXCLUDED_UNMODELED_CANTRIP_KEYS.has(unit.unitKey) || isSolelyNarrativeAbility(unit)) {
       excludedUnitKeys.push(unit.unitKey);
       continue;
     }
