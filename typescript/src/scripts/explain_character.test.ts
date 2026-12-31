@@ -402,16 +402,16 @@ describe('formatCombatantActions', () => {
     expect(actionLines.find((l) => l.includes('Sweeping Slash'))).toContain('sweep=1, targets=2');
     expect(actionLines.find((l) => l.includes('Small Cone'))).toContain('aoe=cone');
     expect(actionLines.find((l) => l.includes('Small Cone'))).not.toContain('targets=');
-    expect(actionLines.find((l) => l.includes('Med Cone'))).toContain('aoe=cone, targets=2');
-    expect(actionLines.find((l) => l.includes('Fireball'))).toContain('aoe=radius, targets=2');
+    expect(actionLines.find((l) => l.includes('Med Cone'))).toContain('aoe=cone, targets=3');
+    expect(actionLines.find((l) => l.includes('Fireball'))).toContain('aoe=radius, targets=3');
 
     const previewLines = formatActionAiPreviewLines(snap);
     expect(previewLines.find((l) => l.includes('Single Strike'))).not.toContain('targets=');
     expect(previewLines.find((l) => l.includes('Sweeping Slash'))).toContain('sweep=1, targets=2');
     expect(previewLines.find((l) => l.includes('Small Cone'))).toContain('aoe=cone');
     expect(previewLines.find((l) => l.includes('Small Cone'))).not.toContain('targets=');
-    expect(previewLines.find((l) => l.includes('Med Cone'))).toContain('aoe=cone, targets=2');
-    expect(previewLines.find((l) => l.includes('Fireball'))).toContain('aoe=radius, targets=2');
+    expect(previewLines.find((l) => l.includes('Med Cone'))).toContain('aoe=cone, targets=3');
+    expect(previewLines.find((l) => l.includes('Fireball'))).toContain('aoe=radius, targets=3');
   });
 
   it('formats conditionalExtra flags without spurious cd= on Steady Slam', () => {

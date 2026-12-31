@@ -931,7 +931,7 @@ describe('scoreActionForTargets', () => {
       { ...smallCone, areaRank: 2, areaSize: 'med' },
       candidateIds,
     );
-    expect(medScored.targetIds).toHaveLength(2);
+    expect(medScored.targetIds).toHaveLength(3);
 
     const largeScored = scoreActionForTargets(
       state,
@@ -939,7 +939,7 @@ describe('scoreActionForTargets', () => {
       { ...smallCone, areaRank: 4, areaSize: 'large' },
       candidateIds,
     );
-    expect(largeScored.targetIds).toHaveLength(4);
+    expect(largeScored.targetIds).toHaveLength(5);
   });
 
   it('clamps probability mass below minimumDieRoll onto minimumDieRoll in buildD10Pmf', () => {
