@@ -3,7 +3,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { allCombatStyles } from '@src/abilities/combat_styles';
 import type { CharacterBuildSpec } from '@src/builds/build_spec_types';
+import { parseBuildSpec } from '@src/builds/build_validator';
 import { extractBuildCompileInput } from '@src/builds/compiler_adapter';
+import { generateStockBuildSpecs } from '@src/builds/creature_to_build_spec';
 import { ARCHETYPE_REGISTRY } from '@src/builds/archetype_registry';
 import { compileBuildUnits } from '@src/compiler/compile_build';
 import {
@@ -180,28 +182,32 @@ function collectAll5dAugmentUnits(): IntermediateUnit[] {
   return units;
 }
 
-const STARTER_BUILD_PATHS = [
+const STARTER_OUTLIER_BUILD_PATHS = [
   'outliers/buff_stacking_caster.json',
   'outliers/crit_explosion_striker.json',
   'outliers/dual_strike_stacker.json',
   'outliers/stamina_burst.json',
-  'stock/cleric_11.json',
-  'stock/fighter_11.json',
-  'stock/rogue_11.json',
-  'stock/wizard_11.json',
 ] as const;
 
 function loadAllStarterBuilds(): CharacterBuildSpec[] {
-  return STARTER_BUILD_PATHS.map((relPath) =>
+  const outlierBuilds: CharacterBuildSpec[] = STARTER_OUTLIER_BUILD_PATHS.map((relPath) =>
     JSON.parse(fs.readFileSync(path.join(BUILDS_DIR, relPath), 'utf8')),
   );
+  const stockBuilds = generateStockBuildSpecs({ level: 11 }).map((raw) => {
+    const parsed = parseBuildSpec(raw);
+    if (!parsed.spec) {
+      throw new Error(`Failed to parse generated stock build ${raw.name}`);
+    }
+    return parsed.spec;
+  });
+  return [...outlierBuilds, ...stockBuilds];
 }
 
 describe('corpus ratchet', () => {
   it('enforces Stage 5e corpus invariants, compiled floor, and escape-hatch ceilings', () => {
     const report = runRulesAudit();
     const builds = loadAllStarterBuilds();
-    expect(builds).toHaveLength(8);
+    expect(builds).toHaveLength(15);
 
     const compiledUnitKeys = new Set<string>();
     const unitByKey = new Map<string, IntermediateUnit>();

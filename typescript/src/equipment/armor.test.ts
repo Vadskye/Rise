@@ -9,7 +9,6 @@ import {
   isShield,
   lookupArmorKindByName,
   NON_TABLE_BODY_ARMORS,
-  SHIELDS,
 } from './armor';
 
 describe('armor derived from ARMOR_DATA', () => {

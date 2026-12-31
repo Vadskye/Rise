@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { loadBuildSpec } from '@src/builds/build_loader';
-import { readBuildGroup } from '@src/builds/read_build_file';
+import { loadRawBuild } from '@src/builds/build_loader';
+import { generateStockBuildSpecs } from '@src/builds/creature_to_build_spec';
+import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
 import { emptyDprAttribution, CombatScenario } from '@src/combat/combat_scenario';
 import type { CombatantSnapshot, DprAttribution } from '@src/combat/combat_types';
 import {
@@ -350,25 +351,26 @@ describe('runBalanceMatrix', () => {
       monsterRoles: ['brute'],
     });
 
-    // At minimum, evil_twins always runs for 1 stock_party + 5 stock_solo + 7 outlier_solo = 13 cells;
+    // At minimum, evil_twins always runs for 1 stock_party + 11 stock_solo + 7 outlier_solo = 19 cells;
     // with monsterRoles: ['brute'], StockMonsters supplies both normal and elite level 11 monsters.
-    expect(first.cells.length).toBeGreaterThanOrEqual(13);
+    expect(first.cells.length).toBeGreaterThanOrEqual(19);
     expect(second.cells.length).toBe(first.cells.length);
     const evilTwinCells = first.cells.filter((c) => c.encounter === 'evil_twins');
-    expect(evilTwinCells).toHaveLength(13);
+    expect(evilTwinCells).toHaveLength(19);
 
     const squadCells = first.cells.filter((c) => c.encounter === 'non_elite_squad');
-    expect(squadCells).toHaveLength(13);
+    expect(squadCells).toHaveLength(19);
     expect(squadCells.every((c) => c.enemyLabel.startsWith('4x Stock Brute '))).toBe(true);
 
     const buildTwinCells = evilTwinCells.filter((c) => c.kind !== 'stock_party');
     expect(buildTwinCells.every((c) => c.enemyLabel === `4x ${c.buildName}`)).toBe(true);
 
     // Verify per-character DPR scaling (team total / 4) for duplicated player builds
-    const firstStockEntry = readBuildGroup('stock', { throwOnError: true })[0];
-    const loadedFirstStock = loadBuildSpec(firstStockEntry.spec!, {
+    clearAllCharacterSheets();
+    const firstStockSpec = generateStockBuildSpecs({ level: 11 })[0];
+    const loadedFirstStock = loadRawBuild(firstStockSpec, {
       teamName: 'Party',
-      initialDiagnostics: firstStockEntry.diagnostics,
+      combatState: 'in_combat',
     });
     const squadMembers = withUniqueMemberIds(
       Array.from({ length: SQUAD_SIZE }, () => loadedFirstStock.snapshot),
@@ -463,5 +465,23 @@ describe('buildMarkdownSummary', () => {
     expect(tableLines[3]).toBe(
       '| Stanky   |  10 | evil_twins | 44.5% |     57.16 |  1.70 | 150% | Strike (99%), Rare Buff (1%)                |',
     );
+  });
+
+  it('generates stock_solo cells for each requested level when buildGroups includes stock', () => {
+    const report = runBalanceMatrix({
+      seed: 42,
+      iterations: 1,
+      levels: [5, 11],
+      buildGroups: ['stock'],
+      monsterRoles: ['brute'],
+    });
+
+    const stockSoloLevels = new Set(
+      report.cells.filter((c) => c.kind === 'stock_solo').map((c) => c.level),
+    );
+    expect([...stockSoloLevels].sort((a, b) => a - b)).toEqual([5, 11]);
+    expect(
+      report.cells.filter((c) => c.kind === 'stock_solo' && c.encounter === 'evil_twins'),
+    ).toHaveLength(22);
   });
 });

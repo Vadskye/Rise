@@ -1,6 +1,6 @@
 import type { Creature } from '@src/character_sheet/creature';
 import type { RiseAttribute } from '@src/character_sheet/rise_data';
-import type { StockCharacters } from '@src/character_sheet/stock_characters';
+import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
 import type { ClassArchetype } from '@src/classes/types';
 import { extractArchetypeEmbeddedAbilityNames } from '@src/compiler/frontends';
@@ -263,5 +263,45 @@ export function stockCharacterToBuildSpec(
     source: 'stock',
     name,
     ...options,
+  });
+}
+
+export const DEFAULT_STOCK_BUILD_LEVEL = 11;
+
+export interface GenerateStockBuildSpecsOptions {
+  readonly classes?: readonly string[];
+  readonly level?: number;
+  readonly stock?: StockCharacters;
+}
+
+/**
+ * Generates compiler-authoritative `NormalizedBuildDraft` specs on the fly for the 11 standard
+ * stock classes. Omits `sheetSnapshot` so the compiler remains the single source of truth.
+ */
+export function generateStockBuildSpecs(
+  options: GenerateStockBuildSpecsOptions = {},
+): NormalizedBuildDraft[] {
+  const level = options.level ?? DEFAULT_STOCK_BUILD_LEVEL;
+  const classes = options.classes ?? Object.keys(STOCK_CLASS_ARCHETYPES).sort();
+
+  for (const baseClass of classes) {
+    if (!Object.prototype.hasOwnProperty.call(STOCK_CLASS_ARCHETYPES, baseClass)) {
+      const valid = Object.keys(STOCK_CLASS_ARCHETYPES).sort().join(', ');
+      throw new Error(`Unknown stock class '${baseClass}'. Expected one of: ${valid}.`);
+    }
+  }
+
+  let stock = options.stock;
+  if (!stock) {
+    stock = new StockCharacters();
+    stock.addAllCharacters();
+  }
+
+  return classes.map((baseClass) => {
+    const name = `${format.titleCase(baseClass)} ${level}`;
+    return stockCharacterToBuildSpec(stock, name, {
+      includeSheetSnapshot: false,
+      source: 'stock',
+    });
   });
 }

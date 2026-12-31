@@ -2,11 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ARCHETYPE_REGISTRY } from '@src/builds/archetype_registry';
+import {
+  generateStockBuildSpecs,
+  STOCK_CLASS_ARCHETYPES,
+} from '@src/builds/creature_to_build_spec';
 import { buildArchetypeUnitKey } from '@src/compiler/frontends';
 import { StrictCompileError } from '@src/compiler/lower';
 import {
   ARCHETYPE_EMBEDDED_ABILITIES,
-  STAGE_5C_ARCHETYPES,
   STAGE_5G1_ARCHETYPES,
   STAGE_5G3_ARCHETYPES,
   compileArchetypePassive,
@@ -20,29 +23,13 @@ import {
 } from '@src/compiler/parser/passive_parser';
 import type { IntermediateUnit } from '@src/compiler/types';
 
-interface StarterBuildArchetypeEntry {
-  readonly archetype: string;
-  readonly rank: number;
-}
-
-interface StarterBuildJson {
-  readonly archetypes: readonly StarterBuildArchetypeEntry[];
-}
-
-const BUILDS_DIR = path.resolve(__dirname, '../../../data/builds/stock');
 const PASSIVE_PARSER_PATH = path.resolve(__dirname, '../parser/passive_parser.ts');
 const ARCHETYPE_LOWER_PATH = path.resolve(__dirname, './archetype_passive_lower.ts');
 
 function loadActiveArchetypeUnits(): readonly IntermediateUnit[] {
   const maxRanks = new Map<string, number>();
-  for (const filename of fs
-    .readdirSync(BUILDS_DIR)
-    .filter((f) => f.endsWith('.json'))
-    .sort()) {
-    const raw = JSON.parse(
-      fs.readFileSync(path.join(BUILDS_DIR, filename), 'utf8'),
-    ) as StarterBuildJson;
-    for (const entry of raw.archetypes) {
+  for (const spec of generateStockBuildSpecs({ level: 11 })) {
+    for (const entry of spec.archetypes) {
       const prev = maxRanks.get(entry.archetype) ?? 0;
       if (entry.rank > prev) {
         maxRanks.set(entry.archetype, entry.rank);
@@ -86,7 +73,9 @@ function makeUnit(
   };
 }
 
-describe('archetype_passive_lower (Stage 5c, 15 archetypes / 52 active RankAbility rows)', () => {
+const ALL_STOCK_ARCHETYPES = [...new Set(Object.values(STOCK_CLASS_ARCHETYPES).flat())].sort();
+
+describe('archetype_passive_lower (all 11 stock classes, 33 archetypes / 113 active RankAbility rows)', () => {
   const activeUnits = loadActiveArchetypeUnits();
   const compiledByKey = new Map<string, CompiledPassiveIR>();
 
@@ -95,11 +84,12 @@ describe('archetype_passive_lower (Stage 5c, 15 archetypes / 52 active RankAbili
     compiledByKey.set(unit.unitKey, result.ast!.passive!);
   }
 
-  it('covers exactly 15 archetypes and 52 active RankAbility rows with status complete', () => {
+  it('covers all 33 archetypes and 113 active RankAbility rows with status complete', () => {
     const seenArchetypes = new Set(activeUnits.map((u) => u.unitKey.split(':')[1]));
-    expect([...seenArchetypes].sort()).toEqual([...STAGE_5C_ARCHETYPES].sort());
-    expect(activeUnits).toHaveLength(52);
-    expect(compiledByKey.size).toBe(52);
+    expect([...seenArchetypes].sort()).toEqual(ALL_STOCK_ARCHETYPES);
+    expect(seenArchetypes.size).toBe(33);
+    expect(activeUnits).toHaveLength(113);
+    expect(compiledByKey.size).toBe(113);
 
     for (const unit of activeUnits) {
       const result = compileArchetypePassive(unit);
@@ -111,7 +101,7 @@ describe('archetype_passive_lower (Stage 5c, 15 archetypes / 52 active RankAbili
     }
   });
 
-  it('routes all 9 embedded active abilities and emits action_passive_mod AST nodes', () => {
+  it('routes all 41 embedded active abilities and emits action_passive_mod AST nodes', () => {
     const foundSlugs = new Set<string>();
     for (const unit of activeUnits) {
       const parsed = parseArchetypePassiveUnit(unit);
@@ -123,7 +113,10 @@ describe('archetype_passive_lower (Stage 5c, 15 archetypes / 52 active RankAbili
         foundSlugs.add(resolveEmbeddedAbilitySlug(embedded.name));
       }
     }
-    expect([...foundSlugs].sort()).toEqual([...ARCHETYPE_EMBEDDED_ABILITIES].sort());
+    expect(foundSlugs.size).toBe(41);
+    for (const slug of ARCHETYPE_EMBEDDED_ABILITIES) {
+      expect(foundSlugs.has(slug)).toBe(true);
+    }
   });
 
   it('lowers static modifiers and all 5 legacy-drift rules faithfully to .tex', () => {

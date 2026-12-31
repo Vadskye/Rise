@@ -9,6 +9,7 @@ import { listBuildGroupFiles, resolveBuildFilePath } from './build_file_paths';
 import { loadRawBuild } from './build_loader';
 import * as buildNormalizer from './build_normalizer';
 import { parseBuildSpec } from './build_validator';
+import { generateStockBuildSpecs } from './creature_to_build_spec';
 import { readBuildFile, readBuildGroup } from './read_build_file';
 
 describe('ability_index', () => {
@@ -44,35 +45,40 @@ describe('ability_index', () => {
 
 describe('build_file_paths', () => {
   it('resolves build file paths with and without .json extension', () => {
-    const withExt = resolveBuildFilePath('stock/fighter_11.json');
-    const withoutExt = resolveBuildFilePath('stock/fighter_11');
+    const withExt = resolveBuildFilePath('custom/sevrin.json');
+    const withoutExt = resolveBuildFilePath('custom/sevrin');
     expect(withExt).toBe(withoutExt);
-    expect(withExt.endsWith('fighter_11.json')).toBe(true);
+    expect(withExt.endsWith('sevrin.json')).toBe(true);
   });
 
   it('throws when build file does not exist', () => {
-    expect(() => resolveBuildFilePath('stock/does_not_exist_12345')).toThrow(
+    expect(() => resolveBuildFilePath('custom/does_not_exist_12345')).toThrow(
       /Build file not found/,
     );
   });
 
-  it('lists stock build group files in sorted order', () => {
-    const files = listBuildGroupFiles('stock');
+  it('lists custom build group files in sorted order', () => {
+    const files = listBuildGroupFiles('custom');
     expect(files).toEqual([
-      'stock/barbarian_11.json',
-      'stock/cleric_11.json',
-      'stock/fighter_11.json',
-      'stock/rogue_11.json',
-      'stock/wizard_11.json',
+      'custom/loonette.json',
+      'custom/parrin.json',
+      'custom/sevrin.json',
+      'custom/stanky.json',
     ]);
   });
 });
 
 describe('read_build_file', () => {
-  it('validates stock/fighter_11.json cleanly', () => {
-    const entry = readBuildFile('stock/fighter_11.json');
-    expect(entry.spec).not.toBeNull();
-    expect(entry.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+  it('validates all generated stock builds cleanly', () => {
+    const specs = generateStockBuildSpecs();
+    expect(specs).toHaveLength(11);
+    for (const spec of specs) {
+      const parsed = parseBuildSpec(spec);
+      expect(parsed.spec).not.toBeNull();
+      expect(parsed.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+      const loaded = loadRawBuild(spec, { throwOnError: false });
+      expect(loaded.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    }
   });
 
   it('validates custom/sevrin.json cleanly with Ascetic bonus archetype ranks', () => {
@@ -88,9 +94,9 @@ describe('read_build_file', () => {
     expect(errors).toEqual([]);
   });
 
-  it('reads all 5 valid stock builds via readBuildGroup', () => {
-    const entries = readBuildGroup('stock');
-    expect(entries).toHaveLength(5);
+  it('reads all 4 valid custom builds via readBuildGroup', () => {
+    const entries = readBuildGroup('custom');
+    expect(entries).toHaveLength(4);
     for (const entry of entries) {
       expect(entry.spec).not.toBeNull();
       expect(entry.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
@@ -102,16 +108,15 @@ describe('parseBuildSpec normalization and draft-field stripping', () => {
   it('runs normalizeBuildSpec once per parseBuildSpec call and strips draft-only fields', () => {
     const spy = vi.spyOn(buildNormalizer, 'normalizeBuildSpec');
     try {
-      const entry = readBuildFile('stock/fighter_11.json');
-      expect(entry.spec).not.toBeNull();
+      const fighterSpec = generateStockBuildSpecs({ classes: ['fighter'], level: 11 })[0];
 
       spy.mockClear();
       const rawWithDraftFields = {
-        ...entry.spec,
+        ...fighterSpec,
         rawArchetypes: [{ field: 'archetype_name_0', rawValue: 'Martial Mastery', rank: 3 }],
         unmappedEntries: [{ field: 'archetype_name_1', rawValue: 'Unknown' }],
         abilities: {
-          ...entry.spec!.abilities,
+          ...fighterSpec.abilities,
           unmappedRaw: ['Custom House Rule'],
         },
       };
@@ -130,7 +135,7 @@ describe('parseBuildSpec normalization and draft-field stripping', () => {
   it('runs normalizeBuildSpec once per loadRawBuild call', () => {
     const spy = vi.spyOn(buildNormalizer, 'normalizeBuildSpec');
     try {
-      const entry = readBuildFile('stock/fighter_11.json');
+      const entry = readBuildFile('outliers/buff_stacking_caster.json');
       expect(entry.spec).not.toBeNull();
 
       spy.mockClear();

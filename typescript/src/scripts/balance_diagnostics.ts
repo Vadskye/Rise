@@ -7,7 +7,11 @@ import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { loadBuildSpec, loadRawBuild, LoadBuildOptions } from '@src/builds/build_loader';
 import { readBuildGroup } from '@src/builds/read_build_file';
 import type { LoadedBuild } from '@src/builds/build_spec_types';
-import { stockCharacterToBuildSpec } from '@src/builds/creature_to_build_spec';
+import {
+  DEFAULT_STOCK_BUILD_LEVEL,
+  generateStockBuildSpecs,
+  stockCharacterToBuildSpec,
+} from '@src/builds/creature_to_build_spec';
 import { buildSnapshotForCreature } from '@src/combat/combat_scenario';
 import { runSnapshotCell, type SnapshotCellJob } from './balance_cell_runner';
 export type { SnapshotCellJob };
@@ -306,7 +310,9 @@ function collectBalanceCellJobs(options: {
   }
   if (options.buildGroups) {
     for (const buildGroup of options.buildGroups) {
-      jobs = jobs.concat(collectBuildGroupCellJobs({ buildGroup, ...sharedOptions }));
+      jobs = jobs.concat(
+        collectBuildGroupCellJobs({ buildGroup, levels: options.levels, ...sharedOptions }),
+      );
     }
   }
   return jobs;
@@ -714,15 +720,33 @@ function collectLevelBasedCellJobs(options: LevelBasedBalanceMatrixOptions): Sna
 
 interface BuildGroupBalanceMatrixOptions extends SharedBalanceMatrixOptions {
   buildGroup: string;
+  levels?: readonly number[];
 }
 
 function collectBuildGroupCellJobs(options: BuildGroupBalanceMatrixOptions): SnapshotCellJob[] {
   const jobs: SnapshotCellJob[] = [];
 
-  const builds = loadBuildsFromBuildGroup(options.buildGroup, {
-    teamName: options.partyTeamName,
-    combatState: 'in_combat',
-  });
+  const builds =
+    options.buildGroup === 'stock'
+      ? (() => {
+          const stockLevels =
+            options.levels && options.levels.length > 0
+              ? options.levels
+              : [DEFAULT_STOCK_BUILD_LEVEL];
+          const stock = getSharedStock();
+          return stockLevels.flatMap((level) =>
+            generateStockBuildSpecs({ level, stock }).map((spec) =>
+              loadRawBuild(spec, {
+                teamName: options.partyTeamName,
+                combatState: 'in_combat',
+              }),
+            ),
+          );
+        })()
+      : loadBuildsFromBuildGroup(options.buildGroup, {
+          teamName: options.partyTeamName,
+          combatState: 'in_combat',
+        });
 
   for (const build of builds) {
     const squadSnapshots = withUniqueMemberIds(

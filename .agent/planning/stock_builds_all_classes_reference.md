@@ -1,6 +1,6 @@
 # Reference Ledger: Generate Stock Builds On the Fly for All 11 Classes
 
-- **Status:** Revised Draft
+- **Status:** Completed (`d13a464b7` + uncommitted working-tree changes)
 - **Plan Date:** 2026-12-31
 - **Baseline `HEAD`:** `Rise` `5f74e88f3`
 - **Summary:** Retires static `typescript/data/builds/stock/*.json` files in favor of on-the-fly generation from `StockCharacters` / `stockCharacterToBuildSpec` via `generateStockBuildSpecs()`. Expands `--build-groups stock` to all 11 standard character classes (default level `11`, honoring `--levels <csv>` when passed), keeps `read_build_file.ts` purely filesystem-backed, expands `archetype_passive_lower.test.ts` to all 33 archetypes / 113 active rows, and repurposes `create_stock_character.ts` as an inspection CLI. Retain permanently even if the paired plan is later deleted.

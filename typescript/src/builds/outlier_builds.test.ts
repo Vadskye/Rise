@@ -12,6 +12,8 @@ import type {
   TeamFightStats,
 } from '@src/combat/combat_types';
 import { createSeededRng } from '@src/combat/dice';
+import { loadRawBuild } from '@src/builds/build_loader';
+import { generateStockBuildSpecs } from '@src/builds/creature_to_build_spec';
 import { loadBuildFile } from '@src/builds/read_build_file';
 
 const OUTLIER_FILES = [
@@ -199,7 +201,7 @@ describe('material & augment outlier build fixtures', () => {
   });
 
   it('verifies additive DprAttribution invariants and material/augment bonuses in 20-fight seeded sims', () => {
-    const sparring = loadBuildFile('stock/fighter_11.json', {
+    const sparring = loadRawBuild(generateStockBuildSpecs({ classes: ['fighter'], level: 11 })[0], {
       throwOnError: false,
       teamName: 'Sparring',
     });
