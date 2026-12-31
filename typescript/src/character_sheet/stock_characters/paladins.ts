@@ -32,7 +32,6 @@ function applyPaladinBase(c: Creature, level: number) {
     intelligence_at_creation: 0,
   });
   c.setCharacterAttributeScaling('strength', 'willpower');
-  // TODO: add smite
   c.setEquippedArmorName({ bodyArmor: 'breastplate' });
   c.setEquippedArmorEffects({ bodyArmor: 'breastplate' });
   c.addWeapon('greatsword');
@@ -43,17 +42,17 @@ function applyPaladinBase(c: Creature, level: number) {
   const spells =
     rank1 >= 1
       ? [
-          `Armor Bolt Rank ${spellRank}`,
-          `Fortitude Bolt Rank ${spellRank}`,
-          `Reflex Cone Rank ${spellRank}`,
-        ]
+        `Armor Bolt Rank ${spellRank}`,
+        `Fortitude Bolt Rank ${spellRank}`,
+        `Reflex Cone Rank ${spellRank}`,
+      ]
       : [];
 
   applyCompiledArchetypeToCreature(
     c,
     [
       { archetype: 'PaladinDivineMagic', rank: rank1 },
-      { archetype: 'StalwartGuardian', rank: rank2 },
+      { archetype: 'ZealousWarrior', rank: rank2 },
       { archetype: 'DevotedParagon', rank: rank3 },
     ],
     { spells },
