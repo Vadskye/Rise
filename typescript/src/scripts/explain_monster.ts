@@ -16,6 +16,16 @@ import {
 import { parseDamageRank, DamageRank } from '@src/core_mechanics/damage_calculation';
 import { DamageScaling } from '@src/core_mechanics/damage_scaling';
 
+/**
+ * Strips trailing rank-scaling clauses (e.g. `\rank{4} ...` or normalized `4 The ...`)
+ * from rendered attack text so only the core attack description is shown.
+ */
+export function stripRankScalingText(text: string): string {
+  const latexRankIdx = text.search(/\\rankline\s*\\rank\{\d+\}|\\rank\{\d+\}/);
+  const withoutLatex = latexRankIdx >= 0 ? text.slice(0, latexRankIdx) : text;
+  return withoutLatex.replace(/\.\s+[1-7]\s+[A-Z][\s\S]*$/, '.').trim();
+}
+
 export function explainMonsterAttacks(monster: Creature) {
   const abilities = monster.getActiveAbilities();
   let attackCount = 0;
@@ -59,7 +69,9 @@ export function explainMonsterAttacks(monster: Creature) {
       }),
       monster.name,
     );
-    const attackText = convertLatexToWebText(replaced).trim().replace(/\s+/g, ' ');
+    const attackText = stripRankScalingText(
+      convertLatexToWebText(replaced).trim().replace(/\s+/g, ' '),
+    );
 
     let weaponAccuracy: number | undefined;
     if (clone.weapon) {
@@ -186,7 +198,6 @@ function explainStrikeDamage(monster: Creature, ability: ActiveAbility, clone: A
           triple: 3,
           quadruple: 4,
         }[match[1]] || 1;
-      break;
     }
   }
 

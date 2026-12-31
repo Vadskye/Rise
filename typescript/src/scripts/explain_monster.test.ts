@@ -1,6 +1,11 @@
 import { beforeEach, expect, it } from 'vitest';
 import { Grimoire } from '@src/monsters/grimoire';
-import { explainMonster, explainMonsterAttacks } from '@src/scripts/explain_monster';
+import {
+  explainMonster,
+  explainMonsterAttacks,
+  stripRankScalingText,
+} from '@src/scripts/explain_monster';
+import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
 
 beforeEach(() => {
@@ -95,4 +100,63 @@ it('explainMonsterAttacks on spellcaster explains magical DR and non-damaging at
   const nextSection = causeFearSection.slice(0, causeFearSection.indexOf('* Tentacle Slam'));
   expect(nextSection).toMatch(/Attack text\s+:/);
   expect(nextSection).not.toMatch(/Damage\s+:/);
+});
+
+it('stripRankScalingText removes normalized and LaTeX rank scaling clauses', () => {
+  expect(
+    stripRankScalingText(
+      'When it does, you reduce your stamina by 2. 4 The monk 21 gains a +1 accuracy bonus. 5 The strike deals double weapon damage.',
+    ),
+  ).toBe('When it does, you reduce your stamina by 2.');
+
+  expect(
+    stripRankScalingText(
+      'Make a strike that deals double damage. \\rankline \\rank{4} You gain a +1 accuracy bonus.',
+    ),
+  ).toBe('Make a strike that deals double damage.');
+
+  expect(
+    stripRankScalingText('The monk 21 makes a +11 melee strike vs. Armor with its fists.'),
+  ).toBe('The monk 21 makes a +11 melee strike vs. Armor with its fists.');
+});
+
+it('explainMonsterAttacks prunes rank scaling from Attack text and applies upgraded global multiplier', () => {
+  const stockCharacters = new StockCharacters();
+  stockCharacters.addAllCharacters();
+  const monk21 = stockCharacters.getCharacter('Monk 21')!;
+  expect(monk21, 'Monk 21 exists').toBeTruthy();
+
+  const logs: string[] = [];
+  const originalLog = console.log;
+  console.log = (...args: unknown[]) => {
+    logs.push(args.join(' '));
+  };
+
+  try {
+    explainMonsterAttacks(monk21);
+  } finally {
+    console.log = originalLog;
+  }
+
+  const output = logs.join('\n');
+  const investedBlowStart = output.indexOf('* Invested Blow');
+  expect(investedBlowStart).toBeGreaterThanOrEqual(0);
+  const nextAbilityStart = output.indexOf('\n  *', investedBlowStart + 1);
+  const investedBlowSection =
+    nextAbilityStart >= 0
+      ? output.slice(investedBlowStart, nextAbilityStart)
+      : output.slice(investedBlowStart);
+
+  expect(investedBlowSection).not.toContain('4 The monk 21 gains');
+  expect(investedBlowSection).not.toContain('7 The strike deals triple damage.');
+  expect(investedBlowSection).toMatch(/Damage\s+:\s+18d6\+24 damage/);
+  expect(investedBlowSection).toContain('3x weapon damage -> 6d6, 3x global damage -> 18d6');
+  expect(investedBlowSection).toContain('magical power 17 * 0.5 power mult * 3 global mult');
+
+  const dfaStart = output.indexOf('* Death From Above');
+  expect(dfaStart).toBeGreaterThanOrEqual(0);
+  const dfaNext = output.indexOf('\n  *', dfaStart + 1);
+  const dfaSection = dfaNext >= 0 ? output.slice(dfaStart, dfaNext) : output.slice(dfaStart);
+  expect(dfaSection).not.toContain('4 This extra damage is doubled');
+  expect(dfaSection).not.toContain('7 The extra damage increases to 4d6');
 });

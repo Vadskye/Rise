@@ -802,7 +802,6 @@ export function calculateStrikeDamage(
           triple: 3,
           quadruple: 4,
         }[match[1]] || 1;
-      break;
     }
   }
 

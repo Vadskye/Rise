@@ -310,6 +310,16 @@ describe('calculateStrikeDamage', () => {
     expect(calculateStrikeDamage(rank3Creature, ability, false).toString()).toBe('2d8+28');
   });
 
+  it('uses the last global and weapon damage multipliers when upgraded by rank clauses', () => {
+    const ability = makeAbility({
+      weapon: 'fists',
+      effect:
+        'Make a strike that deals double damage. 5 The strike deals double weapon damage. 6 The strike deals triple weapon damage. 7 The strike deals triple damage.',
+    });
+    // fists base 2d6 -> 3x weapon = 6d6 -> 3x global = 18d6; power 10 * 0.5 * 3 = 15
+    expect(calculateStrikeDamage(mockCreature, ability, false).toString()).toBe('18d6+15');
+  });
+
   it('with weapon dice increments for singular weapons', () => {
     const creatureInc1 = createStubCreature(
       { weapon_dice_increment: 1 },
