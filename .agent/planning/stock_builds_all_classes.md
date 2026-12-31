@@ -246,13 +246,8 @@ export function generateStockBuildSpecs(
   - `Monk 11` had `0%` maneuver usage in `evil_twins` and `solo_elite` (`Default attack (100%)`) and low win rates (`20%`–`40%`).
   - `Ranger 11` used `Smallswords (100%)` across all 3 encounters without ever choosing its curated maneuvers (`Charge`, `Fall Back`, `Momentous Impact`).
   - `Cleric 11`, `Druid 11`, `Sorcerer 11`, `Votive 11` all fell back to `Default attack (94%–100%)` against `solo_elite`.
-- **Tighten `feat_passive_lower.test.ts` action assertions:** Currently relaxed to `>= 26` / `>= 32` after expanding to 11 stock classes; pin exact counts once stock loadouts settle.
-- **Inspect overwritten `creature_to_build_spec.test.ts`:** Diff `git diff typescript/src/builds/creature_to_build_spec.test.ts` before committing to ensure no prior unit test coverage was accidentally dropped.
 
 ### Opportunities for Future Work — Token Efficiency & Project Planning
 
-- **Verify `[new]` vs existing paths during plan authoring:** Run a quick `Test-Path` / `rg --files` check on every file marked `[new]` in a plan so executors don't overwrite an existing file blindly.
 - **Inline exact import paths & API signatures in `§2` contracts:** Including the 4-line import block (`build_validator`, `build_loader`, `current_character_sheet`, `import cli from 'commander'`) and exact return field names (`diagnostics` vs `errors`/`warnings`, no `useCompiler`) in the plan would have saved ~5 turns of compile/test churn.
-- **Batch initial reads once per large file:** For files like `balance_diagnostics.ts` (>400 lines), run one `rg -n` for all target symbols first, then read generous 150-line windows in a single parallel turn rather than 3–4 small slice reads.
-- **Check `git status` and pre-existing test files at Step 0:** Checking `git diff` / `git rev-parse` once in Step 0 catches `HEAD` drift (`5f74e88f3` → `d13a464b7`) and pre-existing test files before writing.
 - **Add a lightweight `clearAllCharacterSheets()` note to test plans:** Any plan touching `StockCharacters`, `loadRawBuild`, or `balance_diagnostics` should explicitly remind executors to isolate sheet state in tests.

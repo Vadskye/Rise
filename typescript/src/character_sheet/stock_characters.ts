@@ -1,8 +1,5 @@
 import { Creature } from '@src/character_sheet/creature';
-import {
-  getCharacterSheet,
-  createCharacterSheet,
-} from '@src/character_sheet/current_character_sheet';
+import { createCharacterSheet } from '@src/character_sheet/current_character_sheet';
 import type { RiseCharacterClass } from '@src/character_sheet/rise_data';
 import { addBarbarians } from '@src/character_sheet/stock_characters/barbarians';
 import { addClerics } from '@src/character_sheet/stock_characters/clerics';
@@ -24,12 +21,16 @@ export interface StockCharacterMetadata {
   level?: number;
 }
 
+let nextStockCharactersInstanceId = 1;
+
 export class StockCharacters {
+  private readonly sheetPrefix: string;
   private characters: Record<string, Creature>;
   private pending: Record<string, CharacterInitializer>;
   private metadata: Record<string, StockCharacterMetadata>;
 
   constructor() {
+    this.sheetPrefix = `stock_${nextStockCharactersInstanceId++}_`;
     this.characters = {};
     this.pending = {};
     this.metadata = {};
@@ -69,22 +70,13 @@ export class StockCharacters {
       return this.characters[name];
     }
 
-    const sheet = getCharacterSheet(name);
-    // This assumes that any existing creature with the same name will have the same
-    // statistics as a stock character of the same name.
-    if (sheet) {
-      delete this.pending[name];
-      this.characters[name] = new Creature(sheet);
-      return this.characters[name];
-    }
-
     const initializer = this.pending[name];
     if (!initializer) {
       return null;
     }
     delete this.pending[name];
 
-    const newSheet = createCharacterSheet(name);
+    const newSheet = createCharacterSheet(`${this.sheetPrefix}${name}`);
     newSheet.setProperties({ name });
     const creature = new Creature(newSheet);
     this.characters[name] = creature;

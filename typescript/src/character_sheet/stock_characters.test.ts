@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
-import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
 
 import {
   loadAllMonsters,
@@ -9,7 +8,6 @@ import {
   createScenario,
 } from '@src/combat/combat_scenario';
 
-clearAllCharacterSheets();
 const stock = new StockCharacters();
 stock.addAllCharacters();
 
@@ -37,6 +35,22 @@ describe('StockCharacters', () => {
     const monster2 = getMonster('Giant Wasp');
     expect(monster1 && monster2, 'Monsters should exist').toBeTruthy();
     expect(monster1 !== monster2, 'Should return different instances').toBeTruthy();
+  });
+
+  it('isolates character sheets across StockCharacters instances', () => {
+    const first = new StockCharacters();
+    first.addAllCharacters();
+    const second = new StockCharacters();
+    second.addAllCharacters();
+
+    const charA = first.getCharacterReadOnly('Fighter');
+    const charB = second.getCharacterReadOnly('Fighter');
+    expect(charA && charB, 'Characters should exist in both instances').toBeTruthy();
+    expect(charA).not.toBe(charB);
+    expect(charA!.id).not.toBe(charB!.id);
+
+    charA!.setProperties({ level: 17 });
+    expect(charB!.level).not.toBe(17);
   });
 
   for (const name of smokeNames) {

@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
+import { describe, expect, it } from 'vitest';
+import { createCharacterSheet } from '@src/character_sheet/current_character_sheet';
 import { parseBuildSpec } from './build_validator';
 import {
   DEFAULT_STOCK_BUILD_LEVEL,
@@ -9,10 +9,6 @@ import {
 import { loadRawBuild } from './build_loader';
 
 describe('generateStockBuildSpecs', () => {
-  afterEach(() => {
-    clearAllCharacterSheets();
-  });
-
   it('generates all 11 standard stock classes at default level 11 without sheetSnapshot', () => {
     const specs = generateStockBuildSpecs();
     const expectedClasses = Object.keys(STOCK_CLASS_ARCHETYPES).sort();
@@ -47,5 +43,16 @@ describe('generateStockBuildSpecs', () => {
     expect(() => generateStockBuildSpecs({ classes: ['not_a_class'] })).toThrow(
       /Unknown stock class 'not_a_class'/,
     );
+  });
+
+  it('ignores pre-existing global character sheets with matching names', () => {
+    const staleSheetName = 'Fighter 5';
+    const staleSheet = createCharacterSheet(staleSheetName);
+    staleSheet.setProperties({ name: staleSheetName, level: 99 });
+
+    const specs = generateStockBuildSpecs({ classes: ['fighter'], level: 5 });
+    expect(specs).toHaveLength(1);
+    expect(specs[0].name).toBe('Fighter 5');
+    expect(specs[0].identity.level).toBe(5);
   });
 });

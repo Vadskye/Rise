@@ -31,7 +31,10 @@ export interface MonsterGroupConfig {
   sharedInitializer?: MonsterInitializer;
 }
 
+let nextGrimoireInstanceId = 1;
+
 export class Grimoire {
+  private readonly sheetPrefix: string;
   private monsters: Record<string, Creature>;
   private monsterGroups: Record<string, MonsterGroup>;
   private pendingMonsters: Record<string, MonsterInitializer>;
@@ -44,6 +47,7 @@ export class Grimoire {
   >;
 
   constructor() {
+    this.sheetPrefix = `grimoire_${nextGrimoireInstanceId++}_`;
     this.monsters = {};
     this.monsterGroups = {};
     this.pendingMonsters = {};
@@ -96,10 +100,11 @@ export class Grimoire {
     initializer: MonsterInitializer,
     sharedInitializer?: MonsterInitializer,
   ): Creature {
-    if (characterSheetExists(sheetName)) {
+    const scopedSheetName = `${this.sheetPrefix}${sheetName}`;
+    if (characterSheetExists(scopedSheetName)) {
       throw new Error(`Can't add a duplicate character sheet named '${sheetName}'.`);
     }
-    const sheet = createCharacterSheet(sheetName);
+    const sheet = createCharacterSheet(scopedSheetName);
     sheet.setProperties({ name: monsterName });
     const creature = new Creature(sheet);
     initializer(creature);

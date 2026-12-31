@@ -1,8 +1,5 @@
 import { Creature } from '@src/character_sheet/creature';
-import {
-  createCharacterSheet,
-  getCharacterSheet,
-} from '@src/character_sheet/current_character_sheet';
+import { createCharacterSheet } from '@src/character_sheet/current_character_sheet';
 import { runInBatch } from '@src/character_sheet/events/signal';
 import type { RiseMonsterRole } from '@src/character_sheet/rise_data';
 import { addStockBrutes } from './stock_monsters/brute';
@@ -41,12 +38,16 @@ export function formatStockMonsterName(
  * (normal and elite). Kept separate from `Grimoire` so these monsters never enter
  * generated LaTeX rulebooks or authored-monster audits.
  */
+let nextStockMonstersInstanceId = 1;
+
 export class StockMonsters {
+  private readonly sheetPrefix: string;
   private monsters: Record<string, Creature>;
   private pending: Record<string, StockMonsterInitializer>;
   private metadata: Record<string, StockMonsterMetadata>;
 
   constructor() {
+    this.sheetPrefix = `stock_monster_${nextStockMonstersInstanceId++}_`;
     this.monsters = {};
     this.pending = {};
     this.metadata = {};
@@ -81,20 +82,13 @@ export class StockMonsters {
       return this.monsters[name];
     }
 
-    const sheet = getCharacterSheet(name);
-    if (sheet) {
-      delete this.pending[name];
-      this.monsters[name] = new Creature(sheet);
-      return this.monsters[name];
-    }
-
     const initializer = this.pending[name];
     if (!initializer) {
       return null;
     }
     delete this.pending[name];
 
-    const newSheet = createCharacterSheet(name);
+    const newSheet = createCharacterSheet(`${this.sheetPrefix}${name}`);
     const creature = new Creature(newSheet);
     // Cache before running the initializer so listeners and name checks see the right state.
     this.monsters[name] = creature;
