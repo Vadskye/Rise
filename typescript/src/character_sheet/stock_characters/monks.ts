@@ -34,13 +34,12 @@ function applyMonkBase(c: Creature, level: number) {
   c.setCharacterAttributeScaling('dexterity', 'willpower');
   c.setEquippedArmorName({ bodyArmor: 'ki barrier' });
   c.setEquippedArmorEffects({ bodyArmor: 'ki barrier' });
-  c.addWeaponMult('fists');
 
   const [rank1, rank2, rank3] = getArchetypeRanks(level);
 
   const maneuvers: string[] = [];
   if (rank1 >= 1) {
-    maneuvers.push('Quickfire', 'Whirlwind');
+    maneuvers.push('Dazzling Speed', 'Whirlwind');
   }
   if (rank1 >= 3) {
     maneuvers.push('Cascading Crush');

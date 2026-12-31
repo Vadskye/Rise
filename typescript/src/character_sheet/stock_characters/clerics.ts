@@ -34,8 +34,7 @@ function applyClericBase(c: Creature, level: number) {
   c.setCharacterAttributeScaling('willpower', 'perception');
   c.setEquippedArmorName({ bodyArmor: 'scale', shield: 'standard shield' });
   c.setEquippedArmorEffects({ bodyArmor: 'scale', shield: 'standard shield' });
-  c.addWeapon('battleaxe');
-  c.addWeaponMult('battleaxe');
+  c.addWeapon('club');
 
   const [rank1, rank2, rank3] = getArchetypeRanks(level);
 
@@ -43,10 +42,10 @@ function applyClericBase(c: Creature, level: number) {
   const spells =
     rank1 >= 1
       ? [
-          `Armor Bolt Rank ${spellRank}`,
-          `Fortitude Bolt Rank ${spellRank}`,
-          `Reflex Cone Rank ${spellRank}`,
-        ]
+        `Armor Bolt Rank ${spellRank}`,
+        `Fortitude Bolt Rank ${spellRank}`,
+        `Reflex Cone Rank ${spellRank}`,
+      ]
       : [];
 
   applyCompiledArchetypeToCreature(

@@ -35,7 +35,6 @@ function applyFighterBase(c: Creature, level: number) {
   c.setEquippedArmorName({ bodyArmor: 'breastplate', shield: 'standard shield' });
   c.setEquippedArmorEffects({ bodyArmor: 'breastplate', shield: 'standard shield' });
   c.addWeapon('broadsword');
-  c.addWeaponMult('broadsword');
   const [rank1, rank2, rank3] = getArchetypeRanks(level);
 
   const maneuvers: string[] = ['Steady Slam'];

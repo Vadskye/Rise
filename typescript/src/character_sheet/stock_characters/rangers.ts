@@ -35,7 +35,6 @@ function applyRangerBase(c: Creature, level: number) {
   c.setEquippedArmorName({ bodyArmor: 'scale' });
   c.setEquippedArmorEffects({ bodyArmor: 'scale' });
   c.addWeapon('smallswords');
-  c.addWeaponMult('smallswords');
 
   const [rank1, rank2, rank3] = getArchetypeRanks(level);
 

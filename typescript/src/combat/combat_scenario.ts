@@ -68,8 +68,10 @@ export function buildSnapshotForCreature(
     .filter((a): a is AttackActionSpec => a !== null)
     .map((a) => ({ ...a, provenance: 'legacy' as const }));
 
-  actions.push(adaptDefaultAttackToActionSpec(getDefaultAttack(creature), creature));
-  actions.push(adaptDefaultAttackToActionSpec(getDefaultEliteAttack(creature), creature));
+  if (creature.is_monster) {
+    actions.push(adaptDefaultAttackToActionSpec(getDefaultAttack(creature), creature));
+    actions.push(adaptDefaultAttackToActionSpec(getDefaultEliteAttack(creature), creature));
+  }
 
   return snapshotCreature(creature, teamName, actions, simHints);
 }

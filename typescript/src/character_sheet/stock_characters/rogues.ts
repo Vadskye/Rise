@@ -35,7 +35,6 @@ function applyRogueBase(c: Creature, level: number) {
   c.setEquippedArmorName({ bodyArmor: 'buff leather' });
   c.setEquippedArmorEffects({ bodyArmor: 'buff leather' });
   c.addWeapon('smallswords');
-  c.addWeaponMult('smallswords');
 
   const [rank1, rank2, rank3] = getArchetypeRanks(level);
 

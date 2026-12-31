@@ -35,7 +35,6 @@ function applyBarbarianBase(c: Creature, level: number) {
   c.setEquippedArmorName({ bodyArmor: 'scale' });
   c.setEquippedArmorEffects({ bodyArmor: 'scale' });
   c.addWeapon('greataxe');
-  c.addWeaponMult('greataxe');
 
   const [rank1, rank2, rank3] = getArchetypeRanks(level);
 
