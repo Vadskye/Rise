@@ -776,16 +776,7 @@ export function explainCharacter(creature: Creature, options: ExplainCharacterOp
   }
 
   // Attributes
-  console.log('\n--- Attributes ---');
-  for (const attr of ATTRIBUTE_NAMES) {
-    const atCreation = Number(sheet.getPropertyValue(`${attr}_at_creation`) || 0);
-    const levelScaling = Number(sheet.getPropertyValue(`${attr}_level_scaling`) || 0);
-    const permMod = Number(sheet.getPropertyValue(`${attr}_permanent_modifier`) || 0);
-    const total = Number(sheet.getPropertyValue(attr) || 0);
-    console.log(
-      `  ${attr.padEnd(14)}: ${total.toString().padStart(2)} (Creation: ${atCreation}, Level Scaling: ${levelScaling}, Perm Mod: ${permMod})`,
-    );
-  }
+  console.log(`\n  Attributes: ${ATTRIBUTE_NAMES.map((attr) => creature[attr] || '-').join('/')}`);
 
   // Power
   console.log('\n--- Power ---');
