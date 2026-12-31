@@ -94,7 +94,7 @@ export function getArmorMaterialDefinition(material: ArmorMaterial) {
   }
 }
 
-export const NON_TABLE_BODY_ARMORS = ['mage armor', 'ki barrier', 'sanctified garb'] as const;
+export const NON_TABLE_BODY_ARMORS = ['mage armor', 'ki barrier', 'sanctified garb', 'covenant of bloodforging'] as const;
 
 export type BodyArmor =
   | 'buff leather'

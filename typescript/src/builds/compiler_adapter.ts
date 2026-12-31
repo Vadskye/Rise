@@ -980,6 +980,7 @@ export function translateActionIr(
     sourceKind: ir.sourceKind,
     isBrawling: false,
     isStrike: Boolean(opts.isStrike),
+    ...(opts.isStrike ? { weaponBinding: 'auto' as const } : {}),
     isRanged: ir.range !== undefined && ir.range !== 'adjacent',
     isProjectile: false,
     ...(ir.useHigherPower ? { useHigherPower: true } : {}),

@@ -514,6 +514,22 @@ export function withLoadedBuild<T>(
         // Rebind auto-bound strikes after passives (e.g. Weapon Focus) and material upgrades,
         // before augments so best-weapon selection and weapon-derived stats reflect both.
         snapshot = rebindUnboundStrikeActions(snapshot);
+        for (const action of snapshot.actions) {
+          if (
+            action.kind === 'attack' &&
+            action.isStrike &&
+            action.weaponIndex === undefined &&
+            action.damageDice.dice.length === 0 &&
+            action.damageDice.flatModifier === 0
+          ) {
+            diagnostics.push({
+              severity: 'warning',
+              code: 'UNBOUND_STRIKE_ACTION',
+              path: action.unitKey ?? action.name,
+              message: `Strike action "${action.name}" is not bound to any weapon and has no damage dice.`,
+            });
+          }
+        }
         if (compiled.augments && compiled.augments.length > 0) {
           const augmentResult = applyCompiledAugmentsToSnapshot(snapshot, spec, compiled.augments);
           snapshot = augmentResult.snapshot;

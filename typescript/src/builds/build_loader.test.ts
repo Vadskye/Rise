@@ -824,9 +824,10 @@ describe('species registry, Winged Agility+, and barding', () => {
       (a): a is AttackActionSpec => a.kind === 'attack' && a.name === 'Adaptive Blow (Impact)',
     );
     expect(adaptiveImpact).toBeDefined();
+    expect(adaptiveImpact?.weaponIndex).toBe(1);
     expect(adaptiveImpact?.weaponMultiplier).toBe(3);
     expect(adaptiveImpact?.impactMissThreshold).toBe(5);
-    expect(adaptiveImpact?.critAccuracyBonus).toBe(0);
+    expect(adaptiveImpact?.critAccuracyBonus).toBe(2); // inherited from Keen heavy pick
 
     const adaptiveKeen = loaded.snapshot.actions.find(
       (a): a is AttackActionSpec => a.kind === 'attack' && a.name === 'Adaptive Blow (Keen)',
@@ -899,8 +900,6 @@ describe('species registry, Winged Agility+, and barding', () => {
       log: [],
     } as unknown as FightState;
     const best = selectBestAction(state, stankySnap.id, stankySnap.actions, [leaderSnapshot.id]);
-    // Without legacy Keen (+2 crit accuracy) leaking from legacy archetype active-ability application,
-    // Adaptive Blow (Impact) is strictly non-Keen and action AI selects Default attack here.
-    expect(best?.action.name).toBe('Default attack');
+    expect(best?.action.name).toBe('Adaptive Blow (Impact)');
   });
 });

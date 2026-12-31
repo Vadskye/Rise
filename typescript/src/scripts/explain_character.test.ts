@@ -6,7 +6,11 @@ import type {
   CombatActionSpec,
   CombatantSnapshot,
 } from '@src/combat/combat_types';
-import { formatCompilerSummaryLines, formatSnapshotActions } from './explain_character';
+import {
+  formatActionAiPreviewLines,
+  formatCompilerSummaryLines,
+  formatSnapshotActions,
+} from './explain_character';
 
 function makeSnapshot(
   actions: CombatActionSpec[],
@@ -284,5 +288,49 @@ describe('formatSnapshotActions', () => {
       snapshot: makeSnapshot([makeAttack({ provenance: 'compiled' })]),
     });
     expect(withoutLegacy.some((l) => l.includes('used the legacy parser'))).toBe(false);
+  });
+
+  it('flags unbound strike actions explicitly in formatSnapshotActions', () => {
+    const snap = makeSnapshot([
+      makeAttack({
+        name: 'Adaptive Blow (Impact)',
+        weaponIndex: undefined,
+        damageDice: DicePool.empty(),
+        weaponMultiplier: 3,
+        impactMissThreshold: 5,
+      }),
+    ]);
+
+    const lines = formatSnapshotActions(snap);
+    expect(lines[0]).toContain('weapon=UNBOUND');
+    expect(lines[0]).toContain('impact>=5');
+  });
+
+  it('formats ranked AI scoring preview lines for non-elite attacks', () => {
+    const snap = makeSnapshot([
+      makeAttack({
+        name: 'Default attack',
+        sourceKind: 'default',
+        isStrike: false,
+        weaponIndex: undefined,
+        damageDice: DicePool.d6(),
+        powerMultiplier: 0,
+      }),
+      makeAttack({
+        name: 'Power Strike',
+        weaponIndex: 0,
+        damageDice: DicePool.xdy(2, 8),
+        weaponMultiplier: 2,
+        powerMultiplier: 1,
+        critAccuracyBonus: 2,
+      }),
+    ]);
+
+    const lines = formatActionAiPreviewLines(snap);
+    expect(lines[0]).toContain('Action AI Scoring Preview');
+    expect(lines[2]).toContain('* Power Strike');
+    expect(lines[2]).toContain('talon');
+    expect(lines[2]).toContain('2x(2d8)');
+    expect(lines[2]).toContain('critAcc=+2');
   });
 });

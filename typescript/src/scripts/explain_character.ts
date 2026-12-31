@@ -11,9 +11,19 @@ import type {
 import { readBuildFile } from '@src/builds/read_build_file';
 import { Creature } from '@src/character_sheet/creature';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
+import { scoreActionForTargets } from '@src/combat/action_ai';
+import { buildSnapshotForCreature } from '@src/combat/combat_scenario';
 import { computeTotalAccuracy, floorAwayFromZero } from '@src/combat/combat_math';
-import type { CombatantSnapshot } from '@src/combat/combat_types';
+import { createSeededRng } from '@src/combat/dice';
+import type {
+  AttackActionSpec,
+  CombatantRuntimeState,
+  CombatantSnapshot,
+  FightState,
+} from '@src/combat/combat_types';
 import type { CompiledBuildIR } from '@src/compiler/lower/ir';
+import { StockMonsters } from '@src/monsters/stock_monsters';
+import { addStockLeaders } from '@src/monsters/stock_monsters/leader';
 import { explainCreatureAttacks } from '@src/scripts/explain_monster';
 import cli from 'commander';
 
@@ -39,6 +49,42 @@ export interface BuildExplainContext {
 export interface ExplainCharacterOptions {
   readonly label?: string;
   readonly buildContext?: BuildExplainContext;
+  readonly verbose?: boolean;
+}
+
+function formatAttackFlags(action: AttackActionSpec): string[] {
+  const flags: string[] = [];
+  if (action.critAccuracyBonus !== 0) {
+    flags.push(`critAcc=${formatSigned(action.critAccuracyBonus)}`);
+  }
+  if (action.impactMissThreshold > 0) {
+    flags.push(`impact>=${action.impactMissThreshold}`);
+  }
+  if (action.halfOnMiss) {
+    flags.push('halfOnMiss');
+  }
+  if (action.cannotExplode) {
+    flags.push('noExplode');
+  }
+  if (action.sweepingCount > 0) {
+    flags.push(`sweep=${action.sweepingCount}`);
+  }
+  if (action.isSubdual) {
+    flags.push('subdual');
+  }
+  if (action.extraDamagePowerFactor !== undefined && action.extraDamagePowerFactor > 0) {
+    flags.push(`extraPwr=${action.extraDamagePowerFactor}x`);
+  }
+  if (action.staminaCost > 0) {
+    flags.push(`stam=${action.staminaCost}`);
+  }
+  if (action.cooldown > 0) {
+    flags.push(`cd=${action.cooldown}`);
+  }
+  if (action.areaRank !== null) {
+    flags.push(`aoe=${action.areaShape ?? 'area'}`);
+  }
+  return flags;
 }
 
 /**
@@ -106,12 +152,14 @@ export function formatSnapshotActions(
         ? `, weapon=${weapon.name}[${action.weaponIndex}]`
         : action.weaponIndex !== undefined
           ? `, weaponIndex=${action.weaponIndex}`
-          : '';
+          : action.isStrike
+            ? ', weapon=UNBOUND'
+            : '';
 
     const accParts = [
       `eff=${formatSigned(effectiveAccuracy)}`,
-      `weaponAcc=${formatSigned(action.weaponAccuracy)}`,
-      `accMod=${formatSigned(action.accuracyModifier)}`,
+      ...(action.weaponAccuracy !== 0 ? [`weaponAcc=${formatSigned(action.weaponAccuracy)}`] : []),
+      ...(action.accuracyModifier !== 0 ? [`accMod=${formatSigned(action.accuracyModifier)}`] : []),
       ...(action.scalingAccuracyBonus !== 0
         ? [`scalingAcc=${formatSigned(action.scalingAccuracyBonus)}`]
         : []),
@@ -164,8 +212,11 @@ export function formatSnapshotActions(
       dmgParts.push(`augmentHooks=[${hookStrs.join(', ')}]`);
     }
 
+    const flagParts = formatAttackFlags(action);
+    const flagSuffix = flagParts.length > 0 ? ` [${flagParts.join(', ')}]` : '';
+
     lines.push(
-      `  - ${action.name} (${headerParts.join(', ')}${weaponLabel}): acc[${accParts.join(', ')}] dmg[${dmgParts.join(', ')}]`,
+      `  - ${action.name} (${headerParts.join(', ')}${weaponLabel}): acc[${accParts.join(', ')}] dmg[${dmgParts.join(', ')}]${flagSuffix}`,
     );
 
     const metas = metadataByTarget.get(action.name.trim().toLowerCase()) ?? [];
@@ -277,15 +328,188 @@ function getFeatSubChoice(spec: CharacterBuildSpec, unitKey: string): string | u
   return undefined;
 }
 
+function makePreviewRuntimeState(snap: CombatantSnapshot): CombatantRuntimeState {
+  return {
+    hp: snap.maxHp,
+    vitalWounds: {
+      wounds: [],
+      priorNegativeThresholdCount: 0,
+      isDying: false,
+      isDead: false,
+    },
+    stamina: { current: snap.maxStamina, effectiveMax: snap.maxStamina, penalty: 0 },
+    attunements: [],
+    sustainedAbilityNames: [],
+    cooldowns: {},
+    effects: [],
+    rangeBand: 'short',
+    engagedWithIds: [],
+    turnActions: { standard: true, move: true, minor: true, elite: false },
+    bonusAttacksRemaining: 0,
+    speedDelta: 0,
+    defeated: false,
+  };
+}
+
+function getPreviewLeaderTarget(level: number): CombatantSnapshot | null {
+  try {
+    const stock = new StockMonsters();
+    addStockLeaders(stock);
+    const leader = stock.getMonsterReadOnly(`Stock Elite Leader ${level}`);
+    return leader ? buildSnapshotForCreature(leader, 'Enemy') : null;
+  } catch {
+    return null;
+  }
+}
+
+function scoreAttackActionsAgainstTarget(
+  attackerSnap: CombatantSnapshot,
+  targetSnap: CombatantSnapshot,
+): Map<string, number> {
+  const targetId = targetSnap.id === attackerSnap.id ? `${targetSnap.id}__twin` : targetSnap.id;
+  const resolvedTarget: CombatantSnapshot = {
+    ...targetSnap,
+    id: targetId,
+    teamName: 'Enemy',
+  };
+  const state = {
+    round: 1,
+    turnOrder: [attackerSnap.id, targetId],
+    activeTeam: attackerSnap.teamName,
+    rng: createSeededRng(42),
+    snapshots: {
+      [attackerSnap.id]: attackerSnap,
+      [targetId]: resolvedTarget,
+    },
+    combatants: {
+      [attackerSnap.id]: makePreviewRuntimeState(attackerSnap),
+      [targetId]: makePreviewRuntimeState(resolvedTarget),
+    },
+    aliveIdsByTeam: {
+      [attackerSnap.teamName]: [attackerSnap.id],
+      [resolvedTarget.teamName]: [targetId],
+    },
+    zones: [],
+    log: [],
+  } as unknown as FightState;
+
+  const scores = new Map<string, number>();
+  for (const action of attackerSnap.actions) {
+    if (action.kind !== 'attack' || action.usageTime === 'elite') {
+      continue;
+    }
+    const scored = scoreActionForTargets(state, attackerSnap.id, action, [targetId]);
+    scores.set(action.name, scored.expectedValue);
+  }
+  return scores;
+}
+
+/**
+ * Formats a compact ranked AI scoring preview comparing all non-elite attacks
+ * against a same-level Stock Elite Leader and a self-mirror target.
+ */
+export function formatActionAiPreviewLines(snapshot: CombatantSnapshot): string[] {
+  const attacks = snapshot.actions.filter(
+    (a): a is AttackActionSpec => a.kind === 'attack' && a.usageTime !== 'elite',
+  );
+  if (attacks.length === 0) {
+    return [];
+  }
+
+  const leaderTarget = getPreviewLeaderTarget(snapshot.level);
+  const leaderScores = leaderTarget
+    ? scoreAttackActionsAgainstTarget(snapshot, leaderTarget)
+    : undefined;
+  const twinScores = scoreAttackActionsAgainstTarget(snapshot, snapshot);
+
+  const rows = attacks.map((action) => {
+    const leaderEv = leaderScores?.get(action.name);
+    const twinEv = twinScores.get(action.name) ?? -Infinity;
+    const primaryEv = leaderEv ?? twinEv;
+    const weapon =
+      action.weaponIndex !== undefined ? snapshot.weapons[action.weaponIndex] : undefined;
+    const weaponLabel =
+      weapon?.name ??
+      (action.isStrike ? 'UNBOUND' : action.sourceKind === 'default' ? 'default' : '-');
+    const multPrefix = action.weaponMultiplier !== 1 ? `${action.weaponMultiplier}x(` : '';
+    const multSuffix = action.weaponMultiplier !== 1 ? ')' : '';
+    const diceLabel = `${multPrefix}${action.damageDice.toString()}${multSuffix}`;
+    const flags = formatAttackFlags(action);
+    return {
+      name: action.name,
+      leaderEv,
+      twinEv,
+      primaryEv,
+      weaponLabel,
+      diceLabel,
+      flagsLabel: flags.join(', '),
+    };
+  });
+
+  rows.sort((a, b) => b.primaryEv - a.primaryEv);
+  const bestName = rows[0]?.name;
+  const leaderCol = leaderTarget ? `Leader (AD ${leaderTarget.defenses.armor_defense})` : undefined;
+  const twinCol = `Twin (AD ${snapshot.defenses.armor_defense})`;
+  const formatEv = (val: number | undefined): string =>
+    val === undefined || !Number.isFinite(val) ? '  n/a' : val.toFixed(2).padStart(6);
+
+  const out: string[] = ['\n--- Action AI Scoring Preview (Expected Value) ---'];
+  const nameWidth = Math.min(32, Math.max(20, ...rows.map((r) => r.name.length)));
+  const weaponWidth = Math.min(20, Math.max(8, ...rows.map((r) => r.weaponLabel.length)));
+  const diceWidth = Math.min(16, Math.max(8, ...rows.map((r) => r.diceLabel.length)));
+  const leaderHeader = leaderCol ? `${leaderCol.padStart(14)}  ` : '';
+  out.push(
+    `    ${'Action'.padEnd(nameWidth)}  ${leaderHeader}${twinCol.padStart(12)}  ${'Weapon'.padEnd(weaponWidth)}  ${'Dice'.padEnd(diceWidth)}  Flags`,
+  );
+  for (const row of rows) {
+    const marker = row.name === bestName ? '*' : ' ';
+    const leaderCell = leaderCol ? `${formatEv(row.leaderEv).padStart(14)}  ` : '';
+    out.push(
+      `  ${marker} ${row.name.slice(0, nameWidth).padEnd(nameWidth)}  ${leaderCell}${formatEv(row.twinEv).padStart(12)}  ${row.weaponLabel.slice(0, weaponWidth).padEnd(weaponWidth)}  ${row.diceLabel.slice(0, diceWidth).padEnd(diceWidth)}  ${row.flagsLabel}`,
+    );
+  }
+  return out;
+}
+
 function formatBuildDiagnostics(
   diagnostics: readonly BuildDiagnostic[],
   hideParityMismatches = false,
+  verbose = false,
 ): void {
   const filtered = hideParityMismatches
     ? diagnostics.filter((d) => d.code !== 'PARITY_MISMATCH')
     : diagnostics;
   const hiddenCount = diagnostics.length - filtered.length;
   const suffix = hiddenCount > 0 ? `; ${hiddenCount} parity mismatch(es) shown below` : '';
+
+  if (!verbose) {
+    const notable = filtered.filter(
+      (d) => d.severity === 'error' || d.code === 'UNBOUND_STRIKE_ACTION',
+    );
+    const suppressedCount = filtered.length - notable.length;
+    console.log(`\n--- Build Diagnostics (${filtered.length}${suffix}) ---`);
+    if (filtered.length === 0) {
+      console.log('  (none)');
+      return;
+    }
+    for (const d of notable) {
+      const loc = d.path || '<root>';
+      console.log(`  - ${d.severity.toUpperCase()} [${d.code}] ${loc}: ${d.message}`);
+    }
+    if (suppressedCount > 0) {
+      const counts = new Map<string, number>();
+      for (const d of filtered) {
+        if (d.severity === 'error' || d.code === 'UNBOUND_STRIKE_ACTION') {
+          continue;
+        }
+        counts.set(d.code, (counts.get(d.code) ?? 0) + 1);
+      }
+      const summary = [...counts.entries()].map(([code, n]) => `${code}=${n}`).join(', ');
+      console.log(`  (${suppressedCount} warning(s) omitted; use --verbose to list: ${summary})`);
+    }
+    return;
+  }
+
   console.log(`\n--- Build Diagnostics (${filtered.length}${suffix}) ---`);
   if (filtered.length === 0) {
     console.log('  (none)');
@@ -417,7 +641,7 @@ function formatParityDiffs(
   }
 }
 
-export function formatCompilerSummaryLines(ctx: BuildExplainContext): string[] {
+export function formatCompilerSummaryLines(ctx: BuildExplainContext, verbose = false): string[] {
   const compiled = ctx.compiled;
   if (!compiled) {
     return [];
@@ -473,7 +697,7 @@ export function formatCompilerSummaryLines(ctx: BuildExplainContext): string[] {
     );
   }
 
-  if (activePassives.length > 0) {
+  if (verbose && activePassives.length > 0) {
     out.push('  Active Passives:');
     for (const line of activePassives) {
       out.push(`    - ${line}`);
@@ -486,14 +710,14 @@ export function formatCompilerSummaryLines(ctx: BuildExplainContext): string[] {
     }
   }
 
-  if (skippedPassives.length > 0) {
+  if (verbose && skippedPassives.length > 0) {
     out.push('  Non-static / Pending Passives:');
     for (const line of skippedPassives) {
       out.push(`    - ${line}`);
     }
   }
 
-  if (compiled.actions.length > 0) {
+  if (verbose && compiled.actions.length > 0) {
     out.push('  Compiled Actions:');
     for (const action of compiled.actions) {
       out.push(`    - ${action.name} (${action.unitKey})`);
@@ -523,8 +747,8 @@ export function formatCompilerSummaryLines(ctx: BuildExplainContext): string[] {
   return out;
 }
 
-function formatCompilerSummary(ctx: BuildExplainContext): void {
-  for (const line of formatCompilerSummaryLines(ctx)) {
+function formatCompilerSummary(ctx: BuildExplainContext, verbose = false): void {
+  for (const line of formatCompilerSummaryLines(ctx, verbose)) {
     console.log(line);
   }
 }
@@ -630,57 +854,63 @@ export function explainCharacter(creature: Creature, options: ExplainCharacterOp
     )) {
       console.log(line);
     }
+    for (const line of formatActionAiPreviewLines(options.buildContext.snapshot)) {
+      console.log(line);
+    }
   } else {
     explainCreatureAttacks(creature);
   }
 
-  if (options.buildContext) {
+  const verbose = Boolean(options.verbose);
+  if (options.buildContext && verbose) {
     formatSnapshotAbilities(options.buildContext.spec);
   }
 
-  // Repeating Custom Modifiers
-  console.log('\n--- Repeating Modifier Rows Registered On Sheet ---');
-  const emptySections: string[] = [];
-  for (const modType of ['permanent', 'attuned', 'legacy', 'temporary'] as const) {
-    const section = `repeating_${modType}modifiers`;
-    const repSection = sheet.getRepeatingSection(section);
-    const rowIds = repSection.getRowIds();
-    if (rowIds.length === 0) {
-      emptySections.push(section);
-      continue;
-    }
-    const emptyNames: string[] = [];
-    const activeLines: string[] = [];
-    for (const rowId of rowIds) {
-      const name = String(repSection.getRowValue(rowId, 'name') ?? '');
-      const isActive = repSection.getRowValue(rowId, 'is_active');
-      const effects: string[] = [];
-      for (let i = 0; i < 3; i++) {
-        const stat = repSection.getRowValue(rowId, `statistic${i}`);
-        const val = repSection.getRowValue(rowId, `value${i}`);
-        if (stat) {
-          effects.push(`${stat}: ${formatSigned(Number(val))}`);
+  // Repeating Custom Modifiers (verbose only for builds; always shown for stock characters)
+  if (!options.buildContext || verbose) {
+    console.log('\n--- Repeating Modifier Rows Registered On Sheet ---');
+    const emptySections: string[] = [];
+    for (const modType of ['permanent', 'attuned', 'legacy', 'temporary'] as const) {
+      const section = `repeating_${modType}modifiers`;
+      const repSection = sheet.getRepeatingSection(section);
+      const rowIds = repSection.getRowIds();
+      if (rowIds.length === 0) {
+        emptySections.push(section);
+        continue;
+      }
+      const emptyNames: string[] = [];
+      const activeLines: string[] = [];
+      for (const rowId of rowIds) {
+        const name = String(repSection.getRowValue(rowId, 'name') ?? '');
+        const isActive = repSection.getRowValue(rowId, 'is_active');
+        const effects: string[] = [];
+        for (let i = 0; i < 3; i++) {
+          const stat = repSection.getRowValue(rowId, `statistic${i}`);
+          const val = repSection.getRowValue(rowId, `value${i}`);
+          if (stat) {
+            effects.push(`${stat}: ${formatSigned(Number(val))}`);
+          }
+        }
+        if (effects.length === 0 && options.buildContext) {
+          emptyNames.push(name);
+        } else {
+          const activeStr = isActive !== undefined ? ` (is_active: ${isActive})` : '';
+          activeLines.push(`    - Row ${rowId}: "${name}"${activeStr} -> [${effects.join(', ')}]`);
         }
       }
-      if (effects.length === 0 && options.buildContext) {
-        emptyNames.push(name);
-      } else {
-        const activeStr = isActive !== undefined ? ` (is_active: ${isActive})` : '';
-        activeLines.push(`    - Row ${rowId}: "${name}"${activeStr} -> [${effects.join(', ')}]`);
+      console.log(`  [${section}] (${rowIds.length} row(s)):`);
+      for (const line of activeLines) {
+        console.log(line);
+      }
+      if (emptyNames.length > 0) {
+        console.log(
+          `    - (${emptyNames.length} empty trait/marker row(s): ${emptyNames.join(', ')})`,
+        );
       }
     }
-    console.log(`  [${section}] (${rowIds.length} row(s)):`);
-    for (const line of activeLines) {
-      console.log(line);
+    if (emptySections.length > 0 && options.buildContext) {
+      console.log(`  Empty sections: ${emptySections.join(', ')}`);
     }
-    if (emptyNames.length > 0) {
-      console.log(
-        `    - (${emptyNames.length} empty trait/marker row(s): ${emptyNames.join(', ')})`,
-      );
-    }
-  }
-  if (emptySections.length > 0 && options.buildContext) {
-    console.log(`  Empty sections: ${emptySections.join(', ')}`);
   }
 
   // Only emit custom modifier warning when unprocessed magical_power rows exist.
@@ -727,10 +957,12 @@ export function explainCharacter(creature: Creature, options: ExplainCharacterOp
     if (options.buildContext.snapshot) {
       formatSnapshotWeapons(options.buildContext.snapshot);
     }
-    formatSnapshotModifiers(options.buildContext.spec);
-    formatBuildDiagnostics(options.buildContext.diagnostics, hasSnapshot);
+    if (verbose) {
+      formatSnapshotModifiers(options.buildContext.spec);
+    }
+    formatBuildDiagnostics(options.buildContext.diagnostics, hasSnapshot, verbose);
     formatParityDiffs(creature, options.buildContext.spec, options.buildContext.parityDiffs);
-    formatCompilerSummary(options.buildContext);
+    formatCompilerSummary(options.buildContext, verbose);
   }
 
   console.log('='.repeat(80) + '\n');
@@ -738,14 +970,14 @@ export function explainCharacter(creature: Creature, options: ExplainCharacterOp
 
 export function explainBuildFile(
   buildPath: string,
-  options: { combatState?: BuildCombatState } = {},
+  options: { combatState?: BuildCombatState; verbose?: boolean } = {},
 ): void {
   const combatState = options.combatState ?? 'in_combat';
   const entry = readBuildFile(buildPath, { throwOnError: false });
 
   if (!entry.spec) {
     console.error(`Failed to parse build file "${entry.filePath}":`);
-    formatBuildDiagnostics(entry.diagnostics);
+    formatBuildDiagnostics(entry.diagnostics, false, Boolean(options.verbose));
     process.exit(1);
   }
 
@@ -760,6 +992,7 @@ export function explainBuildFile(
     ({ creature, loaded, compiled }) => {
       explainCharacter(creature, {
         label: `Compiled Build Character (${combatState})`,
+        verbose: Boolean(options.verbose),
         buildContext: {
           spec: loaded.spec,
           diagnostics: loaded.diagnostics,
@@ -782,6 +1015,10 @@ async function main() {
       'Combat state for build evaluation (baseline or in_combat)',
       'baseline',
     )
+    .option(
+      '-v, --verbose',
+      'Show verbose raw snapshot, modifier, diagnostic, and compiler details',
+    )
     .option('-c, --character <name>', 'Stock character name (e.g. "Sorcerer 4" or "Fighter 1")')
     .option('--class <string>', 'Filter stock character by class (e.g. "sorcerer")', 'sorcerer')
     .option('-l, --level <number>', 'Filter stock character by level (e.g. 4)', (val) =>
@@ -797,6 +1034,7 @@ async function main() {
     }
     explainBuildFile(cli.build, {
       combatState: rawState,
+      verbose: Boolean(cli.verbose),
     });
     return;
   }

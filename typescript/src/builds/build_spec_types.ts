@@ -263,7 +263,8 @@ export interface BuildDiagnostic {
     | 'UNMAPPED_ROLL20_ENTRY'
     | 'PARITY_MISMATCH'
     | 'COMPILER_ACTION_FALLBACK'
-    | 'COMPILER_ACTION_DROPPED';
+    | 'COMPILER_ACTION_DROPPED'
+    | 'UNBOUND_STRIKE_ACTION';
   path: string;
   message: string;
 }
