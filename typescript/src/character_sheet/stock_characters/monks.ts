@@ -34,6 +34,7 @@ function applyMonkBase(c: Creature, level: number) {
   c.setCharacterAttributeScaling('dexterity', 'willpower');
   c.setEquippedArmorName({ bodyArmor: 'ki barrier' });
   c.setEquippedArmorEffects({ bodyArmor: 'ki barrier' });
+  c.addWeapon('fists');
 
   const [rank1, rank2, rank3] = getArchetypeRanks(level);
 
