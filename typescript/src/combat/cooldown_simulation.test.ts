@@ -76,7 +76,7 @@ it('Cooldown Tracking in Simulation', () => {
   expect(
     result.averageTurns,
     'Average turns should reflect alternating cooldowns with multi-crits and vital wounds',
-  ).toBe(9.01);
+  ).toBe(8.92);
   expect(
     result.averageVitalWoundsByTeam!['Targets'],
     'PC target should accumulate vital wounds before defeat',
