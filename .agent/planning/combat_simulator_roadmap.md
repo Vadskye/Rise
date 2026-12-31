@@ -6,25 +6,33 @@
 
 ## §0 Baseline, Inventory & Session Protocol
 
-- **Verified `HEAD` (Rise):** `f009210eb` (`fix issues during plan implementation`).
-- **Pre-existing dirty state:** Clean working tree (`.agent/skills/conversation_review/SKILL.md` was removed in `6491cc91a`; completed sub-plans `combat_engine_foundations.md`, `damage_calculation_plan.md`, and `migrate_tap_to_vitest.md` were cleaned up in `1f3e8eef8`).
-- **Verification baseline:** Batched gate `npm.cmd run verify` (in `typescript/`) runs `eol,feats-lock,typecheck,lint,prettier-check,test,validate:stamina,validate:monsters` by default using **Vitest** (migrated from `tap` in `f742ca8cf`), with opt-in `lint:latex` and `--negative-grep`.
-- **Verified corpus inventory on `HEAD`:**
-  - `typescript/src/combat/`: **31 files** (15 runtime + 16 tests): `combat_scenario.ts` (500L), `combat_turn.ts` (843L), `action_economy.ts` (980L), `effects.ts` (774L), `action_ai.ts` (737L), `combat_math.ts` (638L), `ability_adapter.ts` (545L), `combat_types.ts` (383L), `combat_context.ts` (299L), `dice.ts` (238L), `vital_wounds.ts` (234L), `combat_targeting.ts` (46L), `static_creatures.ts` (8L), plus legacy parsers `parse_attack_effect.ts` (448L) and `parse_archetype_active_ability.ts` (95L).
-  - `typescript/src/generated/`: `feats.generated.ts` (4,742L) + `feats.lock.json` (`extractorVersion: 1`, `featCount: 89`, `featureCount: 428`).
-  - `typescript/src/character_sheet/`: `creature.ts` (1,864L), `sheet_worker.ts` (3,459L), `stock_characters.ts` (111L) + 11 per-class stock files + `misc.ts` (hardcoded levels 1–21).
-  - `typescript/src/classes/archetypes/`: 21 archetype source files (+ `apply_archetypes.ts` 29L and `apply_archetypes.test.ts`). `ClassArchetype` has 66 variants: 11 base classes (5 each = 55) + 10 uncommon species archetypes + `Blank`.
+- **Verified `HEAD` (Rise):** `6ab52d648` (`remove completed plans`).
+- **Pre-existing dirty state:** Clean working tree (completed sub-plans were removed in `1f3e8eef8`, `308ff8c35`, and `6ab52d648`).
+- **Verification baseline:** Batched gate `npm.cmd run verify` (in `typescript/`) runs `eol,armor-lock,feats-lock,materials-lock,weapons-lock,typecheck,lint,prettier-check,test,validate:stamina,validate:monsters,lint:latex` by default using **Vitest** (migrated from `tap` in `f742ca8cf`), with opt-in `--negative-grep`.
+- **Verified corpus & module inventory on `HEAD`:**
+  - `typescript/src/combat/`: **44 files** (22 runtime + 22 tests), including `ability_adapter.ts`, `ability_behaviors.ts`, `action_ai.ts`, `action_economy.ts`, `combat_context.ts`, `combat_math.ts`, `combat_scenario.ts`, `combat_targeting.ts`, `combat_turn.ts`, `combat_types.ts`, `delayed_effects.ts`, `dice.ts`, `effects.ts`, `healing.ts`, `hook_dispatch.ts`, `random_seed.ts`, `static_creatures.ts`, `vital_wounds.ts`, `weapon_selection.ts`, `zones.ts`, plus legacy parsers `parse_attack_effect.ts` and `parse_archetype_active_ability.ts` (retained until Stage `5h-b`).
+  - `typescript/src/compiler/`: pure, ESLint-locked rules-text compiler organized under root core modules plus `data/`, `lower/`, `parser/`, and `parser/patterns/`.
+  - `typescript/src/generated/`: `armor.generated.ts`, `feats.generated.ts` (`extractorVersion: 1`, `featCount: 89`, `featureCount: 428`, normalized `sha256: 4e5e899e7f5c...`), `materials.generated.ts`, and `weapons.generated.ts`, each paired with a `*.lock.json` file checked by `npm.cmd run verify`.
+  - `typescript/data/builds/`: **15 build JSONs** — 3 imported real-character builds (`loonette`, `sevrin`, `stanky`), 5 stock level-11 class builds (`barbarian_11`, `cleric_11`, `fighter_11`, `rogue_11`, `wizard_11`), and 7 outlier builds (`augment_dual_stacker`, `buff_stacking_caster`, `crit_explosion_striker`, `diamondsteel_crit_striker`, `dual_strike_stacker`, `stamina_burst`, `stamina_mighty_burst`).
+  - `typescript/src/character_sheet/`: `creature.ts` (1,864L), `sheet_worker.ts` (3,459L), `stock_characters.ts` + 11 per-class stock files + `misc.ts`.
+  - `typescript/src/classes/archetypes/`: 21 archetype source files (+ `apply_archetypes.ts` and `apply_archetypes.test.ts`). `ClassArchetype` covers 65 archetypes (456 rank abilities) and 70 `\parhead` headers.
   - `typescript/src/abilities/`: `302` maneuvers in `combat_styles/`, `21` cantrips + `957` spells + `169` rituals in `mystic_spheres/`.
-  - `comprehensive_codex/Equipment.tex` L718–815 (+ `comprehensive_codex/Feats.tex:670` `Dragon Types` table): `15` weapon special materials (`70` `\parhead` headers across archetypes mix augments vs. non-augments, including combat-relevant non-augments).
-  - `comprehensive_codex/Feats.tex`: 2,535 lines; **89 uncommented** `\begin{feat}`/`\begin{magicalfeat}` blocks (91 total lines minus 2 commented-out) and **428 uncommented** `\ff`/`\magicalff` feature declarations (434 total). Nested envs (total/uncommented where differing): `activeability` (10), `magicalactiveability` (11), `raggeditemize` (10), `sustainability` (5), `magicalsustainability` (2), `magicalattuneability` (3 total / 2 uncommented; 1 inside commented _Herbalist_), `triggeredability` (1), `magicaltriggeredability` (1).
-  - `comprehensive_codex/Combat.tex`: 1,344 lines; defines attack outcome order (`Miss → Crit → Hit`, L13–16), multi-crits (`+10` per increment; double crit = `×3`, multiplicative with other doublings, L22–36), exploding `d10` attacks (L39–41), extra damage & damage penalties (L84–109), Vital Wounds & negative-HP reset (L113–176), Dual/Split Strikes (L622–674), Universal Abilities (L676–791), and Attuned/Sustained durations (L1269–1334).
-  - `comprehensive_codex/characters/resources.tex` & `calculation_guidelines.tex`: defines non-regenerating **Stamina** with negative-stamina penalties (`-1` to `-4`, unconscious at `-5`), non-stacking rules (same-named abilities, `enhancement` bonuses), min/max modifier ordering, and rounding rules.
-  - `core_book/Reference.tex` & `core_book/Glossary.tex`: canonical definitions for buffs/debuffs (`empowered`, `focused`, `honed`, `maximized`, `primed`, `exposed`, `sickened`, `steeled`, `resistant`, `vulnerable`, `immune`, DoTs), ability tags (`Impact`, `Keen`, etc.), and **Reactive Attack** restrictions.
+  - **Live 6-corpus coverage (`npm.cmd run audit:rules -- --coverage` on `6ab52d648`):**
+    - `archetype`: **456 / 456** (`100.0%` combat, `100.0%` total)
+    - `augment`: **59 / 59** (`100.0%` combat, `84.3%` total, `11` excluded)
+    - `feat_feature`: **312 / 337** (`92.6%` combat, `72.9%` total, **`25` `unsup`**, `91` excluded)
+    - `maneuver`: **302 / 302** (`100.0%` combat, `100.0%` total)
+    - `cantrip`: **6 / 11** (`54.5%` combat, `28.6%` total, **`5` `gap`**, `10` excluded)
+    - `spell`: **866 / 866** (`100.0%` combat, `90.5%` total, `91` excluded)
+    - `ritual`: `0 / 0` (`169` excluded)
+    - `material`: **15 / 15** (`100.0%` combat, `100.0%` total)
+    - **TOTAL:** **2016 / 2046** (`98.5%` combat, `83.4%` total; `0` partial, `25` `unsup`, `5` `gap`, `372` excluded, `0` escape hatches, `0` `gradReady`).
+    - `corpus.test.ts` ratchets: `MIN_COMPILED = 2041`, `MIN_MANEUVERS_COMPLETE = 302`, `MIN_CANTRIPS_PARSED = 11`, `MIN_SPELLS_PARSED = 877`, `MAX_ESCAPE_HATCHES = 0`, `MAX_SPELL_GAP = 0`.
   - Status of originally identified simulator & rules-doc bugs:
-    1. **Resolved (Phase 2, `e81bd57a4`):** `dice.ts` now exposes `createSeededRng()`, `rollDicePool()`, `rollD10WithPredicate()` (first-die vs. bonus-die predicates, `maxExplosions: 2`), compound `rollDice()`, and structured `DamageBreakdown`.
-    2. **Resolved (Phase 2, `e81bd57a4`):** `combat_turn.ts` & pure modules (`combat_math.ts`, `vital_wounds.ts`, `effects.ts`, `action_economy.ts`, `action_ai.ts`, `ability_adapter.ts`, `combat_context.ts`) implement full accuracy/multi-crit/outcome-order math, `halfOnMiss`, PC Vital Wounds, stamina, action economy, reactive attacks, and immutable `FightState` (zero `setProperties()` / `setCurrentCharacterSheet()` mutations during combat; enforced by ESLint).
-    3. **Open (Phase 5):** `parse_attack_effect.ts` (448L) and `parse_archetype_active_ability.ts` (95L) remain the active ad-hoc regex parsers and still drop passives, triggers, buffs, augments, explosion-range modifiers, and feat effects.
-    4. **Resolved (Phase 1, `89d881497`):** `.agent/rules/characters.md` now documents the **Stamina** system (`resources.tex`).
+    1. **Resolved (Phase 2, `e81bd57a4`):** `dice.ts` exposes `createSeededRng()`, `rollDicePool()`, `rollD10WithPredicate()` (first-die vs. bonus-die predicates, `maxExplosions: 2`), compound `rollDice()`, and structured `DamageBreakdown`.
+    2. **Resolved (Phase 2, `e81bd57a4`):** `combat_turn.ts` & pure modules implement full accuracy/multi-crit/outcome-order math, `halfOnMiss`, PC Vital Wounds, stamina, action economy, reactive attacks, and immutable `FightState` (zero `setProperties()` / `setCurrentCharacterSheet()` mutations during combat; enforced by ESLint).
+    3. **Open (Stage `5h-b`):** `parse_attack_effect.ts` and `parse_archetype_active_ability.ts` remain in `src/combat/` as legacy fallbacks/oracles (alongside `applyArchetypeActiveAbilities()` and `*Modifiers()`) until Stage `5h-b` retirement.
+    4. **Resolved (Phase 1, `89d881497`):** `.agent/rules/characters.md` documents the **Stamina** system (`resources.tex`).
 
 ### Multi-Session Execution Overview
 
@@ -33,11 +41,11 @@
 | 1     | Agentic Foundations (Hooks, Scripts, Rules & Skills) | 1–2 sessions  | Yes (lightweight)  | —                                | Done (`89d881497`) | Deterministic `PreToolUse` hooks, ESLint/verify gates (Vitest as of `f742ca8cf`), LaTeX helper scripts, slim `.agent/` rules (incl. Stamina fix) & core skills |
 | 2     | Combat Engine Foundations (Non-Grid Tactical Engine) | 1–2 sessions  | Yes                | Phase 1                          | Done (`e81bd57a4`) | Accurate, immutable non-grid engine (Vital Wounds, Stamina, Reactive Attacks, Dual Strikes)                                         |
 | 3     | `Feats.tex` Extractor & Checksum Lock                | 1 session     | Optional (compact) | Phase 1                          | Done (`75e2433ae`) | `feats.generated.ts` (89 feats, 428 features) + normalized SHA-256 freshness check                                                  |
-| 4     | Declarative JSON Build Spec & Roll20 Exporter        | 1–2 sessions  | Yes                | Phases 2, 3 (Done)               | Done               | `CharacterBuildSpec` + `sheetSnapshot` schema, loader, Roll20 exporter, outlier builds                                              |
-| 5     | Rules-Text Compiler (Staged `5a`–`5h`, 6 Corpora)    | 8–12 sessions | Yes (`rules_compiler_plan.md` + per-stage sub-plans) | Phases 2, 3 (Done)               | In progress (`5h-a` practical cutover Done `2026-12-28`; spell coverage Parts 1–3 Done `866/866` `100.0%` combat; `5h-b` retirement pending) | Staged compiler (`5a`–`5h`); default-on in `loadBuildSpec`/`simulate_fight`; see [rules_compiler_plan.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/rules_compiler_plan.md) for authoritative scope |
-| 6     | Balance Diagnostics & Damage Investigation           | 1–2 sessions  | Yes                | Phases 4 (Done), `5c`+`5d` (`6a`) / `5h` (`6b`) | In progress (6a done `2026-12-28`; 6b pending post-5h-b) | DPR attribution (incl. `materialBonus`/`augmentBonus`), TTK matrix, 6-corpus coverage audit, outlier flagging & report             |
+| 4     | Declarative JSON Build Spec & Roll20 Exporter        | 1–2 sessions  | Yes                | Phases 2, 3 (Done)               | Done (`0df31ffdd`) | `CharacterBuildSpec` + `sheetSnapshot` schema, loader, Roll20 exporter, outlier & stock builds                                      |
+| 5     | Rules-Text Compiler (Staged `5a`–`5h`, 6 Corpora)    | 8–12 sessions | Yes (`rules_compiler_plan.md` + per-stage sub-plans) | Phases 2, 3 (Done)               | **In progress** (`5a`–`5e`, `5g`, `5h-a` `be5b9ed86`, and spell coverage Parts 1–3 Done; `25` feat `unsup`, `5` cantrip `gap`, and `5h-b` retirement remain) | Staged compiler (`5a`–`5h`); default-on in `loadBuildSpec`/`simulate_fight`; `0` escape hatches; see [rules_compiler_plan.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/rules_compiler_plan.md) |
+| 6     | Balance Diagnostics & Damage Investigation           | 1–2 sessions  | Yes                | Phases 4 (Done), `5c`+`5d` (`6a`) / `5h-b` (`6b`) | **In progress** (`6a` done `c510151cd`; `6b` pending post-`5h-b`) | DPR attribution (incl. `materialBonus`/`augmentBonus`), TTK matrix, 6-corpus coverage audit, outlier flagging & report             |
 
-**Wave-ordering note:** Phases **1**, **2**, **3**, and **4** are complete (`f009210eb`). Phase 5 is decomposed into 8 sub-plan-gated stages (`5a`–`5h`) in [rules_compiler_plan.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/rules_compiler_plan.md) (single source of truth for Phase 5). **Stage `5a`** (corpus audit & compiler foundations) is next. An **early Phase 6a diagnostic pass** runs after **`5c` + `5d`** (outlier vertical slice + weapon special materials/augments), before finishing broad coverage in `5e`–`5g` and retiring legacy code in `5h` (unlocking **Phase 6b**).
+**Wave-ordering note:** Phases **1–4**, **5a–5e**, **5g**, **5h-a** (practical cutover), **Spell Coverage Parts 1–3** (`866/866` `100.0%` combat spells), and **Phase 6a** (early outlier diagnostics) are **complete** on `6ab52d648`. **Remaining work** is: (1) the `25` remaining `feat_feature` `UNPARSED_CLAUSE` items (embedded standard-action abilities), (2) optional cleanup of the `5` remaining `cantrip` `gap` items, (3) **Stage `5h-b`** legacy retirement & full parity cutover (removing `parse_attack_effect.ts`, `parse_archetype_active_ability.ts`, `applyArchetypeActiveAbilities()`, and `*Modifiers()`), and (4) **Phase 6b** full balance audit & refreshed report once `5h-b` completes.
 
 ### Cross-Session Handoff Rules
 
@@ -235,8 +243,8 @@ Every benchmark CLI emits structured JSON + concise human-readable summary cover
 ### Phase 3: `Feats.tex` Extractor & Checksum Lock — Done (`75e2433ae`)
 
 > **Completed summary:** Shipped in `75e2433ae`.
-> - Added `typescript/src/scripts/extract_feats.ts` (839L) and `extract_feats.test.ts` (324L).
-> - Generated `typescript/src/generated/feats.generated.ts` (4,742L) and `typescript/src/generated/feats.lock.json` (`extractorVersion: 1`, `featCount: 89`, `featureCount: 428`, normalized SHA-256 `f68c42d9a8307e842fb5dc791112c4cc884d0d675b8ee058c9e6158d21cfa723`).
+> - Added `typescript/src/scripts/extract_feats.ts` and `extract_feats.test.ts`.
+> - Generated `typescript/src/generated/feats.generated.ts` and `typescript/src/generated/feats.lock.json` (`extractorVersion: 1`, `featCount: 89`, `featureCount: 428`, current normalized SHA-256 `4e5e899e7f5cd030edaee774a16e96eb791522403f9491b0e54b2053ceb25d19`).
 > - Wired `extract:feats`, `extract:feats:check` in `typescript/package.json`, and the `feats-lock` default gate in `typescript/src/scripts/verify.ts`.
 
 - **Goal:** Generate `typescript/src/generated/feats.generated.ts` + `feats.lock.json` from `comprehensive_codex/Feats.tex` without coupling extraction to simulator parsing.
@@ -260,11 +268,21 @@ Every benchmark CLI emits structured JSON + concise human-readable summary cover
   - Starter benchmark library of **stock baseline** builds + **high-damage specialization** builds (e.g., max-crit/expanded-explosion striker, Dual Strike / stacked extra-damage maneuver build, buff-stacking caster, stamina-burn burst build).
 - **Exit gate:** Schema validation tests, Roll20 export draft + `sheetSnapshot` parity tests, and CLI smoke test running a JSON build through Phase 2's engine pass cleanly.
 
-### Phase 5: Rules-Text Compiler (Staged `5a`–`5h`, 6 Corpora)
+### Phase 5: Rules-Text Compiler (Staged `5a`–`5h`, 6 Corpora) — In Progress
 
-> **Single source of truth:** See [rules_compiler_plan.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/rules_compiler_plan.md) for the full `5a`–`5h` stage plan, compiler architecture, exit gates, and next-session sub-plan requirements. Every stage (`5a`–`5h`) requires its own grounded sub-plan before implementation.
+> **Single source of truth:** See [rules_compiler_plan.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/rules_compiler_plan.md) for the full `5a`–`5h` stage plan (spell coverage Parts 1–3 are completed and removed from `.agent/planning/`).
+>
+> - **Completed:** Stages `5a` (audit & core), `5b` (engine hooks), `5c` (outlier slice), `5d` (materials & augments), `5e` (maneuvers `302/302`), `5g` (archetypes `456/456` + feats passives), `5h-a` (practical cutover, `be5b9ed86`), and **Spell Coverage Parts 1–3** (`866/866` `100.0%` combat spells, `0` escape hatches).
+> - **Remaining:**
+>   1. **Feat embedded/standard-action abilities:** `25` `feat_feature` `UNPARSED_CLAUSE` items (`312/337` combat-relevant complete, `92.6%`).
+>   2. **Cantrip gaps (optional):** `5` `cantrip` `unsupported_engine_gap` items (`6/11` combat-relevant complete, `54.5%`): `aquatic freedom`, `bramblepatch`, `crystal growth`, `feather fall`, `natural weapon`.
+>   3. **Stage `5h-b` (legacy retirement & cutover):** remove `parse_attack_effect.ts`, `parse_archetype_active_ability.ts`, `applyArchetypeActiveAbilities()`, and `*Modifiers()` with negative `rg` gates and full `stock_characters` parity.
 
-### Phase 6: Balance Diagnostics, Outlier Tracking & Damage Investigation
+### Phase 6: Balance Diagnostics, Outlier Tracking & Damage Investigation — In Progress (`6a` Done, `6b` Pending)
+
+> **Completed (`6a`, `c510151cd`):** Early outlier diagnostic pass shipped in [damage_balance_audit.md](file:///c:/Users/vadsk/github/Rise/.agent/reports/damage_balance_audit.md), [balance_matrix_6a.json](file:///c:/Users/vadsk/github/Rise/.agent/reports/balance_matrix_6a.json), and [coverage_audit_6a.json](file:///c:/Users/vadsk/github/Rise/.agent/reports/coverage_audit_6a.json) (`--seed 42 --iterations 200`). Stock monsters (`2eb90bb5e`), combat engine realism improvements (`255ceb546`), and build/performance updates have since landed.
+>
+> **Remaining (`6b`):** Re-run the full seeded matrix & coverage audit after Stage `5h-b` retirement (and any remaining feat/cantrip work), covering all 11 stock classes (see [stock_builds_all_classes.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/stock_builds_all_classes.md)), imported builds, and outliers, and refresh `damage_balance_audit.md`.
 
 - **Goal:** Turn the upgraded simulator into a decision-making instrument that isolates _why_ Rise characters deal too much damage and validates fixes.
 - **Sub-plan needed:** Yes (1–2 sessions; runs as **6a Early Outlier Pass** after `5c` + `5d`, then **6b Full Audit** after `5h`).
@@ -278,6 +296,14 @@ Every benchmark CLI emits structured JSON + concise human-readable summary cover
 
 ---
 
-## §4 Next-Session Kickoff Prompt (Stage `5a`)
+## §4 Remaining Work & Active Sub-Plans
 
-> See [rules_compiler_plan.md §4](file:///c:/Users/vadsk/github/Rise/.agent/planning/rules_compiler_plan.md) for the authoritative Stage `5a` kickoff prompt.
+Active sub-plans in `Rise/.agent/planning/` (unrelated or follow-up tracks alongside the roadmap):
+- [stock_builds_all_classes.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/stock_builds_all_classes.md) — expand stock combat benchmark from 5 to all 11 classes.
+- [stock_monsters_plan.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/stock_monsters_plan.md) — stock monster coverage for missing level/role encounter slots.
+- [standardized_compiled_script_runner.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/standardized_compiled_script_runner.md) — follow-up tooling track.
+
+### Recommended Execution Order to Close This Roadmap
+1. Finish remaining `feat_feature` `UNPARSED_CLAUSE` items (`25` remaining) and decide whether to address or defer the `5` `cantrip` `gap` items.
+2. Author and execute **`rules_compiler_retirement.md` (Stage `5h-b`)**: remove `parse_attack_effect.ts`, `parse_archetype_active_ability.ts`, `applyArchetypeActiveAbilities()`, and retired `*Modifiers()`, with negative `rg` gates and `stock_characters` active-ability parity checks.
+3. Run **Phase `6b`**: execute the full seeded balance matrix across all stock classes, imported builds, and outliers against the retired-legacy codebase, and update [damage_balance_audit.md](file:///c:/Users/vadsk/github/Rise/.agent/reports/damage_balance_audit.md).
