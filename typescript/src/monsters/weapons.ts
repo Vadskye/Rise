@@ -6,6 +6,7 @@ import {
 } from '@src/equipment/weapons';
 import { WeaponTag } from '@src/equipment/types';
 import { RiseWeaponTag } from '@src/character_sheet/rise_data';
+import { PLURAL_WEAPONS, toSingularWeaponName } from '@src/core_mechanics/weapon_names';
 
 export type MonsterWeapon = string;
 
@@ -50,12 +51,10 @@ for (const key of Object.keys(STANDARD_WEAPONS)) {
 LOWERCASE_STANDARD_WEAPONS['spike'] = StandardWeapon.Stinger; // Same as stinger
 LOWERCASE_STANDARD_WEAPONS['broad sword'] = StandardWeapon.Broadsword;
 
-const PLURAL_WEAPONS = new Set(['claws', 'smallswords', 'talons', 'darts', 'fists']);
-
 export const MONSTER_WEAPONS = new Set<string>([
   ...Object.keys(LOWERCASE_STANDARD_WEAPONS),
   ...Object.keys(MONSTER_ONLY_WEAPONS),
-  ...PLURAL_WEAPONS,
+  ...Object.keys(PLURAL_WEAPONS),
 ]);
 
 export function isWeapon(item: string): boolean {
@@ -64,8 +63,8 @@ export function isWeapon(item: string): boolean {
 
 function resolveBaseWeapon(weaponName: MonsterWeapon) {
   const normalized = weaponName.toLowerCase();
-  const isPlural = PLURAL_WEAPONS.has(normalized);
-  const singularName = isPlural ? normalized.slice(0, -1) : normalized;
+  const singularName = toSingularWeaponName(normalized);
+  const isPlural = singularName !== normalized;
 
   const monsterOnly = MONSTER_ONLY_WEAPONS[normalized] ?? MONSTER_ONLY_WEAPONS[singularName];
   if (monsterOnly) {

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { translateActionIr } from '@src/builds/compiler_adapter';
+import { translateActionIr } from '@src/combat/action_ir_translator';
 import { compileBuildUnits } from '@src/compiler/compile_build';
 import { ESCAPE_HATCH_REGISTRY, findRuleOfTwoCandidates } from '@src/compiler/escape_hatches';
 import { extractAbilityUnit } from '@src/compiler/frontends';

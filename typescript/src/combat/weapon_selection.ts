@@ -1,4 +1,9 @@
-import type { AttackActionSpec, CombatantSnapshot, WeaponSnapshot } from '@src/combat/combat_types';
+import type {
+  AttackActionSpec,
+  CombatActionSpec,
+  CombatantSnapshot,
+  WeaponSnapshot,
+} from '@src/combat/combat_types';
 import { normalizeTagString } from '@src/core_mechanics/tag_utils';
 import { SHIELDS, type Shield } from '@src/equipment/armor';
 
@@ -116,4 +121,54 @@ export function rebindUnboundStrikeActions(snapshot: CombatantSnapshot): Combata
   });
 
   return matched ? { ...snapshot, actions } : snapshot;
+}
+
+/**
+ * Binds 0-based `weaponIndex` onto weapon/strike `AttackActionSpec` entries
+ * that do not already carry one, isolating dual-wielded identical weapons.
+ */
+export function bindWeaponIndicesOnSnapshot(snapshot: CombatantSnapshot): CombatantSnapshot {
+  if (snapshot.weapons.length === 0) {
+    return snapshot;
+  }
+
+  const usedIndices = new Set<number>();
+  let changed = false;
+  const actions: CombatActionSpec[] = snapshot.actions.map((action) => {
+    if (action.kind !== 'attack' || action.weaponIndex !== undefined) {
+      if (action.kind === 'attack' && action.weaponIndex !== undefined) {
+        usedIndices.add(action.weaponIndex);
+      }
+      return action;
+    }
+    if (action.sourceKind !== 'weapon' && !action.isStrike) {
+      return action;
+    }
+
+    const actionLower = action.name.toLowerCase();
+    let matchedIndex: number | undefined;
+    let firstMatchingIndex: number | undefined;
+    for (let i = 0; i < snapshot.weapons.length; i++) {
+      const weaponLower = snapshot.weapons[i].name.toLowerCase();
+      if (actionLower.includes(weaponLower)) {
+        if (firstMatchingIndex === undefined) {
+          firstMatchingIndex = i;
+        }
+        if (!usedIndices.has(i)) {
+          matchedIndex = i;
+          break;
+        }
+      }
+    }
+
+    const assigned = matchedIndex ?? firstMatchingIndex;
+    if (assigned === undefined) {
+      return action;
+    }
+    usedIndices.add(assigned);
+    changed = true;
+    return { ...action, weaponIndex: assigned };
+  });
+
+  return changed ? { ...snapshot, actions } : snapshot;
 }

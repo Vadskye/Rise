@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { allCombatStyles } from '@src/abilities/combat_styles';
 import type { CharacterBuildSpec } from '@src/builds/build_spec_types';
 import { parseBuildSpec } from '@src/builds/build_validator';
-import { extractBuildCompileInput } from '@src/builds/compiler_adapter';
+import { extractBuildCompileInput } from '@src/builds/extract_build_input';
 import { generateStockBuildSpecs } from '@src/builds/creature_to_build_spec';
 import { ARCHETYPE_REGISTRY } from '@src/builds/archetype_registry';
 import { compileBuildUnits } from '@src/compiler/compile_build';

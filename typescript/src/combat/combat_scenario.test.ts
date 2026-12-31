@@ -14,7 +14,13 @@ import {
   CombatSimulationResult,
 } from '@src/combat/combat_scenario';
 import { executeTeamTurn } from '@src/combat/combat_turn';
-import type { DprAttribution } from '@src/combat/combat_types';
+import type { AttackActionSpec, DprAttribution } from '@src/combat/combat_types';
+import {
+  adaptActiveAbilityToActionSpec,
+  buildWeaponSnapshots,
+  enrichCompiledAttackFromAbility,
+} from '@src/combat/ability_adapter';
+import type { CompiledActionIR } from '@src/compiler/lower/ir';
 import { applyEffect } from '@src/combat/effects';
 import { DicePool } from '@src/core_mechanics/dice_pool';
 
@@ -569,4 +575,206 @@ it('merges compiled archetype Sneak Attack onto Rogue 11 with unaware_or_ally ex
     expect(sneak.extraDamageDice.toString()).toBe('1d10');
     expect(sneak.extraDamageRequires).toBe('unaware_or_ally');
   }
+});
+
+it('replaces Parent ability when compiled Parent (Variant) actions exist', () => {
+  const creature = createCreature('Variant Tester');
+  creature.addWeapon('dagger');
+  creature.addActiveAbility({
+    name: 'Adaptive Blow',
+    usageTime: 'standard',
+    kind: 'maneuver',
+    isMagical: false,
+    rank: 2,
+    effect: 'Make a strike.',
+    roles: [],
+  });
+  const compiledVariant: CompiledActionIR = {
+    kind: 'attack',
+    unitKey: 'maneuver:adaptive_blow',
+    name: 'Adaptive Blow',
+    sourceKind: 'maneuver',
+    rank: 2,
+    isMagical: false,
+    defenses: ['armor_defense'],
+    powerMultiplier: 0.5,
+    usageTime: 'standard',
+    options: {
+      isStrike: true,
+      variantChoices: [
+        { label: 'Keen', addTag: 'keen' },
+        { label: 'Impact', addTag: 'impact' },
+      ],
+    },
+    hooks: [],
+  };
+
+  const snap = buildSnapshotForCreature(creature, 'Party', undefined, [compiledVariant]);
+  expect(snap.actions.some((a) => a.name === 'Adaptive Blow')).toBe(false);
+  expect(snap.actions.some((a) => a.name === 'Adaptive Blow (Keen)')).toBe(true);
+  expect(snap.actions.some((a) => a.name === 'Adaptive Blow (Impact)')).toBe(true);
+});
+
+it('reports provenance compiled for tryCompileAttackAction and legacy for fallback-only abilities', () => {
+  const creature = createCreature('Provenance Tester');
+  creature.addWeapon('dagger');
+  const weapons = buildWeaponSnapshots(creature);
+
+  const compiledSpec = adaptActiveAbilityToActionSpec(
+    {
+      name: 'Clean Strike',
+      usageTime: 'standard',
+      kind: 'maneuver',
+      isMagical: false,
+      rank: 1,
+      effect: 'Make a strike.',
+      roles: [],
+    },
+    creature,
+    weapons,
+  );
+  expect(compiledSpec?.provenance).toBe('compiled');
+
+  const fallbackSpec = adaptActiveAbilityToActionSpec(
+    {
+      name: 'Mystery Bash',
+      usageTime: 'standard',
+      kind: 'maneuver',
+      isMagical: false,
+      rank: 1,
+      effect: 'A bespoke ability that cannot be compiled strictly.',
+      attack: {
+        targeting: 'One creature vs Armor Defense',
+        hit: '2d6 damage',
+      },
+      roles: [],
+    },
+    creature,
+    weapons,
+  );
+  expect(fallbackSpec?.provenance).toBe('legacy');
+});
+
+it('hydrates compiled attack metadata via enrichCompiledAttackFromAbility', () => {
+  const creature = createCharacter('Enrich Tester', 11, 'fighter'); // rank 4 -> excessRank 2 for rank 2 ability
+  creature.addWeapon('dagger');
+  creature.addWeapon('broadsword');
+  const weapons = buildWeaponSnapshots(creature);
+
+  const baseSpec: AttackActionSpec = {
+    kind: 'attack',
+    unitKey: 'maneuver:test_enrich',
+    name: 'Test Enrich',
+    usageTime: 'standard',
+    cooldown: 0,
+    staminaCost: 0,
+    isMagical: false,
+    tags: [],
+    rank: 2,
+    hooks: [],
+    provenance: 'compiled',
+    sourceKind: 'maneuver',
+    isBrawling: false,
+    isStrike: false,
+    isRanged: false,
+    isProjectile: false,
+    defenses: ['armor_defense'],
+    areaRank: null,
+    weaponAccuracy: 0,
+    scalingAccuracyBonus: 0,
+    accuracyModifier: 0,
+    critAccuracyBonus: 0,
+    damageDice: DicePool.xdy(1, 4),
+    weaponMultiplier: 1,
+    globalMultiplier: 1,
+    powerMultiplier: 0,
+    extraDamageDice: DicePool.empty(),
+    extraDamageFlat: 0,
+    isIndirectDamage: false,
+    isSubdual: false,
+    halfOnMiss: false,
+    impactMissThreshold: 0,
+    sweepingCount: 0,
+    debuffsToApply: [],
+  };
+
+  const enrichedAcc = enrichCompiledAttackFromAbility(
+    baseSpec,
+    {
+      name: 'Test Enrich',
+      usageTime: 'standard',
+      kind: 'maneuver',
+      isMagical: false,
+      rank: 2,
+      scaling: 'accuracy',
+      tags: ['Brawling'],
+      weapon: 'broadsword',
+      effect: 'Deals \\damageranktwo damage.',
+      roles: [],
+    },
+    creature,
+    weapons,
+  );
+  expect(enrichedAcc.scalingAccuracyBonus).toBe(2);
+  expect(enrichedAcc.isBrawling).toBe(true);
+  expect(enrichedAcc.tags).toEqual(['Brawling']);
+  expect(enrichedAcc.weaponBinding).toBe('explicit');
+  expect(enrichedAcc.weaponIndex).toBe(weapons.findIndex((w) => w.name === 'broadsword'));
+  expect(enrichedAcc.damageDice.toString()).not.toBe('1d4');
+
+  const enrichedDmg = enrichCompiledAttackFromAbility(
+    baseSpec,
+    {
+      name: 'Test Enrich',
+      usageTime: 'standard',
+      kind: 'maneuver',
+      isMagical: false,
+      rank: 2,
+      scaling: 'damage',
+      effect: 'Hits hard.',
+      roles: [],
+    },
+    creature,
+    weapons,
+  );
+  expect(enrichedDmg.extraDamageFlat).toBe(4);
+});
+
+it('does not let synthetic :natural_weapon overlay suppress an unrelated creature ability', () => {
+  const creature = createCreature('Overlay Tester');
+  creature.addActiveAbility({
+    name: 'Claw',
+    usageTime: 'standard',
+    kind: 'maneuver',
+    isMagical: false,
+    rank: 1,
+    attack: {
+      targeting: 'One creature vs Armor Defense',
+      hit: '1d6 damage',
+    },
+    effect: 'Natural claw attack.',
+    roles: [],
+  });
+  const overlaySpell: CompiledActionIR = {
+    kind: 'self_buff',
+    unitKey: 'spell:beast_form',
+    name: 'Beast Form',
+    sourceKind: 'spell',
+    usageTime: 'standard',
+    durationType: 'attune',
+    targetScope: 'self',
+    effects: [],
+    naturalWeaponOverlay: {
+      name: 'Claw',
+      damageDice: DicePool.xdy(2, 6),
+      powerMultiplier: 0.5,
+      tags: [],
+    },
+  };
+
+  const snap = buildSnapshotForCreature(creature, 'Party', undefined, [overlaySpell]);
+  const clawActions = snap.actions.filter((a) => a.name === 'Claw');
+  expect(clawActions).toHaveLength(2);
+  expect(clawActions.some((a) => a.unitKey === 'spell:beast_form:natural_weapon')).toBe(true);
+  expect(clawActions.some((a) => a.provenance === 'legacy')).toBe(true);
 });

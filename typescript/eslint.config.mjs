@@ -8,6 +8,11 @@ const CURRENT_SHEET_RELATIVE_IMPORT_PATTERN = {
     'Import from "@src/character_sheet/current_character_sheet" instead of a relative path to preserve singleton integrity.',
 };
 
+const NO_BUILDS_IMPORT_PATTERN = {
+  regex: '^(?:@src/builds/|\\.\\.?/(?:.*/)?builds/)',
+  message: 'src/combat/ must not import from src/builds/.',
+};
+
 const PURE_COMBAT_MODULES = [
   'src/combat/combat_math.ts',
   'src/combat/dice.ts',
@@ -58,6 +63,12 @@ export default [
     files: ['src/combat/**/*.ts'],
     ignores: ['src/combat/**/*.test.ts'],
     rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [CURRENT_SHEET_RELATIVE_IMPORT_PATTERN, NO_BUILDS_IMPORT_PATTERN],
+        },
+      ],
       'no-restricted-syntax': [
         'error',
         {
@@ -162,6 +173,7 @@ export default [
         {
           patterns: [
             CURRENT_SHEET_RELATIVE_IMPORT_PATTERN,
+            NO_BUILDS_IMPORT_PATTERN,
             {
               regex: '^(?:@src/character_sheet/creature|\\.\\.?/(?:.*/)?creature)(?:\\.[cm]?[jt]sx?)?$',
               message:

@@ -1,7 +1,7 @@
 /**
  * Pure compiler Intermediate Representation (IR) for lowered builds (Layer 0/3 boundary).
  * Contains zero imports from `src/combat/` or `src/builds/` so compiler modules remain
- * pure and acyclic; `src/builds/compiler_adapter.ts` translates this IR into runtime specs.
+ * pure and acyclic; `src/combat/action_ir_translator.ts` translates this IR into runtime specs.
  */
 
 import type {
@@ -83,6 +83,63 @@ export interface NaturalWeaponOverlaySpec {
   readonly isLight?: boolean;
   readonly defenseOverride?: RiseDefense;
   readonly replacesFreeHand?: boolean;
+}
+
+export type MovementMode = 'fly' | 'hover' | 'swim' | 'climb' | 'burrow' | 'burrow_stone' | 'glide';
+
+export type OneShotEnhancementAppliesTo =
+  | 'strike'
+  | 'non_attunable_spell'
+  | 'fire_ability'
+  | 'magical_ability'
+  | 'any_attack';
+
+export interface SelfBuffSharedFlags extends DamageReductionFlags {
+  readonly groundedAnchorImmunity?: boolean;
+  readonly groundedOptimal?: boolean;
+  readonly conditionImmunity?: readonly EngineEffectId[];
+  readonly immunePartiallyUnaware?: boolean;
+  readonly autoResistPoison?: boolean;
+  readonly rangedDefenseBonus?: number;
+  readonly magicDefenseBonus?: number;
+  readonly weaponTagGrant?: readonly string[];
+  readonly spellRangeBonusFt?: number;
+  readonly chainRangeBonusFt?: number;
+  readonly chainBonus?: number;
+  readonly dualChoiceBuff?: readonly [EngineEffectId, EngineEffectId];
+  readonly ignoreVitalWoundEffect?: boolean;
+  readonly grantedStandardAction?: boolean;
+  readonly metallicWeaponAndTarget?: boolean;
+  readonly movementModes?: readonly MovementMode[];
+  readonly flightUnsteady?: boolean;
+  readonly ignoresDifficultTerrain?: boolean;
+  readonly phasing?: 'creatures' | 'creatures_and_thin_objects';
+  readonly flickerActive?: boolean;
+  readonly teleportDelayAura?: boolean;
+  readonly pushDistanceBonusFt?: number;
+  readonly gravityAnchorActive?: boolean;
+  readonly swimDefenseBonus?: number;
+  readonly grappleEscapeFree?: boolean;
+  readonly sizeDelta?: -2 | -1 | 1 | 2;
+  readonly naturalWeaponOverlay?: NaturalWeaponOverlaySpec;
+}
+
+export interface ZoneSharedFlags {
+  readonly grantCoverToTeam?: boolean;
+  readonly grantConcealmentToTeam?: boolean;
+  readonly rangedStrikePenalty?: number;
+  readonly fireDestroys?: boolean;
+  readonly growsOverTime?: boolean;
+  readonly blocksMagicAbilities?: boolean;
+  readonly selfDamagePerTurn?: number;
+  readonly detonationAttack?: CompiledDelayedReactiveAttackIR;
+  readonly requiresShadowed?: boolean;
+  readonly injuredOnly?: boolean;
+  readonly oncePerTurnPerTarget?: boolean;
+  readonly defenses?: readonly RiseDefense[];
+  readonly halfOnMiss?: boolean;
+  readonly isMagical?: boolean;
+  readonly accuracyBonus?: number;
 }
 
 /** Pure damage-reduction / miss-chance / evasion / cover flags shared across IR and runtime. */
@@ -183,12 +240,7 @@ export interface CompiledHookIR extends DamageReductionFlags {
   readonly grantBraced?: boolean;
   readonly dismissOnHit?: boolean;
   readonly staminaCost?: number;
-  readonly appliesTo?:
-    | 'strike'
-    | 'non_attunable_spell'
-    | 'fire_ability'
-    | 'magical_ability'
-    | 'any_attack';
+  readonly appliesTo?: OneShotEnhancementAppliesTo;
   readonly accuracyBonus?: number;
   readonly extraDamageDice?: DicePool;
   readonly addTag?: string;
@@ -203,9 +255,9 @@ export interface CompiledHookIR extends DamageReductionFlags {
 
 /**
  * Pure compiled zone/barrier/aura payload carried by `CompiledActionIR` (`kind: 'zone'`).
- * Zero closures; `hpPowerMultiplier` and `dotPowerMultiplier` are resolved in `compiler_adapter.ts`.
+ * Zero closures; `hpPowerMultiplier` and `dotPowerMultiplier` are resolved in `src/combat/action_ir_translator.ts`.
  */
-export interface CompiledZoneIR {
+export interface CompiledZoneIR extends ZoneSharedFlags {
   readonly name: string;
   readonly kind: 'hazard' | 'barrier' | 'aura';
   readonly targetScope: 'engaged_enemies' | 'all_enemies' | 'all_allies' | 'range_band';
@@ -220,21 +272,6 @@ export interface CompiledZoneIR {
     readonly duration: 'fixed' | 'attuned' | 'sustained';
     readonly magnitude?: number;
   }[];
-  readonly grantCoverToTeam?: boolean;
-  readonly grantConcealmentToTeam?: boolean;
-  readonly rangedStrikePenalty?: number;
-  readonly fireDestroys?: boolean;
-  readonly growsOverTime?: boolean;
-  readonly blocksMagicAbilities?: boolean;
-  readonly selfDamagePerTurn?: number;
-  readonly detonationAttack?: CompiledDelayedReactiveAttackIR;
-  readonly requiresShadowed?: boolean;
-  readonly injuredOnly?: boolean;
-  readonly oncePerTurnPerTarget?: boolean;
-  readonly defenses?: readonly RiseDefense[];
-  readonly halfOnMiss?: boolean;
-  readonly isMagical?: boolean;
-  readonly accuracyBonus?: number;
 }
 
 /** Closed discriminated union of compiled active combat actions. */
@@ -276,7 +313,7 @@ export type CompiledActionIR =
       readonly briefHalfHpLossBelowInjuryPoint?: boolean;
       readonly goadedUpgradeShortRest?: boolean;
     }
-  | {
+  | ({
       readonly kind: 'self_buff';
       readonly unitKey: string;
       readonly name: string;
@@ -300,52 +337,9 @@ export type CompiledActionIR =
       readonly exertionConditions?: readonly ExertionCondition[];
       readonly removeConditions?: number;
       readonly briefConditionImmunity?: boolean;
-      readonly groundedAnchorImmunity?: boolean;
-      readonly groundedOptimal?: boolean;
-      readonly conditionImmunity?: readonly EngineEffectId[];
-      readonly immunePartiallyUnaware?: boolean;
-      readonly autoResistPoison?: boolean;
-      readonly rangedDefenseBonus?: number;
-      readonly magicDefenseBonus?: number;
-      readonly weaponTagGrant?: readonly string[];
-      readonly spellRangeBonusFt?: number;
-      readonly chainRangeBonusFt?: number;
-      readonly chainBonus?: number;
-      readonly dualChoiceBuff?: readonly [EngineEffectId, EngineEffectId];
-      readonly ignoreVitalWoundEffect?: boolean;
-      readonly grantedStandardAction?: boolean;
-      readonly metallicWeaponAndTarget?: boolean;
-      readonly damageMultiplierTaken?: 0.5;
-      readonly missChanceValue?: 0.2 | 0.5;
-      readonly missChanceScope?: 'all_attacks' | 'targeted_attacks';
-      readonly missChanceRequiresShadowed?: boolean;
-      readonly missChanceBypassedByVisualImmunity?: boolean;
-      readonly evasionNoMissDamage?: 'armor_or_reflex' | 'any_defense';
-      readonly grantCover?: true;
-      readonly defenseModifiers?: readonly DefenseModifierSpec[];
-      readonly movementModes?: readonly (
-        | 'fly'
-        | 'hover'
-        | 'swim'
-        | 'climb'
-        | 'burrow'
-        | 'burrow_stone'
-        | 'glide'
-      )[];
-      readonly flightUnsteady?: boolean;
-      readonly ignoresDifficultTerrain?: boolean;
-      readonly phasing?: 'creatures' | 'creatures_and_thin_objects';
-      readonly flickerActive?: boolean;
-      readonly teleportDelayAura?: boolean;
-      readonly pushDistanceBonusFt?: number;
-      readonly gravityAnchorActive?: boolean;
-      readonly swimDefenseBonus?: number;
-      readonly grappleEscapeFree?: boolean;
-      readonly sizeDelta?: -2 | -1 | 1 | 2;
-      readonly naturalWeaponOverlay?: NaturalWeaponOverlaySpec;
       readonly spatialRiders?: readonly SpatialControlRider[];
       readonly spatialExclusions?: readonly SpatialExclusionKind[];
-    }
+    } & SelfBuffSharedFlags)
   | {
       readonly kind: 'heal';
       readonly unitKey: string;

@@ -17,7 +17,7 @@ import type {
   TagDefenseMap,
   WeaponSnapshot,
 } from '@src/combat/combat_types';
-import { translateActionIr } from '@src/builds/compiler_adapter';
+import { translateActionIr } from '@src/combat/action_ir_translator';
 import { selectBestWeaponIndex } from '@src/combat/weapon_selection';
 import { extractAbilityUnit } from '@src/compiler/frontends';
 import { lowerActiveAbility } from '@src/compiler/lower/action_lower';
@@ -26,6 +26,7 @@ import type { RiseDefense } from '@src/core_mechanics/attributes';
 import { calculateDamage, parseDamageRank } from '@src/core_mechanics/damage_calculation';
 import { DicePool } from '@src/core_mechanics/dice_pool';
 import { normalizeTagString } from '@src/core_mechanics/tag_utils';
+import { expandPluralWeapon, toSingularWeaponName } from '@src/core_mechanics/weapon_names';
 import type { WeaponTag } from '@src/equipment/types';
 import { replacePowerScalingDamage } from '@src/latex/monsters/monster_ability_text';
 import {
@@ -35,14 +36,6 @@ import {
   getWeaponPowerMultiplier,
   isWeapon,
 } from '@src/monsters/weapons';
-
-const PLURAL_WEAPONS: Record<string, string> = {
-  claws: 'claw',
-  smallswords: 'smallsword',
-  talons: 'talon',
-  darts: 'dart',
-  fists: 'fist',
-};
 
 const WORD_NUMBERS: Record<string, number> = {
   one: 1,
@@ -85,20 +78,6 @@ function getSweepingCountFromWeaponTags(tags: readonly WeaponTag[]): number {
     }
   }
   return count;
-}
-
-function toSingularWeaponName(weaponName: string): string {
-  const lower = weaponName.trim().toLowerCase();
-  return PLURAL_WEAPONS[lower] ?? lower;
-}
-
-function expandPluralWeapon(weaponName: string): string[] {
-  const lower = weaponName.trim().toLowerCase();
-  const singular = PLURAL_WEAPONS[lower];
-  if (singular) {
-    return [singular, singular];
-  }
-  return [lower];
 }
 
 function buildWeaponSnapshot(
@@ -618,6 +597,7 @@ export function adaptActiveAbilityToActionSpec(
       ...(compiled ?? {}),
       kind: 'attack',
       name: ability.name,
+      provenance: compiled ? 'compiled' : 'legacy',
       usageTime: ability.usageTime || compiled?.usageTime || 'standard',
       isMagical: ability.isMagical,
       isBrawling,
@@ -665,6 +645,7 @@ export function adaptActiveAbilityToActionSpec(
     ...(compiled ?? {}),
     kind: 'attack',
     name: ability.name,
+    provenance: compiled ? 'compiled' : 'legacy',
     usageTime: ability.usageTime || compiled?.usageTime || 'standard',
     isMagical: ability.isMagical,
     isBrawling,
@@ -701,6 +682,114 @@ export function adaptActiveAbilityToActionSpec(
     debuffsToApply: compiled?.debuffsToApply ?? [],
     hooks: compiled?.hooks ?? [],
     sourceKind,
+  };
+}
+
+/**
+ * Hydrates creature/ability-owned metadata onto a compiled `AttackActionSpec` without
+ * running the legacy parser.
+ */
+export function enrichCompiledAttackFromAbility(
+  spec: AttackActionSpec,
+  ability: ActiveAbility,
+  creature: Creature,
+  weapons: readonly WeaponSnapshot[],
+): AttackActionSpec {
+  const cloned: ActiveAbility = { ...ability };
+  const tags: RiseAbilityDefinitionTag[] = ability.tags ? [...ability.tags] : [...spec.tags];
+  const normalizedTags = tags.map((t) => normalizeTagString(String(t)));
+  const isBrawling = spec.isBrawling || normalizedTags.includes('brawling');
+
+  const creatureRank = creature.calculateRank();
+  const abilityRank = ability.rank ?? spec.rank;
+  const excessRank = Math.max(0, creatureRank - abilityRank);
+  let scalingAccuracyBonus = spec.scalingAccuracyBonus;
+  if (ability.scaling === 'accuracy') {
+    scalingAccuracyBonus = excessRank;
+  } else if (ability.scaling === 'double_accuracy') {
+    scalingAccuracyBonus = 2 * excessRank;
+  }
+
+  let extraDamageFlat = spec.extraDamageFlat;
+  if (ability.scaling === 'damage' && excessRank > 0) {
+    extraDamageFlat = 2 * excessRank;
+  }
+
+  const effectText = ability.effect || '';
+  const primaryHitText = ability.attack?.hit ?? '';
+  const damageRankSource = primaryHitText || (!spec.isStrike ? effectText : '');
+  const damageRankMatch = damageRankSource.match(/\\(damage|hp)rank(\w+)/);
+  let damageDice = spec.damageDice;
+  if (damageRankMatch) {
+    const rankNum = parseDamageRank(damageRankMatch[2].replace('low', ''));
+    const isLow = /low/.test(damageRankMatch[2]);
+    damageDice = calculateDamage(creature, cloned, rankNum, isLow);
+  }
+
+  const hasAbilityImpact = normalizedTags.includes('impact');
+  const hasAbilityKeen = normalizedTags.includes('keen');
+  const hasAbilitySubdual = normalizedTags.includes('subdual');
+
+  const isRanged =
+    spec.isRanged ||
+    normalizedTags.includes('ranged') ||
+    (spec.areaRank !== null && !effectText.toLowerCase().includes('adjacent'));
+
+  let weaponBinding = spec.weaponBinding;
+  let weaponIndex = spec.weaponIndex;
+  let weaponAccuracy = spec.weaponAccuracy;
+  let powerMultiplier = spec.powerMultiplier;
+  let isProjectile = spec.isProjectile;
+  let sweepingCount = spec.sweepingCount;
+  let critAccuracyBonus =
+    spec.critAccuracyBonus + (hasAbilityKeen && spec.critAccuracyBonus === 0 ? 2 : 0);
+  let impactMissThreshold = hasAbilityImpact
+    ? (Math.max(5, spec.impactMissThreshold) as 0 | 5 | 8)
+    : spec.impactMissThreshold;
+  let isSubdual = spec.isSubdual || hasAbilitySubdual;
+
+  if (cloned.weapon) {
+    const singular = toSingularWeaponName(cloned.weapon);
+    const resolvedWeapon = findWeaponSnapshot(singular, weapons, creature);
+    const resolvedIdx = weapons.indexOf(resolvedWeapon);
+    weaponBinding = 'explicit';
+    if (resolvedIdx >= 0) {
+      weaponIndex = resolvedIdx;
+    }
+    if (spec.isStrike) {
+      weaponAccuracy = resolvedWeapon.accuracy;
+      if (!damageRankMatch) {
+        damageDice = resolvedWeapon.damageDice;
+      }
+      powerMultiplier = resolvedWeapon.powerMultiplier;
+      isProjectile = resolvedWeapon.isProjectile;
+      sweepingCount = resolvedWeapon.sweepingCount;
+      if (resolvedWeapon.isKeen && !hasAbilityKeen && spec.critAccuracyBonus === 0) {
+        critAccuracyBonus = 2;
+      }
+      if (resolvedWeapon.isImpact) {
+        impactMissThreshold = Math.max(5, impactMissThreshold) as 0 | 5 | 8;
+      }
+      isSubdual = isSubdual || resolvedWeapon.rawTags.includes('Subdual');
+    }
+  }
+
+  return {
+    ...spec,
+    tags,
+    isBrawling,
+    isRanged,
+    scalingAccuracyBonus,
+    extraDamageFlat,
+    damageDice,
+    critAccuracyBonus,
+    impactMissThreshold,
+    isSubdual,
+    ...(weaponBinding ? { weaponBinding } : {}),
+    ...(weaponIndex !== undefined ? { weaponIndex } : {}),
+    ...(spec.isStrike && cloned.weapon
+      ? { weaponAccuracy, powerMultiplier, isProjectile, sweepingCount }
+      : {}),
   };
 }
 

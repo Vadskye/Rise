@@ -1,5 +1,10 @@
-import { expandActionIrVariants, mergeCompiledActions } from '@src/builds/compiler_adapter';
-import { bindWeaponIndicesOnSnapshot } from '@src/builds/material_augment_adapter';
+import { expandActionIrVariants } from '@src/combat/action_ir_translator';
+import {
+  bindWeaponIndicesOnSnapshot,
+  rebindUnboundStrikeActions,
+} from '@src/combat/weapon_selection';
+import type { CompiledActionIR } from '@src/compiler/lower/ir';
+import type { ActiveAbility } from '@src/abilities/active_abilities';
 import { Creature } from '@src/character_sheet/creature';
 import { createCharacterSheet } from '@src/character_sheet/current_character_sheet';
 import { RiseBaseClass } from '@src/character_sheet/rise_data';
@@ -8,6 +13,7 @@ import {
   adaptActiveAbilityToActionSpec,
   adaptDefaultAttackToActionSpec,
   buildWeaponSnapshots,
+  enrichCompiledAttackFromAbility,
   snapshotCreature,
 } from '@src/combat/ability_adapter';
 import { initializePositioning } from '@src/combat/action_economy';
@@ -18,7 +24,6 @@ import {
   getDefaultEliteAttack,
 } from '@src/combat/combat_turn';
 import type {
-  AttackActionSpec,
   CombatActionSpec,
   CombatantRuntimeState,
   CombatantSnapshot,
@@ -58,40 +63,76 @@ interface NormalizedCombatTeam {
   memberIds: string[];
 }
 
+function extractVariantParentName(name: string): string | null {
+  const match = name.trim().match(/^(.+?)\s*\([^()]+\)$/);
+  return match ? match[1].trim().toLowerCase() : null;
+}
+
 export function buildSnapshotForCreature(
   creature: Creature,
   teamName: string,
   simHints?: SimHints,
+  compiledActions?: readonly CompiledActionIR[],
 ): CombatantSnapshot {
   const weapons = buildWeaponSnapshots(creature);
-  const actions: CombatActionSpec[] = creature
-    .getActiveAbilities()
-    .map((ability) => adaptActiveAbilityToActionSpec(ability, creature, weapons))
-    .filter((a): a is AttackActionSpec => a !== null)
-    .map((a) => ({ ...a, provenance: 'legacy' as const }));
+  const creatureAbilities = creature.getActiveAbilities();
+  const abilityByName = new Map<string, ActiveAbility>();
+  for (const ability of creatureAbilities) {
+    abilityByName.set(ability.name.trim().toLowerCase(), ability);
+  }
+
+  const activeCompiled = compiledActions ?? creature.compiledArchetypeActions ?? [];
+  const actionCtx = {
+    magicalPower: creature.magical_power,
+    mundanePower: creature.mundane_power,
+    defaultRank: creature.calculateRank(),
+  };
+  const expandedCompiled = activeCompiled.flatMap((ir) => expandActionIrVariants(ir, actionCtx));
+
+  const compiledOwnedNames = new Set<string>();
+  const actions: CombatActionSpec[] = [];
+
+  for (const compiledAction of expandedCompiled) {
+    const isSyntheticNaturalWeapon = compiledAction.unitKey?.endsWith(':natural_weapon') ?? false;
+    const lowerName = compiledAction.name.trim().toLowerCase();
+    const parentName = extractVariantParentName(compiledAction.name);
+    if (!isSyntheticNaturalWeapon) {
+      compiledOwnedNames.add(lowerName);
+      if (parentName) {
+        compiledOwnedNames.add(parentName);
+      }
+    }
+
+    if (compiledAction.kind === 'attack' && !isSyntheticNaturalWeapon) {
+      const matchedAbility =
+        abilityByName.get(lowerName) ?? (parentName ? abilityByName.get(parentName) : undefined);
+      actions.push(
+        matchedAbility
+          ? enrichCompiledAttackFromAbility(compiledAction, matchedAbility, creature, weapons)
+          : compiledAction,
+      );
+    } else {
+      actions.push(compiledAction);
+    }
+  }
+
+  for (const ability of creatureAbilities) {
+    if (compiledOwnedNames.has(ability.name.trim().toLowerCase())) {
+      continue;
+    }
+    const adapted = adaptActiveAbilityToActionSpec(ability, creature, weapons);
+    if (adapted) {
+      actions.push(adapted);
+    }
+  }
 
   if (creature.is_monster) {
     actions.push(adaptDefaultAttackToActionSpec(getDefaultAttack(creature), creature));
     actions.push(adaptDefaultAttackToActionSpec(getDefaultEliteAttack(creature), creature));
   }
 
-  let snapshot = snapshotCreature(creature, teamName, actions, simHints);
-  const compiledArchetypeActions = creature.compiledArchetypeActions;
-  if (compiledArchetypeActions && compiledArchetypeActions.length > 0) {
-    const actionCtx = {
-      magicalPower: snapshot.magicalPower,
-      mundanePower: snapshot.mundanePower,
-      defaultRank: snapshot.rank,
-    };
-    const expanded = compiledArchetypeActions.flatMap((ir) =>
-      expandActionIrVariants(ir, actionCtx),
-    );
-    snapshot = bindWeaponIndicesOnSnapshot({
-      ...snapshot,
-      actions: mergeCompiledActions(snapshot.actions, expanded),
-    });
-  }
-  return snapshot;
+  const snapshot = snapshotCreature(creature, teamName, actions, simHints);
+  return rebindUnboundStrikeActions(bindWeaponIndicesOnSnapshot(snapshot));
 }
 
 export interface Debuff {

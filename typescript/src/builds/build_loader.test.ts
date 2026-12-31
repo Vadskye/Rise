@@ -18,7 +18,7 @@ import { buildSnapshotForCreature } from '@src/combat/combat_scenario';
 import { loadBuildSpec, loadRawBuild, withBuiltCreature } from './build_loader';
 import { readBuildFile } from './read_build_file';
 import type { CharacterBuildSpec } from './build_spec_types';
-import { translatePassiveMod } from './compiler_adapter';
+import { translatePassiveMod } from './passive_mod_translator';
 
 function readValidSpec(buildPath: string): CharacterBuildSpec {
   const { spec } = readBuildFile(buildPath);

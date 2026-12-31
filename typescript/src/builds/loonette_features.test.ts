@@ -4,7 +4,7 @@ import { clearAllCharacterSheets } from '@src/character_sheet/current_character_
 import { loadBuildSpec, withLoadedBuild } from './build_loader';
 import type { CharacterBuildSpec } from './build_spec_types';
 import type { AttackActionSpec } from '@src/combat/combat_types';
-import { resolveSanctifiedGarbDelta } from './compiler_adapter';
+import { resolveSanctifiedGarbDelta } from './passive_mod_translator';
 import { readBuildFile } from './read_build_file';
 import { getSpeciesDefinition } from './species_registry';
 

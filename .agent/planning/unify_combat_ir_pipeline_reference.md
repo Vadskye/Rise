@@ -1,6 +1,6 @@
 # Unify Combat IR Pipeline — Permanent Reference
 
-- **Status:** Planned (baseline `968c5fa31`)
+- **Status:** Completed (verified in working tree against baseline `968c5fa31` — all 12 default `npm.cmd run verify` gates pass: 427 suites / 1366 tests, 0 typecheck/lint/prettier errors, 0 negative `rg` hits)
 - **Scope:** Remove `typescript/src/builds/compiler_adapter.ts` (1,330 LOC), eliminate the `src/combat/` → `src/builds/` layering inversion, deduplicate `PLURAL_WEAPONS` and pre/post-recalc passive loops, share pure IR/runtime types, and replace `mergeCompiledActions` with a single-pass snapshot builder.
 
 ## 1. Decision Record

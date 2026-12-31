@@ -11,11 +11,31 @@ import type {
   RiseSize,
 } from '@src/character_sheet/rise_data';
 import type { AreaSizeCode, AttackConditionalMultiplier, PowerPerDieSpec } from '@src/compiler/ast';
+import type {
+  CompiledDelayedReactiveAttackIR,
+  DamageReductionFlags,
+  DefenseModifierSpec,
+  MovementMode,
+  NaturalWeaponOverlaySpec,
+  OneShotEnhancementAppliesTo,
+  SelfBuffSharedFlags,
+  ZoneSharedFlags,
+} from '@src/compiler/lower/ir';
 import type { D10RollResult, DamageBreakdown, SeededRng } from '@src/combat/dice';
 import type { RiseDefense } from '@src/core_mechanics/attributes';
 import type { DicePool } from '@src/core_mechanics/dice_pool';
 import type { EngineEffectId } from '@src/core_mechanics/effect_ids';
 import type { WeaponTag } from '@src/equipment/types';
+
+export type {
+  DamageReductionFlags,
+  DefenseModifierSpec,
+  MovementMode,
+  NaturalWeaponOverlaySpec,
+  OneShotEnhancementAppliesTo,
+  SelfBuffSharedFlags,
+  ZoneSharedFlags,
+};
 
 export type {
   D10RollResult,
@@ -210,15 +230,7 @@ export interface CombatantRuntimeState {
   /** Distant Chain: non-grid range annotation (+15/+30 ft) for chain abilities. */
   chainRangeBonusFt?: number;
   /** Part 3 §2.2 movement, phasing, flicker, and teleport-control state. */
-  movementModes?: readonly (
-    | 'fly'
-    | 'hover'
-    | 'swim'
-    | 'climb'
-    | 'burrow'
-    | 'burrow_stone'
-    | 'glide'
-  )[];
+  movementModes?: readonly MovementMode[];
   flightUnsteady?: boolean;
   ignoresDifficultTerrain?: boolean;
   phasing?: 'creatures' | 'creatures_and_thin_objects';
@@ -239,13 +251,6 @@ export interface CombatantRuntimeState {
   /** Vital Regeneration: spend stamina at end of turn (when penalty === 0) to remove 1 vital wound. */
   vitalRegen?: { staminaCost: number; sourceKey: string };
 }
-
-export type OneShotEnhancementAppliesTo =
-  | 'strike'
-  | 'non_attunable_spell'
-  | 'fire_ability'
-  | 'magical_ability'
-  | 'any_attack';
 
 export interface OneShotEnhancement {
   readonly sourceKey: string;
@@ -421,7 +426,7 @@ export interface CombatHookEntry {
 export type ZoneKind = 'hazard' | 'barrier' | 'aura';
 export type ZoneTargetScope = 'engaged_enemies' | 'all_enemies' | 'all_allies' | 'range_band';
 
-export interface ActiveZone {
+export interface ActiveZone extends ZoneSharedFlags {
   zoneId: string;
   name: string;
   sourceId: string;
@@ -441,35 +446,9 @@ export interface ActiveZone {
     magnitude?: number;
   }[];
   hooks: readonly CombatHookEntry[];
-  grantCoverToTeam?: boolean;
-  grantConcealmentToTeam?: boolean;
-  rangedStrikePenalty?: number;
-  fireDestroys?: boolean;
-  growsOverTime?: boolean;
-  blocksMagicAbilities?: boolean;
-  selfDamagePerTurn?: number;
-  detonationAttack?: DelayedReactiveAttackSpec;
-  requiresShadowed?: boolean;
-  injuredOnly?: boolean;
-  oncePerTurnPerTarget?: boolean;
-  defenses?: readonly RiseDefense[];
-  halfOnMiss?: boolean;
-  isMagical?: boolean;
-  accuracyBonus?: number;
 }
 
-export interface DelayedReactiveAttackSpec {
-  readonly defenses: readonly RiseDefense[];
-  readonly accuracyModifier?: number;
-  readonly isArea?: boolean;
-  readonly targetLimit?: number;
-  readonly fullHpAccuracyBonus?: number;
-  readonly doubleExtraDamage?: boolean;
-  readonly isMagical?: boolean;
-  readonly injuryEffectId?: EffectId;
-  readonly halfOnMiss?: boolean;
-  readonly enemiesOnly?: boolean;
-}
+export type DelayedReactiveAttackSpec = CompiledDelayedReactiveAttackIR;
 
 export interface DelayedDamageEntry {
   entryId: string;
@@ -733,19 +712,7 @@ export interface AttackActionSpec extends BaseActionSpec {
   conditionalExtra?: ConditionalSecondaryDefense;
 }
 
-export interface NaturalWeaponOverlaySpec {
-  readonly name: string;
-  readonly damageDice: DicePool;
-  readonly powerMultiplier: 0.5 | 1;
-  readonly tags: readonly string[];
-  readonly sweepingCount?: number;
-  readonly isImpact?: boolean;
-  readonly isLight?: boolean;
-  readonly defenseOverride?: RiseDefense;
-  readonly replacesFreeHand?: boolean;
-}
-
-export interface SelfBuffActionSpec extends BaseActionSpec {
+export interface SelfBuffActionSpec extends BaseActionSpec, SelfBuffSharedFlags {
   readonly kind: 'self_buff';
   effectsToApply: readonly {
     effectId: EffectId;
@@ -760,57 +727,6 @@ export interface SelfBuffActionSpec extends BaseActionSpec {
   selfDamageFractionMaxHp?: number;
   /** When true, effects only apply if post-cost `hp <= injuryPoint`. */
   requireInjured?: boolean;
-  /** While grounded, grants immunity to push, fling, and teleport effects from attacks. */
-  groundedAnchorImmunity?: boolean;
-  /** Within 30 ft of stable ground, treated as grounded or not grounded, whichever is more beneficial. */
-  groundedOptimal?: boolean;
-  conditionImmunity?: readonly EffectId[];
-  immunePartiallyUnaware?: boolean;
-  autoResistPoison?: boolean;
-  rangedDefenseBonus?: number;
-  magicDefenseBonus?: number;
-  weaponTagGrant?: readonly string[];
-  spellRangeBonusFt?: number;
-  chainRangeBonusFt?: number;
-  chainBonus?: number;
-  dualChoiceBuff?: readonly [EffectId, EffectId];
-  ignoreVitalWoundEffect?: boolean;
-  grantedStandardAction?: boolean;
-  metallicWeaponAndTarget?: boolean;
-  damageMultiplierTaken?: 0.5;
-  missChanceValue?: 0.2 | 0.5;
-  missChanceScope?: 'all_attacks' | 'targeted_attacks';
-  missChanceRequiresShadowed?: boolean;
-  missChanceBypassedByVisualImmunity?: boolean;
-  evasionNoMissDamage?: 'armor_or_reflex' | 'any_defense';
-  grantCover?: true;
-  defenseModifiers?: readonly {
-    readonly defense: RiseDefense;
-    readonly value: number;
-    readonly sourceKind: 'enhancement' | 'condition' | 'misc';
-  }[];
-  /** Part 3 §2.2 movement, phasing, flicker, and teleport-control fields. */
-  movementModes?: readonly (
-    | 'fly'
-    | 'hover'
-    | 'swim'
-    | 'climb'
-    | 'burrow'
-    | 'burrow_stone'
-    | 'glide'
-  )[];
-  flightUnsteady?: boolean;
-  ignoresDifficultTerrain?: boolean;
-  phasing?: 'creatures' | 'creatures_and_thin_objects';
-  flickerActive?: boolean;
-  teleportDelayAura?: boolean;
-  pushDistanceBonusFt?: number;
-  gravityAnchorActive?: boolean;
-  swimDefenseBonus?: number;
-  grappleEscapeFree?: boolean;
-  /** Part 3 §2.3 polymorph, size-delta, and natural-weapon overlay fields. */
-  sizeDelta?: -2 | -1 | 1 | 2;
-  naturalWeaponOverlay?: NaturalWeaponOverlaySpec;
 }
 
 export interface ZoneActionSpec extends BaseActionSpec {
@@ -896,11 +812,7 @@ export interface ActiveEffect {
   missChanceBypassedByVisualImmunity?: boolean;
   evasionNoMissDamage?: 'armor_or_reflex' | 'any_defense';
   grantCover?: true;
-  defenseModifiers?: readonly {
-    readonly defense: RiseDefense;
-    readonly value: number;
-    readonly sourceKind: 'enhancement' | 'condition' | 'misc';
-  }[];
+  defenseModifiers?: readonly DefenseModifierSpec[];
 }
 
 export interface ReactiveAttackContext {

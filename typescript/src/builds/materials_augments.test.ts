@@ -15,7 +15,7 @@ import {
   applyCompiledMaterialsToSnapshot,
   extractAugmentUnits,
 } from '@src/builds/material_augment_adapter';
-import { translateActionIr } from '@src/builds/compiler_adapter';
+import { translateActionIr } from '@src/combat/action_ir_translator';
 import { loadBuildSpec, loadRawBuild } from '@src/builds/build_loader';
 import type { CharacterBuildSpec } from '@src/builds/build_spec_types';
 import type { CompiledAugmentIR } from '@src/compiler/lower/ir';

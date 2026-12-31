@@ -3,19 +3,16 @@ import type { Creature } from '@src/character_sheet/creature';
 import type { MonsterAttackUsageTime } from '@src/character_sheet/sheet_worker';
 import type { ClassArchetype, RankAbility } from '@src/classes/types';
 import { compileBuildUnits } from '@src/compiler/compile_build';
-import { buildArchetypeUnitKey } from '@src/compiler/frontends';
 import { normalizeUnitText } from '@src/compiler/normalize';
 import { extractEmbeddedAbilities } from '@src/compiler/parser/passive_embedded';
-import type { IntermediateUnit } from '@src/compiler/types';
 import type { BodyArmor, Shield } from '@src/equipment/armor';
 import { ARCHETYPE_REGISTRY } from './archetype_registry';
-import type { CharacterBuildSpec, CreaturePassiveMod } from './build_spec_types';
+import type { CharacterBuildSpec } from './build_spec_types';
 import {
-  resolveArmorExpertiseDelta,
-  resolveGhostbladeHpDelta,
-  resolveMageArmorDelta,
-  translatePassiveMod,
-} from './compiler_adapter';
+  collectPostRecalcCompiledPassives,
+  collectPreRecalcCompiledPassives,
+  extractActiveArchetypeUnits,
+} from './passive_mod_translator';
 import { applyStaticPassivesToCreature } from './static_passives';
 
 export interface StockArchetypeChoice {
@@ -113,20 +110,7 @@ export function applyCompiledArchetypeToCreature(
 ): void {
   const activeArchetypes = archetypes.filter((choice) => choice.rank >= 1);
   if (activeArchetypes.length > 0) {
-    const archetypeUnits: IntermediateUnit[] = [];
-    for (const choice of activeArchetypes) {
-      const entry = ARCHETYPE_REGISTRY[choice.archetype];
-      for (const ability of entry.getRankAbilities().filter((a) => a.rank <= choice.rank)) {
-        archetypeUnits.push({
-          corpus: 'archetype',
-          unitKey: buildArchetypeUnitKey(choice.archetype, ability.rank, ability.name, 0),
-          name: ability.name,
-          rank: choice.rank,
-          rawText: ability.description,
-          normalizedText: normalizeUnitText(ability.description),
-        });
-      }
-    }
+    const archetypeUnits = extractActiveArchetypeUnits(activeArchetypes);
 
     const compiled = compileBuildUnits({
       archetypeUnits,
@@ -138,21 +122,7 @@ export function applyCompiledArchetypeToCreature(
     }
 
     const specStub = buildEquipmentSpecStub(creature);
-    const preMods: CreaturePassiveMod[] = [];
-    for (const passive of compiled.passives) {
-      for (const mod of passive.mods) {
-        if (mod.kind === 'armor_class_conditional' || mod.kind === 'optional_shield_armor') {
-          continue;
-        }
-        if (mod.kind === 'derived_stat' && mod.minConstitution !== undefined) {
-          continue;
-        }
-        preMods.push(
-          ...translatePassiveMod(mod, { sourceKey: passive.unitKey, spec: specStub })
-            .creaturePassives,
-        );
-      }
-    }
+    const preMods = collectPreRecalcCompiledPassives(specStub, compiled);
     if (preMods.length > 0) {
       applyStaticPassivesToCreature(creature, preMods);
     }
@@ -172,37 +142,7 @@ export function applyCompiledArchetypeToCreature(
     const sheet = creature.getSheetForTesting();
     sheet.triggerRecalculation();
 
-    const postMods: CreaturePassiveMod[] = [];
-    for (const passive of compiled.passives) {
-      for (const mod of passive.mods) {
-        if (mod.kind === 'armor_class_conditional') {
-          postMods.push(
-            ...resolveArmorExpertiseDelta(specStub, creature.dexterity, mod, passive.unitKey),
-          );
-        } else if (mod.kind === 'optional_shield_armor') {
-          postMods.push(...resolveMageArmorDelta(specStub, mod, passive.unitKey));
-        } else if (mod.kind === 'derived_stat' && mod.minConstitution !== undefined) {
-          if (creature.constitution >= mod.minConstitution) {
-            postMods.push({
-              kind: 'derived_stat',
-              stat: mod.stat,
-              value: mod.value,
-              sourceKey: passive.unitKey,
-            });
-          }
-        } else if (mod.kind === 'hp_attr_override' && mod.rule === 'lower_dex_wil') {
-          const hpDelta = resolveGhostbladeHpDelta(creature);
-          if (hpDelta !== 0) {
-            postMods.push({
-              kind: 'derived_stat',
-              stat: 'hit_points_max',
-              value: hpDelta,
-              sourceKey: passive.unitKey,
-            });
-          }
-        }
-      }
-    }
+    const postMods = collectPostRecalcCompiledPassives(specStub, undefined, creature, compiled);
     if (postMods.length > 0) {
       applyStaticPassivesToCreature(creature, postMods);
     }

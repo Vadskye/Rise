@@ -4,6 +4,7 @@ import {
   createCharacterSheet,
   deleteCharacterSheet,
 } from '@src/character_sheet/current_character_sheet';
+import { translateActionIr } from '@src/combat/action_ir_translator';
 import { buildSnapshotForCreature } from '@src/combat/combat_scenario';
 import { rebindUnboundStrikeActions } from '@src/combat/weapon_selection';
 import { compileBuildUnits } from '@src/compiler/compile_build';
@@ -23,23 +24,17 @@ import type {
   SnapshotPassiveMod,
 } from './build_spec_types';
 import { assertValidBuildSpec, parseBuildSpec } from './build_validator';
-import {
-  expandActionIrVariants,
-  extractBuildCompileInput,
-  mergeCompiledActions,
-  resolveArmorExpertiseDelta,
-  resolveGhostbladeHpDelta,
-  resolveMageArmorDelta,
-  resolveSanctifiedGarbDelta,
-  translateActionIr,
-  translatePassiveMod,
-} from './compiler_adapter';
+import { extractBuildCompileInput } from './extract_build_input';
 import {
   applyCompiledAugmentsToSnapshot,
   applyCompiledMaterialsToSnapshot,
-  bindWeaponIndicesOnSnapshot,
 } from './material_augment_adapter';
-import { getSpeciesDefinition, type SpeciesDefinition } from './species_registry';
+import {
+  collectPostRecalcCompiledPassives,
+  collectPreRecalcCompiledPassives,
+  translatePassiveMod,
+} from './passive_mod_translator';
+import { getSpeciesDefinition } from './species_registry';
 import { applySnapshotPassives, applyStaticPassivesToCreature } from './static_passives';
 
 export interface LoadBuildOptions {
@@ -93,74 +88,6 @@ function resolveFeatSubChoice(
     return spec.equipment.weapons[0];
   }
   return undefined;
-}
-
-function collectPreRecalcCompiledPassives(
-  spec: CharacterBuildSpec,
-  compiled: CompiledBuildIR,
-): CreaturePassiveMod[] {
-  const mods: CreaturePassiveMod[] = [];
-  for (const passive of compiled.passives) {
-    for (const mod of passive.mods) {
-      if (mod.kind === 'armor_class_conditional' || mod.kind === 'optional_shield_armor') {
-        continue;
-      }
-      if (mod.kind === 'derived_stat' && mod.minConstitution !== undefined) {
-        continue;
-      }
-      mods.push(...translatePassiveMod(mod, { sourceKey: passive.unitKey, spec }).creaturePassives);
-    }
-  }
-  return mods;
-}
-
-function collectPostRecalcCompiledPassives(
-  spec: CharacterBuildSpec,
-  speciesDef: SpeciesDefinition | undefined,
-  creature: Creature,
-  compiled: CompiledBuildIR,
-): CreaturePassiveMod[] {
-  const mods: CreaturePassiveMod[] = [];
-  for (const passive of compiled.passives) {
-    if (passive.unitKey === 'feat_feature:Ascetic:1:3') {
-      mods.push(
-        ...resolveSanctifiedGarbDelta(
-          spec,
-          speciesDef,
-          creature,
-          spec.identity.level,
-          passive.unitKey,
-        ),
-      );
-    }
-    for (const mod of passive.mods) {
-      if (mod.kind === 'armor_class_conditional') {
-        mods.push(...resolveArmorExpertiseDelta(spec, creature.dexterity, mod, passive.unitKey));
-      } else if (mod.kind === 'optional_shield_armor') {
-        mods.push(...resolveMageArmorDelta(spec, mod, passive.unitKey));
-      } else if (mod.kind === 'derived_stat' && mod.minConstitution !== undefined) {
-        if (creature.constitution >= mod.minConstitution) {
-          mods.push({
-            kind: 'derived_stat',
-            stat: mod.stat,
-            value: mod.value,
-            sourceKey: passive.unitKey,
-          });
-        }
-      } else if (mod.kind === 'hp_attr_override' && mod.rule === 'lower_dex_wil') {
-        const hpDelta = resolveGhostbladeHpDelta(creature);
-        if (hpDelta !== 0) {
-          mods.push({
-            kind: 'derived_stat',
-            stat: 'hit_points_max',
-            value: hpDelta,
-            sourceKey: passive.unitKey,
-          });
-        }
-      }
-    }
-  }
-  return mods;
 }
 
 function collectCompiledSnapshotPassives(
@@ -432,9 +359,7 @@ export function withLoadedBuild<T>(
       diagnostics.push(overflowDiagnostic);
     }
 
-    let snapshot = bindWeaponIndicesOnSnapshot(
-      buildSnapshotForCreature(creature, teamName, spec.simHints),
-    );
+    let snapshot = buildSnapshotForCreature(creature, teamName, spec.simHints, compiled?.actions);
     let compileSummary: BuildCompileSummary | undefined;
     let augmentMetadata: AugmentRuntimeMetadata[] = [];
     if (compiled) {
@@ -450,13 +375,6 @@ export function withLoadedBuild<T>(
         magicalPower: snapshot.magicalPower,
         mundanePower: snapshot.mundanePower,
         defaultRank: snapshot.rank,
-      };
-      const compiledActions = compiled.actions.flatMap((ir) =>
-        expandActionIrVariants(ir, actionCtx),
-      );
-      snapshot = {
-        ...snapshot,
-        actions: mergeCompiledActions(snapshot.actions, compiledActions),
       };
       const compiledSnapshotPassives = collectCompiledSnapshotPassives(
         spec,

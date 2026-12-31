@@ -5,10 +5,9 @@ import type { CompiledActionIR } from '@src/compiler/lower/ir';
 import { DicePool } from '@src/core_mechanics/dice_pool';
 import {
   expandActionIrVariants,
-  mergeCompiledActions,
   translateActionIr,
   type TranslateActionContext,
-} from './compiler_adapter';
+} from './action_ir_translator';
 
 const DEFAULT_CTX: TranslateActionContext = {
   magicalPower: 4,
@@ -31,44 +30,6 @@ function makeAttackIr(
     usageTime: 'standard',
     options: { isStrike: true },
     hooks: [],
-    ...overrides,
-  };
-}
-
-function makeAttackSpec(overrides: Partial<AttackActionSpec> = {}): AttackActionSpec {
-  return {
-    kind: 'attack',
-    name: 'Test Attack',
-    usageTime: 'standard',
-    cooldown: 0,
-    staminaCost: 0,
-    isMagical: false,
-    tags: [],
-    rank: 2,
-    hooks: [],
-    sourceKind: 'maneuver',
-    isBrawling: false,
-    isStrike: true,
-    isRanged: false,
-    isProjectile: false,
-    defenses: ['armor_defense'],
-    areaRank: null,
-    weaponAccuracy: 0,
-    scalingAccuracyBonus: 0,
-    accuracyModifier: 0,
-    critAccuracyBonus: 0,
-    damageDice: DicePool.xdy(1, 10),
-    weaponMultiplier: 1,
-    globalMultiplier: 1,
-    powerMultiplier: 1,
-    extraDamageDice: DicePool.empty(),
-    extraDamageFlat: 0,
-    isIndirectDamage: false,
-    isSubdual: false,
-    halfOnMiss: false,
-    impactMissThreshold: 0,
-    sweepingCount: 0,
-    debuffsToApply: [],
     ...overrides,
   };
 }
@@ -141,7 +102,7 @@ function makeSnapshot(
   };
 }
 
-describe('compiler_adapter', () => {
+describe('action_ir_translator', () => {
   it('translateActionIr returns a single CombatActionSpec and maps Step 1 attack fields', () => {
     const ir = makeAttackIr({
       name: 'Executioner Blow',
@@ -251,23 +212,13 @@ describe('compiler_adapter', () => {
     expect(powerVariant.extraDamagePowerPerDie).toEqual({ dieSize: 6, powerDivisor: 2 });
     expect(powerVariant.staminaCost).toBe(1);
 
-    // Merge against an existing unbound legacy parent 'Adaptive Blow' and rebind onto Keen heavy pick.
-    const legacyParent = makeAttackSpec({
-      name: 'Adaptive Blow',
-      weaponBinding: 'auto',
-      weaponIndex: 0,
-    });
-    const merged = mergeCompiledActions([legacyParent], variants) as AttackActionSpec[];
-    expect(merged.some((a) => a.name === 'Adaptive Blow')).toBe(false);
-    expect(merged).toHaveLength(5);
-
     const keenPick = makeWeapon({
       name: 'heavy pick',
       isKeen: true,
       critAccuracyBonus: 2,
       rawTags: ['Keen'],
     });
-    const rebound = rebindUnboundStrikeActions(makeSnapshot([keenPick], merged))
+    const rebound = rebindUnboundStrikeActions(makeSnapshot([keenPick], variants))
       .actions as AttackActionSpec[];
     const keen = rebound.find((a) => a.name === 'Adaptive Blow (Keen)')!;
     const impact = rebound.find((a) => a.name === 'Adaptive Blow (Impact)')!;
@@ -285,73 +236,19 @@ describe('compiler_adapter', () => {
       sweepingCount: 2,
       rawTags: [{ kind: 'Sweeping', count: 2 }],
     });
-    const reboundSweeping = rebindUnboundStrikeActions(makeSnapshot([sweepingBlade], merged))
+    const reboundSweeping = rebindUnboundStrikeActions(makeSnapshot([sweepingBlade], variants))
       .actions as AttackActionSpec[];
     expect(reboundSweeping.find((a) => a.name === 'Adaptive Blow (Sweeping)')!.sweepingCount).toBe(
       2,
     );
 
     const bow = makeWeapon({ name: 'longbow', isRanged: true, isProjectile: true });
-    const reboundRanged = rebindUnboundStrikeActions(makeSnapshot([bow], merged))
+    const reboundRanged = rebindUnboundStrikeActions(makeSnapshot([bow], variants))
       .actions as AttackActionSpec[];
     expect(reboundRanged.find((a) => a.name === 'Adaptive Blow (Sweeping)')!.sweepingCount).toBe(0);
   });
 
-  it('mergeCompiledActions propagates all Step 2 attack fields', () => {
-    const existing = makeAttackSpec({
-      name: 'Heavy Strike',
-      damageDice: DicePool.xdy(1, 10),
-      powerMultiplier: 0.5,
-    });
-    const compiled = makeAttackSpec({
-      name: 'Heavy Strike',
-      damageDice: DicePool.empty(),
-      cannotExplode: true,
-      impactMissThreshold: 5,
-      isSubdual: true,
-      extraDamageDice: DicePool.xdy(2, 6),
-      extraDamageFlat: 3,
-      extraDamagePowerFactor: 1,
-      extraDamagePowerPerDie: { dieSize: 6, powerDivisor: 4 },
-      powerMultiplier: 1,
-      conditionalMultiplier: { requires: 'prone', multiplier: 3 },
-    });
-
-    const [merged] = mergeCompiledActions([existing], [compiled]) as AttackActionSpec[];
-    expect(merged.damageDice.toString()).toBe('1d10');
-    expect(merged.cannotExplode).toBe(true);
-    expect(merged.impactMissThreshold).toBe(5);
-    expect(merged.isSubdual).toBe(true);
-    expect(merged.extraDamageDice.toString()).toBe('2d6');
-    expect(merged.extraDamageFlat).toBe(3);
-    expect(merged.extraDamagePowerFactor).toBe(1);
-    expect(merged.extraDamagePowerPerDie).toEqual({ dieSize: 6, powerDivisor: 4 });
-    // Strikes preserve the weapon's resolved powerMultiplier (just like damageDice).
-    expect(merged.powerMultiplier).toBe(0.5);
-    expect(merged.conditionalMultiplier).toEqual({ requires: 'prone', multiplier: 3 });
-
-    const nonStrikeExisting = makeAttackSpec({
-      name: 'Arcane Bolt',
-      isStrike: false,
-      powerMultiplier: 0.5,
-    });
-    const nonStrikeCompiled = makeAttackSpec({
-      name: 'Arcane Bolt',
-      isStrike: false,
-      powerMultiplier: 1,
-      rank: 4,
-      provenance: 'compiled',
-    });
-    const [mergedNonStrike] = mergeCompiledActions(
-      [nonStrikeExisting],
-      [nonStrikeCompiled],
-    ) as AttackActionSpec[];
-    expect(mergedNonStrike.powerMultiplier).toBe(1);
-    expect(mergedNonStrike.rank).toBe(4);
-    expect(mergedNonStrike.provenance).toBe('compiled');
-  });
-
-  it('propagates unitKey through translateActionIr, expandActionIrVariants, and mergeAttackActionSpec', () => {
+  it('propagates unitKey through translateActionIr and expandActionIrVariants', () => {
     const attackIr = makeAttackIr({ unitKey: 'maneuver:heavy_strike' });
     expect(translateActionIr(attackIr, DEFAULT_CTX).unitKey).toBe('maneuver:heavy_strike');
 
@@ -394,23 +291,5 @@ describe('compiler_adapter', () => {
       'maneuver:adaptive_blow',
       'maneuver:adaptive_blow',
     ]);
-
-    const existingNoKey = makeAttackSpec({ name: 'Heavy Strike' });
-    const compiledWithKey = makeAttackSpec({
-      name: 'Heavy Strike',
-      unitKey: 'maneuver:heavy_strike',
-    });
-    expect(mergeCompiledActions([existingNoKey], [compiledWithKey])[0].unitKey).toBe(
-      'maneuver:heavy_strike',
-    );
-
-    const existingWithKey = makeAttackSpec({
-      name: 'Heavy Strike',
-      unitKey: 'maneuver:existing_key',
-    });
-    const compiledNoKey = makeAttackSpec({ name: 'Heavy Strike' });
-    expect(mergeCompiledActions([existingWithKey], [compiledNoKey])[0].unitKey).toBe(
-      'maneuver:existing_key',
-    );
   });
 });
