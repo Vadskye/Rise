@@ -686,7 +686,7 @@ function evaluateTargetEv(
 
 export function resolveMaxTargets(action: AttackActionSpec): number {
   if (action.areaRank !== null) {
-    return action.areaRank;
+    return Math.max(1, action.areaRank);
   }
   if (action.sweepingCount > 0) {
     return 1 + action.sweepingCount;
