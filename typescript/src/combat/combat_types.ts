@@ -102,6 +102,7 @@ export interface CombatantSnapshot {
   readonly rank: ActiveAbilityRank;
   readonly size: RiseSize;
   readonly dexterity: number;
+  readonly strength?: number;
   readonly hasShield: boolean;
   readonly maxHp: number;
   readonly injuryPoint: number;
@@ -177,6 +178,8 @@ export interface CombatantRuntimeState {
   frenzyPoints?: number; // 0..4 (Feral Frenzy)
   investedStaminaLock?: number; // locked stamina returned on target defeat/short rest
   investedTargetIds?: string[];
+  /** Active Quarry mark target ID and accuracy bonus (+1 base, +2 with Quarry+). */
+  quarry?: { readonly targetId: string; readonly accuracyBonus: 1 | 2 };
   ambushStartUnawareIds?: string[]; // targets unaware at combat/turn start
   cooldowns: Record<string, number>;
   effects: ActiveEffect[];
@@ -659,6 +662,7 @@ export interface AttackActionSpec extends BaseActionSpec {
   isRanged: boolean;
   isProjectile: boolean;
   useHigherPower?: boolean;
+  hybridPowerStrengthFactor?: 0.5 | 1;
   defenses: RiseDefense[];
   areaRank: number | null;
   areaShape?: 'cone' | 'radius' | 'line' | 'burst';
@@ -722,6 +726,7 @@ export interface SelfBuffActionSpec extends BaseActionSpec, SelfBuffSharedFlags 
     targetTag?: string;
   }[];
   speedBonus?: number;
+  setsQuarry?: 1 | 2;
   grantedActions?: readonly ('standard' | 'move' | 'minor' | 'bonus_attack')[];
   /** Applied on use/sustain only when `hp > injuryPoint` (inclusive injured = `hp <= injuryPoint`). */
   selfDamageFractionMaxHp?: number;

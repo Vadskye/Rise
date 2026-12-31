@@ -13,10 +13,7 @@ import {
   parseOnly,
   type LowerResult,
 } from '@src/compiler/lower';
-import {
-  STAGE_5G2A_DEFERRED_SLUGS,
-  routeEmbeddedAbility,
-} from '@src/compiler/lower/embedded_action_lower';
+import { routeEmbeddedAbility } from '@src/compiler/lower/embedded_action_lower';
 import type {
   CompiledActionIR,
   CompiledFeatureBundle,
@@ -28,6 +25,38 @@ import {
   type ParsedPassive,
 } from '@src/compiler/parser/passive_parser';
 import type { CompileResult, IntermediateUnit } from '@src/compiler/types';
+
+/** Embedded active/attune abilities appearing across the 30 Stage `5g-2a` caster/hybrid archetypes. */
+export const STAGE_5G2A_EMBEDDED_ABILITIES: ReadonlySet<string> = new Set([
+  'exchange_soul_fragment',
+  'exchange_vitality',
+  'miracle',
+  'elemental_infusion',
+  'elemental_control',
+  'divine_aid',
+  'vital_restoration',
+  'revivify',
+  'denounce_the_heathens',
+  'form_of_the_bear',
+  'form_of_the_bull',
+  'form_of_the_constrictor',
+  'form_of_the_fish',
+  'form_of_the_hawk',
+  'form_of_the_hound',
+  'form_of_the_monkey',
+  'form_of_the_rat',
+  'form_of_the_viper',
+  'form_of_the_wolf',
+  'myriad_form',
+  'photosynthesis',
+  'plantspeaker',
+  'shift_body',
+  'shifting_claw',
+  'lay_on_hands',
+  'smite',
+  'detect_anathema',
+  'pass_judgment',
+]);
 
 /** Embedded active/attune abilities appearing across the 15 Stage `5c` archetypes. */
 export const ARCHETYPE_EMBEDDED_ABILITIES: ReadonlySet<string> = new Set([
@@ -326,7 +355,7 @@ export function lowerArchetypePassive(
     } else if (
       !ARCHETYPE_EMBEDDED_ABILITIES.has(slug) &&
       !STAGE_5G1_EMBEDDED_ABILITIES.has(slug) &&
-      !STAGE_5G2A_DEFERRED_SLUGS.has(slug) &&
+      !STAGE_5G2A_EMBEDDED_ABILITIES.has(slug) &&
       !STAGE_5G3_EMBEDDED_ABILITIES.has(slug)
     ) {
       return {

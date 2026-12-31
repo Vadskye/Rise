@@ -293,6 +293,8 @@ export type CompiledActionIR =
       readonly damageDice?: DicePool;
       readonly powerMultiplier: 0 | 0.5 | 1;
       readonly useHigherPower?: boolean;
+      /** Hybrid magical + Strength power (e.g. Smite, Elemental Infusion rank 2+). */
+      readonly hybridPowerStrengthFactor?: 0.5 | 1;
       readonly areaShape?: 'cone' | 'radius' | 'line' | 'burst';
       readonly areaSize?: AreaSizeCode;
       readonly areaRange?: RangeBandCode;
@@ -334,6 +336,8 @@ export type CompiledActionIR =
         readonly targetTag?: string;
       }[];
       readonly speedBonus?: number;
+      /** Sets the actor's active Quarry mark accuracy bonus (+1 base, +2 Quarry+). */
+      readonly setsQuarry?: 1 | 2;
       readonly accuracyBonus?: number;
       readonly hooks?: readonly CompiledHookIR[];
       readonly exertionConditions?: readonly ExertionCondition[];
@@ -360,6 +364,8 @@ export type CompiledActionIR =
       readonly deferExcessHealingToEndOfNextTurn?: boolean;
       readonly exertionConditions?: readonly ExertionCondition[];
       readonly removeConditions?: number;
+      /** Number of vital wounds removed by this heal action (Vital Restoration). */
+      readonly removeVitalWounds?: number;
       readonly effects?: readonly EngineEffectId[];
       readonly hooks?: readonly CompiledHookIR[];
       readonly spatialRiders?: readonly SpatialControlRider[];

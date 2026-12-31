@@ -12,10 +12,6 @@ import {
   STAGE_5G1_EMBEDDED_ABILITIES,
 } from '@src/compiler/lower/archetype_passive_lower';
 import {
-  DEFERRED_POST_5FB_SLUGS,
-  STAGE_5G2A_DEFERRED_SLUGS,
-  STAGE_5G2B_DEFERRED_SLUGS,
-  STAGE_5G3_DEFERRED_SLUGS,
   routeEmbeddedAbility,
   type EmbeddedActionOutcome,
 } from '@src/compiler/lower/embedded_action_lower';
@@ -299,17 +295,8 @@ describe('embedded_action_lower (Stage 5g-1, 52 archetype + 12 feat = 64 blocks)
     expect(embeddedLowerSrc).not.toMatch(/@src\/(combat|builds|classes\/archetypes)\//);
   });
 
-  it('tracks 28 Stage 5g-2a + 13 Stage 5g-2b + 12 Stage 5g-3 = 53 deferred slugs with zero overlap against 5c/5g-1 sets', () => {
-    expect(STAGE_5G2A_DEFERRED_SLUGS.size).toBe(28);
-    expect(STAGE_5G2B_DEFERRED_SLUGS.size).toBe(13);
-    expect(STAGE_5G3_DEFERRED_SLUGS.size).toBe(12);
-    expect(DEFERRED_POST_5FB_SLUGS.size).toBe(53);
-    for (const slug of DEFERRED_POST_5FB_SLUGS) {
-      expect(ARCHETYPE_EMBEDDED_ABILITIES.has(slug)).toBe(false);
-      expect(STAGE_5G1_EMBEDDED_ABILITIES.has(slug)).toBe(false);
-    }
-
-    const deferred = routeEmbeddedAbility(
+  it('routes former deferred slugs directly to honest classification codes with zero deferred placeholders', () => {
+    const miracle = routeEmbeddedAbility(
       {
         macro: 'magicalactiveability',
         name: 'Miracle',
@@ -317,14 +304,13 @@ describe('embedded_action_lower (Stage 5g-1, 52 archetype + 12 feat = 64 blocks)
       },
       { corpus: 'archetype', unitKey: 'archetype:ClericDivineMagic:9:Miracle:0', rank: 9 },
     );
-    expect(deferred).toEqual({
-      status: 'unsupported_engine_gap',
-      slug: 'miracle',
-      reasonCode: 'UNPARSED_CLAUSE',
-      reason: 'Deferred until Stage 5f-b completes (spell/sustain/attune embedded pass).',
-    });
+    expect(miracle.status).toBe('unsupported_engine_gap');
+    if (miracle.status === 'unsupported_engine_gap') {
+      expect(miracle.reasonCode).toBe('NON_COMBAT_CLAUSE');
+      expect(miracle.reason).not.toMatch(/Deferred until Stage 5f-b/i);
+    }
 
-    const deferredFeat = routeEmbeddedAbility(
+    const twinspell = routeEmbeddedAbility(
       {
         macro: 'magicalactiveability',
         name: 'Twinspell',
@@ -332,12 +318,11 @@ describe('embedded_action_lower (Stage 5g-1, 52 archetype + 12 feat = 64 blocks)
       },
       { corpus: 'feat_feature', unitKey: 'feat_feature:Twinhand Spellcaster:6:0', level: 6 },
     );
-    expect(deferredFeat).toEqual({
-      status: 'unsupported_engine_gap',
-      slug: 'twinspell',
-      reasonCode: 'UNPARSED_CLAUSE',
-      reason: 'Deferred until Stage 5f-b completes (spell/sustain/attune embedded pass).',
-    });
+    expect(twinspell.status).toBe('unsupported_engine_gap');
+    if (twinspell.status === 'unsupported_engine_gap') {
+      expect(twinspell.reasonCode).toBe('UNPARSED_CLAUSE');
+      expect(twinspell.reason).not.toMatch(/Deferred until Stage 5f-b/i);
+    }
   });
 });
 

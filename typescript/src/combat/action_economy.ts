@@ -525,7 +525,7 @@ export function sanitizeReactiveAction(action: AttackActionSpec): AttackActionSp
   };
 }
 
-function getAttackerReactiveModifiers(
+export function getAttackerReactiveModifiers(
   attacker: CombatantRuntimeState,
   targetId: string,
   action: AttackActionSpec,
@@ -566,6 +566,14 @@ function getAttackerReactiveModifiers(
       sourceKey: 'projectile_engaged',
       sourceKind: 'weapon_tag',
       value: -4,
+    });
+  }
+
+  if (attacker.quarry?.targetId === targetId) {
+    accuracyModifiers.push({
+      sourceKey: 'quarry_mark',
+      sourceKind: 'ability',
+      value: attacker.quarry.accuracyBonus,
     });
   }
 
@@ -878,11 +886,16 @@ export function executeReactiveAttack(
       },
     );
 
-    const rawPower = sanitized.useHigherPower
-      ? Math.max(attackerSnapshot.mundanePower, attackerSnapshot.magicalPower)
-      : sanitized.isMagical
-        ? attackerSnapshot.magicalPower
-        : attackerSnapshot.mundanePower;
+    // Falls back to 0 Strength when a snapshot fixture omits `strength`.
+    const rawPower =
+      sanitized.hybridPowerStrengthFactor !== undefined
+        ? attackerSnapshot.magicalPower +
+          Math.floor((attackerSnapshot.strength ?? 0) * sanitized.hybridPowerStrengthFactor)
+        : sanitized.useHigherPower
+          ? Math.max(attackerSnapshot.mundanePower, attackerSnapshot.magicalPower)
+          : sanitized.isMagical
+            ? attackerSnapshot.magicalPower
+            : attackerSnapshot.mundanePower;
     const powerBonus = floorAwayFromZero(rawPower * sanitized.powerMultiplier);
 
     const normalizedTags = sanitized.tags.map((tag) => tag.toLowerCase());

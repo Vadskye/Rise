@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { AttackActionSpec, CombatantSnapshot, WeaponSnapshot } from '@src/combat/combat_types';
+import { getAttackerReactiveModifiers } from '@src/combat/action_economy';
+import type {
+  AttackActionSpec,
+  CombatantRuntimeState,
+  CombatantSnapshot,
+  HealActionSpec,
+  SelfBuffActionSpec,
+  WeaponSnapshot,
+} from '@src/combat/combat_types';
 import { rebindUnboundStrikeActions } from '@src/combat/weapon_selection';
 import type { CompiledActionIR } from '@src/compiler/lower/ir';
 import { DicePool } from '@src/core_mechanics/dice_pool';
@@ -305,5 +313,68 @@ describe('action_ir_translator', () => {
     expect(getAreaRank({ areaShape: 'radius', areaSize: 'med', areaEnemiesOnly: true })).toBe(4);
     expect(getAreaRank({ areaShape: 'burst', areaSize: 'med' })).toBe(2);
     expect(getAreaRank({ areaShape: 'line', areaSize: 'large' })).toBe(3);
+  });
+
+  it('forwards hybridPowerStrengthFactor, setsQuarry, and removeVitalWounds through translateActionIr', () => {
+    const attackSpec = translateActionIr(
+      makeAttackIr({ hybridPowerStrengthFactor: 0.5 }),
+      DEFAULT_CTX,
+    ) as AttackActionSpec;
+    expect(attackSpec.hybridPowerStrengthFactor).toBe(0.5);
+
+    const selfBuffSpec = translateActionIr(
+      {
+        kind: 'self_buff',
+        unitKey: 'archetype:quarry',
+        name: 'Quarry',
+        sourceKind: 'archetype',
+        usageTime: 'minor',
+        durationType: 'sustain_minor',
+        targetScope: 'ally',
+        setsQuarry: 2,
+        effects: [],
+      },
+      DEFAULT_CTX,
+    ) as SelfBuffActionSpec;
+    expect(selfBuffSpec.setsQuarry).toBe(2);
+
+    const healSpec = translateActionIr(
+      {
+        kind: 'heal',
+        unitKey: 'archetype:vital_restoration',
+        name: 'Vital Restoration',
+        sourceKind: 'archetype',
+        isMagical: true,
+        usageTime: 'standard',
+        targetScope: 'ally',
+        staminaCost: 3,
+        removeVitalWounds: 1,
+      },
+      DEFAULT_CTX,
+    ) as HealActionSpec;
+    expect(healSpec.removeVitalWounds).toBe(1);
+  });
+
+  it('applies quarry accuracy bonus only against the marked target', () => {
+    const attacker = {
+      vitalWounds: { wounds: [], priorNegativeThresholdCount: 0, isDying: false, isDead: false },
+      stamina: { current: 10, effectiveMax: 10, penalty: 0 },
+      effects: [],
+      engagedWithIds: [],
+      quarry: { targetId: 'enemy-1', accuracyBonus: 2 as const },
+    } as unknown as CombatantRuntimeState;
+    const attackSpec = translateActionIr(makeAttackIr(), DEFAULT_CTX) as AttackActionSpec;
+
+    const matchingMods = getAttackerReactiveModifiers(attacker, 'enemy-1', attackSpec);
+    expect(matchingMods.accuracyModifiers).toContainEqual({
+      sourceKey: 'quarry_mark',
+      sourceKind: 'ability',
+      value: 2,
+    });
+
+    const nonMatchingMods = getAttackerReactiveModifiers(attacker, 'enemy-2', attackSpec);
+    expect(
+      nonMatchingMods.accuracyModifiers.find((m) => m.sourceKey === 'quarry_mark'),
+    ).toBeUndefined();
   });
 });

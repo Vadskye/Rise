@@ -1,6 +1,6 @@
 # Reference Ledger: Implement Deferred Embedded Abilities
 
-- **Status:** Draft
+- **Status:** Completed (uncommitted on `02442b176`)
 - **Plan Date:** 2026-12-31
 - **Baseline `HEAD`:** `Rise` `4905eac6a` (clean working tree; baseline `eol,feats-lock,typecheck,lint` all PASS)
 - **Summary:** Exhaustive inventory, domain-module split design, and minimal IR/runtime extensions for all 53 slugs in `DEFERRED_POST_5FB_SLUGS` (`28` `5g-2a` + `13` `5g-2b` + `12` `5g-3`) plus bonus `quarry` from `KNOWN_ENGINE_GAP_REASONS`. Retain permanently even if the paired plan is later deleted.

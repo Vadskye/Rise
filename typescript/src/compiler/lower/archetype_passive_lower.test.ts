@@ -373,11 +373,13 @@ describe('archetype_passive_lower (Stage 5g-2a Batch A: cleric, paladin, votive 
     }
   }
 
-  const byKey = (key: string): CompiledPassiveIR => {
+  const bundleByKey = (key: string) => {
     const unit = unitsBatchA.find((u) => u.unitKey === key);
     expect(unit, `missing unit ${key}`).toBeDefined();
-    return compileArchetypePassive(unit!).ast!.passive!;
+    return compileArchetypePassive(unit!).ast!;
   };
+
+  const byKey = (key: string): CompiledPassiveIR => bundleByKey(key).passive!;
 
   it('parses and lowers all 92/92 RankAbility rows across cleric, paladin, and votive with 0 UNPARSED_CLAUSE', () => {
     expect(STAGE_5G2A_BATCH_A_ARCHETYPES).toHaveLength(15);
@@ -449,13 +451,20 @@ describe('archetype_passive_lower (Stage 5g-2a Batch A: cleric, paladin, votive 
         { kind: 'roll_rule', rule: 'action_economy', note: 'request_miracle_standard_action' },
       ]),
     );
-    const exchangeSoulMods = byKey('archetype:CovenantKeeper:3:Exchange Soul Fragment:0').mods;
-    expect(exchangeSoulMods).toEqual(
+    const exchangeSoulBundle = bundleByKey('archetype:CovenantKeeper:3:Exchange Soul Fragment:0');
+    expect(exchangeSoulBundle.actions).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ kind: 'embedded_action_ref', slug: 'exchange_soul_fragment' }),
-        { kind: 'non_combat_access', note: 'exchange_soul_fragment_intro' },
+        expect.objectContaining({ kind: 'heal', name: 'Exchange Soul Fragment' }),
       ]),
     );
+    expect(exchangeSoulBundle.passive!.mods).toEqual(
+      expect.arrayContaining([{ kind: 'non_combat_access', note: 'exchange_soul_fragment_intro' }]),
+    );
+    expect(
+      exchangeSoulBundle.passive!.mods.some(
+        (m) => m.kind === 'embedded_action_ref' && m.slug === 'exchange_soul_fragment',
+      ),
+    ).toBe(false);
   });
 });
 
@@ -493,11 +502,13 @@ describe('archetype_passive_lower (Stage 5g-2a Batch B: druid, sorcerer, wizard 
     }
   }
 
-  const byKey = (key: string): CompiledPassiveIR => {
+  const bundleByKey = (key: string) => {
     const unit = unitsBatchB.find((u) => u.unitKey === key);
     expect(unit, `missing unit ${key}`).toBeDefined();
-    return compileArchetypePassive(unit!).ast!.passive!;
+    return compileArchetypePassive(unit!).ast!;
   };
+
+  const byKey = (key: string): CompiledPassiveIR => bundleByKey(key).passive!;
 
   it('parses and lowers all 102/102 RankAbility rows across druid, sorcerer, and wizard', () => {
     expect(STAGE_5G2A_BATCH_B_ARCHETYPES).toHaveLength(15);
@@ -558,22 +569,29 @@ describe('archetype_passive_lower (Stage 5g-2a Batch B: druid, sorcerer, wizard 
       },
     ]);
 
-    // Druid: Shifter Wild Aspects carries deferred form_of_* embedded_action_ref entries
-    const wildAspectMods = byKey('archetype:Shifter:1:Wild Aspects:0').mods;
-    const formSlugs = wildAspectMods
-      .filter((m) => m.kind === 'embedded_action_ref' && m.slug.startsWith('form_of_'))
+    // Druid: Shifter Wild Aspects compiles 5 combat forms into bundle.actions and leaves 5 non-combat/gap forms in embedded_action_ref
+    const wildAspectBundle = bundleByKey('archetype:Shifter:1:Wild Aspects:0');
+    const compiledFormNames = wildAspectBundle.actions
+      .filter((a) => a.name.startsWith('Form of the '))
+      .map((a) => a.name);
+    expect(compiledFormNames).toEqual([
+      'Form of the Bear',
+      'Form of the Bull',
+      'Form of the Constrictor',
+      'Form of the Hound',
+      'Form of the Wolf',
+    ]);
+    const formSlugs = wildAspectBundle
+      .passive!.mods.filter(
+        (m) => m.kind === 'embedded_action_ref' && m.slug.startsWith('form_of_'),
+      )
       .map((m) => (m.kind === 'embedded_action_ref' ? m.slug : ''));
     expect(formSlugs).toEqual([
-      'form_of_the_bear',
-      'form_of_the_bull',
-      'form_of_the_constrictor',
       'form_of_the_fish',
       'form_of_the_hawk',
-      'form_of_the_hound',
       'form_of_the_monkey',
       'form_of_the_rat',
       'form_of_the_viper',
-      'form_of_the_wolf',
     ]);
   });
 });
@@ -594,11 +612,13 @@ describe('archetype_passive_lower (Stage 5g-3, 10 uncommon species archetypes / 
     }
   }
 
-  const byKey = (key: string): CompiledPassiveIR => {
+  const bundleByKey = (key: string) => {
     const unit = units5g3.find((u) => u.unitKey === key);
     expect(unit, `missing unit ${key}`).toBeDefined();
-    return compileArchetypePassive(unit!).ast!.passive!;
+    return compileArchetypePassive(unit!).ast!;
   };
+
+  const byKey = (key: string): CompiledPassiveIR => bundleByKey(key).passive!;
 
   it('parses and lowers all 90/90 RankAbility rows across STAGE_5G3_ARCHETYPES with 0 UNPARSED_CLAUSE', () => {
     expect(STAGE_5G3_ARCHETYPES).toHaveLength(10);
@@ -644,15 +664,14 @@ describe('archetype_passive_lower (Stage 5g-3, 10 uncommon species archetypes / 
         }),
       ]),
     );
-    expect(byKey('archetype:Dragon:1:Dragon Breath:0').mods).toEqual(
-      expect.arrayContaining([
-        { kind: 'pending_choice', owner: '5g', choiceKind: 'embedded_ability:dragon_breath' },
-        expect.objectContaining({
-          kind: 'embedded_action_ref',
-          slug: 'dragon_breath',
-          status: 'unsupported_engine_gap',
-        }),
-      ]),
+    const dragonBreathBundle = bundleByKey('archetype:Dragon:1:Dragon Breath:0');
+    expect(dragonBreathBundle.actions).toEqual(
+      expect.arrayContaining([expect.objectContaining({ kind: 'attack', name: 'Dragon Breath' })]),
     );
+    expect(
+      dragonBreathBundle.passive!.mods.some(
+        (m) => m.kind === 'embedded_action_ref' && m.slug === 'dragon_breath',
+      ),
+    ).toBe(false);
   });
 });

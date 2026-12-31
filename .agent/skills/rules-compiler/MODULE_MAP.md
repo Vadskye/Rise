@@ -63,6 +63,10 @@
 |`lower/action_lower.ts`|3|`ParsedAbility` → `CompiledActionIR` (`attack`, `self_buff`)|
 |`lower/action_support_lower.ts`|3|Shared spatial-rider and exertion-condition extractors|
 |`lower/embedded_action_lower.ts`|3|Routes embedded blocks to `action_lower.ts` or `embedded_action_ref`|
+|`lower/embedded_action_classifications.ts`|3|Pure classification tables (`PENDING_CHOICE`, `NON_COMBAT`, `KNOWN_ENGINE_GAP`) for embedded blocks|
+|`lower/embedded_strike_overrides.ts`|3|Targeted strike override builders for embedded LaTeX ability blocks|
+|`lower/embedded_support_overrides.ts`|3|Targeted support/heal/non-strike attack override builders for embedded blocks|
+|`lower/embedded_form_overrides.ts`|3|Targeted Shifter/polymorph combat form override builders for embedded blocks|
 |`lower/archetype_passive_lower.ts`|3|Archetype `RankAbility` → `CompiledPassiveIR`|
 |`lower/archetype_subchoice_lower.ts`|3|Stage `5g-2a` `\parhead` sub-choice rows → `CompiledArchetypeSubChoiceIR`|
 |`lower/feat_passive_lower.ts`|3|Feat feature rows → `CompiledPassiveIR` (or action/excluded)|

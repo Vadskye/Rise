@@ -42,7 +42,7 @@ describe('rules-compiler MODULE_MAP.md module map parity', () => {
     const actualFiles = collectNonTestCompilerFiles(COMPILER_DIR);
     const documentedFiles = parseSkillMapPaths(fs.readFileSync(MODULE_MAP_PATH, 'utf8'));
 
-    expect(actualFiles).toHaveLength(63);
+    expect(actualFiles).toHaveLength(67);
     expect(documentedFiles).toEqual(actualFiles);
   });
 

@@ -221,6 +221,13 @@ export function buildD10Pmf(
 }
 
 function getRelevantPower(snapshot: CombatantSnapshot, action: AttackActionSpec): number {
+  // Falls back to 0 Strength when a snapshot fixture omits `strength`.
+  if (action.hybridPowerStrengthFactor !== undefined) {
+    return (
+      snapshot.magicalPower +
+      Math.floor((snapshot.strength ?? 0) * action.hybridPowerStrengthFactor)
+    );
+  }
   if (action.useHigherPower) {
     return Math.max(snapshot.mundanePower, snapshot.magicalPower);
   }

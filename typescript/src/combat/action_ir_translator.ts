@@ -387,6 +387,7 @@ export function translateActionIr(
         ...(ir.durationRemaining !== undefined ? { durationRemaining: ir.durationRemaining } : {}),
       })),
       ...(ir.speedBonus !== undefined ? { speedBonus: ir.speedBonus } : {}),
+      ...(ir.setsQuarry !== undefined ? { setsQuarry: ir.setsQuarry } : {}),
       ...(ir.selfDamageFractionMaxHp !== undefined
         ? { selfDamageFractionMaxHp: ir.selfDamageFractionMaxHp }
         : {}),
@@ -474,6 +475,8 @@ export function translateActionIr(
       sourceKind: ir.sourceKind,
       ...(ir.dice ? { dice: ir.dice } : {}),
       ...(totalFlat > 0 ? { flat: totalFlat } : {}),
+      // Targets existing HealActionSpec.removeVitalWounds field.
+      ...(ir.removeVitalWounds !== undefined ? { removeVitalWounds: ir.removeVitalWounds } : {}),
       // HealActionSpec supports 'self' | 'ally' until Stage 5h widens it.
       targetScope: ir.targetScope === 'self' ? 'self' : 'ally',
     };
@@ -565,6 +568,9 @@ export function translateActionIr(
     isRanged: ir.range !== undefined && ir.range !== 'adjacent',
     isProjectile: false,
     ...(ir.useHigherPower ? { useHigherPower: true } : {}),
+    ...(ir.hybridPowerStrengthFactor !== undefined
+      ? { hybridPowerStrengthFactor: ir.hybridPowerStrengthFactor }
+      : {}),
     defenses: [...ir.defenses],
     areaRank: ir.areaSize
       ? computeAreaRank({

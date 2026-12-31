@@ -107,6 +107,13 @@ function getRelevantPower(
   attackerSnapshot: FightState['snapshots'][string],
   action: AttackActionSpec,
 ): number {
+  // Falls back to 0 Strength when a snapshot fixture omits `strength`.
+  if (action.hybridPowerStrengthFactor !== undefined) {
+    return (
+      attackerSnapshot.magicalPower +
+      Math.floor((attackerSnapshot.strength ?? 0) * action.hybridPowerStrengthFactor)
+    );
+  }
   if (action.useHigherPower) {
     return Math.max(attackerSnapshot.mundanePower, attackerSnapshot.magicalPower);
   }
@@ -796,6 +803,13 @@ function selectAndExecuteAction(
     }
     if (action.speedBonus) {
       attackerState.speedDelta += action.speedBonus;
+    }
+    if (action.setsQuarry !== undefined) {
+      const enemyTeam = state.teamOrder.find((t) => t !== teamName);
+      const targetId = enemyTeam ? state.aliveIdsByTeam[enemyTeam]?.[0] : undefined;
+      if (targetId) {
+        attackerState.quarry = { targetId, accuracyBonus: action.setsQuarry };
+      }
     }
     if (action.grappleEscapeFree) {
       attackerState.grappleEscapeFree = true;

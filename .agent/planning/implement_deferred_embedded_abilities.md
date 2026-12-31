@@ -140,13 +140,13 @@ All four new modules are **pure Layer 3** (`src/compiler/lower/` — zero `src/c
   - `typescript/src/combat/action_ai.ts`
   - `typescript/src/combat/action_ir_translator.test.ts`
 - **Checklist:**
-  - [ ] Add `hybridPowerStrengthFactor?: 0.5 | 1`, `setsQuarry?: 1 | 2`, and `removeVitalWounds?: number` to `CompiledActionIR` in `ir.ts` (`§2.1`).
-  - [ ] Add `strength?: number` to `CombatantSnapshot`, `quarry` to `CombatantRuntimeState`, `hybridPowerStrengthFactor?: 0.5 | 1` to `AttackActionSpec`, and `setsQuarry?: 1 | 2` to `SelfBuffActionSpec` in `combat_types.ts` (`§2.2`).
-  - [ ] Forward all 3 fields in `action_ir_translator.ts` (lines ~375, ~467, ~567) with 1-line invariant comment noting `removeVitalWounds` targets existing `HealActionSpec` field.
-  - [ ] Populate `strength: creature.strength` on `CombatantSnapshot` in `buildCombatantSnapshot` (`ability_adapter.ts:322`).
-  - [ ] Update power resolution at all 3 sites — `action_economy.ts:881`, `combat_turn.ts:110` (`getRelevantPower`), and `action_ai.ts:224` (`getRelevantPower`) — for `hybridPowerStrengthFactor` (add inline invariant comment: falls back to `0` Strength when snapshot omits `strength`).
-  - [ ] Apply `quarry` mark in the inline `self_buff` branch at `combat_turn.ts:720` (selecting the first living enemy target ID when no explicit target is passed) and apply `+1`/`+2` accuracy bonus vs `attacker.quarry.targetId` in `action_economy.ts:547` (`getAttackerReactiveModifiers`).
-  - [ ] Add unit tests in `action_ir_translator.test.ts` covering forwarding of all 3 fields plus hybrid power calculation and quarry accuracy matching / non-matching targets.
+  - [x] Add `hybridPowerStrengthFactor?: 0.5 | 1`, `setsQuarry?: 1 | 2`, and `removeVitalWounds?: number` to `CompiledActionIR` in `ir.ts` (`§2.1`).
+  - [x] Add `strength?: number` to `CombatantSnapshot`, `quarry` to `CombatantRuntimeState`, `hybridPowerStrengthFactor?: 0.5 | 1` to `AttackActionSpec`, and `setsQuarry?: 1 | 2` to `SelfBuffActionSpec` in `combat_types.ts` (`§2.2`).
+  - [x] Forward all 3 fields in `action_ir_translator.ts` (lines ~375, ~467, ~567) with 1-line invariant comment noting `removeVitalWounds` targets existing `HealActionSpec` field.
+  - [x] Populate `strength: creature.strength` on `CombatantSnapshot` in `buildCombatantSnapshot` (`ability_adapter.ts:322`).
+  - [x] Update power resolution at all 3 sites — `action_economy.ts:881`, `combat_turn.ts:110` (`getRelevantPower`), and `action_ai.ts:224` (`getRelevantPower`) — for `hybridPowerStrengthFactor` (add inline invariant comment: falls back to `0` Strength when snapshot omits `strength`).
+  - [x] Apply `quarry` mark in the inline `self_buff` branch at `combat_turn.ts:720` (selecting the first living enemy target ID when no explicit target is passed) and apply `+1`/`+2` accuracy bonus vs `attacker.quarry.targetId` in `action_economy.ts:547` (`getAttackerReactiveModifiers`).
+  - [x] Add unit tests in `action_ir_translator.test.ts` covering forwarding of all 3 fields plus hybrid power calculation and quarry accuracy matching / non-matching targets.
 - **Worker Gate:** `Set-Location typescript; npx.cmd prettier --write src/compiler/lower/ir.ts src/combat/combat_types.ts src/combat/action_ir_translator.ts src/combat/ability_adapter.ts src/combat/action_economy.ts src/combat/combat_turn.ts src/combat/action_ai.ts src/combat/action_ir_translator.test.ts; npx.cmd vitest run src/combat/action_ir_translator.test.ts src/combat/action_economy.test.ts src/combat/combat_turn.test.ts; npm.cmd run typecheck`
 - **Wave / Final Gate:** None (inline).
 - **Model:** `inherit`
@@ -161,12 +161,12 @@ All four new modules are **pure Layer 3** (`src/compiler/lower/` — zero `src/c
   - `typescript/src/compiler/lower/embedded_action_lower.ts`
   - `.agent/skills/rules-compiler/MODULE_MAP.md`
 - **Checklist:**
-  - [ ] Move `PENDING_CHOICE_REASONS`, `NON_COMBAT_REASONS`, `NON_COMBAT_SPATIAL_EXCLUSIONS`, `KNOWN_ENGINE_GAP_REASONS`, `KNOWN_ENGINE_GAP_SPATIAL_EXCLUSIONS` verbatim into `embedded_action_classifications.ts`.
-  - [ ] Move existing 15 strike overrides (`banestrike`, `perfect_blow`, `invested_blow`, `feral_frenzy`, `sneak_attack`, `no_escape`, `ambush`, `savage_rush`, `death_from_above`, `shred_magic`, `shield_slam`, `deliver_the_duel`, `cyclone`, `trample`, `call_to_heaven`) + `SNEAK_ATTACK_DICE_BY_RANK` and `EmbeddedOverrideBuilder` type into `embedded_strike_overrides.ts`.
-  - [ ] Move existing 2 support overrides (`assassination`, `aim`) into `embedded_support_overrides.ts`.
-  - [ ] Create `embedded_form_overrides.ts` with empty `EMBEDDED_FORM_OVERRIDES` map (populated in Step 3).
-  - [ ] Update `embedded_action_lower.ts` to import and merge the 3 override maps and classification tables (keep `DEFERRED_POST_5FB_SLUGS` sets untouched in this step so behavior is strictly unchanged).
-  - [ ] Add the 4 new `lower/embedded_*.ts` rows to `.agent/skills/rules-compiler/MODULE_MAP.md` (immediately after `lower/embedded_action_lower.ts` at line 65).
+  - [x] Move `PENDING_CHOICE_REASONS`, `NON_COMBAT_REASONS`, `NON_COMBAT_SPATIAL_EXCLUSIONS`, `KNOWN_ENGINE_GAP_REASONS`, `KNOWN_ENGINE_GAP_SPATIAL_EXCLUSIONS` verbatim into `embedded_action_classifications.ts`.
+  - [x] Move existing 15 strike overrides (`banestrike`, `perfect_blow`, `invested_blow`, `feral_frenzy`, `sneak_attack`, `no_escape`, `ambush`, `savage_rush`, `death_from_above`, `shred_magic`, `shield_slam`, `deliver_the_duel`, `cyclone`, `trample`, `call_to_heaven`) + `SNEAK_ATTACK_DICE_BY_RANK` and `EmbeddedOverrideBuilder` type into `embedded_strike_overrides.ts`.
+  - [x] Move existing 2 support overrides (`assassination`, `aim`) into `embedded_support_overrides.ts`.
+  - [x] Create `embedded_form_overrides.ts` with empty `EMBEDDED_FORM_OVERRIDES` map (populated in Step 3).
+  - [x] Update `embedded_action_lower.ts` to import and merge the 3 override maps and classification tables (keep `DEFERRED_POST_5FB_SLUGS` sets untouched in this step so behavior is strictly unchanged).
+  - [x] Add the 4 new `lower/embedded_*.ts` rows to `.agent/skills/rules-compiler/MODULE_MAP.md` (immediately after `lower/embedded_action_lower.ts` at line 65).
 - **Worker Gate:** `Set-Location typescript; npx.cmd prettier --write src/compiler/lower/embedded_action_classifications.ts src/compiler/lower/embedded_strike_overrides.ts src/compiler/lower/embedded_support_overrides.ts src/compiler/lower/embedded_form_overrides.ts src/compiler/lower/embedded_action_lower.ts; npx.cmd vitest run src/compiler/lower/embedded_action_lower.test.ts src/compiler/skill_map.test.ts`
 - **Wave / Final Gate:** None (inline).
 - **Model:** `inherit`
@@ -180,18 +180,18 @@ All four new modules are **pure Layer 3** (`src/compiler/lower/` — zero `src/c
   - `typescript/src/compiler/lower/embedded_form_overrides.ts`
   - `typescript/src/compiler/lower/embedded_overrides.test.ts` [new]
 - **Checklist:**
-  - [ ] **`embedded_action_classifications.ts`:**
+  - [x] **`embedded_action_classifications.ts`:**
     - Add **2** `PENDING_CHOICE_REASONS`: `shift_body`, `creature_of_the_night`.
     - Add **16** `NON_COMBAT_REASONS`: `miracle`, `revivify`, `elemental_control`, `form_of_the_fish`, `form_of_the_hawk`, `form_of_the_monkey`, `form_of_the_rat`, `myriad_form`, `photosynthesis`, `plantspeaker`, `detect_anathema`, `ingest_object`, `fey_charm`, `luring_song`, `siren_song`, `charming_gaze` (add `narrative_social` in `NON_COMBAT_SPATIAL_EXCLUSIONS` for `miracle`, `fey_charm`, `luring_song`, `siren_song`, `charming_gaze`).
     - Add **12** `KNOWN_ENGINE_GAP_REASONS`: `form_of_the_viper`, `pass_judgment`, `ancestral_battlecry`, `share_boon`, `celestial_benevolence`, `fateseal`, `imbue_projectile`, `spellstrike`, `countermagic`, `twinspell`, `consume_wealth`, `dominating_gaze`.
     - Remove `quarry` from `KNOWN_ENGINE_GAP_REASONS` (now compiled in `embedded_support_overrides.ts`).
-  - [ ] **`embedded_strike_overrides.ts` (+5 strikes):**
+  - [x] **`embedded_strike_overrides.ts` (+5 strikes):**
     - `elemental_infusion`: `attack`, `isStrike: true`, `isMagical: true`, `variantChoices` (Air/Earth/Fire/Water tags), `hybridPowerStrengthFactor: 0.5` at rank `>= 2`, rank 3–7 weapon mult / extra damage / `powerPerDie`.
     - `smite`: `attack`, `isStrike: true`, `isMagical: true`, `hybridPowerStrengthFactor: rank >= 2 ? 1 : 0.5`, rank 3–7 weapon mult / extra damage / `powerPerDie`.
     - `shifting_claw`: `attack`, `isStrike: true`, `isMagical: true`, rank 3–7 weapon mult (`2/3/2`) + extra damage (`0.5/1.0` powerFactor).
     - `sharpening_slash`: `attack`, `isStrike: true`, `isMagical: false`, rank 3–7 weapon mult / extra damage / `powerPerDie`, `postSelfEffects: ['honed']` (add invariant comment: approximates non-crit condition).
     - `violent_hand`: `attack`, `isStrike: true`, `isMelee: true`, `isMagical: true`, level 6–18 weapon mult (`2/3/3/5/8`) + level 12+ `powerFactor: 0.5`.
-  - [ ] **`embedded_support_overrides.ts` (+14: 5 heals/recovery + 8 attacks + `quarry`):**
+  - [x] **`embedded_support_overrides.ts` (+14: 5 heals/recovery + 8 attacks + `quarry`):**
     - `divine_aid`: `heal`, `isMagical: true`, `staminaCost: 1`, `targetScope: 'ally'`, rank 1–7 dice + power / `powerPerDie` scaling, `effects: ['braced']`.
     - `lay_on_hands`: `heal`, `isMagical: true`, `staminaCost: 1`, `targetScope: 'ally'`, rank 1–7 dice + power scaling, `removeConditions: 1`.
     - `vital_restoration`: `heal`, `isMagical: true`, `staminaCost: rank >= 5 ? 1 : 3`, `targetScope: 'ally'`, `removeVitalWounds: rank >= 7 ? 2 : 1`.
@@ -205,13 +205,13 @@ All four new modules are **pure Layer 3** (`src/compiler/lower/` — zero `src/c
     - `mindbreak`: `attack` vs `mental`, `isMagical: true`, `cooldown: 2`, level 6–21 dice + power scaling, `onInjury` `apply_effect` (`level >= 21 ? 'confused' : 'dazed'`).
     - `animate_plants`: `attack` vs `reflex`, `isMagical: true`, `onHit` `slowed` + `dot` hook scaled by rank 3–7 (`1d8`→`2d10`).
     - `quarry`: `self_buff`, `usageTime: 'minor'`, `durationType: 'sustain_minor'`, `targetScope: 'ally'`, `setsQuarry: rank >= 6 ? 2 : 1` (matches `Quarry+` at `ranger.ts:235`).
-  - [ ] **`embedded_form_overrides.ts` (+5 Shifter combat forms):**
+  - [x] **`embedded_form_overrides.ts` (+5 Shifter combat forms):**
     - `form_of_the_bear`: `self_buff`, `defenseModifiers: [{ defense: 'fortitude', value: rank >= 4 ? 2 : 1, sourceKind: 'enhancement' }]`, bite `naturalWeaponOverlay`.
     - `form_of_the_bull`: `self_buff`, gore `naturalWeaponOverlay`, `spatialExclusions: ['movement_path']`.
     - `form_of_the_constrictor`: `self_buff`, `defenseModifiers: [{ defense: 'brawn', value: rank >= 4 ? 2 : 1, sourceKind: 'enhancement' }]`, bite `naturalWeaponOverlay`.
     - `form_of_the_hound`: `self_buff`, `speedBonus: 10`, bite `naturalWeaponOverlay` (`tags: ['Heavy']`).
     - `form_of_the_wolf`: `self_buff`, bite `naturalWeaponOverlay`, `spatialExclusions: ['adjacency_flanking']`.
-  - [ ] Write `embedded_overrides.test.ts` verifying every single one of the 53 slugs + `quarry` returns the exact expected status, `reasonCode`, `kind`, and rank/level scaling (plus negative check that `quarry` is no longer in `KNOWN_ENGINE_GAP_REASONS`).
+  - [x] Write `embedded_overrides.test.ts` verifying every single one of the 53 slugs + `quarry` returns the exact expected status, `reasonCode`, `kind`, and rank/level scaling (plus negative check that `quarry` is no longer in `KNOWN_ENGINE_GAP_REASONS`).
 - **Worker Gate:** `Set-Location typescript; npx.cmd prettier --write src/compiler/lower/embedded_action_classifications.ts src/compiler/lower/embedded_strike_overrides.ts src/compiler/lower/embedded_support_overrides.ts src/compiler/lower/embedded_form_overrides.ts src/compiler/lower/embedded_overrides.test.ts; npx.cmd vitest run src/compiler/lower/embedded_overrides.test.ts`
 - **Wave / Final Gate:** None (single sequential subagent).
 - **Model:** `Gemini Helium (Medium)`
@@ -224,14 +224,14 @@ All four new modules are **pure Layer 3** (`src/compiler/lower/` — zero `src/c
   - `typescript/src/compiler/lower/embedded_action_lower.test.ts`
   - `typescript/src/compiler/lower/archetype_passive_lower.test.ts`
 - **Checklist:**
-  - [ ] Remove `STAGE_5G2A_DEFERRED_SLUGS`, `STAGE_5G2B_DEFERRED_SLUGS`, `STAGE_5G3_DEFERRED_SLUGS`, `DEFERRED_POST_5FB_SLUGS`, and the `if (DEFERRED_POST_5FB_SLUGS.has(slug))` branch from `embedded_action_lower.ts`.
-  - [ ] In `archetype_passive_lower.ts` (line 17 & line 329): replace `STAGE_5G2A_DEFERRED_SLUGS` import with a local `STAGE_5G2A_EMBEDDED_ABILITIES` allowlist containing the exact 28 `5g-2a` slugs.
-  - [ ] In `embedded_action_lower.test.ts`: remove the `STAGE_5G2A_DEFERRED_SLUGS` / `DEFERRED_POST_5FB_SLUGS` imports and replace the deferred-set test (lines 302–341) with an assertion that `miracle` is `NON_COMBAT_CLAUSE` and `twinspell` is `UNPARSED_CLAUSE` without deferred placeholders.
-  - [ ] In `archetype_passive_lower.test.ts`:
+  - [x] Remove `STAGE_5G2A_DEFERRED_SLUGS`, `STAGE_5G2B_DEFERRED_SLUGS`, `STAGE_5G3_DEFERRED_SLUGS`, `DEFERRED_POST_5FB_SLUGS`, and the `if (DEFERRED_POST_5FB_SLUGS.has(slug))` branch from `embedded_action_lower.ts`.
+  - [x] In `archetype_passive_lower.ts` (line 17 & line 329): replace `STAGE_5G2A_DEFERRED_SLUGS` import with a local `STAGE_5G2A_EMBEDDED_ABILITIES` allowlist containing the exact 28 `5g-2a` slugs.
+  - [x] In `embedded_action_lower.test.ts`: remove the `STAGE_5G2A_DEFERRED_SLUGS` / `DEFERRED_POST_5FB_SLUGS` imports and replace the deferred-set test (lines 302–341) with an assertion that `miracle` is `NON_COMBAT_CLAUSE` and `twinspell` is `UNPARSED_CLAUSE` without deferred placeholders.
+  - [x] In `archetype_passive_lower.test.ts`:
     - Line 452–458: assert `exchange_soul_fragment` compiles into `bundle.actions` (no longer an `embedded_action_ref`).
     - Line 561–578: assert `form_of_the_bear`, `form_of_the_bull`, `form_of_the_constrictor`, `form_of_the_hound`, `form_of_the_wolf` compile into `bundle.actions` and the remaining 5 (`fish`, `hawk`, `monkey`, `rat`, `viper`) stay in `embedded_action_ref`.
-  - [ ] Run negative `rg` gate confirming 0 matches for `DEFERRED_POST_5FB_SLUGS|STAGE_5G2A_DEFERRED_SLUGS|STAGE_5G2B_DEFERRED_SLUGS|STAGE_5G3_DEFERRED_SLUGS` in `typescript/src/`.
-  - [ ] Update `implement_deferred_embedded_abilities_reference.md` `Status:` to `Completed (<commit>)` and run `plan:check`.
+  - [x] Run negative `rg` gate confirming 0 matches for `DEFERRED_POST_5FB_SLUGS|STAGE_5G2A_DEFERRED_SLUGS|STAGE_5G2B_DEFERRED_SLUGS|STAGE_5G3_DEFERRED_SLUGS` in `typescript/src/`.
+  - [x] Update `implement_deferred_embedded_abilities_reference.md` `Status:` to `Completed (<commit>)` and run `plan:check`.
 - **Worker Gate:** `Set-Location typescript; npx.cmd prettier --write src/compiler/lower/embedded_action_lower.ts src/compiler/lower/archetype_passive_lower.ts src/compiler/lower/embedded_action_lower.test.ts src/compiler/lower/archetype_passive_lower.test.ts; npm.cmd run verify`
 - **Wave / Final Gate:** Full `npm.cmd run verify` + negative `rg` gate (0 matches in `typescript/src/`).
 - **Model:** `inherit`

@@ -310,6 +310,7 @@ export function snapshotCreature(
     rank: creature.calculateRank(),
     size: creature.size,
     dexterity: creature.dexterity,
+    strength: creature.strength,
     hasShield: Boolean(creature.shield_name),
     maxHp: creature.hit_points,
     injuryPoint: creature.injury_point,
