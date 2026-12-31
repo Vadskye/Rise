@@ -29,6 +29,7 @@ import type {
 } from '@src/compiler/lower/ir';
 import type { ParsedAbility } from '@src/compiler/parser/ability_parser';
 import { parseAbilityFromUnit } from '@src/compiler/parser/functions_like_delta';
+import type { AbilityCostSpec } from '@src/compiler/parser/sentence_segmenter';
 import type {
   ParsedDamageFormula,
   SpellUnmodeledDomainKind,
@@ -48,6 +49,22 @@ function combineDamageDice(formula: ParsedDamageFormula): DicePool {
     return formula.dice;
   }
   return formula.dice.addDice(formula.extraDice.dice).addModifier(formula.extraDice.flatModifier);
+}
+
+// "Briefly" lasts until the end of the next turn; cooldowns decrement at turn start,
+// so cooldown 2 skips exactly one turn (used turn 1, skipped turn 2, ready turn 3).
+function resolveCostCooldown(cost?: AbilityCostSpec): number | undefined {
+  if (!cost) {
+    return undefined;
+  }
+  if (
+    cost.kind === 'brief_cooldown' ||
+    cost.kind === 'barrier_cooldown' ||
+    (cost.kind === 'ice_crystal' && cost.alsoBarrierCooldown)
+  ) {
+    return 2;
+  }
+  return undefined;
 }
 
 /** Explicit allowlist of unmodeled utility cantrips excluded from strict action compilation. */
@@ -447,6 +464,7 @@ function lowerAttackAbility(
   const exertionConditions = extractExertionConditions(parsed);
   const removeConditions = extractRemoveConditions(parsed);
   const usageTime: IrUsageTime = usage.usageTime;
+  const cooldown = resolveCostCooldown(parsed.cost);
 
   const output: CompiledActionIR = {
     kind: 'attack',
@@ -467,6 +485,7 @@ function lowerAttackAbility(
     ...(parsed.targetRange ? { range: parsed.targetRange } : {}),
     usageTime,
     ...(duration.durationType ? { durationType: duration.durationType } : {}),
+    ...(cooldown !== undefined ? { cooldown } : {}),
     options,
     hooks,
     ...(preSelfEffects.length > 0 ? { preSelfEffects } : {}),

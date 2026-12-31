@@ -339,39 +339,58 @@ describe('adaptActiveAbilityToActionSpec', () => {
     expect(snap.weapons[explicitSpec!.weaponIndex!].name).toBe('standard shield');
   });
 
-  it('parses cooldown hints from ability.cost', () => {
+  it('sets cooldown from compiled Cost: clause, ignores \\briefly debuff text, and preserves excess-rank damage scaling', () => {
     const fighter = makePc('fighter', 4);
-    const brieflyAbility = standardizeManeuver({
-      name: 'Cooldown in Cost',
+    const compiledCooldownAbility = standardizeManeuver({
+      name: 'Brief Cooldown Strike',
       rank: 1,
       roles: ['burst'],
-      cost: 'Briefly cannot use again',
-      effect: 'Hit some things',
-      attack: {
-        hit: '10 damage',
-        targeting: 'Attack vs. Armor',
-      },
+      cost: "You briefly can't use this ability again.",
+      effect: 'Make a melee strike.',
     });
+    const compiledCooldownSpec = adaptActiveAbilityToActionSpec(
+      compiledCooldownAbility,
+      fighter,
+      [],
+    );
+    expect(compiledCooldownSpec, 'Compiled cooldown ability should be adapted').not.toBeNull();
+    expect(compiledCooldownSpec?.provenance).toBe('compiled');
+    expect(compiledCooldownSpec?.cooldown, 'Cooldown should be 2 for brief Cost:').toBe(2);
 
-    const brieflySpec = adaptActiveAbilityToActionSpec(brieflyAbility, fighter, []);
-    expect(brieflySpec, 'Ability should be adapted').not.toBeNull();
-    expect(brieflySpec?.cooldown, 'Cooldown should be 2 for "Briefly"').toBe(2);
+    const steadySlam = standardizeManeuver({
+      name: 'Steady Slam',
+      rank: 1,
+      roles: ['burst', 'maim'],
+      effect: `
+        Make a melee \\glossterm{strike} with a +1 accuracy bonus.
+        You cannot get a \\glossterm{critical hit} with this strike.
+        \\injury If your attack result hits the target's Fortitude defense, it is \\briefly \\dazed.
+      `,
+    });
+    const steadySlamSpec = adaptActiveAbilityToActionSpec(steadySlam, fighter, []);
+    expect(steadySlamSpec, 'Steady Slam should be adapted').not.toBeNull();
+    expect(steadySlamSpec?.provenance).toBe('compiled');
+    expect(steadySlamSpec?.cooldown, 'Cooldown should be 0 despite \\briefly \\dazed').toBe(0);
 
-    const numericAbility = standardizeManeuver({
-      name: 'Numeric Cooldown in Cost',
+    const highRankFighter = makePc('fighter', 11);
+    highRankFighter.addWeapon('warhammer');
+    const snap = snapshotCreature(highRankFighter, 'PCs', []);
+    const scalingStrike = standardizeManeuver({
+      name: 'Scaling Strike',
       rank: 1,
       roles: ['burst'],
-      cost: '3-round cooldown',
-      effect: 'Hit some things',
-      attack: {
-        hit: '10 damage',
-        targeting: 'Attack vs. Armor',
-      },
+      scaling: 'damage',
+      effect: 'Make a melee strike.',
     });
-
-    const numericSpec = adaptActiveAbilityToActionSpec(numericAbility, fighter, []);
-    expect(numericSpec, 'Ability 2 should be adapted').not.toBeNull();
-    expect(numericSpec?.cooldown, 'Cooldown should be 3').toBe(3);
+    const scalingSpec = adaptActiveAbilityToActionSpec(
+      scalingStrike,
+      highRankFighter,
+      snap.weapons,
+    );
+    expect(scalingSpec, 'Scaling strike should be adapted').not.toBeNull();
+    expect(scalingSpec?.provenance).toBe('compiled');
+    const excessRank = Math.max(0, highRankFighter.calculateRank() - 1);
+    expect(scalingSpec?.extraDamageFlat).toBe(2 * excessRank);
   });
 
   it('scales compiled damage-rank abilities with creature power and excess rank', () => {

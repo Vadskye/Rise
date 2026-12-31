@@ -1036,3 +1036,53 @@ describe('Step 2: amnesiac charm, deep earthen anchor, and dispel/suppress spell
     }
   });
 });
+
+describe('resolveCostCooldown', () => {
+  it('lowers brief_cooldown, barrier_cooldown, and ice_crystal (with alsoBarrierCooldown) to cooldown: 2', () => {
+    const cases: Array<{ label: string; text: string }> = [
+      {
+        label: 'brief_cooldown',
+        text: "Cost: You briefly can't use this ability again. Make a melee strike.",
+      },
+      {
+        label: 'barrier_cooldown',
+        text: 'Cost: You briefly cannot use this ability or any other Barrier ability. Make a melee strike.',
+      },
+      {
+        label: 'ice_crystal with alsoBarrierCooldown',
+        text: 'Cost: 1 ice crystal. In addition, you briefly cannot use this ability or any other Barrier ability. Make a melee strike.',
+      },
+    ];
+
+    for (const c of cases) {
+      const parsed = parseActiveAbility(normalizeUnitText(c.text), `maneuver:test ${c.label}`);
+      expect(parsed.ok, `${c.label}: ${parsed.ok ? '' : parsed.message}`).toBe(true);
+      if (!parsed.ok) {
+        continue;
+      }
+      const lowered = lowerActiveAbility(
+        parsed.ability,
+        {
+          corpus: 'maneuver',
+          unitKey: `maneuver:test ${c.label}`,
+          name: `Test ${c.label}`,
+          rank: 1,
+        },
+        ESCAPE_HATCH_REGISTRY,
+      );
+      expect(lowered.status, c.label).toBe('complete');
+      expect(lowered.output?.kind, c.label).toBe('attack');
+      if (lowered.output?.kind === 'attack') {
+        expect(lowered.output.cooldown, c.label).toBe(2);
+      }
+    }
+  });
+
+  it('does not set cooldown on Steady Slam despite \\briefly \\dazed in its injury clause', () => {
+    const steadySlam = mustLower('maneuver:steady slam');
+    expect(steadySlam.kind).toBe('attack');
+    if (steadySlam.kind === 'attack') {
+      expect(steadySlam.cooldown).toBeUndefined();
+    }
+  });
+});

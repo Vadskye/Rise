@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { createCreature, createTeam, createScenario } from '@src/combat/combat_scenario';
 import { ActiveAbility } from '@src/abilities/active_abilities';
+import { BRIEF_COOLDOWN } from '@src/abilities/constants';
 
 it('Cooldown Tracking in Simulation', () => {
   // Create a creature with a powerful ability that has a cooldown
@@ -11,17 +12,17 @@ it('Cooldown Tracking in Simulation', () => {
       mundane_power: 10,
     });
 
-    // Powerful ability with 1-round cooldown
+    // Powerful ability with 1-round cooldown (using canonical BRIEF_COOLDOWN cost wording)
     const powerBlast: ActiveAbility = {
       name: 'Power Blast',
       rank: 1,
       isMagical: false,
       kind: 'maneuver',
       roles: ['burst'],
-      effect: "You \\briefly can't use this ability again.",
+      cost: BRIEF_COOLDOWN,
       attack: {
-        hit: '100 damage', // High damage
-        targeting: 'Make an attack vs. Armor.',
+        targeting: 'Make an attack vs. Armor against 1 creature within \\shortrange.',
+        hit: '100d1 damage.',
       },
     };
     c.addActiveAbility(powerBlast);
@@ -76,7 +77,7 @@ it('Cooldown Tracking in Simulation', () => {
   expect(
     result.averageTurns,
     'Average turns should reflect alternating cooldowns with multi-crits and vital wounds',
-  ).toBe(8.92);
+  ).toBe(8.89);
   expect(
     result.averageVitalWoundsByTeam!['Targets'],
     'PC target should accumulate vital wounds before defeat',

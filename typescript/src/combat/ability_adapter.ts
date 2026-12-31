@@ -348,25 +348,6 @@ const DEFENSE_KEYWORDS: ReadonlyArray<readonly [string, RiseDefense]> = [
   ['mental', 'mental'],
 ];
 
-function parseCooldownHint(ability: ActiveAbility): number {
-  const combined = `${ability.cost || ''} ${ability.effect || ''}`.toLowerCase();
-  // "Briefly" lasts until the end of the next turn. Because cooldowns decrement at the
-  // start of each turn, 2 skips exactly one turn (Turn 1 used, Turn 2 skipped, Turn 3 ready).
-  const isBrief =
-    combined.includes('briefly cannot use this ability again') ||
-    combined.includes("briefly can't use this ability again") ||
-    combined.includes('briefly');
-  const isDifficultCondition = combined.includes('dealt damage to you since your last turn');
-  if (isBrief || isDifficultCondition) {
-    return 2;
-  }
-  const cooldownMatch = combined.match(/cooldown (\d+)|(\d+)[ -]round cooldown/);
-  if (cooldownMatch) {
-    return Number(cooldownMatch[1] || cooldownMatch[2]);
-  }
-  return 0;
-}
-
 function tryCompileAttackAction(
   ability: ActiveAbility,
   creature: Creature,
@@ -483,7 +464,7 @@ function extractStructuredFallback(
     defenses,
     damage,
     halfOnMiss,
-    cooldown: parseCooldownHint(ability),
+    cooldown: 0,
   };
 }
 
@@ -542,7 +523,6 @@ export function adaptActiveAbilityToActionSpec(
   const isDamageRankAbility = /\\(damage|hp)rank\w+/.test(primaryHitText);
 
   const compiled = tryCompileAttackAction(cloned, creature, sourceKind);
-  const cooldownHint = parseCooldownHint(cloned);
 
   const fallback =
     !compiled && (isMonster || Boolean(cloned.attack) || isStrike)
@@ -559,7 +539,7 @@ export function adaptActiveAbilityToActionSpec(
   const areaSize = compiled?.areaSize;
   const accuracyModifier = compiled ? compiled.accuracyModifier : 0;
   const halfOnMiss = compiled ? compiled.halfOnMiss : fallback!.halfOnMiss;
-  const cooldown = compiled ? compiled.cooldown || cooldownHint : fallback!.cooldown;
+  const cooldown = compiled ? compiled.cooldown : fallback!.cooldown;
   // Compiler IR emits unscaled base rank dice; override with creature-scaled calculateDamage
   // so power and excess-rank scaling are preserved for damage-rank abilities.
   const damageRankSource = primaryHitText || (!isStrike ? effectText : '');
@@ -585,9 +565,19 @@ export function adaptActiveAbilityToActionSpec(
     const globalMultiplier = compiled
       ? compiled.globalMultiplier
       : parseGlobalMultiplier(effectText);
-    const { extraDamageDice, extraDamageFlat } = parseExtraDamageComponents(creature, cloned);
-    const useHigherPower =
-      compiled?.useHigherPower || /higher of.*mundane.*magical/i.test(effectText);
+    // Compiled actions own their extra-damage and useHigherPower flags.
+    const legacyExtraDamage = compiled ? null : parseExtraDamageComponents(creature, cloned);
+    const extraDamageDice = compiled
+      ? compiled.extraDamageDice
+      : legacyExtraDamage!.extraDamageDice;
+    const extraDamageFlat = compiled
+      ? ability.scaling === 'damage'
+        ? 2 * excessRank
+        : compiled.extraDamageFlat
+      : legacyExtraDamage!.extraDamageFlat;
+    const useHigherPower = compiled
+      ? Boolean(compiled.useHigherPower)
+      : /higher of.*mundane.*magical/i.test(effectText);
 
     const isImpact = resolvedWeapon.isImpact || hasAbilityImpact;
     const isKeen = resolvedWeapon.isKeen || hasAbilityKeen;
@@ -619,10 +609,7 @@ export function adaptActiveAbilityToActionSpec(
       weaponMultiplier,
       globalMultiplier,
       powerMultiplier: resolvedWeapon.powerMultiplier,
-      extraDamageDice:
-        compiled && compiled.extraDamageDice.toString() !== '0'
-          ? compiled.extraDamageDice
-          : extraDamageDice,
+      extraDamageDice,
       extraDamageFlat,
       isIndirectDamage: false,
       isSubdual,

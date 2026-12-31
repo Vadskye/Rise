@@ -25,9 +25,11 @@ import type {
   AttackActionSpec,
   CombatantRuntimeState,
   CombatantSnapshot,
+  ConditionalSecondaryDefense,
   FightState,
 } from '@src/combat/combat_types';
 import type { CompiledBuildIR } from '@src/compiler/lower/ir';
+import type { RiseDefense } from '@src/core_mechanics/attributes';
 import { StockMonsters } from '@src/monsters/stock_monsters';
 import { addStockLeaders } from '@src/monsters/stock_monsters/leader';
 
@@ -100,6 +102,30 @@ export function formatSigned(value: number): string {
   return value >= 0 ? `+${value}` : `${value}`;
 }
 
+const DEFENSE_ABBR: Readonly<Record<RiseDefense, string>> = {
+  armor_defense: 'arm',
+  brawn: 'brn',
+  fortitude: 'fort',
+  reflex: 'ref',
+  mental: 'men',
+};
+
+function formatConditionalExtraFlag(extra: ConditionalSecondaryDefense): string {
+  const trigger = extra.triggerOn === 'injury' ? 'onInjury' : 'onHit';
+  const def = DEFENSE_ABBR[extra.defense];
+  const parts: string[] = [];
+  if (extra.hitConditionEffect) {
+    parts.push(`->${extra.hitConditionEffect}`);
+  }
+  if (extra.extraDamagePowerFactor !== undefined && extra.extraDamagePowerFactor > 0) {
+    parts.push(`+${extra.extraDamagePowerFactor}xPwr`);
+  }
+  if (parts.length === 0) {
+    return `${trigger}+${def}`;
+  }
+  return `${trigger}+${def}${parts.join(',')}`;
+}
+
 function formatAttackFlags(action: AttackActionSpec): string[] {
   const flags: string[] = [];
   if (action.critAccuracyBonus !== 0) {
@@ -131,6 +157,9 @@ function formatAttackFlags(action: AttackActionSpec): string[] {
   }
   if (action.areaRank !== null) {
     flags.push(`aoe=${action.areaShape ?? 'area'}`);
+  }
+  if (action.conditionalExtra) {
+    flags.push(formatConditionalExtraFlag(action.conditionalExtra));
   }
   const maxTargets = resolveMaxTargets(action);
   if (maxTargets > 1) {

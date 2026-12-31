@@ -414,6 +414,24 @@ describe('formatCombatantActions', () => {
     expect(previewLines.find((l) => l.includes('Fireball'))).toContain('aoe=radius, targets=3');
   });
 
+  it('formats conditionalExtra flags without spurious cd= on Steady Slam', () => {
+    const snap = makeSnapshot([
+      makeAttack({
+        name: 'Steady Slam',
+        cooldown: 0,
+        conditionalExtra: {
+          defense: 'fortitude',
+          hitConditionEffect: 'dazed',
+          triggerOn: 'injury',
+        },
+      }),
+    ]);
+
+    const actionLine = formatCombatantActions(snap).find((l) => l.includes('Steady Slam'));
+    expect(actionLine).toContain('onInjury+fort->dazed');
+    expect(actionLine).not.toContain('cd=');
+  });
+
   it('shows dual-strike weapon, dice, accuracy, and conditional avgHit when dual-wielding', () => {
     const lightWeapon = {
       name: 'smallsword',
