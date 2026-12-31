@@ -10,6 +10,7 @@ import type {
 import type { Creature } from '@src/character_sheet/creature';
 import {
   buildDualStrikeAction,
+  resolveMaxTargets,
   scoreActionForTargets,
   type ScoredAttackAction,
 } from '@src/combat/action_ai';
@@ -130,6 +131,10 @@ function formatAttackFlags(action: AttackActionSpec): string[] {
   }
   if (action.areaRank !== null) {
     flags.push(`aoe=${action.areaShape ?? 'area'}`);
+  }
+  const maxTargets = resolveMaxTargets(action);
+  if (maxTargets > 1) {
+    flags.push(`targets=${maxTargets}`);
   }
   return flags;
 }

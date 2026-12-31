@@ -350,6 +350,66 @@ describe('formatCombatantActions', () => {
     expect(lines[2]).toContain('talon');
     expect(lines[2]).toContain('2x(2d8)');
     expect(lines[2]).toContain('critAcc=+2');
+    expect(lines[2]).not.toContain('targets=');
+  });
+
+  it('shows assumed simulator target counts for sweeping weapons and area spells, omitting single-target attacks', () => {
+    const snap = makeSnapshot([
+      makeAttack({
+        name: 'Single Strike',
+        areaRank: null,
+        sweepingCount: 0,
+      }),
+      makeAttack({
+        name: 'Sweeping Slash',
+        areaRank: null,
+        sweepingCount: 1,
+      }),
+      makeAttack({
+        name: 'Small Cone',
+        sourceKind: 'spell',
+        isMagical: true,
+        isStrike: false,
+        weaponIndex: undefined,
+        areaRank: 0,
+        areaShape: 'cone',
+        areaSize: 'small',
+      }),
+      makeAttack({
+        name: 'Med Cone',
+        sourceKind: 'spell',
+        isMagical: true,
+        isStrike: false,
+        weaponIndex: undefined,
+        areaRank: 2,
+        areaShape: 'cone',
+        areaSize: 'med',
+      }),
+      makeAttack({
+        name: 'Fireball',
+        sourceKind: 'spell',
+        isMagical: true,
+        isStrike: false,
+        weaponIndex: undefined,
+        areaRank: 2,
+        areaShape: 'radius',
+        areaSize: 'med',
+      }),
+    ]);
+
+    const actionLines = formatCombatantActions(snap);
+    expect(actionLines.find((l) => l.includes('Single Strike'))).not.toContain('targets=');
+    expect(actionLines.find((l) => l.includes('Sweeping Slash'))).toContain('sweep=1, targets=2');
+    expect(actionLines.find((l) => l.includes('Small Cone'))).toContain('aoe=cone, targets=2');
+    expect(actionLines.find((l) => l.includes('Med Cone'))).toContain('aoe=cone, targets=4');
+    expect(actionLines.find((l) => l.includes('Fireball'))).toContain('aoe=radius, targets=3');
+
+    const previewLines = formatActionAiPreviewLines(snap);
+    expect(previewLines.find((l) => l.includes('Single Strike'))).not.toContain('targets=');
+    expect(previewLines.find((l) => l.includes('Sweeping Slash'))).toContain('sweep=1, targets=2');
+    expect(previewLines.find((l) => l.includes('Small Cone'))).toContain('aoe=cone, targets=2');
+    expect(previewLines.find((l) => l.includes('Med Cone'))).toContain('aoe=cone, targets=4');
+    expect(previewLines.find((l) => l.includes('Fireball'))).toContain('aoe=radius, targets=3');
   });
 
   it('shows dual-strike weapon, dice, accuracy, and conditional avgHit when dual-wielding', () => {
