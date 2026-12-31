@@ -3,9 +3,12 @@ import * as path from 'path';
 import cli from 'commander';
 import {
   buildMarkdownSummary,
+  DEFAULT_BALANCE_SORT,
   DEFAULT_OUTLIER_THRESHOLDS,
+  parseBalanceSort,
   parseMonsterRoles,
   runBalanceMatrixParallel,
+  sortBalanceCells,
 } from './balance_diagnostics';
 import { randomSeed } from '@src/combat/random_seed';
 
@@ -69,6 +72,16 @@ async function main() {
       String(DEFAULT_OUTLIER_THRESHOLDS.fastTtkRatio),
     )
     .option('--workers <n>', 'Worker threads for parallel cell simulation (default: auto)')
+    .option(
+      '--sort <key>',
+      'Sort order: build, dpr, winrate, accuracy, or cv',
+      DEFAULT_BALANCE_SORT,
+    )
+    .option(
+      '--sort-by-build',
+      'Average metric values per (build, level) so fights stay clustered together',
+      false,
+    )
     .option('-v, --verbose', 'Enable verbose combat logging', false)
     .parse(process.argv);
 
@@ -83,6 +96,8 @@ async function main() {
 
   const workers =
     cli.workers !== undefined ? parsePositiveInt(String(cli.workers), '--workers') : undefined;
+  const sort = parseBalanceSort(String(cli.sort));
+  const sortByBuild = Boolean(cli.sortByBuild);
 
   const report = await runBalanceMatrixParallel({
     iterations,
@@ -101,11 +116,15 @@ async function main() {
     workers,
   });
 
-  const markdown = buildMarkdownSummary(report);
+  const sortedReport = {
+    ...report,
+    cells: sortBalanceCells(report.cells, sort, sortByBuild),
+  };
+  const markdown = buildMarkdownSummary(sortedReport);
   console.log(markdown);
 
   if (cli.outJson) {
-    writeFileWithDir(String(cli.outJson), JSON.stringify(report, null, 2));
+    writeFileWithDir(String(cli.outJson), JSON.stringify(sortedReport, null, 2));
   }
   if (cli.outMd) {
     writeFileWithDir(String(cli.outMd), markdown);

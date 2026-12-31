@@ -13,6 +13,7 @@ import {
   stockCharacterToBuildSpec,
 } from '@src/builds/creature_to_build_spec';
 import { buildSnapshotForCreature } from '@src/combat/combat_scenario';
+import { createSeededRng } from '@src/combat/dice';
 import { runSnapshotCell, type SnapshotCellJob } from './balance_cell_runner';
 export type { SnapshotCellJob };
 export { runSnapshotCell };
@@ -28,7 +29,7 @@ import {
   StockMonsters,
 } from '@src/monsters/stock_monsters';
 
-export type EncounterKind = 'evil_twins' | 'std_monsters' | 'non_elite_squad' | 'solo_elite';
+export type EncounterKind = 'average_stock' | 'std_monsters' | 'non_elite_squad' | 'solo_elite';
 
 export const STANDARD_MONSTER_PARTY_ROLES: readonly RiseMonsterRole[] = [
   'brute',
@@ -169,7 +170,7 @@ function buildStockMonsterSnapshot(
 
 /**
  * Rewrites member snapshot IDs with a deterministic suffix so CombatScenario.fromSnapshots()
- * never collides when cloning combatants for evil_twins or multi-monster squads.
+ * never collides when cloning combatants for average_stock or multi-monster squads.
  */
 export function withUniqueMemberIds(
   snapshots: readonly CombatantSnapshot[],
@@ -303,6 +304,7 @@ function collectBalanceCellJobs(options: {
     seed: options.seed,
     warnings: options.warnings,
     verbose: options.verbose,
+    averageStockCache: new Map(),
   };
 
   let jobs: SnapshotCellJob[] = [];
@@ -322,8 +324,9 @@ function collectBalanceCellJobs(options: {
 /**
  * Runs the balance benchmark matrix against StockMonsters across requested levels
  * and/or build groups using 4v4 encounters (or 4v1 against elite monsters).
- * When `monsterRoles` is omitted, each entry faces evil twins, a standard 4-role
- * monster party (brute, leader, warrior, sniper), and a single elite leader.
+ * When `monsterRoles` is omitted, each entry faces four random stock characters
+ * (`average_stock`), a standard 4-role monster party (brute, leader, warrior, sniper),
+ * and a single elite leader.
  */
 export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixReport {
   const iterations = options.iterations ?? 200;
@@ -527,6 +530,11 @@ export async function runBalanceMatrixParallel(
   };
 }
 
+interface AverageStockSquad {
+  label: string;
+  members: CombatantSnapshot[];
+}
+
 interface SharedBalanceMatrixOptions {
   enemyTeamName: string;
   monsterRoles?: readonly RiseMonsterRole[];
@@ -536,6 +544,41 @@ interface SharedBalanceMatrixOptions {
   seed: number;
   verbose: boolean;
   warnings: string[];
+  averageStockCache: Map<number, AverageStockSquad>;
+}
+
+function getAverageStockSquad(
+  shared: SharedBalanceMatrixOptions,
+  level: number,
+): AverageStockSquad {
+  const cached = shared.averageStockCache.get(level);
+  if (cached) {
+    return cached;
+  }
+
+  const stock = getSharedStock();
+  const specs = generateStockBuildSpecs({ level, stock });
+  const rng = createSeededRng(shared.seed ^ Math.imul(level, 0x9e3779b1));
+  const pool = [...specs];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng.next() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const chosen = pool.slice(0, Math.min(SQUAD_SIZE, pool.length));
+  const rawSnapshots = chosen.map(
+    (spec) =>
+      loadRawBuild(spec, {
+        teamName: shared.enemyTeamName,
+        combatState: 'in_combat',
+      }).snapshot,
+  );
+  const members = withUniqueMemberIds(rawSnapshots, '_avg_', shared.enemyTeamName);
+  const entry: AverageStockSquad = {
+    label: `Average Stock (L${level}): ${chosen.map((s) => s.name).join(', ')}`,
+    members,
+  };
+  shared.averageStockCache.set(level, entry);
+  return entry;
 }
 
 function collectEncounterCellJobsForTeam(
@@ -546,7 +589,6 @@ function collectEncounterCellJobsForTeam(
     baseClass: RiseBaseClass;
     level: number;
     partyMembers: readonly CombatantSnapshot[];
-    evilTwinsLabel: string;
     dprDivisor?: number;
   },
 ): SnapshotCellJob[] {
@@ -565,13 +607,13 @@ function collectEncounterCellJobsForTeam(
     verbose: shared.verbose,
   };
 
-  // 1. Evil Twins (4v4)
-  const twinSnapshots = withUniqueMemberIds(team.partyMembers, '_twin', shared.enemyTeamName);
+  // 1. Average Stock (4v4 against 4 random stock characters of the same level)
+  const averageStock = getAverageStockSquad(shared, team.level);
   jobs.push({
     ...common,
-    encounter: 'evil_twins',
-    enemyLabel: team.evilTwinsLabel,
-    enemyMembers: twinSnapshots,
+    encounter: 'average_stock',
+    enemyLabel: averageStock.label,
+    enemyMembers: averageStock.members,
   });
 
   if (shared.monsterRoles === undefined) {
@@ -711,7 +753,6 @@ function collectLevelBasedCellJobs(options: LevelBasedBalanceMatrixOptions): Sna
         baseClass: 'fighter',
         level,
         partyMembers: partySnapshots,
-        evilTwinsLabel: `Evil Twins (L${level})`,
       }),
     );
   }
@@ -763,7 +804,6 @@ function collectBuildGroupCellJobs(options: BuildGroupBalanceMatrixOptions): Sna
         baseClass: build.spec.identity.baseClass,
         level: build.spec.identity.level,
         partyMembers: squadSnapshots,
-        evilTwinsLabel: `${SQUAD_SIZE}x ${build.spec.name}`,
         dprDivisor: SQUAD_SIZE,
       }),
     );
@@ -850,6 +890,128 @@ function formatAlignedMarkdownTable(columns: TableColumnSpec[], rows: string[][]
   return [formatRow(columns.map((col) => col.header)), separator, ...rows.map(formatRow)];
 }
 
+function getCellDpr(cell: BalanceCellResult): number {
+  return cell.damageVariance && cell.damageVariance.turns > 0
+    ? cell.damageVariance.mean
+    : cell.dpr.totalDamage;
+}
+
+export type BalanceSortKey = 'build' | 'dpr' | 'winrate' | 'accuracy' | 'cv';
+
+export const BALANCE_SORT_KEYS: readonly BalanceSortKey[] = [
+  'build',
+  'dpr',
+  'winrate',
+  'accuracy',
+  'cv',
+];
+
+export const DEFAULT_BALANCE_SORT: BalanceSortKey = 'build';
+
+export function parseBalanceSort(value: string): BalanceSortKey {
+  const normalized = value.trim().toLowerCase() as BalanceSortKey;
+  if (!BALANCE_SORT_KEYS.includes(normalized)) {
+    throw new Error(
+      `Invalid --sort value: "${value}". Expected one of: ${BALANCE_SORT_KEYS.join(', ')}.`,
+    );
+  }
+  return normalized;
+}
+
+function getSortMetric(cell: BalanceCellResult, sortKey: BalanceSortKey): number | undefined {
+  switch (sortKey) {
+    case 'dpr':
+      return getCellDpr(cell);
+    case 'winrate':
+      return cell.winRate;
+    case 'accuracy':
+      return cell.standardActionHitRate;
+    case 'cv':
+      return cell.damageVariance?.cvPct;
+    case 'build':
+      return undefined;
+  }
+}
+
+function compareByBuildLevelEncounter(a: BalanceCellResult, b: BalanceCellResult): number {
+  return (
+    a.buildName.localeCompare(b.buildName) ||
+    a.level - b.level ||
+    a.encounter.localeCompare(b.encounter)
+  );
+}
+
+function compareMetricDesc(a: number | undefined, b: number | undefined): number {
+  if (a === undefined && b === undefined) {
+    return 0;
+  }
+  if (a === undefined) {
+    return 1;
+  }
+  if (b === undefined) {
+    return -1;
+  }
+  return b - a;
+}
+
+function averageDefined(values: readonly (number | undefined)[]): number | undefined {
+  let sum = 0;
+  let count = 0;
+  for (const value of values) {
+    if (value !== undefined) {
+      sum += value;
+      count += 1;
+    }
+  }
+  return count === 0 ? undefined : sum / count;
+}
+
+/**
+ * Sorts balance matrix cells according to `--sort` and `--sort-by-build`.
+ */
+export function sortBalanceCells(
+  cells: readonly BalanceCellResult[],
+  sortKey: BalanceSortKey = DEFAULT_BALANCE_SORT,
+  sortByBuild: boolean = false,
+): BalanceCellResult[] {
+  const copy = [...cells];
+  if (sortKey === 'build') {
+    return copy.sort(compareByBuildLevelEncounter);
+  }
+
+  if (!sortByBuild) {
+    return copy.sort(
+      (a, b) =>
+        compareMetricDesc(getSortMetric(a, sortKey), getSortMetric(b, sortKey)) ||
+        compareByBuildLevelEncounter(a, b),
+    );
+  }
+
+  const groups = new Map<string, BalanceCellResult[]>();
+  for (const cell of copy) {
+    const key = `${cell.buildName}\0${cell.level}`;
+    const bucket = groups.get(key);
+    if (bucket) {
+      bucket.push(cell);
+    } else {
+      groups.set(key, [cell]);
+    }
+  }
+
+  const rankedGroups = [...groups.values()].map((groupCells) => {
+    const sortedCells = [...groupCells].sort(compareByBuildLevelEncounter);
+    const avg = averageDefined(sortedCells.map((cell) => getSortMetric(cell, sortKey)));
+    return { cells: sortedCells, avg };
+  });
+
+  rankedGroups.sort(
+    (a, b) =>
+      compareMetricDesc(a.avg, b.avg) || compareByBuildLevelEncounter(a.cells[0], b.cells[0]),
+  );
+
+  return rankedGroups.flatMap((group) => group.cells);
+}
+
 /**
  * Renders a concise markdown summary of the balance matrix and flagged outliers.
  */
@@ -892,10 +1054,7 @@ export function buildMarkdownSummary(report: BalanceMatrixReport): string {
     { header: 'Abilities', align: 'left' },
   ];
 
-  const fmtDpr = (cell: BalanceCellResult): string =>
-    cell.damageVariance && cell.damageVariance.turns > 0
-      ? cell.damageVariance.mean.toFixed(2)
-      : cell.dpr.totalDamage.toFixed(2);
+  const fmtDpr = (cell: BalanceCellResult): string => getCellDpr(cell).toFixed(2);
 
   const rows = report.cells.map((cell) => [
     cell.buildName,
