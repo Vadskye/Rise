@@ -1,6 +1,9 @@
 import { ActiveAbility } from '@src/abilities';
 import { getSpellByName } from '@src/abilities/mystic_spheres';
-import { parseDamageRank } from '@src/core_mechanics/damage_calculation';
+import {
+  getEffectiveExcessDamageRank,
+  parseDamageRank,
+} from '@src/core_mechanics/damage_calculation';
 import { DamageScaling } from '@src/core_mechanics/damage_scaling';
 
 const damageRankPattern = /damagerank(\w+)\b/;
@@ -10,7 +13,12 @@ const healingRankLowPattern = /hprank(\w+)low\b/;
 const strikePattern = /\b[mM]ake.*\bstrike/;
 
 export function spellScaling(
-  spell: Pick<ActiveAbility, 'attack' | 'effect' | 'functionsLike' | 'name' | 'scaling' | 'rank'>,
+  spell: Pick<
+    ActiveAbility,
+    'attack' | 'effect' | 'functionsLike' | 'name' | 'scaling' | 'rank'
+  > & {
+    kind?: ActiveAbility['kind'];
+  },
 ): string | null {
   // Cantrips have no rank listed. They start their scaling from rank 1.
   const rank = spell.rank || 1;
@@ -21,6 +29,19 @@ export function spellScaling(
 
   if (!spell.scaling) {
     if (containsDamageValue(spell)) {
+      if (
+        spell.kind === 'maneuver' &&
+        !/\bstrikes?\b/i.test(spell.effect || spell.functionsLike?.exceptThat || '')
+      ) {
+        const scaling = calculateDieScaling(
+          spell.attack?.hit || spell.functionsLike?.exceptThat || spell.effect,
+          'damage',
+          spell.kind,
+        );
+        if (scaling) {
+          return `The damage increases by ${scaling} for each rank beyond ${rank}.`;
+        }
+      }
       console.warn(`Spell ${spell.name} deals damage, but is missing scaling.`);
     }
     return null;
@@ -65,13 +86,18 @@ export function spellScaling(
     const scaling = calculateDieScaling(
       spell.attack?.hit || spell.functionsLike?.exceptThat || spell.effect,
       'damage',
+      spell.kind,
     );
     if (!scaling) {
       console.warn(`Unable to calculate damage scaling for ${spell.name}`);
     }
     return `The damage increases by ${scaling} for each rank beyond ${rank}.`;
   } else if (spell.scaling === 'healing') {
-    const scaling = calculateDieScaling(spell.effect || spell.functionsLike?.exceptThat, 'healing');
+    const scaling = calculateDieScaling(
+      spell.effect || spell.functionsLike?.exceptThat,
+      'healing',
+      spell.kind,
+    );
     if (!scaling) {
       console.warn(`Unable to calculate healing scaling for ${spell.name}`);
     }
@@ -114,6 +140,7 @@ function getExcessRankScalingString(scaling: DamageScaling): string | undefined 
 function calculateDieScaling(
   effect: string | undefined,
   damageOrHealing: 'damage' | 'healing',
+  kind?: ActiveAbility['kind'],
 ): string | undefined {
   const lowPattern = damageOrHealing === 'damage' ? damageRankLowPattern : healingRankLowPattern;
   // First, check for damageranklow, which uses different scaling.
@@ -121,7 +148,9 @@ function calculateDieScaling(
   if (drLowMatches && drLowMatches[1]) {
     try {
       const rank = parseDamageRank(drLowMatches[1]);
-      const scaling = DamageScaling.drl(rank);
+      const effectiveRank =
+        damageOrHealing === 'damage' && kind ? getEffectiveExcessDamageRank({ kind }, rank) : rank;
+      const scaling = DamageScaling.drl(effectiveRank);
       return getExcessRankScalingString(scaling);
     } catch {
       return undefined;
@@ -133,7 +162,9 @@ function calculateDieScaling(
   if (drMatches && drMatches[1]) {
     try {
       const rank = parseDamageRank(drMatches[1]);
-      const scaling = DamageScaling.dr(rank);
+      const effectiveRank =
+        damageOrHealing === 'damage' && kind ? getEffectiveExcessDamageRank({ kind }, rank) : rank;
+      const scaling = DamageScaling.dr(effectiveRank);
       return getExcessRankScalingString(scaling);
     } catch {
       return undefined;

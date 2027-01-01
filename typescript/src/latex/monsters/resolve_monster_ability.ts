@@ -97,6 +97,7 @@ function replaceDamageText(monster: Creature, ability: ActiveAbility, text: stri
       ability,
       parseDamageRank(damageRank),
       lowPowerScaling,
+      hpOrDamage === 'hp' ? 'healing' : 'damage',
     ).toString();
     const hpOrDamageText = hpOrDamage === 'hp' ? '\\glossterm{hit points}' : 'damage';
     return `${calculatedDamage} ${hpOrDamageText}`;
@@ -438,6 +439,7 @@ function spliceAttackBlock(
         clone,
         parseDamageRank(damageRank),
         lowPowerScaling,
+        hpOrDamage === 'hp' ? 'healing' : 'damage',
       ).toString();
       return `${calculatedDamage} ${hpOrDamageText}`;
     });

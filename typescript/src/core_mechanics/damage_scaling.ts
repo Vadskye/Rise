@@ -13,16 +13,20 @@ export class DamageScaling {
     public readonly excessRankScaling?: ExcessRankScaling,
   ) {}
 
-  scaledPool(power: number, excessRank: number = 0): DicePool {
+  scaledPool(
+    power: number,
+    excessRank: number = 0,
+    excessRankScaling: ExcessRankScaling | undefined = this.excessRankScaling,
+  ): DicePool {
     let pool = this.baseDice;
-    if (excessRank > 0 && this.excessRankScaling) {
-      if (this.excessRankScaling.dicePerRank) {
+    if (excessRank > 0 && excessRankScaling) {
+      if (excessRankScaling.dicePerRank) {
         for (let i = 0; i < excessRank; i++) {
-          pool = pool.addDice(this.excessRankScaling.dicePerRank.dice);
+          pool = pool.addDice(excessRankScaling.dicePerRank.dice);
         }
       }
-      if (this.excessRankScaling.flatDamagePerRank) {
-        pool = pool.addModifier(excessRank * this.excessRankScaling.flatDamagePerRank);
+      if (excessRankScaling.flatDamagePerRank) {
+        pool = pool.addModifier(excessRank * excessRankScaling.flatDamagePerRank);
       }
     }
     return pool.calcScaledPool(this.powerScalings, power);

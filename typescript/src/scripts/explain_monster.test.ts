@@ -58,10 +58,10 @@ it('explainMonster output includes defenses, accuracy, power, and damage', () =>
 
   // Verify DR attacks explain damage
   expect(output).toMatch(/Ground Stomp/);
-  expect(output).toMatch(/Damage\s+:\s+2d6\+1d10\+6 damage/);
+  expect(output).toMatch(/Damage\s+:\s+1d10\+10 damage/);
   expect(output).toMatch(/Damage Rank 2/);
   expect(output).toMatch(/Base Dice\s+:\s+1d10/);
-  expect(output).toMatch(/Excess Rank\s+:\s+\+2d6/);
+  expect(output).toMatch(/Excess Rank\s+:\s+\+4 flat/);
   expect(output).toMatch(/Power Added\s+:\s+\+6/);
 });
 

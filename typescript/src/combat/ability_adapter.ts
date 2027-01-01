@@ -440,7 +440,13 @@ function extractStructuredFallback(
     if (damageRankMatch) {
       const rankAndMaybeLow = damageRankMatch[2];
       const rank = parseDamageRank(rankAndMaybeLow.replace('low', ''));
-      damage = calculateDamage(creature, ability, rank, /low/.test(rankAndMaybeLow));
+      damage = calculateDamage(
+        creature,
+        ability,
+        rank,
+        /low/.test(rankAndMaybeLow),
+        damageRankMatch[1] === 'hp' ? 'healing' : 'damage',
+      );
     } else {
       const diceMatch = hitText.match(/(\d+)d(\d+)(?:([+-])(\d+))?\s+(damage|hit points)/i);
       if (diceMatch) {
@@ -553,6 +559,7 @@ export function adaptActiveAbilityToActionSpec(
         cloned,
         parseDamageRank(compiledDamageRankMatch[2].replace('low', '')),
         /low/.test(compiledDamageRankMatch[2]),
+        compiledDamageRankMatch[1] === 'hp' ? 'healing' : 'damage',
       )
     : compiled
       ? compiled.damageDice
@@ -712,7 +719,13 @@ export function enrichCompiledAttackFromAbility(
   if (damageRankMatch) {
     const rankNum = parseDamageRank(damageRankMatch[2].replace('low', ''));
     const isLow = /low/.test(damageRankMatch[2]);
-    damageDice = calculateDamage(creature, cloned, rankNum, isLow);
+    damageDice = calculateDamage(
+      creature,
+      cloned,
+      rankNum,
+      isLow,
+      damageRankMatch[1] === 'hp' ? 'healing' : 'damage',
+    );
     // calculateDamage already bakes relevant power into damageDice.
     powerMultiplier = 0;
   }

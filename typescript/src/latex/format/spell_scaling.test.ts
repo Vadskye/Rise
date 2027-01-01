@@ -246,6 +246,68 @@ describe('spellScaling', () => {
       expect(warnSpy.mock.calls).toStrictEqual([]);
     });
 
+    it('should scale maneuver damage using one damage rank lower', () => {
+      const groundStomp: Partial<ActiveAbility> = {
+        name: 'Ground Stomp',
+        kind: 'maneuver',
+        scaling: 'damage',
+        rank: 1,
+        attack: { hit: '\\damageranktwo.', targeting: 'target' },
+      };
+      expect(spellScaling(groundStomp as ActiveAbility)).toBe(
+        'The damage increases by 2 for each rank beyond 1.',
+      );
+
+      const healingManeuver: Partial<ActiveAbility> = {
+        name: 'Second Wind',
+        kind: 'maneuver',
+        scaling: 'healing',
+        rank: 3,
+        effect: 'You regain \\hprankthree.',
+      };
+      expect(spellScaling(healingManeuver as ActiveAbility)).toBe(
+        'The healing increases by 1d6 for each rank beyond 3.',
+      );
+      expect(warnSpy.mock.calls).toStrictEqual([]);
+    });
+
+    it('should infer one-rank-lower damage scaling for non-strike maneuvers using damagerank without explicit scaling', () => {
+      const groundStomp: Partial<ActiveAbility> = {
+        name: 'Ground Stomp',
+        kind: 'maneuver',
+        rank: 1,
+        attack: { hit: '\\damageranktwo.', targeting: 'target' },
+      };
+      expect(spellScaling(groundStomp as ActiveAbility)).toBe(
+        'The damage increases by 2 for each rank beyond 1.',
+      );
+
+      const sweepAndSlam: Partial<ActiveAbility> = {
+        name: 'Sweep and Slam',
+        kind: 'maneuver',
+        rank: 3,
+        functionsLike: {
+          abilityType: 'ability',
+          name: 'trip',
+          exceptThat: 'the target also takes \\damagerankthree.',
+        },
+      };
+      expect(spellScaling(sweepAndSlam as ActiveAbility)).toBe(
+        'The damage increases by 1d6 for each rank beyond 3.',
+      );
+
+      const strikeWithDamageRank: Partial<ActiveAbility> = {
+        name: 'Aftershock',
+        kind: 'maneuver',
+        rank: 3,
+        effect: 'Make a \\glossterm{strike}. A rumbling creature takes \\damagerankone.',
+      };
+      expect(spellScaling(strikeWithDamageRank as ActiveAbility)).toBe(null);
+      expect(warnSpy.mock.calls).toStrictEqual([
+        ['Spell Aftershock deals damage, but is missing scaling.'],
+      ]);
+    });
+
     it('should warn if unable to calculate damage scaling', () => {
       const spell: Partial<ActiveAbility> = {
         name: 'Test Spell',
