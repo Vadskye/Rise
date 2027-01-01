@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { loadRawBuild } from '@src/builds/build_loader';
+import { expandComponentCombinations } from '@src/builds/components/combinations';
 import { generateStockBuildSpecs } from '@src/builds/creature_to_build_spec';
 import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
 import { CombatScenario, emptyDprAttribution } from '@src/combat/combat_scenario';
 import { createSeededRng } from '@src/combat/dice';
 import type { CombatantSnapshot, DprAttribution } from '@src/combat/combat_types';
 import { classifyOutliers, sortBenchmarkCells } from './analysis';
-import { withUniqueMemberIds } from './encounters';
+import { collectBenchmarkCellJobs, withUniqueMemberIds } from './encounters';
 import { buildMarkdownSummary, formatBuildName } from './report';
 import { runBenchmark } from './runner';
 import { SQUAD_SIZE, type BenchmarkCellResult } from './types';
@@ -804,5 +805,32 @@ describe('sortBenchmarkCells', () => {
     const original = [...sampleCells];
     sortBenchmarkCells(sampleCells, 'dpr', true);
     expect(keyOf(sampleCells)).toEqual(keyOf(original));
+  });
+});
+
+describe('collectBenchmarkCellJobs for component_solo', () => {
+  it('duplicates component builds to SQUAD_SIZE with unique IDs and dprDivisor', () => {
+    clearAllCharacterSheets();
+    const entries = expandComponentCombinations({
+      classes: ['cleric'],
+      levels: [11],
+      focusAttributes: [['perception', 'willpower']],
+    });
+    const jobs = collectBenchmarkCellJobs({
+      componentSelections: entries,
+      iterations: 1,
+      seed: 42,
+      verbose: false,
+      warnings: [],
+    });
+
+    expect(jobs).toHaveLength(3);
+    for (const job of jobs) {
+      expect(job.kind).toBe('component_solo');
+      expect(job.partyMembers).toHaveLength(SQUAD_SIZE);
+      expect(job.dprDivisor).toBe(SQUAD_SIZE);
+      expect(new Set(job.partyMembers.map((m) => m.id)).size).toBe(SQUAD_SIZE);
+      expect(job.partyMembers.every((m) => m.teamName === job.partyTeamName)).toBe(true);
+    }
   });
 });

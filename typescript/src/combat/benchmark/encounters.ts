@@ -455,16 +455,23 @@ export function collectBenchmarkCellJobs(options: {
       const buildName = entry.selection.name ?? formatBuildName(entry.selection);
       try {
         const loaded = loadRawBuild(entry.draft, {
+          teamName: partyTeamName,
           throwOnError: true,
           combatState: 'in_combat',
         });
+        const squadSnapshots = withUniqueMemberIds(
+          Array.from({ length: SQUAD_SIZE }, () => loaded.snapshot),
+          '_',
+          partyTeamName,
+        );
         jobs = jobs.concat(
           collectEncounterCellJobsForTeam(sharedOptions, {
             buildName,
             kind: 'component_solo',
             baseClass: entry.selection.baseClass,
             level: entry.selection.level,
-            partyMembers: [loaded.snapshot],
+            partyMembers: squadSnapshots,
+            dprDivisor: SQUAD_SIZE,
             components: entry.selection,
             warningCount: entry.warningCount,
           }),
