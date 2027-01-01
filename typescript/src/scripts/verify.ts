@@ -14,6 +14,7 @@ export type GateName =
   | 'materials-lock'
   | 'weapons-lock'
   | 'typecheck'
+  | 'monster-ui-typecheck'
   | 'lint'
   | 'prettier-check'
   | 'test'
@@ -29,6 +30,7 @@ export const ALL_GATES: readonly GateName[] = [
   'materials-lock',
   'weapons-lock',
   'typecheck',
+  'monster-ui-typecheck',
   'lint',
   'prettier-check',
   'test',
@@ -44,6 +46,7 @@ export const DEFAULT_GATES: readonly GateName[] = [
   'materials-lock',
   'weapons-lock',
   'typecheck',
+  'monster-ui-typecheck',
   'lint',
   'prettier-check',
   'test',
@@ -991,6 +994,63 @@ async function runTypecheckGate(tsDir: string, maxErrors: number): Promise<GateR
   };
 }
 
+async function runMonsterUiTypecheckGate(tsDir: string, maxErrors: number): Promise<GateResult> {
+  const start = Date.now();
+  const monsterUiDir = path.join(tsDir, 'monster_ui');
+  const tscBin = path.join(monsterUiDir, 'node_modules', 'typescript', 'bin', 'tsc');
+
+  const [client, server] = await Promise.all([
+    runNodeScript(tscBin, ['-p', 'tsconfig.json', '--incremental', '--noEmit'], monsterUiDir),
+    runNodeScript(
+      tscBin,
+      ['-p', 'tsconfig.server.json', '--incremental', '--noEmit'],
+      monsterUiDir,
+    ),
+  ]);
+
+  const durationMs = Date.now() - start;
+  const clientFailed = client.code !== 0;
+  const serverFailed = server.code !== 0;
+
+  if (!clientFailed && !serverFailed) {
+    return {
+      name: 'monster-ui-typecheck',
+      ok: true,
+      durationMs,
+      summary: '0 errors (client & server)',
+      warningCount: 0,
+      errors: [],
+    };
+  }
+
+  const combinedParts: string[] = [];
+  if (clientFailed) {
+    combinedParts.push(client.stdout, client.stderr);
+  }
+  if (serverFailed) {
+    combinedParts.push(server.stdout, server.stderr);
+  }
+
+  const grouped = groupTscErrors(combinedParts.join('\n').trim(), maxErrors);
+  const summary =
+    grouped.totalErrors > 0
+      ? `${grouped.totalErrors} ${grouped.totalErrors === 1 ? 'error' : 'errors'}`
+      : clientFailed && serverFailed
+        ? 'monster_ui tsc --noEmit failed (client & server)'
+        : clientFailed
+          ? 'monster_ui tsc --noEmit -p tsconfig.json failed'
+          : 'monster_ui tsc --noEmit -p tsconfig.server.json failed';
+
+  return {
+    name: 'monster-ui-typecheck',
+    ok: false,
+    durationMs,
+    summary,
+    warningCount: 0,
+    errors: grouped.lines,
+  };
+}
+
 async function runLintGate(
   tsDir: string,
   opts: { maxErrors: number; showWarnings: boolean },
@@ -1240,6 +1300,8 @@ function runGate(
       return runWeaponsLockGate();
     case 'typecheck':
       return runTypecheckGate(tsDir, args.maxErrors);
+    case 'monster-ui-typecheck':
+      return runMonsterUiTypecheckGate(tsDir, args.maxErrors);
     case 'lint':
       return runLintGate(tsDir, {
         maxErrors: args.maxErrors,

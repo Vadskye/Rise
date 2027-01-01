@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { lintTexFile } from './lint_latex';
+import { extractMacroDefinitions, lintTexFile, loadDefinedMacros } from './lint_latex';
 
 const tempDirs: string[] = [];
 
@@ -122,6 +122,47 @@ describe('lintTexFile', () => {
     const issues = lintTexFile(makeTempTex(content), new Set(['resistant']));
     expect(issues.map((i) => ({ rule: i.rule, message: i.message }))).toEqual([
       { rule: 'buff-as-glossterm', message: 'Use \\resistant instead of \\glossterm{resistant}' },
+    ]);
+  });
+
+  it('extracts custom macros from newcommand, DeclareDocumentCommand, and def', () => {
+    const libDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lint-latex-lib-'));
+    tempDirs.push(libDir);
+    fs.writeFileSync(
+      path.join(libDir, 'macros.tex'),
+      [
+        '\\newcommand{\\featlevel}[1]{\\textbf{Level #1}}',
+        '\\DeclareDocumentCommand{\\risebadge}{m}{[#1]}',
+        '\\def\\quicktag{TAG}',
+        '% \\newcommand{\\commentedout}{NOPE}',
+      ].join('\n'),
+      'utf8',
+    );
+
+    const defined = loadDefinedMacros(libDir);
+    expect(defined.has('featlevel')).toBe(true);
+    expect(defined.has('risebadge')).toBe(true);
+    expect(defined.has('quicktag')).toBe(true);
+    expect(defined.has('commentedout')).toBe(false);
+
+    expect(extractMacroDefinitions('\\renewcommand{\\customcmd}{x}').has('customcmd')).toBe(true);
+  });
+
+  it('flags \\level{9} as undefined when \\featlevel is defined and skips comments and allowlisted macros', () => {
+    const content = [
+      '\\textbf{Header}',
+      'Prerequisite: \\level{9} and \\featlevel{3}.',
+      '% \\notarealmacro{1}',
+      '\\newcommand{\\localhelper}{ok}',
+    ].join('\n');
+
+    const issues = lintTexFile(makeTempTex(content), new Set(), new Set(['featlevel']));
+    expect(issues.map((i) => ({ line: i.line, rule: i.rule, message: i.message }))).toEqual([
+      {
+        line: 2,
+        rule: 'undefined-macro',
+        message: 'Undefined macro "\\level" (not defined in lib/*.tex or standard allowlist)',
+      },
     ]);
   });
 });

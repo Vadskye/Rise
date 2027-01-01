@@ -10,7 +10,422 @@ export interface LatexIssue {
 }
 
 const REPO_ROOT = path.resolve(__dirname, '../../..');
-const BUFFS_FILE = path.join(REPO_ROOT, 'lib', 'buffs_and_debuffs.tex');
+const LIB_DIR = path.join(REPO_ROOT, 'lib');
+const BUFFS_FILE = path.join(LIB_DIR, 'buffs_and_debuffs.tex');
+
+const MACRO_DEF_PATTERNS: readonly RegExp[] = [
+  /\\(?:newcommand|renewcommand|providecommand|DeclareRobustCommand)\*?\s*\{?\\([a-zA-Z]+)\}?/g,
+  /\\(?:NewDocumentCommand|RenewDocumentCommand|DeclareDocumentCommand|ProvideDocumentCommand)\s*\{?\\([a-zA-Z]+)\}?/g,
+  /\\(?:def|gdef|edef|xdef|let)\s*\\([a-zA-Z]+)/g,
+  /\\newenvironment\*?\s*\{([^}]+)\}/g,
+  /\\DeclareMathOperator\*?\s*\{?\\([a-zA-Z]+)\}?/g,
+];
+
+/**
+ * Standard LaTeX kernel and common package macros used across Rise books.
+ * Kept compact; project-specific macros are loaded dynamically from lib/*.tex.
+ */
+export const STANDARD_LATEX_MACROS: ReadonlySet<string> = new Set([
+  // Document structure & preamble
+  'documentclass',
+  'usepackage',
+  'begin',
+  'end',
+  'input',
+  'include',
+  'includeonly',
+  'part',
+  'chapter',
+  'section',
+  'subsection',
+  'subsubsection',
+  'paragraph',
+  'subparagraph',
+  'tableofcontents',
+  'appendix',
+  'frontmatter',
+  'mainmatter',
+  'backmatter',
+  'maketitle',
+  'title',
+  'author',
+  'date',
+  'thispagestyle',
+  'pagestyle',
+  'pagenumbering',
+  'setcounter',
+  'addtocounter',
+  'stepcounter',
+  'refstepcounter',
+  'arabic',
+  'roman',
+  'Roman',
+  'alph',
+  'Alph',
+  'label',
+  'ref',
+  'pageref',
+  'nameref',
+  'autoref',
+  'hyperref',
+  'hyperlink',
+  'hypertarget',
+  'href',
+  'url',
+  'phantomsection',
+  'addcontentsline',
+  'addtocontents',
+  'index',
+  'printindex',
+  'bibliography',
+  'bibliographystyle',
+  'cite',
+  'footnote',
+  'footnotetext',
+  'footnotemark',
+  'caption',
+  'captionof',
+  // Macro definitions
+  'newcommand',
+  'renewcommand',
+  'providecommand',
+  'NewDocumentCommand',
+  'RenewDocumentCommand',
+  'DeclareDocumentCommand',
+  'ProvideDocumentCommand',
+  'DeclareRobustCommand',
+  'newenvironment',
+  'renewenvironment',
+  'NewDocumentEnvironment',
+  'RenewDocumentEnvironment',
+  'DeclareDocumentEnvironment',
+  'newcounter',
+  'newlength',
+  'setlength',
+  'addtolength',
+  'def',
+  'gdef',
+  'edef',
+  'xdef',
+  'let',
+  'relax',
+  'expandafter',
+  'csname',
+  'endcsname',
+  'makeatletter',
+  'makeatother',
+  'ifthenelse',
+  'equal',
+  'newboolean',
+  'setboolean',
+  'boolean',
+  'ifstrempty',
+  'ifstrequal',
+  'ifblank',
+  'ifx',
+  'ifnum',
+  'ifdim',
+  'else',
+  'fi',
+  // Text formatting & fonts
+  'textbf',
+  'textit',
+  'textrm',
+  'textsf',
+  'texttt',
+  'textsc',
+  'textsl',
+  'textup',
+  'textnormal',
+  'textsuperscript',
+  'textsubscript',
+  'emph',
+  'underline',
+  'uline',
+  'sout',
+  'bfseries',
+  'itshape',
+  'rmfamily',
+  'sffamily',
+  'ttfamily',
+  'scshape',
+  'mdseries',
+  'upshape',
+  'normalfont',
+  'tiny',
+  'scriptsize',
+  'footnotesize',
+  'small',
+  'normalsize',
+  'large',
+  'Large',
+  'LARGE',
+  'huge',
+  'Huge',
+  'fontsize',
+  'selectfont',
+  'linespread',
+  'textcolor',
+  'color',
+  'colorbox',
+  'fcolorbox',
+  'pagecolor',
+  'definecolor',
+  'colorlet',
+  'rowcolor',
+  'cellcolor',
+  // Layout & spacing
+  'par',
+  'noindent',
+  'indent',
+  'newline',
+  'linebreak',
+  'nolinebreak',
+  'pagebreak',
+  'nopagebreak',
+  'newpage',
+  'clearpage',
+  'cleardoublepage',
+  'vspace',
+  'hspace',
+  'vfill',
+  'hfill',
+  'quad',
+  'qquad',
+  'enspace',
+  'thinspace',
+  'smallskip',
+  'medskip',
+  'bigskip',
+  'centering',
+  'raggedright',
+  'raggedleft',
+  'RaggedRight',
+  'RaggedLeft',
+  'Centering',
+  'strut',
+  'phantom',
+  'hphantom',
+  'vphantom',
+  'mbox',
+  'fbox',
+  'makebox',
+  'framebox',
+  'parbox',
+  'raisebox',
+  'rule',
+  'smash',
+  'llap',
+  'rlap',
+  'widthof',
+  'heightof',
+  'depthof',
+  'linewidth',
+  'textwidth',
+  'columnwidth',
+  'paperwidth',
+  'paperheight',
+  'baselineskip',
+  'parindent',
+  'parskip',
+  'tabcolsep',
+  'arraystretch',
+  'columnsep',
+  'columnseprule',
+  'multicolsep',
+  'needspace',
+  'Needspace',
+  'widowpenalty',
+  'clubpenalty',
+  'raggedcolumns',
+  'balance',
+  'onecolumn',
+  'twocolumn',
+  'sloppy',
+  'fussy',
+  'hyphenation',
+  'hyphenpenalty',
+  'allowbreak',
+  'penalty',
+  'vspace*',
+  // Lists & tables
+  'item',
+  'hline',
+  'cline',
+  'toprule',
+  'midrule',
+  'bottomrule',
+  'cmidrule',
+  'addlinespace',
+  'multicolumn',
+  'multirow',
+  'tabularnewline',
+  'endhead',
+  'endfirsthead',
+  'endfoot',
+  'endlastfoot',
+  'arraybackslash',
+  'setlist',
+  // Graphics, floats, typography & punctuation
+  'includegraphics',
+  'graphicspath',
+  'resizebox',
+  'scalebox',
+  'rotatebox',
+  'reflectbox',
+  'wrapfigure',
+  'floatbarrier',
+  'FloatBarrier',
+  'ldots',
+  'dots',
+  'cdots',
+  'textbullet',
+  'textendash',
+  'textemdash',
+  'textquoteright',
+  'textquoteleft',
+  'textquotedbl',
+  'textbackslash',
+  'textasciitilde',
+  'textasciicircum',
+  'textdegree',
+  'textregistered',
+  'texttrademark',
+  'copyright',
+  'pounds',
+  'dag',
+  'ddag',
+  'S',
+  'P',
+  'LaTeX',
+  'TeX',
+  'XeLaTeX',
+  'pdfLaTeX',
+  'today',
+  'xspace',
+  'ignorespaces',
+  'unskip',
+  'protect',
+  'string',
+  'jobname',
+  'numexpr',
+  'dimexpr',
+  'the',
+  // Common math/symbols
+  'times',
+  'div',
+  'pm',
+  'mp',
+  'cdot',
+  'leq',
+  'geq',
+  'neq',
+  'approx',
+  'infty',
+  'frac',
+  'dfrac',
+  'tfrac',
+  'sqrt',
+  'sum',
+  'prod',
+  'left',
+  'right',
+  'bigl',
+  'bigr',
+  'Bigl',
+  'Bigr',
+  'text',
+  'mathrm',
+  'mathbf',
+  'mathit',
+  'mathcal',
+  'mathbb',
+  'lfloor',
+  'rfloor',
+  'lceil',
+  'rceil',
+  'langle',
+  'rangle',
+  'rightarrow',
+  'leftarrow',
+  'Rightarrow',
+  'Leftarrow',
+  'leftrightarrow',
+  'to',
+  'mapsto',
+  'in',
+  'notin',
+  'subset',
+  'subseteq',
+  'cup',
+  'cap',
+  'emptyset',
+  'forall',
+  'exists',
+  'neg',
+  'land',
+  'lor',
+  'quad',
+  'qquad',
+  'dots',
+  'cdots',
+  'ldots',
+  'vdots',
+  'ddots',
+  // Package commands commonly used in Rise
+  'geometry',
+  'newgeometry',
+  'restoregeometry',
+  'hypersetup',
+  'fancyhead',
+  'fancyfoot',
+  'fancyhf',
+  'lhead',
+  'chead',
+  'rhead',
+  'lfoot',
+  'cfoot',
+  'rfoot',
+  'nouppercase',
+  'leftmark',
+  'rightmark',
+  'thepage',
+  'headrulewidth',
+  'footrulewidth',
+  'titlesec',
+  'titleformat',
+  'titlespacing',
+  'tcbset',
+  'tcblower',
+  'tcbline',
+  'tikz',
+  'node',
+  'draw',
+  'fill',
+  'path',
+  'coordinate',
+  'clip',
+  'foreach',
+  'usetikzlibrary',
+  'pgfmathsetmacro',
+  'IfFileExists',
+  'InputIfFileExists',
+  'Verbatim',
+  'verb',
+  'lstinline',
+  'emoji',
+  'fa',
+  'ding',
+  'checkbox',
+  'square',
+  'blacksquare',
+  'checkmark',
+  'diamond',
+  'star',
+  'circ',
+  'bullet',
+  'midrule',
+]);
 
 const TABLE_ENVS = new Set([
   'tabular',
@@ -88,6 +503,48 @@ const BLOCK_TOKEN_RE_SOURCE =
   `|\\\\glossterm\\{([^}]+)\\}` +
   `|\\\\ability\\{([^}]+)\\}`;
 
+/**
+ * Extracts custom macro names defined in a TeX source string.
+ */
+export function extractMacroDefinitions(content: string): Set<string> {
+  const names = new Set<string>();
+  const uncommented = content
+    .split(/\r?\n/)
+    .map((line) => stripLatexComments(line))
+    .join('\n');
+
+  for (const baseRe of MACRO_DEF_PATTERNS) {
+    const re = new RegExp(baseRe.source, baseRe.flags);
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(uncommented)) !== null) {
+      if (match[1]) {
+        names.add(match[1]);
+      }
+    }
+  }
+  return names;
+}
+
+/**
+ * Loads all custom macro names defined in lib/*.tex (or a specified directory).
+ */
+export function loadDefinedMacros(libDir: string = LIB_DIR): Set<string> {
+  const names = new Set<string>();
+  if (!fs.existsSync(libDir)) {
+    return names;
+  }
+  for (const entry of fs.readdirSync(libDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.tex')) {
+      continue;
+    }
+    const content = fs.readFileSync(path.join(libDir, entry.name), 'utf8');
+    for (const macro of extractMacroDefinitions(content)) {
+      names.add(macro);
+    }
+  }
+  return names;
+}
+
 export function loadBuffMacroNames(): Set<string> {
   const names = new Set<string>();
   if (!fs.existsSync(BUFFS_FILE)) {
@@ -152,7 +609,28 @@ function collectTexFiles(targets: string[]): string[] {
   return files;
 }
 
-export function lintTexFile(filePath: string, buffMacros: Set<string>): LatexIssue[] {
+function stripNonMacroContexts(line: string): string {
+  // Remove inline math ($...$), \begin{env}/\end{env}, \label{...}, \ref{...},
+  // \hyperref[...], \href{url}{...} URLs, and macro definition targets.
+  return line
+    .replace(/\$[^$]*\$/g, ' ')
+    .replace(/\\(?:begin|end)\{[^}]*\}/g, ' ')
+    .replace(/\\(?:label|ref|pageref|nameref|autoref|cite|input|include)\{[^}]*\}/g, ' ')
+    .replace(/\\hyperref\[[^\]]*\]/g, ' ')
+    .replace(/\\(?:url|href)\{[^}]*\}/g, ' ')
+    .replace(/\\includegraphics(?:\[[^\]]*\])?\{[^}]*\}/g, ' ')
+    .replace(
+      /\\(?:newcommand|renewcommand|providecommand|DeclareRobustCommand|NewDocumentCommand|RenewDocumentCommand|DeclareDocumentCommand|ProvideDocumentCommand)\*?\s*\{?\\[a-zA-Z]+\}?/g,
+      ' ',
+    )
+    .replace(/\\(?:def|gdef|edef|xdef|let)\s*\\[a-zA-Z]+/g, ' ');
+}
+
+export function lintTexFile(
+  filePath: string,
+  buffMacros: Set<string>,
+  definedMacros?: Set<string>,
+): LatexIssue[] {
   const issues: LatexIssue[] = [];
   const rel = path.relative(REPO_ROOT, filePath).replace(/\\/g, '/');
   const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/);
@@ -301,6 +779,26 @@ export function lintTexFile(filePath: string, buffMacros: Set<string>): LatexIss
     ) {
       resetBlock();
     }
+
+    // Flag undefined custom macros when a macro dictionary is supplied
+    if (definedMacros) {
+      const sanitized = stripNonMacroContexts(line);
+      // Skip escaped backslashes (\\) by matching only an odd count of leading backslashes.
+      const macroRe = /(?<!\\)(?:\\\\)*\\([a-zA-Z]+)/g;
+      let macroMatch: RegExpExecArray | null;
+      while ((macroMatch = macroRe.exec(sanitized)) !== null) {
+        const name = macroMatch[1];
+        if (!definedMacros.has(name) && !STANDARD_LATEX_MACROS.has(name)) {
+          issues.push({
+            file: rel,
+            line: lineNum,
+            rule: 'undefined-macro',
+            message: `Undefined macro "\\${name}" (not defined in lib/*.tex or standard allowlist)`,
+            snippet: rawLine.trim(),
+          });
+        }
+      }
+    }
   }
 
   return issues;
@@ -336,11 +834,19 @@ function main(): void {
       : [path.join(REPO_ROOT, 'comprehensive_codex'), path.join(REPO_ROOT, 'core_book')];
 
   const buffMacros = loadBuffMacroNames();
+  const definedMacros = loadDefinedMacros();
   const files = collectTexFiles(resolvedTargets);
+  // Also include any macros defined locally inside the scanned .tex files (e.g., book preambles).
+  for (const file of files) {
+    const content = fs.readFileSync(file, 'utf8');
+    for (const macro of extractMacroDefinitions(content)) {
+      definedMacros.add(macro);
+    }
+  }
   const allIssues: LatexIssue[] = [];
 
   for (const file of files) {
-    allIssues.push(...lintTexFile(file, buffMacros));
+    allIssues.push(...lintTexFile(file, buffMacros, definedMacros));
   }
 
   if (jsonMode) {

@@ -1,14 +1,26 @@
 #!/usr/bin/env fish
 rgen; or exit 1
 g rise; or exit 1
+
+npm --prefix typescript run check:generated; or exit 1
+
 cd core_book
 latexrun --clean-all
-latexrun Rise.tex
+latexrun Rise.tex; or begin
+    npm --prefix ../typescript run parse_latex_log -- ../core_book/latex.out/Rise.log
+    exit 1
+end
 
-latexrun TomeOfGuidance.tex
+latexrun TomeOfGuidance.tex; or begin
+    npm --prefix ../typescript run parse_latex_log -- ../core_book/latex.out/TomeOfGuidance.log
+    exit 1
+end
 
 cd ../comprehensive_codex
 latexrun --clean-all
-latexrun ComprehensiveCodex.tex
+latexrun ComprehensiveCodex.tex; or begin
+    npm --prefix ../typescript run parse_latex_log -- ../comprehensive_codex/latex.out/ComprehensiveCodex.log
+    exit 1
+end
 
 rtransfer

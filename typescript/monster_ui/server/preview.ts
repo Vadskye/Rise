@@ -15,6 +15,18 @@ import { buildCreature } from './creature_builder';
 import { showDetailedTiming } from './timing';
 import { RISE_DEFAULT_TRAITS } from '@src/character_sheet/rise_data';
 
+function isCachedPreviewResult(value: unknown): value is ReturnType<typeof computePreview> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'success' in value &&
+    'errors' in value &&
+    'requirements' in value &&
+    'guidelines' in value &&
+    'computedStats' in value
+  );
+}
+
 /**
  * Generates the live preview statistics (computedStats) for a monster,
  * including running game-engine validation and capturing warnings.
@@ -35,7 +47,11 @@ export function generatePreview(
   const cacheStart = performance.now();
   if (characterSheetExists(name)) {
     const existingSheet = getCharacterSheet(name);
-    if (existingSheet && existingSheet.cachedInputJson === inputJson) {
+    if (
+      existingSheet &&
+      existingSheet.cachedInputJson === inputJson &&
+      isCachedPreviewResult(existingSheet.cachedValidationResult)
+    ) {
       if (showDetailedTiming) {
         const cacheCheckDuration = performance.now() - cacheStart;
         const totalDuration = performance.now() - start;
@@ -53,6 +69,18 @@ export function generatePreview(
     }
   }
   const cacheDuration = performance.now() - cacheStart;
+  return computePreview(monster, group, inputJson, start, jsonDuration, cacheDuration);
+}
+
+function computePreview(
+  monster: MonsterData,
+  group: MonsterGroupData | undefined,
+  inputJson: string,
+  start: number,
+  jsonDuration: number,
+  cacheDuration: number,
+) {
+  const { name } = monster;
 
   const buildStart = performance.now();
   const {
