@@ -16,11 +16,7 @@ import {
   getWeaponPowerMultiplier,
   isWeapon,
 } from '@src/monsters/weapons';
-import {
-  getEffectiveExcessDamageRank,
-  parseDamageRank,
-  DamageRank,
-} from '@src/core_mechanics/damage_calculation';
+import { parseDamageRank, DamageRank } from '@src/core_mechanics/damage_calculation';
 import { DamageScaling } from '@src/core_mechanics/damage_scaling';
 
 /**
@@ -311,13 +307,6 @@ function explainDamageRankDamage(
   }
 
   const scaling = lowPowerScaling ? DamageScaling.drl(damageRank) : DamageScaling.dr(damageRank);
-  const excessDamageRank =
-    drMatch[1] === 'hp' ? damageRank : getEffectiveExcessDamageRank(ability, damageRank);
-  const excessRankScaling =
-    excessDamageRank === damageRank
-      ? scaling.excessRankScaling
-      : (lowPowerScaling ? DamageScaling.drl(excessDamageRank) : DamageScaling.dr(excessDamageRank))
-          .excessRankScaling;
   const baseDice = scaling.baseDice;
   const abilityRank = ability.rank ?? 0;
   const monsterRank = monster.calculateRank();
@@ -331,17 +320,17 @@ function explainDamageRankDamage(
   );
   console.log(`      Base Dice   : ${baseDice.toString()}`);
 
-  if (excessRank > 0 && excessRankScaling) {
+  if (excessRank > 0 && scaling.excessRankScaling) {
     const parts = [];
-    if (excessRankScaling.dicePerRank) {
-      const dice = excessRankScaling.dicePerRank.dice;
+    if (scaling.excessRankScaling.dicePerRank) {
+      const dice = scaling.excessRankScaling.dicePerRank.dice;
       parts.push(
-        `+${excessRank * dice.length}d${dice[0].size} (${excessRank} excess ranks * ${excessRankScaling.dicePerRank.toString()})`,
+        `+${excessRank * dice.length}d${dice[0].size} (${excessRank} excess ranks * ${scaling.excessRankScaling.dicePerRank.toString()})`,
       );
     }
-    if (excessRankScaling.flatDamagePerRank) {
+    if (scaling.excessRankScaling.flatDamagePerRank) {
       parts.push(
-        `+${excessRank * excessRankScaling.flatDamagePerRank} flat (${excessRank} excess ranks * ${excessRankScaling.flatDamagePerRank})`,
+        `+${excessRank * scaling.excessRankScaling.flatDamagePerRank} flat (${excessRank} excess ranks * ${scaling.excessRankScaling.flatDamagePerRank})`,
       );
     }
     console.log(`      Excess Rank : ${parts.join(', ')}`);
