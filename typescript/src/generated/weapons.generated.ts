@@ -711,6 +711,7 @@ export const WEAPONS_DATA: readonly GeneratedWeaponRecord[] = [
     itemRank: 0,
     costGp: 1,
     tags: [
+      'Compact',
       {
         kind: 'Projectile',
         close: 90,
