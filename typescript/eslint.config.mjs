@@ -50,7 +50,7 @@ export default [
           caughtErrorsIgnorePattern: '^_',
         },
       ],
-      'curly': ['error', 'all'],
+      curly: ['error', 'all'],
       'no-restricted-imports': [
         'error',
         {
@@ -66,7 +66,7 @@ export default [
       'no-restricted-imports': [
         'error',
         {
-          patterns: [CURRENT_SHEET_RELATIVE_IMPORT_PATTERN, NO_BUILDS_IMPORT_PATTERN],
+          patterns: [CURRENT_SHEET_RELATIVE_IMPORT_PATTERN],
         },
       ],
       'no-restricted-syntax': [
@@ -87,6 +87,42 @@ export default [
     },
   },
   {
+    files: ['src/combat/**/*.ts'],
+    ignores: ['src/combat/**/*.test.ts', 'src/combat/benchmark/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [CURRENT_SHEET_RELATIVE_IMPORT_PATTERN, NO_BUILDS_IMPORT_PATTERN],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/builds/components/**/*.ts'],
+    ignores: ['src/builds/components/**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'commander',
+              message: 'CLI flag parsing belongs in src/scripts/, not src/builds/components/.',
+            },
+          ],
+          patterns: [
+            CURRENT_SHEET_RELATIVE_IMPORT_PATTERN,
+            {
+              regex: '^(?:@src/combat/benchmark/|\\.\\.?/(?:.*/)?combat/benchmark/)',
+              message: 'src/builds/components/ must not import from src/combat/benchmark/.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['src/compiler/**/*.ts'],
     ignores: ['src/compiler/**/*.test.ts'],
     rules: {
@@ -96,17 +132,33 @@ export default [
         {
           paths: [
             { name: 'fs', message: 'src/compiler/ must remain pure; move I/O to src/scripts/.' },
-            { name: 'node:fs', message: 'src/compiler/ must remain pure; move I/O to src/scripts/.' },
+            {
+              name: 'node:fs',
+              message: 'src/compiler/ must remain pure; move I/O to src/scripts/.',
+            },
             { name: 'path', message: 'src/compiler/ must remain pure; move I/O to src/scripts/.' },
-            { name: 'node:path', message: 'src/compiler/ must remain pure; move I/O to src/scripts/.' },
-            { name: 'process', message: 'src/compiler/ must remain pure; move process access to src/scripts/.' },
-            { name: 'node:process', message: 'src/compiler/ must remain pure; move process access to src/scripts/.' },
-            { name: 'typescript', message: 'src/compiler/ must remain pure; move TS AST reading to src/scripts/.' },
+            {
+              name: 'node:path',
+              message: 'src/compiler/ must remain pure; move I/O to src/scripts/.',
+            },
+            {
+              name: 'process',
+              message: 'src/compiler/ must remain pure; move process access to src/scripts/.',
+            },
+            {
+              name: 'node:process',
+              message: 'src/compiler/ must remain pure; move process access to src/scripts/.',
+            },
+            {
+              name: 'typescript',
+              message: 'src/compiler/ must remain pure; move TS AST reading to src/scripts/.',
+            },
           ],
           patterns: [
             CURRENT_SHEET_RELATIVE_IMPORT_PATTERN,
             {
-              regex: '^(?:@src/character_sheet/creature|\\.\\.?/(?:.*/)?creature)(?:\\.[cm]?[jt]sx?)?$',
+              regex:
+                '^(?:@src/character_sheet/creature|\\.\\.?/(?:.*/)?creature)(?:\\.[cm]?[jt]sx?)?$',
               message: 'src/compiler/ must not import Creature.',
             },
             {
@@ -114,15 +166,18 @@ export default [
               message: 'src/compiler/ must not import weapons.',
             },
             {
-              regex: '^(?:@src/core_mechanics/damage_calculation|\\.\\.?/(?:.*/)?damage_calculation)(?:\\.[cm]?[jt]sx?)?$',
+              regex:
+                '^(?:@src/core_mechanics/damage_calculation|\\.\\.?/(?:.*/)?damage_calculation)(?:\\.[cm]?[jt]sx?)?$',
               message: 'src/compiler/ must not import damage_calculation (pulls in Creature).',
             },
             {
-              regex: '^(?:@src/character_sheet/sheet_worker|\\.\\.?/(?:.*/)?sheet_worker)(?:\\.[cm]?[jt]sx?)?$',
+              regex:
+                '^(?:@src/character_sheet/sheet_worker|\\.\\.?/(?:.*/)?sheet_worker)(?:\\.[cm]?[jt]sx?)?$',
               message: 'src/compiler/ must not import sheet_worker.',
             },
             {
-              regex: '^(?:@src/scripts/extract_feats|\\.\\.?/(?:.*/)?extract_feats)(?:\\.[cm]?[jt]sx?)?$',
+              regex:
+                '^(?:@src/scripts/extract_feats|\\.\\.?/(?:.*/)?extract_feats)(?:\\.[cm]?[jt]sx?)?$',
               message: 'src/compiler/ must not import extract_feats.',
             },
             {
@@ -175,7 +230,8 @@ export default [
             CURRENT_SHEET_RELATIVE_IMPORT_PATTERN,
             NO_BUILDS_IMPORT_PATTERN,
             {
-              regex: '^(?:@src/character_sheet/creature|\\.\\.?/(?:.*/)?creature)(?:\\.[cm]?[jt]sx?)?$',
+              regex:
+                '^(?:@src/character_sheet/creature|\\.\\.?/(?:.*/)?creature)(?:\\.[cm]?[jt]sx?)?$',
               message:
                 'Pure combat modules must not import Creature; use CombatantSnapshot / ability_adapter.ts.',
             },

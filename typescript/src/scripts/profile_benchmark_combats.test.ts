@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { BalanceCellResult, BalanceMatrixReport } from './balance_diagnostics';
+import {
+  DEFAULT_OUTLIER_THRESHOLDS,
+  type BenchmarkCellResult,
+  type BenchmarkReport,
+} from '@src/combat/benchmark/types';
 import {
   BenchmarkBaselineSnapshot,
   compareBenchmarkReports,
   formatBenchmarkComparison,
 } from './profile_benchmark_combats';
 import { emptyDprAttribution } from '@src/combat/combat_scenario';
-import { DEFAULT_OUTLIER_THRESHOLDS } from './balance_diagnostics';
 
-function makeCell(overrides: Partial<BalanceCellResult> = {}): BalanceCellResult {
+function makeCell(overrides: Partial<BenchmarkCellResult> = {}): BenchmarkCellResult {
   return {
     buildName: 'Stock Party',
     kind: 'stock_party',
@@ -37,11 +40,11 @@ function makeCell(overrides: Partial<BalanceCellResult> = {}): BalanceCellResult
 }
 
 function makeSnapshot(
-  cells: BalanceCellResult[],
+  cells: BenchmarkCellResult[],
   durationMs = 1000,
   totalTurns = 1000,
 ): BenchmarkBaselineSnapshot {
-  const report: BalanceMatrixReport = {
+  const report: BenchmarkReport = {
     cells,
     durationMs,
     iterations: 200,

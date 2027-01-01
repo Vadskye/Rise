@@ -1,6 +1,7 @@
 import { parentPort } from 'node:worker_threads';
 import { DicePool } from '@src/core_mechanics/dice_pool';
-import { runSnapshotCell, type SnapshotCellJob } from './balance_cell_runner';
+import { runSnapshotCell } from './cell_runner';
+import type { SnapshotCellJob } from './types';
 
 function isSerializedDicePool(value: Record<string, unknown>): boolean {
   return (

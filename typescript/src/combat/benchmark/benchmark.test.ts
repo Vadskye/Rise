@@ -2,23 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { loadRawBuild } from '@src/builds/build_loader';
 import { generateStockBuildSpecs } from '@src/builds/creature_to_build_spec';
 import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
-import { emptyDprAttribution, CombatScenario } from '@src/combat/combat_scenario';
+import { CombatScenario, emptyDprAttribution } from '@src/combat/combat_scenario';
 import { createSeededRng } from '@src/combat/dice';
 import type { CombatantSnapshot, DprAttribution } from '@src/combat/combat_types';
-import {
-  BalanceCellResult,
-  buildMarkdownSummary,
-  classifyOutliers,
-  parseBalanceSort,
-  parseEncounterKind,
-  parseMonsterRoles,
-  runBalanceMatrix,
-  sortBalanceCells,
-  SQUAD_SIZE,
-  withUniqueMemberIds,
-} from './balance_diagnostics';
+import { classifyOutliers, sortBenchmarkCells } from './analysis';
+import { withUniqueMemberIds } from './encounters';
+import { buildMarkdownSummary, formatBuildName } from './report';
+import { runBenchmark } from './runner';
+import { SQUAD_SIZE, type BenchmarkCellResult } from './types';
 
-function makeCell(overrides: Partial<BalanceCellResult>): BalanceCellResult {
+function makeCell(overrides: Partial<BenchmarkCellResult>): BenchmarkCellResult {
   return {
     buildName: 'Test Build',
     kind: 'stock_solo',
@@ -108,6 +101,65 @@ function sumAdditiveDpr(dpr: DprAttribution): number {
   );
 }
 
+describe('formatBuildName', () => {
+  it('uses weaponGroup with non-pipe separator when present', () => {
+    expect(
+      formatBuildName({
+        baseClass: 'fighter',
+        level: 5,
+        weapons: ['handaxe', 'handaxe', 'greataxe'],
+        weaponGroup: 'Axes',
+      }),
+    ).toBe('Fighter · wpn:Axes');
+  });
+
+  it('falls back to joined weapons when weaponGroup is omitted', () => {
+    expect(
+      formatBuildName({
+        baseClass: 'fighter',
+        level: 5,
+        weapons: ['handaxe', 'greataxe'],
+      }),
+    ).toBe('Fighter · wpn:handaxe+greataxe');
+  });
+
+  it('renders wpn:none for an empty weapons array', () => {
+    expect(
+      formatBuildName({
+        baseClass: 'fighter',
+        level: 5,
+        weapons: [],
+      }),
+    ).toBe('Fighter · wpn:none');
+  });
+
+  it('omits wpn: when weapons is undefined', () => {
+    expect(
+      formatBuildName({
+        baseClass: 'fighter',
+        level: 5,
+      }),
+    ).toBe('Fighter');
+  });
+
+  it('formats all component parts with middle-dot separator', () => {
+    expect(
+      formatBuildName({
+        baseClass: 'druid',
+        level: 11,
+        focusAttributes: ['intelligence', 'willpower'],
+        archetypes: ['Elementalist', 'Shifter'],
+        bodyArmor: 'light',
+        shield: 'none',
+        weapons: ['quarterstaff'],
+        abilities: 'Pyromancy',
+      }),
+    ).toBe(
+      'Druid · intelligence/willpower · Elementalist+Shifter · armor:light · shield:none · wpn:quarterstaff · ab:Pyromancy',
+    );
+  });
+});
+
 describe('classifyOutliers', () => {
   it('applies exact DPR ratio boundaries (1.49 none, 1.50 high_dpr, 2.00 severe_dpr only)', () => {
     const baseline = makeCell({
@@ -118,7 +170,7 @@ describe('classifyOutliers', () => {
       turns: { average: 10, min: 10, median: 10, p90: 10, max: 10 },
     });
 
-    const cells: BalanceCellResult[] = [
+    const cells: BenchmarkCellResult[] = [
       baseline,
       makeCell({
         buildName: 'ratio_149',
@@ -159,7 +211,7 @@ describe('classifyOutliers', () => {
       turns: { average: 100, min: 100, median: 100, p90: 100, max: 100 },
     });
 
-    const cells: BalanceCellResult[] = [
+    const cells: BenchmarkCellResult[] = [
       baseline,
       makeCell({
         buildName: 'ttk_067',
@@ -308,41 +360,13 @@ describe('randomizeTeamSizes', () => {
   });
 });
 
-describe('parseMonsterRoles', () => {
-  it('accepts all and valid single roles case-insensitively, rejecting invalid names', () => {
-    expect(parseMonsterRoles('all')).toEqual([
-      'brute',
-      'leader',
-      'skirmisher',
-      'sniper',
-      'warrior',
-    ]);
-    expect(parseMonsterRoles('  Brute ')).toEqual(['brute']);
-    expect(() => parseMonsterRoles('boss')).toThrow(
-      /all, brute, leader, skirmisher, sniper, warrior/i,
-    );
-  });
-});
-
-describe('parseEncounterKind', () => {
-  it('accepts valid encounter kinds case-insensitively and rejects invalid names', () => {
-    expect(parseEncounterKind('average_stock')).toBe('average_stock');
-    expect(parseEncounterKind('std_monsters')).toBe('std_monsters');
-    expect(parseEncounterKind('non_elite_squad')).toBe('non_elite_squad');
-    expect(parseEncounterKind('  SOLO_ELITE ')).toBe('solo_elite');
-    expect(() => parseEncounterKind('boss_rush')).toThrow(
-      /average_stock, std_monsters, non_elite_squad, solo_elite/i,
-    );
-  });
-});
-
-describe('runBalanceMatrix', () => {
+describe('runBenchmark', () => {
   it('rejects non-positive iterations', () => {
-    expect(() => runBalanceMatrix({ seed: 1, iterations: 0, levels: [11] })).toThrow(/iterations/i);
+    expect(() => runBenchmark({ seed: 1, iterations: 0, levels: [11] })).toThrow(/iterations/i);
   });
 
   it('defaults to average_stock, std_monsters, and single elite leader with zero warnings', () => {
-    const report = runBalanceMatrix({
+    const report = runBenchmark({
       seed: 7,
       iterations: 1,
       levels: [11],
@@ -366,11 +390,11 @@ describe('runBalanceMatrix', () => {
   });
 
   it('runs all 5 roles individually (11 cells per level) when monsterRoles is all', () => {
-    const report = runBalanceMatrix({
+    const report = runBenchmark({
       seed: 7,
       iterations: 1,
       levels: [11],
-      monsterRoles: parseMonsterRoles('all'),
+      monsterRoles: ['brute', 'leader', 'skirmisher', 'sniper', 'warrior'],
     });
     expect(report.warnings).toEqual([]);
     expect(report.monsterRoles).toEqual(['brute', 'leader', 'skirmisher', 'sniper', 'warrior']);
@@ -382,7 +406,7 @@ describe('runBalanceMatrix', () => {
   });
 
   it('filters to solo_elite when encounter is set to solo_elite', () => {
-    const report = runBalanceMatrix({
+    const report = runBenchmark({
       seed: 7,
       iterations: 1,
       levels: [11],
@@ -399,7 +423,7 @@ describe('runBalanceMatrix', () => {
   });
 
   it('filters to solo_elite across requested monsterRoles', () => {
-    const report = runBalanceMatrix({
+    const report = runBenchmark({
       seed: 7,
       iterations: 1,
       levels: [11],
@@ -413,7 +437,7 @@ describe('runBalanceMatrix', () => {
   });
 
   it('warns when requested encounter is incompatible with monsterRoles setting', () => {
-    const missingRoleReport = runBalanceMatrix({
+    const missingRoleReport = runBenchmark({
       seed: 7,
       iterations: 1,
       levels: [11],
@@ -424,7 +448,7 @@ describe('runBalanceMatrix', () => {
       expect.stringContaining('Encounter "non_elite_squad" requires --monster-role'),
     ]);
 
-    const withRoleReport = runBalanceMatrix({
+    const withRoleReport = runBenchmark({
       seed: 7,
       iterations: 1,
       levels: [11],
@@ -438,14 +462,14 @@ describe('runBalanceMatrix', () => {
   });
 
   it('duplicates build-group PCs 4x, reports per-character DPR, and stays deterministic', () => {
-    const first = runBalanceMatrix({
+    const first = runBenchmark({
       seed: 42,
       iterations: 2,
       levels: [11],
       buildGroups: ['stock', 'outliers'],
       monsterRoles: ['brute'],
     });
-    const second = runBalanceMatrix({
+    const second = runBenchmark({
       seed: 42,
       iterations: 2,
       levels: [11],
@@ -519,7 +543,8 @@ describe('runBalanceMatrix', () => {
     }
 
     const md = buildMarkdownSummary(first);
-    expect(md).toContain('# Balance Diagnostics Matrix');
+    expect(md).toContain('# Combat Benchmark');
+    expect(md).toContain('## Benchmark Results');
     expect(md).toContain('Standard Party 11');
   }, 60_000);
 });
@@ -565,6 +590,9 @@ describe('buildMarkdownSummary', () => {
         }),
       ],
     });
+
+    expect(md).toContain('# Combat Benchmark');
+    expect(md).toContain('## Benchmark Results');
 
     const tableLines = md.split('\n').filter((line) => line.startsWith('|'));
     expect(tableLines).toHaveLength(4);
@@ -620,7 +648,7 @@ describe('buildMarkdownSummary', () => {
   });
 
   it('generates stock_solo cells for each requested level when buildGroups includes stock', () => {
-    const report = runBalanceMatrix({
+    const report = runBenchmark({
       seed: 42,
       iterations: 1,
       levels: [5, 11],
@@ -638,21 +666,7 @@ describe('buildMarkdownSummary', () => {
   });
 });
 
-describe('parseBalanceSort', () => {
-  it('accepts valid sort keys case-insensitively and trims whitespace', () => {
-    expect(parseBalanceSort('build')).toBe('build');
-    expect(parseBalanceSort(' DPR ')).toBe('dpr');
-    expect(parseBalanceSort('winrate')).toBe('winrate');
-    expect(parseBalanceSort('Accuracy')).toBe('accuracy');
-    expect(parseBalanceSort('CV')).toBe('cv');
-  });
-
-  it('throws on invalid sort keys', () => {
-    expect(() => parseBalanceSort('turns')).toThrow(/Invalid --sort value: "turns"/);
-  });
-});
-
-describe('sortBalanceCells', () => {
+describe('sortBenchmarkCells', () => {
   const sampleCells = [
     makeCell({
       buildName: 'Beta',
@@ -701,11 +715,11 @@ describe('sortBalanceCells', () => {
     }),
   ];
 
-  const keyOf = (cells: BalanceCellResult[]) =>
+  const keyOf = (cells: BenchmarkCellResult[]) =>
     cells.map((c) => `${c.buildName}:${c.level}:${c.encounter}`);
 
   it('sorts by build, then level, then encounter alphabetically (solo_elite before std_monsters)', () => {
-    expect(keyOf(sortBalanceCells(sampleCells, 'build'))).toEqual([
+    expect(keyOf(sortBenchmarkCells(sampleCells, 'build'))).toEqual([
       'Alpha:5:solo_elite',
       'Alpha:5:std_monsters',
       'Alpha:10:std_monsters',
@@ -715,14 +729,13 @@ describe('sortBalanceCells', () => {
   });
 
   it('treats sortByBuild as a no-op when sortKey is build', () => {
-    expect(keyOf(sortBalanceCells(sampleCells, 'build', true))).toEqual(
-      keyOf(sortBalanceCells(sampleCells, 'build', false)),
+    expect(keyOf(sortBenchmarkCells(sampleCells, 'build', true))).toEqual(
+      keyOf(sortBenchmarkCells(sampleCells, 'build', false)),
     );
   });
 
   it('sorts descending by dpr using damageVariance.mean when available', () => {
-    // Alpha:5:solo_elite=20, Beta:5:solo_elite=18, Beta:5:std_monsters=12, Alpha:10:std_monsters=8, Alpha:5:std_monsters=6
-    expect(keyOf(sortBalanceCells(sampleCells, 'dpr'))).toEqual([
+    expect(keyOf(sortBenchmarkCells(sampleCells, 'dpr'))).toEqual([
       'Alpha:5:solo_elite',
       'Beta:5:solo_elite',
       'Beta:5:std_monsters',
@@ -732,8 +745,7 @@ describe('sortBalanceCells', () => {
   });
 
   it('sorts descending by winrate with build/level/encounter tie-breaking', () => {
-    // 90, 70 (Beta:5:solo_elite), 70 (Beta:5:std_monsters), 50, 40
-    expect(keyOf(sortBalanceCells(sampleCells, 'winrate'))).toEqual([
+    expect(keyOf(sortBenchmarkCells(sampleCells, 'winrate'))).toEqual([
       'Alpha:5:solo_elite',
       'Beta:5:solo_elite',
       'Beta:5:std_monsters',
@@ -743,8 +755,7 @@ describe('sortBalanceCells', () => {
   });
 
   it('sorts descending by accuracy and places undefined last', () => {
-    // 80, 75, 60, 55, undefined
-    expect(keyOf(sortBalanceCells(sampleCells, 'accuracy'))).toEqual([
+    expect(keyOf(sortBenchmarkCells(sampleCells, 'accuracy'))).toEqual([
       'Beta:5:solo_elite',
       'Alpha:5:solo_elite',
       'Beta:5:std_monsters',
@@ -754,8 +765,7 @@ describe('sortBalanceCells', () => {
   });
 
   it('sorts descending by cv and places undefined last with alphabetical tie-breaking', () => {
-    // 80, 50, 40, undefined (Alpha:5:std_monsters), undefined (Alpha:10:std_monsters)
-    expect(keyOf(sortBalanceCells(sampleCells, 'cv'))).toEqual([
+    expect(keyOf(sortBenchmarkCells(sampleCells, 'cv'))).toEqual([
       'Alpha:5:solo_elite',
       'Beta:5:std_monsters',
       'Beta:5:solo_elite',
@@ -765,8 +775,7 @@ describe('sortBalanceCells', () => {
   });
 
   it('groups by (buildName, level) and averages defined metrics when sortByBuild is true', () => {
-    // DPR avg: Beta:5 = (18+12)/2 = 15, Alpha:5 = (20+6)/2 = 13, Alpha:10 = 8
-    expect(keyOf(sortBalanceCells(sampleCells, 'dpr', true))).toEqual([
+    expect(keyOf(sortBenchmarkCells(sampleCells, 'dpr', true))).toEqual([
       'Beta:5:solo_elite',
       'Beta:5:std_monsters',
       'Alpha:5:solo_elite',
@@ -774,8 +783,7 @@ describe('sortBalanceCells', () => {
       'Alpha:10:std_monsters',
     ]);
 
-    // CV avg (excluding undefined): Alpha:5 = 80/1 = 80, Beta:5 = (50+40)/2 = 45, Alpha:10 = undefined (last)
-    expect(keyOf(sortBalanceCells(sampleCells, 'cv', true))).toEqual([
+    expect(keyOf(sortBenchmarkCells(sampleCells, 'cv', true))).toEqual([
       'Alpha:5:solo_elite',
       'Alpha:5:std_monsters',
       'Beta:5:solo_elite',
@@ -783,8 +791,7 @@ describe('sortBalanceCells', () => {
       'Alpha:10:std_monsters',
     ]);
 
-    // Accuracy avg (excluding undefined): Beta:5 = (60+80)/2 = 70, Alpha:5 = (75+55)/2 = 65, Alpha:10 = undefined (last)
-    expect(keyOf(sortBalanceCells(sampleCells, 'accuracy', true))).toEqual([
+    expect(keyOf(sortBenchmarkCells(sampleCells, 'accuracy', true))).toEqual([
       'Beta:5:solo_elite',
       'Beta:5:std_monsters',
       'Alpha:5:solo_elite',
@@ -795,7 +802,7 @@ describe('sortBalanceCells', () => {
 
   it('does not mutate the input array', () => {
     const original = [...sampleCells];
-    sortBalanceCells(sampleCells, 'dpr', true);
+    sortBenchmarkCells(sampleCells, 'dpr', true);
     expect(keyOf(sampleCells)).toEqual(keyOf(original));
   });
 });

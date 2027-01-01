@@ -2,7 +2,8 @@ import * as fs from 'fs';
 import * as inspector from 'inspector';
 import * as path from 'path';
 import cli from 'commander';
-import { BalanceCellResult, BalanceMatrixReport, runBalanceMatrix } from './balance_diagnostics';
+import { runBenchmark } from '@src/combat/benchmark/runner';
+import type { BenchmarkCellResult, BenchmarkReport } from '@src/combat/benchmark/types';
 
 export interface BenchmarkBaselineSnapshot {
   readonly seed: number;
@@ -11,7 +12,7 @@ export interface BenchmarkBaselineSnapshot {
   readonly durationMs: number;
   readonly totalCombats: number;
   readonly totalTurns: number;
-  readonly report: BalanceMatrixReport;
+  readonly report: BenchmarkReport;
 }
 
 export interface CellParityDiff {
@@ -49,11 +50,11 @@ const DEFAULT_TOLERANCES: Required<BenchmarkComparisonTolerances> = {
   cvPct: 0.5,
 };
 
-function cellKey(cell: BalanceCellResult): string {
+function cellKey(cell: BenchmarkCellResult): string {
   return `${cell.buildName}::${cell.level}::${cell.encounter}::${cell.monsterRole ?? ''}`;
 }
 
-export function computeTotals(report: BalanceMatrixReport): {
+export function computeTotals(report: BenchmarkReport): {
   totalCombats: number;
   totalTurns: number;
 } {
@@ -76,12 +77,12 @@ export function compareBenchmarkReports(
     ...tolerances,
   };
 
-  const baselineMap = new Map<string, BalanceCellResult>();
+  const baselineMap = new Map<string, BenchmarkCellResult>();
   for (const cell of baseline.report.cells) {
     baselineMap.set(cellKey(cell), cell);
   }
 
-  const currentMap = new Map<string, BalanceCellResult>();
+  const currentMap = new Map<string, BenchmarkCellResult>();
   for (const cell of current.report.cells) {
     currentMap.set(cellKey(cell), cell);
   }
@@ -307,7 +308,7 @@ async function main() {
     .filter((g) => g.length > 0);
 
   const report = runWithOptionalProfile(cli.outProfile ? String(cli.outProfile) : undefined, () =>
-    runBalanceMatrix({
+    runBenchmark({
       iterations,
       seed,
       buildGroups,

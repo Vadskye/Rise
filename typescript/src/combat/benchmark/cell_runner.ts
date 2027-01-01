@@ -5,34 +5,12 @@ import {
   emptyDprAttribution,
   scaleDprAttribution,
 } from '@src/combat/combat_scenario';
-import type { CombatantSnapshot } from '@src/combat/combat_types';
 import type { BuildComponentSelection } from '@src/builds/components/types';
-import type { BalanceCellResult, EncounterKind } from './balance_diagnostics';
-
-export interface SnapshotCellJob {
-  buildName: string;
-  kind: BalanceCellResult['kind'];
-  baseClass: RiseBaseClass;
-  level: number;
-  encounter: EncounterKind;
-  monsterRole?: RiseMonsterRole;
-  enemyLabel: string;
-  partyTeamName: string;
-  enemyTeamName: string;
-  partyMembers: readonly CombatantSnapshot[];
-  enemyMembers: readonly CombatantSnapshot[];
-  iterations: number;
-  seed: number;
-  dprDivisor?: number;
-  randomizeTeamSizes?: { min: number; max: number };
-  verbose: boolean;
-  components?: BuildComponentSelection;
-  warningCount?: number;
-}
+import type { BenchmarkCellResult, EncounterKind, SnapshotCellJob } from './types';
 
 export function buildCellFromResult(params: {
   buildName: string;
-  kind: BalanceCellResult['kind'];
+  kind: BenchmarkCellResult['kind'];
   baseClass: RiseBaseClass;
   level: number;
   encounter: EncounterKind;
@@ -45,7 +23,7 @@ export function buildCellFromResult(params: {
   result: CombatSimulationResult;
   components?: BuildComponentSelection;
   warningCount?: number;
-}): BalanceCellResult {
+}): BenchmarkCellResult {
   const { teamName, result } = params;
   const dprDivisor = params.dprDivisor ?? 1;
   const rawDpr = result.averageDprByTeam?.[teamName] ?? emptyDprAttribution();
@@ -120,7 +98,7 @@ export function buildCellFromResult(params: {
   };
 }
 
-export function runSnapshotCell(params: SnapshotCellJob): BalanceCellResult {
+export function runSnapshotCell(params: SnapshotCellJob): BenchmarkCellResult {
   if (params.enemyMembers.length === 0) {
     throw new Error(
       `Cannot run ${params.buildName} (${params.encounter}) with an empty enemy team.`,

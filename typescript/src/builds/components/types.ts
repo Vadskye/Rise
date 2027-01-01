@@ -33,6 +33,7 @@ export interface BuildComponentSelection {
   readonly bodyArmor?: ArmorTier; // Defaults to class stock tier
   readonly shield?: ArmorTier; // Defaults to class stock tier
   readonly weapons?: readonly CanonicalWeaponName[]; // Direct canonical weapon names (includes PLURAL_WEAPONS keys)
+  readonly weaponGroup?: string; // Optional weapon group label (e.g. 'Axes') for display naming
   readonly abilities?: string; // Mystic sphere name, combat style name, 'generic_spells', or 'none'
   readonly feats?: readonly BuildFeatChoice[]; // Optional 6th slot; defaults to []
   readonly name?: string;
