@@ -501,7 +501,7 @@ export class Creature implements CreaturePropertyMap {
   // This skips over existing weapons to make sure it's an additive process.
   // Adding a copy of an existing weapon is a no-op unless `allowDuplicate` is true.
   addWeapon(weapon: MonsterWeapon, options?: { allowDuplicate?: boolean }) {
-    for (let weaponIndex = 0; weaponIndex <= 10; weaponIndex++) {
+    for (let weaponIndex = 0; weaponIndex <= 20; weaponIndex++) {
       const key = `weapon_${weaponIndex}_name`;
       const existingWeapon = this.sheet.getPropertyValue(key);
       if (existingWeapon === weapon && !options?.allowDuplicate) {
@@ -511,7 +511,7 @@ export class Creature implements CreaturePropertyMap {
         return;
       }
     }
-    throw new Error(`Creature ${this.name}: Creatures shouldn't have more than 10 weapons.`);
+    throw new Error(`Creature ${this.name}: Creatures shouldn't have more than 20 weapons.`);
   }
 
   getEquipment(): EquippedItem[] {

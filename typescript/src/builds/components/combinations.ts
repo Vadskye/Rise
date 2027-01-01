@@ -71,7 +71,7 @@ export function getAllArchetypeCombinations(baseClass: StockClass): ClassArchety
 export function getAllWeaponGroupLoadouts(): Array<Required<WeaponLoadout>> {
   const byGroup = new Map<string, CanonicalWeaponName[]>();
   for (const weapon of WEAPONS_DATA) {
-    if (weapon.damageDice === null || !isWeapon(weapon.id)) {
+    if (weapon.damageDice === null || !isWeapon(weapon.id) || weapon.isExotic) {
       continue;
     }
     const isLight = weapon.tags.includes('Light');
