@@ -180,6 +180,9 @@ export function buildParsedAbility(
     ...(acc.castingMeta ? { castingMeta: acc.castingMeta } : {}),
     ...(acc.genericSphereChoice ? { genericSphereChoice: true } : {}),
     ...(acc.powerBasis ? { powerBasis: acc.powerBasis } : {}),
+    ...(acc.hybridPowerStrengthFactor !== undefined
+      ? { hybridPowerStrengthFactor: acc.hybridPowerStrengthFactor }
+      : {}),
     ...(acc.defenses ? { defenses: acc.defenses } : {}),
     ...(acc.defenseOverride ? { defenseOverride: acc.defenseOverride } : {}),
     ...(acc.targetRange ? { targetRange: acc.targetRange } : {}),

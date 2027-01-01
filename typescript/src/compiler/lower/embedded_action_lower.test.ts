@@ -513,6 +513,84 @@ describe('embedded_action_lower (Step 3: 6 archetype standard-action abilities)'
     }
   });
 
+  it('compiles Smite from .tex across ranks 1..7 with hybrid power and rank scaling', () => {
+    const { block, unitKey } = loadArchetypeEmbeddedBlock('ZealousWarrior', 'Smite');
+    const expectedWeaponMult = new Map<number, number | undefined>([
+      [1, undefined],
+      [2, undefined],
+      [3, undefined],
+      [4, 2],
+      [5, 2],
+      [6, 4],
+      [7, 4],
+    ]);
+    for (const rank of [1, 2, 3, 4, 5, 6, 7]) {
+      const outcome = routeEmbeddedAbility(block, { corpus: 'archetype', unitKey, rank });
+      expect(outcome.status).toBe('compiled');
+      if (outcome.status === 'compiled' && outcome.ir.kind === 'attack') {
+        expect(outcome.ir.isMagical).toBe(true);
+        expect(outcome.ir.options.isStrike).toBe(true);
+        expect(outcome.ir.hybridPowerStrengthFactor).toBe(rank >= 2 ? 1 : 0.5);
+        expect(outcome.ir.options.weaponMultiplier).toBe(expectedWeaponMult.get(rank));
+        if (rank >= 3) {
+          expect(outcome.ir.options.extraDamage?.powerFactor).toBe(rank >= 5 ? 1 : 0.5);
+        } else {
+          expect(outcome.ir.options.extraDamage).toBeUndefined();
+        }
+        if (rank === 7) {
+          expect(outcome.ir.options.extraDamage?.powerPerDie).toEqual({
+            dieSize: 6,
+            powerDivisor: 2,
+          });
+        } else {
+          expect(outcome.ir.options.extraDamage?.powerPerDie).toBeUndefined();
+        }
+      }
+    }
+  });
+
+  it('compiles Elemental Infusion from .tex across ranks 1..7 with elemental tag choices, hybrid power, and rank scaling', () => {
+    const { block, unitKey } = loadArchetypeEmbeddedBlock('Elementalist', 'Elemental Infusion');
+    const expectedWeaponMult = new Map<number, number | undefined>([
+      [1, undefined],
+      [2, undefined],
+      [3, undefined],
+      [4, 2],
+      [5, 2],
+      [6, 4],
+      [7, 4],
+    ]);
+    for (const rank of [1, 2, 3, 4, 5, 6, 7]) {
+      const outcome = routeEmbeddedAbility(block, { corpus: 'archetype', unitKey, rank });
+      expect(outcome.status).toBe('compiled');
+      if (outcome.status === 'compiled' && outcome.ir.kind === 'attack') {
+        expect(outcome.ir.isMagical).toBe(true);
+        expect(outcome.ir.options.isStrike).toBe(true);
+        expect(outcome.ir.options.variantChoices).toEqual([
+          { label: 'Air' },
+          { label: 'Earth' },
+          { label: 'Fire' },
+          { label: 'Water' },
+        ]);
+        expect(outcome.ir.hybridPowerStrengthFactor).toBe(rank >= 2 ? 0.5 : undefined);
+        expect(outcome.ir.options.weaponMultiplier).toBe(expectedWeaponMult.get(rank));
+        if (rank >= 3) {
+          expect(outcome.ir.options.extraDamage?.powerFactor).toBe(rank >= 5 ? 1 : 0.5);
+        } else {
+          expect(outcome.ir.options.extraDamage).toBeUndefined();
+        }
+        if (rank === 7) {
+          expect(outcome.ir.options.extraDamage?.powerPerDie).toEqual({
+            dieSize: 6,
+            powerDivisor: 2,
+          });
+        } else {
+          expect(outcome.ir.options.extraDamage?.powerPerDie).toBeUndefined();
+        }
+      }
+    }
+  });
+
   it('rejects malformed tag choices, orphan tag notes, invalid multipliers, and unranked upgrades', () => {
     const malformedTag = routeEmbeddedAbility(
       {

@@ -228,7 +228,8 @@ export interface ParsedRankUpgrade {
     | 'extra_damage_power_per_die'
     | 'conditional_multiplier_upgrade'
     | 'versatile_blow_upgrade'
-    | 'heal_dice';
+    | 'heal_dice'
+    | 'hybrid_power_strength';
   readonly value?: number;
   readonly replace?: boolean;
   readonly dice?: DicePool;
@@ -381,6 +382,7 @@ export interface ParsedAbility {
   readonly castingMeta?: ParsedCastingMeta;
   readonly genericSphereChoice?: boolean;
   readonly powerBasis?: 'higher_of_mundane_or_magical';
+  readonly hybridPowerStrengthFactor?: 0.5 | 1;
   readonly defenses?: readonly RiseDefense[];
   readonly defenseOverride?: { readonly defense: RiseDefense; readonly replaces: RiseDefense };
   readonly targetRange?: RangeBandCode;
@@ -524,6 +526,7 @@ export interface AbilityAccumulator {
   areaSpec?: ParsedAreaSpec;
   damageFormula?: ParsedDamageFormula;
   powerBasis?: 'higher_of_mundane_or_magical';
+  hybridPowerStrengthFactor?: 0.5 | 1;
   selfHpLossFraction?: number;
   requireInjured: boolean;
   speedBonus?: { readonly amount: number; readonly bonusType: 'enhancement' };

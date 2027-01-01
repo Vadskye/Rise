@@ -390,6 +390,7 @@ function applyRankUpgrades(
         break;
       case 'heal_dice':
       case 'extra_damage':
+      case 'hybrid_power_strength':
         break;
     }
   }
@@ -454,6 +455,18 @@ function lowerAttackAbility(
   const isMagical = meta.corpus === 'spell' || meta.corpus === 'cantrip';
   const powerMultiplier = resolvePowerMultiplier(parsed);
   const useHigherPower = parsed.powerBasis === 'higher_of_mundane_or_magical';
+  let hybridPowerStrengthFactor = parsed.hybridPowerStrengthFactor;
+  if (scale !== undefined && parsed.rankUpgrades.length > 0) {
+    for (const upgrade of parsed.rankUpgrades) {
+      if (
+        upgrade.level <= scale &&
+        upgrade.kind === 'hybrid_power_strength' &&
+        upgrade.powerFactor !== undefined
+      ) {
+        hybridPowerStrengthFactor = upgrade.powerFactor;
+      }
+    }
+  }
   const hasEscapeHatch = Boolean(hatch && (parsed.delayedHook || parsed.bespokeRider));
   const hooks = extractAttackHooks(parsed, defenses, isMagical, powerMultiplier);
 
@@ -477,6 +490,7 @@ function lowerAttackAbility(
     ...(parsed.damageFormula ? { damageDice: combineDamageDice(parsed.damageFormula) } : {}),
     powerMultiplier,
     ...(useHigherPower ? { useHigherPower: true } : {}),
+    ...(hybridPowerStrengthFactor !== undefined ? { hybridPowerStrengthFactor } : {}),
     ...(parsed.areaSpec ? { areaShape: parsed.areaSpec.shape } : {}),
     ...(parsed.areaSpec ? { areaSize: parsed.areaSpec.size } : {}),
     // areaRange is the area origin range (distinct from cast/attack range).

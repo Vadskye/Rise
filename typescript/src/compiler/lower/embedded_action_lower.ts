@@ -87,6 +87,9 @@ function applyMacroIsMagical(ir: CompiledActionIR, macro: string): CompiledActio
   if (ir.kind === 'self_buff' || ir.kind === 'heal') {
     return { ...ir, isMagical };
   }
+  if (ir.kind === 'attack' && isMagical && !ir.isMagical) {
+    return { ...ir, isMagical: true };
+  }
   return ir;
 }
 

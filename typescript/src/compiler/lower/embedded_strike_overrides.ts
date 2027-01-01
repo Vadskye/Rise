@@ -405,65 +405,6 @@ export const EMBEDDED_STRIKE_OVERRIDES: Readonly<Record<string, EmbeddedOverride
         spatialExclusions: ['vertical_height', 'knockback_fling'],
       };
     },
-    elemental_infusion: (name, context) => {
-      const rank = context.rank ?? 3;
-      return {
-        kind: 'attack',
-        unitKey: context.unitKey,
-        name,
-        sourceKind: context.corpus,
-        rank,
-        isMagical: true,
-        defenses: ['armor_defense'],
-        powerMultiplier: 1,
-        ...(rank >= 2 ? { hybridPowerStrengthFactor: 0.5 as const } : {}),
-        usageTime: 'standard',
-        options: {
-          isStrike: true,
-          weaponMultiplier: rank >= 6 ? 3 : rank >= 5 ? 2 : 1,
-          extraDamage:
-            rank >= 7
-              ? { dice: DicePool.xdy(2, 6), powerPerDie: { dieSize: 6, powerDivisor: 6 } }
-              : rank >= 4
-                ? { dice: DicePool.xdy(1, 6), powerPerDie: { dieSize: 6, powerDivisor: 8 } }
-                : { dice: DicePool.xdy(1, 6) },
-          variantChoices: [
-            { label: 'Air' },
-            { label: 'Earth' },
-            { label: 'Fire' },
-            { label: 'Water' },
-          ],
-        },
-        hooks: [],
-      };
-    },
-    smite: (name, context) => {
-      const rank = context.rank ?? 3;
-      return {
-        kind: 'attack',
-        unitKey: context.unitKey,
-        name,
-        sourceKind: context.corpus,
-        rank,
-        isMagical: true,
-        defenses: ['armor_defense'],
-        powerMultiplier: 1,
-        hybridPowerStrengthFactor: rank >= 2 ? 1 : 0.5,
-        usageTime: 'standard',
-        options: {
-          isStrike: true,
-          weaponMultiplier: rank >= 6 ? 4 : rank >= 4 ? 2 : 1,
-          ...(rank >= 7
-            ? { extraDamage: { powerPerDie: { dieSize: 6, powerDivisor: 2 } } }
-            : rank >= 5
-              ? { extraDamage: { powerFactor: 1 } }
-              : rank >= 3
-                ? { extraDamage: { powerFactor: 0.5 } }
-                : {}),
-        },
-        hooks: [],
-      };
-    },
     shifting_claw: (name, context) => {
       const rank = context.rank ?? 3;
       return {

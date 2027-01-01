@@ -106,6 +106,15 @@ export function foldClauseItem(
         kind: 'heal_dice',
         dice: item.dice,
       });
+    } else if (
+      item.kind === 'hybrid_power_strength' ||
+      item.kind === 'rank_hybrid_power_strength'
+    ) {
+      acc.rankUpgrades.push({
+        level: segment.rankLevel,
+        kind: 'hybrid_power_strength',
+        powerFactor: item.factor,
+      });
     } else {
       acc.unparsedClauses.push(segment.text);
     }
@@ -432,6 +441,15 @@ export function foldClauseItem(
       if (acc.beadRange) {
         acc.targetRange = acc.beadRange;
       }
+      return;
+    case 'hybrid_power_strength':
+      acc.hybridPowerStrengthFactor = item.factor;
+      return;
+    case 'rank_hybrid_power_strength':
+      acc.unparsedClauses.push(segment.text);
+      return;
+    case 'alignment_self_damage_note':
+      // Alignment-conditional self-damage drawback is unmodeled in the combat simulator.
       return;
     case 'rank_double_weapon_damage':
     case 'rank_extra_damage':

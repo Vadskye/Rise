@@ -65,8 +65,6 @@ const DEFERRED_ENGINE_GAPS = [
 ] as const;
 
 const DEFERRED_STRIKES = [
-  'elemental_infusion',
-  'smite',
   'shifting_claw',
   'sharpening_slash',
   'violent_hand',
@@ -143,77 +141,6 @@ describe('embedded_overrides Step 3 coverage', () => {
   });
 
   it('scales embedded strike overrides across ranks and levels', () => {
-    const ei1 = EMBEDDED_STRIKE_OVERRIDES.elemental_infusion!(
-      'Elemental Infusion',
-      ctx({ rank: 1 }),
-    );
-    const ei4 = EMBEDDED_STRIKE_OVERRIDES.elemental_infusion!(
-      'Elemental Infusion',
-      ctx({ rank: 4 }),
-    );
-    const ei7 = EMBEDDED_STRIKE_OVERRIDES.elemental_infusion!(
-      'Elemental Infusion',
-      ctx({ rank: 7 }),
-    );
-    expect(ei1.kind).toBe('attack');
-    if (ei1.kind === 'attack' && ei4.kind === 'attack' && ei7.kind === 'attack') {
-      expect(ei1.isMagical).toBe(true);
-      expect(ei1.hybridPowerStrengthFactor).toBeUndefined();
-      expect(ei1.options.variantChoices?.map((v) => v.label)).toEqual([
-        'Air',
-        'Earth',
-        'Fire',
-        'Water',
-      ]);
-      expect(ei4.hybridPowerStrengthFactor).toBe(0.5);
-      expect(ei4.options.extraDamage?.powerPerDie?.powerDivisor).toBe(8);
-      expect(ei7.options.weaponMultiplier).toBe(3);
-      expect(ei7.options.extraDamage?.powerPerDie?.powerDivisor).toBe(6);
-    }
-
-    const smite1 = EMBEDDED_STRIKE_OVERRIDES.smite!('Smite', ctx({ rank: 1 }));
-    const smite2 = EMBEDDED_STRIKE_OVERRIDES.smite!('Smite', ctx({ rank: 2 }));
-    const smite3 = EMBEDDED_STRIKE_OVERRIDES.smite!('Smite', ctx({ rank: 3 }));
-    const smite4 = EMBEDDED_STRIKE_OVERRIDES.smite!('Smite', ctx({ rank: 4 }));
-    const smite5 = EMBEDDED_STRIKE_OVERRIDES.smite!('Smite', ctx({ rank: 5 }));
-    const smite6 = EMBEDDED_STRIKE_OVERRIDES.smite!('Smite', ctx({ rank: 6 }));
-    const smite7 = EMBEDDED_STRIKE_OVERRIDES.smite!('Smite', ctx({ rank: 7 }));
-    if (
-      smite1.kind === 'attack' &&
-      smite2.kind === 'attack' &&
-      smite3.kind === 'attack' &&
-      smite4.kind === 'attack' &&
-      smite5.kind === 'attack' &&
-      smite6.kind === 'attack' &&
-      smite7.kind === 'attack'
-    ) {
-      expect(smite1.hybridPowerStrengthFactor).toBe(0.5);
-      expect(smite1.options.weaponMultiplier).toBe(1);
-      expect(smite1.options.extraDamage).toBeUndefined();
-
-      expect(smite2.hybridPowerStrengthFactor).toBe(1);
-      expect(smite2.options.weaponMultiplier).toBe(1);
-      expect(smite2.options.extraDamage).toBeUndefined();
-
-      expect(smite3.options.weaponMultiplier).toBe(1);
-      expect(smite3.options.extraDamage).toEqual({ powerFactor: 0.5 });
-
-      expect(smite4.options.weaponMultiplier).toBe(2);
-      expect(smite4.options.extraDamage).toEqual({ powerFactor: 0.5 });
-
-      expect(smite5.options.weaponMultiplier).toBe(2);
-      expect(smite5.options.extraDamage).toEqual({ powerFactor: 1 });
-
-      expect(smite6.options.weaponMultiplier).toBe(4);
-      expect(smite6.options.extraDamage).toEqual({ powerFactor: 1 });
-
-      expect(smite7.hybridPowerStrengthFactor).toBe(1);
-      expect(smite7.options.weaponMultiplier).toBe(4);
-      expect(smite7.options.extraDamage).toEqual({
-        powerPerDie: { dieSize: 6, powerDivisor: 2 },
-      });
-    }
-
     const claw3 = EMBEDDED_STRIKE_OVERRIDES.shifting_claw!('Shifting Claw', ctx({ rank: 3 }));
     const claw5 = EMBEDDED_STRIKE_OVERRIDES.shifting_claw!('Shifting Claw', ctx({ rank: 5 }));
     const claw7 = EMBEDDED_STRIKE_OVERRIDES.shifting_claw!('Shifting Claw', ctx({ rank: 7 }));

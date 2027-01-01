@@ -362,6 +362,9 @@ export type ParsedClauseItem =
   | { readonly kind: 'brief_condition_immunity_self' }
   | { readonly kind: 'brief_half_hp_loss_below_injury_point' }
   | { readonly kind: 'goaded_upgrade_short_rest' }
+  | { readonly kind: 'hybrid_power_strength'; readonly factor: 0.5 | 1 }
+  | { readonly kind: 'rank_hybrid_power_strength'; readonly factor: 0.5 | 1 }
+  | { readonly kind: 'alignment_self_damage_note' }
   | { readonly kind: 'rank_weapon_multiplier'; readonly multiplier: 2 | 3 | 4 | 5 | 6 | 8 }
   | { readonly kind: 'rank_global_multiplier'; readonly multiplier: 2 | 3 }
   | {

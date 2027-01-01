@@ -45,6 +45,47 @@ function buildAdaptiveTagChoice(raw: string): ActionVariantChoiceIR {
 
 /** Archetype standard-action and rank-upgrade clause pattern definitions. */
 export const ARCHETYPE_STANDARD_ACTION_PATTERNS: readonly PatternDef<ParsedClauseItem>[] = [
+  // --- Smite & Elemental Infusion (hybrid power + elemental tag choice + extra damage) ---
+  pat(
+    'hybrid_power_add_strength',
+    'you add [hasHalf: half] your strength to your magical power to determine your total power with this {target:ability|strike}',
+    (m) => ({
+      kind: 'hybrid_power_strength',
+      factor: m.flags.hasHalf ? 0.5 : 1,
+    }),
+  ),
+  pat(
+    'rank_hybrid_power_full_strength',
+    'you add your full strength instead of half your strength',
+    () => ({
+      kind: 'rank_hybrid_power_strength',
+      factor: 1,
+    }),
+  ),
+  pat(
+    'extra_damage_equal_to_power',
+    'you deal extra damage equal to [hasHalf: half] your power',
+    (m) => ({
+      kind: 'rank_extra_damage',
+      powerFactor: m.flags.hasHalf ? 0.5 : 1,
+    }),
+  ),
+  pat(
+    'alignment_self_damage_note',
+    'if the target has your devoted alignment , you take damage equal to half your power ( minimum 1 ) , even if you miss with the strike',
+    () => ({
+      kind: 'alignment_self_damage_note',
+    }),
+  ),
+  pat(
+    'variant_elemental_tag_choice',
+    'when you use this ability , it has 1 of the following tags of your choice : air , earth , fire , or water',
+    () => ({
+      kind: 'variant_tag_choice',
+      choices: [{ label: 'Air' }, { label: 'Earth' }, { label: 'Fire' }, { label: 'Water' }],
+    }),
+  ),
+
   // --- Disciplined Blow ---
   pat('cannot_explode', 'the attack roll for the strike cannot explode', () => ({
     kind: 'cannot_explode',
