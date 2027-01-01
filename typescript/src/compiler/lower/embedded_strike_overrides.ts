@@ -315,6 +315,7 @@ export const EMBEDDED_STRIKE_OVERRIDES: Readonly<Record<string, EmbeddedOverride
         options: {
           isStrike: true,
           isMelee: true,
+          ignoreSweeping: true,
           weaponMultiplier: level >= 9 ? 2 : 1,
           extraDamage: { dice },
         },

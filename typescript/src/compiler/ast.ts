@@ -236,6 +236,7 @@ export interface AttackClauseOptions {
   readonly cannotCrit?: boolean;
   readonly cannotExplode?: boolean;
   readonly cannotDesperateExertion?: boolean;
+  readonly ignoreSweeping?: boolean;
   readonly staminaCost?: number;
   readonly reroll?: AttackRerollOptions;
   readonly extraDamage?: AttackExtraDamageOptions;

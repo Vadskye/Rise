@@ -106,8 +106,9 @@ export function rebindUnboundStrikeActions(snapshot: CombatantSnapshot): Combata
       damageDice: weapon.damageDice,
       powerMultiplier: weapon.powerMultiplier,
       isProjectile: weapon.isProjectile,
-      sweepingCount:
-        weapon.sweepingCount > 0
+      sweepingCount: action.ignoreSweeping
+        ? 0
+        : weapon.sweepingCount > 0
           ? weapon.sweepingCount
           : !weapon.isRanged && hasSweeping
             ? action.sweepingCount

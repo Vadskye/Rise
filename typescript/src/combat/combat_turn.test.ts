@@ -1400,4 +1400,45 @@ describe('Step 4: One-Shot Enhancements (R4) & Misc R6', () => {
     expect(hState.pendingOneShotEnhancements).toHaveLength(1);
     expect(hState.pendingOneShotEnhancements?.[0]?.sourceKey).toBe('spell:unerring blade');
   });
+
+  it('resolveAttack samples uniformly across randomTargetCount slots and misses empty slots', () => {
+    const hero = createCreature('Hero', (c) => {
+      c.setProperties({ hit_points: 40 });
+    });
+    const foeA = createCreature('FoeA', (c) => {
+      c.setProperties({ hit_points: 40 });
+    });
+    const foeB = createCreature('FoeB', (c) => {
+      c.setProperties({ hit_points: 40 });
+    });
+    const state = makeSimpleState([hero], [foeA, foeB]);
+    const strike = makeAction({
+      damageDice: DicePool.xdyPlus(1, 6, 4),
+      randomTargetCount: 2,
+      ignoreSweeping: true,
+    });
+
+    // Slot 0 hits foeA only.
+    let call = 0;
+    state.rng = {
+      next: () => (call++ === 0 ? 0.1 : 0.8),
+      rollDie: () => 5,
+      getState: () => 0,
+    };
+    resolveAttack(hero.id, [foeA.id, foeB.id], strike, state, 'Team A');
+    expect(state.combatants[foeA.id].hp).toBeLessThan(state.snapshots[foeA.id].maxHp);
+    expect(state.combatants[foeB.id].hp).toBe(state.snapshots[foeB.id].maxHp);
+
+    // Slot 1 with only 1 target misses completely.
+    const soloState = makeSimpleState([hero], [foeA]);
+    soloState.rng = {
+      next: () => 0.9,
+      rollDie: () => 10,
+      getState: () => 0,
+    };
+    resolveAttack(hero.id, [foeA.id], strike, soloState, 'Team A');
+    expect(soloState.combatants[foeA.id].hp).toBe(soloState.snapshots[foeA.id].maxHp);
+    expect(soloState.teamStats['Team A'].attacks).toBe(1);
+    expect(soloState.combatants[hero.id].lastTurnAttacked).toBe(true);
+  });
 });

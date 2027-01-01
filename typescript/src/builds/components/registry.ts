@@ -26,9 +26,9 @@ export const STOCK_CLASS_PRESETS: Record<StockClass, StockClassPreset> = {
     creatureTypes: ['humanoid'],
     standardArchetypes: [
       'PrimalWarrior',
+      'Battlerager',
       'BattleforgedResilience',
       'OutlandSavage',
-      'Battlerager',
       'Totemist',
     ],
     defaultFocus: ['strength', 'constitution'],

@@ -1010,6 +1010,16 @@ export function resolveAttack(
     }
   }
 
+  if (action.randomTargetCount !== undefined && action.randomTargetCount > 1) {
+    const pickIdx = Math.floor(state.rng.next() * action.randomTargetCount);
+    if (pickIdx >= targets.length) {
+      teamStats.attacks++;
+      attackerState.lastTurnAttacked = true;
+      return;
+    }
+    targets = [targets[pickIdx]];
+  }
+
   if (oneShotRepeatNextTurn) {
     for (const targetId of targets) {
       const targetState = state.combatants[targetId];

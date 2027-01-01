@@ -173,6 +173,32 @@ describe('static_passives', () => {
     }
   });
 
+  it('keeps sweepingCount at 0 for actions with ignoreSweeping when applying Sweeping weapon_tag', () => {
+    clearAllCharacterSheets();
+    const { snapshot: base } = loadBuildSpec(
+      makeDualWieldSpec({
+        equipment: {
+          bodyArmor: 'mail shirt',
+          weapons: ['smallsword', 'greatsword'],
+        },
+      }),
+    );
+    const withIgnore = {
+      ...base,
+      actions: base.actions.map((a) =>
+        a.kind === 'attack' ? { ...a, sweepingCount: 0, ignoreSweeping: true } : a,
+      ),
+    };
+    const updated = applySnapshotPassives(withIgnore, [
+      { kind: 'weapon_tag', weaponIndex: 1, addTag: 'Sweeping (2)' },
+    ]);
+    for (const action of updated.actions) {
+      if (action.kind === 'attack') {
+        expect(action.sweepingCount).toBe(0);
+      }
+    }
+  });
+
   it('applies unscoped weapon_tag mods to every weapon and returns original ref when mods empty', () => {
     clearAllCharacterSheets();
 

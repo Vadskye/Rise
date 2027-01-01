@@ -377,4 +377,18 @@ describe('action_ir_translator', () => {
       nonMatchingMods.accuracyModifiers.find((m) => m.sourceKey === 'quarry_mark'),
     ).toBeUndefined();
   });
+
+  it('translates random_target spatial rider and options.ignoreSweeping onto AttackActionSpec', () => {
+    const wildIr = makeAttackIr({
+      spatialRiders: [{ kind: 'random_target', candidateCount: 2 }],
+    });
+    const wildSpec = translateActionIr(wildIr, DEFAULT_CTX) as AttackActionSpec;
+    expect(wildSpec.ignoreSweeping).toBe(true);
+    expect(wildSpec.randomTargetCount).toBe(2);
+
+    const duelIr = makeAttackIr({ options: { isStrike: true, ignoreSweeping: true } });
+    const duelSpec = translateActionIr(duelIr, DEFAULT_CTX) as AttackActionSpec;
+    expect(duelSpec.ignoreSweeping).toBe(true);
+    expect(duelSpec.randomTargetCount).toBeUndefined();
+  });
 });

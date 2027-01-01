@@ -959,6 +959,9 @@ describe('embedded_action_lower (Part 2 feat standard-action abilities: 11)', ()
         if (slug === 'trample' && outcome.ir.kind === 'attack') {
           expect(outcome.ir.options.halfOnMiss).toBe(true);
         }
+        if (slug === 'deliver_the_duel' && outcome.ir.kind === 'attack') {
+          expect(outcome.ir.options.ignoreSweeping).toBe(true);
+        }
       }
     }
   });

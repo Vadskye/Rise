@@ -33,7 +33,7 @@ export function formatBuildName(selection: BuildComponentSelection): string {
     selection.bodyArmor ? `armor:${selection.bodyArmor}` : '',
     selection.shield ? `shield:${selection.shield}` : '',
     selection.weapons !== undefined
-      ? `wpn:${selection.weaponGroup ?? (selection.weapons.join('+') || 'none')}`
+      ? `wpn:${selection.weaponGroup?.replace(' weapons', '') ?? (selection.weapons.join('+') || 'none')}`
       : '',
     selection.abilities ? `ab:${selection.abilities}` : '',
   ].filter(Boolean);

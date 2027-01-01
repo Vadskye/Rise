@@ -942,6 +942,53 @@ describe('scoreActionForTargets', () => {
     expect(largeScored.targetIds).toHaveLength(5);
   });
 
+  it('ignores sweepingCount when ignoreSweeping is set and averages EV across randomTargetCount', () => {
+    const attacker = makeSnapshot({ id: 'hero', teamName: 'A', maxHp: 50 });
+    const t1 = makeSnapshot({
+      id: 't1',
+      teamName: 'B',
+      maxHp: 50,
+      defenses: { armor_defense: 10, brawn: 10, fortitude: 10, reflex: 10, mental: 10 },
+    });
+    const t2 = makeSnapshot({
+      id: 't2',
+      teamName: 'B',
+      maxHp: 50,
+      defenses: { armor_defense: 10, brawn: 10, fortitude: 10, reflex: 10, mental: 10 },
+    });
+    const state = makeFightState(
+      { hero: attacker, t1, t2 },
+      { hero: makeRuntime(), t1: makeRuntime(), t2: makeRuntime() },
+    );
+
+    const baseAttack = makeAction({
+      damageDice: DicePool.xdy(1, 8),
+      weaponAccuracy: 2,
+      powerMultiplier: 1,
+    });
+    const sweepingAttack: AttackActionSpec = { ...baseAttack, sweepingCount: 2 };
+    const ignoredSweepAttack: AttackActionSpec = {
+      ...sweepingAttack,
+      ignoreSweeping: true,
+    };
+    const singleScored = scoreActionForTargets(state, 'hero', baseAttack, ['t1', 't2']);
+    const ignoredScored = scoreActionForTargets(state, 'hero', ignoredSweepAttack, ['t1', 't2']);
+    expect(ignoredScored.targetIds).toHaveLength(1);
+    expect(ignoredScored.expectedValue).toBeCloseTo(singleScored.expectedValue, 10);
+
+    const wildSwing: AttackActionSpec = {
+      ...sweepingAttack,
+      ignoreSweeping: true,
+      randomTargetCount: 2,
+    };
+    const wildTwo = scoreActionForTargets(state, 'hero', wildSwing, ['t1', 't2']);
+    const wildOne = scoreActionForTargets(state, 'hero', wildSwing, ['t1']);
+    expect(wildTwo.targetIds).toHaveLength(2);
+    expect(wildTwo.expectedValue).toBeCloseTo(singleScored.expectedValue, 10);
+    expect(wildOne.targetIds).toHaveLength(1);
+    expect(wildOne.expectedValue).toBeCloseTo(singleScored.expectedValue * 0.5, 10);
+  });
+
   it('clamps probability mass below minimumDieRoll onto minimumDieRoll in buildD10Pmf', () => {
     const noExp = {
       firstDie: () => false,

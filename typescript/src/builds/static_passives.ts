@@ -404,7 +404,9 @@ export function applySnapshotPassives(
         actions[i] = {
           ...action,
           critAccuracyBonus: action.critAccuracyBonus + keenDelta,
-          sweepingCount: Math.max(0, action.sweepingCount + sweepingDelta),
+          sweepingCount: action.ignoreSweeping
+            ? 0
+            : Math.max(0, action.sweepingCount + sweepingDelta),
           impactMissThreshold: nextImpactThreshold,
           isSubdual: nextIsSubdual,
         };

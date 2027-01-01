@@ -545,6 +545,8 @@ export function translateActionIr(
 
   const hooks = ir.hooks.map((h) => translateHookIr(h, power));
   const opts = ir.options;
+  const randomTargetRider = ir.spatialRiders?.find((r) => r.kind === 'random_target');
+  const ignoreSweeping = Boolean(opts.ignoreSweeping || randomTargetRider);
   const conditionalExtra = mapConditionalSecondaryDefense(opts.conditionalExtra);
   const attackSpec: AttackActionSpec = {
     kind: 'attack',
@@ -597,6 +599,8 @@ export function translateActionIr(
     halfOnMiss: Boolean(opts.halfOnMiss),
     impactMissThreshold: 0,
     sweepingCount: 0,
+    ...(ignoreSweeping ? { ignoreSweeping: true } : {}),
+    ...(randomTargetRider ? { randomTargetCount: randomTargetRider.candidateCount } : {}),
     debuffsToApply: [],
     ...(opts.reroll ? { rerollMode: opts.reroll.mode } : {}),
     ...(opts.reroll?.staminaCost !== undefined

@@ -679,10 +679,13 @@ function evaluateTargetEv(
 }
 
 export function resolveMaxTargets(action: AttackActionSpec): number {
+  if (action.randomTargetCount !== undefined && action.randomTargetCount > 1) {
+    return action.randomTargetCount;
+  }
   if (action.areaRank !== null) {
     return Math.max(1, 1 + action.areaRank);
   }
-  if (action.sweepingCount > 0) {
+  if (!action.ignoreSweeping && action.sweepingCount > 0) {
     return 1 + action.sweepingCount;
   }
   return 1;
@@ -877,6 +880,9 @@ function scoreVariant(
   let totalEv = 0;
   for (const entry of chosen) {
     totalEv += entry.ev;
+  }
+  if (action.randomTargetCount !== undefined && action.randomTargetCount > 1) {
+    totalEv /= action.randomTargetCount;
   }
 
   totalEv -= staminaPenaltyForPolicy(action.staminaCost, policy);

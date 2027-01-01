@@ -687,6 +687,9 @@ export interface AttackActionSpec extends BaseActionSpec {
   halfOnMiss: boolean;
   impactMissThreshold: 0 | 5 | 8;
   sweepingCount: number;
+  ignoreSweeping?: boolean;
+  /** Number of target slots randomly sampled (1 chosen uniformly across slots; empty slots miss). */
+  randomTargetCount?: number;
   isReactive?: boolean;
   cannotDualStrike?: boolean;
   hasVerbalComponent?: boolean;

@@ -303,6 +303,24 @@ describe('weapon_selection', () => {
     expect(action.isSubdual).toBe(true);
   });
 
+  it('keeps sweepingCount at 0 when ignoreSweeping is set even with a Sweeping weapon', () => {
+    const sweepingBlade = makeWeapon({
+      name: 'greatsword',
+      sweepingCount: 2,
+      rawTags: [{ kind: 'Sweeping', count: 2 }],
+    });
+    const noSweepStrike = makeStrikeAction({
+      name: 'Wild Swing',
+      weaponBinding: 'auto',
+      sweepingCount: 1,
+      ignoreSweeping: true,
+    });
+    const rebound = rebindUnboundStrikeActions(makeSnapshot([sweepingBlade], [noSweepStrike]));
+    const action = rebound.actions[0] as AttackActionSpec;
+    expect(action.sweepingCount).toBe(0);
+    expect(action.ignoreSweeping).toBe(true);
+  });
+
   it('preserves action-level Keen/Impact/Subdual fields without tags and avoids Keen double-count', () => {
     const keenPick = makeWeapon({
       name: 'heavy pick',
