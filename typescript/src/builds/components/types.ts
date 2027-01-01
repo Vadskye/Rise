@@ -28,7 +28,7 @@ export type ArmorTier = 'none' | ArmorUsageClass; // 'none' | 'light' | 'medium'
 export interface BuildComponentSelection {
   readonly baseClass: StockClass;
   readonly level: number; // Integer 1..21
-  readonly focus?: readonly [RiseAttribute, RiseAttribute]; // Two distinct attributes; defaults to class stock pair
+  readonly focusAttributes?: readonly [RiseAttribute, RiseAttribute]; // Two distinct attributes; defaults to class stock pair
   readonly archetypes?: readonly ClassArchetype[]; // Length 0..3; padded from standardArchetypes
   readonly bodyArmor?: ArmorTier; // Defaults to class stock tier
   readonly shield?: ArmorTier; // Defaults to class stock tier

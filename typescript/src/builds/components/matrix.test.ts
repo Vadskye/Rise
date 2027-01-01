@@ -76,4 +76,50 @@ describe('component matrix helper', () => {
     expect(listing).toContain('Brute Force');
     expect(listing).toContain('generic_spells');
   });
+
+  it('expands "all" for each supported component flag and rejects --feats all', () => {
+    const allClasses = parseComponentMatrixFlags({ classes: 'all' }, [11]);
+    expect(allClasses.classes).toHaveLength(11);
+
+    const allFocus = parseComponentMatrixFlags({ focus: 'all' }, [11]);
+    expect(allFocus.focus).toHaveLength(15);
+    const focusEntries = expandComponentMatrix({
+      classes: ['fighter'],
+      levels: [11],
+      focus: allFocus.focus,
+    });
+    expect(focusEntries).toHaveLength(15);
+    const focusKeys = new Set(focusEntries.map((e) => e.selection.focusAttributes!.join(',')));
+    expect(focusKeys.size).toBe(15);
+
+    const allArmor = parseComponentMatrixFlags({ bodyArmor: 'all', shield: 'all' }, [11]);
+    expect(allArmor.bodyArmor).toEqual(['none', 'light', 'medium', 'heavy']);
+    expect(allArmor.shield).toEqual(['none', 'light', 'medium', 'heavy']);
+
+    const allAbilities = parseComponentMatrixFlags({ abilities: 'all' }, [11]);
+    expect(allAbilities.abilities).toHaveLength(32);
+    expect(allAbilities.abilities).toContain('generic_spells');
+    expect(allAbilities.abilities).not.toContain('none');
+
+    const allArchetypes = parseComponentMatrixFlags(
+      { classes: 'fighter,wizard', archetypes: 'all' },
+      [11],
+    );
+    expect(allArchetypes.archetypes).toBe('all');
+    const archEntries = expandComponentMatrix(allArchetypes);
+    expect(archEntries).toHaveLength(20);
+    expect(archEntries.filter((e) => e.selection.baseClass === 'fighter')).toHaveLength(10);
+    expect(archEntries.filter((e) => e.selection.baseClass === 'wizard')).toHaveLength(10);
+
+    const allWeapons = parseComponentMatrixFlags({ classes: 'fighter', weapons: 'all' }, [11]);
+    expect(allWeapons.weapons).toHaveLength(12);
+    const weaponEntries = expandComponentMatrix(allWeapons);
+    expect(weaponEntries).toHaveLength(12);
+    const axesEntry = weaponEntries.find((e) => e.selection.name === 'Fighter | wpn:Axes');
+    expect(axesEntry).toBeDefined();
+    expect(axesEntry!.draft.equipment.weapons.filter((w) => w === 'handaxe')).toHaveLength(2);
+    expect(axesEntry!.draft.equipment.weapons.filter((w) => w === 'greataxe')).toHaveLength(1);
+
+    expect(() => parseComponentMatrixFlags({ feats: 'all' }, [11])).toThrow(/--feats "all"/i);
+  });
 });

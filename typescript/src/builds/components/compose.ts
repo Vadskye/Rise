@@ -320,17 +320,24 @@ function buildStandardAugments(
 }
 
 function buildAttributes(
-  focus: readonly [RiseAttribute, RiseAttribute],
+  focusAttributes: readonly [RiseAttribute, RiseAttribute],
   level: number,
 ): {
   baseAttributes: BuildAttributes;
   attributeScaling: Partial<Record<RiseAttribute, number>>;
 } {
-  if (focus[0] === focus[1]) {
-    throw new Error(`focus attributes must be distinct, received ['${focus[0]}', '${focus[1]}'].`);
+  if (focusAttributes[0] === focusAttributes[1]) {
+    throw new Error(
+      `focus attributes must be distinct, received ['${focusAttributes[0]}', '${focusAttributes[1]}'].`,
+    );
   }
-  if (!ALL_ATTRIBUTES.includes(focus[0]) || !ALL_ATTRIBUTES.includes(focus[1])) {
-    throw new Error(`Invalid focus attributes: ['${String(focus[0])}', '${String(focus[1])}'].`);
+  if (
+    !ALL_ATTRIBUTES.includes(focusAttributes[0]) ||
+    !ALL_ATTRIBUTES.includes(focusAttributes[1])
+  ) {
+    throw new Error(
+      `Invalid focus attributes: ['${String(focusAttributes[0])}', '${String(focusAttributes[1])}'].`,
+    );
   }
   const baseAttributes: BuildAttributes = {
     strength: 1,
@@ -340,14 +347,14 @@ function buildAttributes(
     perception: 1,
     willpower: 1,
   };
-  baseAttributes[focus[0]] = 3;
-  baseAttributes[focus[1]] = 3;
+  baseAttributes[focusAttributes[0]] = 3;
+  baseAttributes[focusAttributes[1]] = 3;
 
   const scalingAmount = Math.floor((level + 3) / 6);
   const attributeScaling: Partial<Record<RiseAttribute, number>> = {};
   if (scalingAmount > 0) {
-    attributeScaling[focus[0]] = scalingAmount;
-    attributeScaling[focus[1]] = scalingAmount;
+    attributeScaling[focusAttributes[0]] = scalingAmount;
+    attributeScaling[focusAttributes[1]] = scalingAmount;
   }
 
   return { baseAttributes, attributeScaling };
@@ -370,8 +377,8 @@ export function composeBuildSpec(
     );
   }
 
-  const focus = selection.focus ?? preset.defaultFocus;
-  const { baseAttributes, attributeScaling } = buildAttributes(focus, selection.level);
+  const focusAttributes = selection.focusAttributes ?? preset.defaultFocus;
+  const { baseAttributes, attributeScaling } = buildAttributes(focusAttributes, selection.level);
 
   const archetypeTuple = resolveArchetypeTuple(selection.baseClass, selection.archetypes);
   const archetypeRanks = getArchetypeRanks(selection.level);

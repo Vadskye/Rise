@@ -93,18 +93,18 @@ async function main() {
       'Average metric values per (build, level) so fights stay clustered together',
       false,
     )
-    .option('--classes <csv>', 'Comma-separated stock classes for component matrix')
+    .option('--classes <csv>', 'Comma-separated stock classes for component matrix, or "all"')
     .option(
-      '--focus <pairs>',
-      'Attribute focus pairs e.g. "strength,constitution;dexterity,willpower"',
+      '--attributes <pairs>',
+      'Attribute focus pairs e.g. "strength,constitution;dexterity,willpower", or "all"',
     )
-    .option('--archetypes <csv>', 'Archetype tuples (default, A, A+B, A+B+C)')
-    .option('--body-armor <csv>', 'Body armor tiers (none,light,medium,heavy)')
-    .option('--shield <csv>', 'Shield tiers (none,light,medium,heavy)')
-    .option('--weapons <groups>', 'Weapon groups separated by ";" (e.g. "greataxe;none")')
+    .option('--archetypes <csv>', 'Archetype tuples (default, A, A+B, A+B+C), or "all"')
+    .option('--body-armor <csv>', 'Body armor tiers (none,light,medium,heavy), or "all"')
+    .option('--shield <csv>', 'Shield tiers (none,light,medium,heavy), or "all"')
+    .option('--weapons <groups>', 'Weapon groups separated by ";" (e.g. "greataxe;none"), or "all"')
     .option(
       '--abilities <csv>',
-      'Comma-separated combat styles, mystic spheres, generic_spells, or none',
+      'Comma-separated combat styles, mystic spheres, generic_spells, none, or "all"',
     )
     .option('--feats <groups>', 'Feat groups separated by ";"')
     .option('--list-components', 'Print available composable build components and exit', false)
@@ -140,7 +140,7 @@ async function main() {
 
   const matrixFlagValues = {
     classes: cli.classes !== undefined ? String(cli.classes) : undefined,
-    focus: cli.focus !== undefined ? String(cli.focus) : undefined,
+    focus: cli.attributes !== undefined ? String(cli.attributes) : undefined,
     archetypes: cli.archetypes !== undefined ? String(cli.archetypes) : undefined,
     bodyArmor: cli.bodyArmor !== undefined ? String(cli.bodyArmor) : undefined,
     shield: cli.shield !== undefined ? String(cli.shield) : undefined,

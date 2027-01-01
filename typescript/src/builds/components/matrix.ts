@@ -5,10 +5,11 @@ import type {
 } from '@src/builds/build_spec_types';
 import type { RiseAttribute } from '@src/character_sheet/rise_data';
 import type { ClassArchetype } from '@src/classes/types';
-import type { CanonicalWeaponName } from '@src/monsters/weapons';
+import { WEAPONS_DATA } from '@src/generated/weapons.generated';
+import { isWeapon, type CanonicalWeaponName } from '@src/monsters/weapons';
 import { checkBuildComponentCompatibility } from './compatibility';
 import { composeBuildSpec, listComponentOptions } from './compose';
-import { STOCK_CLASS_NAMES } from './registry';
+import { STOCK_CLASS_NAMES, STOCK_CLASS_PRESETS } from './registry';
 import type { ArmorTier, BuildComponentSelection, StockClass } from './types';
 
 export const DEFAULT_MAX_MATRIX_CELLS = 250;
@@ -17,7 +18,7 @@ export interface ComponentMatrixOptions {
   readonly classes?: readonly StockClass[];
   readonly levels: readonly number[];
   readonly focus?: readonly (readonly [RiseAttribute, RiseAttribute])[];
-  readonly archetypes?: readonly (readonly ClassArchetype[])[];
+  readonly archetypes?: readonly (readonly ClassArchetype[])[] | 'all';
   readonly bodyArmor?: readonly ArmorTier[];
   readonly shield?: readonly ArmorTier[];
   readonly weapons?: readonly (readonly CanonicalWeaponName[])[];
@@ -128,6 +129,72 @@ export function hasComponentMatrixFlag(flags: {
   );
 }
 
+const weaponGroupLabels = new WeakMap<readonly CanonicalWeaponName[], string>();
+
+function isAllToken(raw: string): boolean {
+  return raw.trim().toLowerCase() === 'all';
+}
+
+export function getAllAttributePairs(): Array<[RiseAttribute, RiseAttribute]> {
+  const attrs = listComponentOptions().focusAttributes;
+  const pairs: Array<[RiseAttribute, RiseAttribute]> = [];
+  for (let i = 0; i < attrs.length; i++) {
+    for (let j = i + 1; j < attrs.length; j++) {
+      pairs.push([attrs[i], attrs[j]]);
+    }
+  }
+  return pairs;
+}
+
+export function getAllArchetypeCombinations(baseClass: StockClass): ClassArchetype[][] {
+  const archs = STOCK_CLASS_PRESETS[baseClass].standardArchetypes;
+  const combos: ClassArchetype[][] = [];
+  for (let i = 0; i < archs.length; i++) {
+    for (let j = i + 1; j < archs.length; j++) {
+      for (let k = j + 1; k < archs.length; k++) {
+        combos.push([archs[i], archs[j], archs[k]]);
+      }
+    }
+  }
+  return combos;
+}
+
+export function getAllWeaponGroupLoadouts(): Array<{
+  readonly group: string;
+  readonly weapons: CanonicalWeaponName[];
+}> {
+  const byGroup = new Map<string, CanonicalWeaponName[]>();
+  for (const weapon of WEAPONS_DATA) {
+    if (weapon.damageDice === null || !isWeapon(weapon.id)) {
+      continue;
+    }
+    const isLight = weapon.tags.includes('Light');
+    const id = weapon.id as CanonicalWeaponName;
+    for (const group of weapon.groups) {
+      let list = byGroup.get(group);
+      if (!list) {
+        list = [];
+        byGroup.set(group, list);
+      }
+      list.push(id);
+      if (isLight) {
+        list.push(id);
+      }
+    }
+  }
+  return [...byGroup.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([group, weapons]) => {
+      weaponGroupLabels.set(weapons, group);
+      return { group, weapons };
+    });
+}
+
+export function getAllAbilitySources(): string[] {
+  const opts = listComponentOptions();
+  return [...opts.combatStyles, ...opts.mysticSpheres, 'generic_spells'];
+}
+
 export function parseComponentMatrixFlags(
   flags: {
     classes?: string;
@@ -142,43 +209,87 @@ export function parseComponentMatrixFlags(
   },
   levels: readonly number[],
 ): ComponentMatrixOptions {
-  const classes = flags.classes
-    ? (parseCsvList(flags.classes).map((c) => c.toLowerCase()) as StockClass[])
-    : undefined;
+  if (flags.feats !== undefined && isAllToken(flags.feats)) {
+    throw new Error(
+      '--feats "all" is not supported because feats do not yet have a registered component list.',
+    );
+  }
+
+  const classes =
+    flags.classes !== undefined
+      ? isAllToken(flags.classes)
+        ? [...STOCK_CLASS_NAMES]
+        : (parseCsvList(flags.classes).map((c) => c.toLowerCase()) as StockClass[])
+      : undefined;
   if (classes) {
     for (const cls of classes) {
       if (!STOCK_CLASS_NAMES.includes(cls)) {
         throw new Error(
-          `Unknown class "${cls}" in --classes. Expected one of: ${STOCK_CLASS_NAMES.join(', ')}.`,
+          `Unknown class "${cls}" in --classes. Expected one of: ${STOCK_CLASS_NAMES.join(', ')}, or "all".`,
         );
       }
     }
   }
 
+  const allArmorTiers = listComponentOptions().armorTiers;
+
   return {
     classes,
     levels,
-    focus: flags.focus ? parseFocusList(flags.focus) : undefined,
-    archetypes: flags.archetypes
-      ? parseCsvList(flags.archetypes).map(parseArchetypeTuple)
-      : undefined,
-    bodyArmor: flags.bodyArmor ? (parseCsvList(flags.bodyArmor) as ArmorTier[]) : undefined,
-    shield: flags.shield ? (parseCsvList(flags.shield) as ArmorTier[]) : undefined,
-    weapons: flags.weapons ? parseWeaponGroups(flags.weapons) : undefined,
-    abilities: flags.abilities ? parseCsvList(flags.abilities) : undefined,
+    focus:
+      flags.focus !== undefined
+        ? isAllToken(flags.focus)
+          ? getAllAttributePairs()
+          : parseFocusList(flags.focus)
+        : undefined,
+    archetypes:
+      flags.archetypes !== undefined
+        ? isAllToken(flags.archetypes)
+          ? 'all'
+          : parseCsvList(flags.archetypes).map(parseArchetypeTuple)
+        : undefined,
+    bodyArmor:
+      flags.bodyArmor !== undefined
+        ? isAllToken(flags.bodyArmor)
+          ? [...allArmorTiers]
+          : (parseCsvList(flags.bodyArmor) as ArmorTier[])
+        : undefined,
+    shield:
+      flags.shield !== undefined
+        ? isAllToken(flags.shield)
+          ? [...allArmorTiers]
+          : (parseCsvList(flags.shield) as ArmorTier[])
+        : undefined,
+    weapons:
+      flags.weapons !== undefined
+        ? isAllToken(flags.weapons)
+          ? getAllWeaponGroupLoadouts().map((entry) => entry.weapons)
+          : parseWeaponGroups(flags.weapons)
+        : undefined,
+    abilities:
+      flags.abilities !== undefined
+        ? isAllToken(flags.abilities)
+          ? getAllAbilitySources()
+          : parseCsvList(flags.abilities)
+        : undefined,
     feats: flags.feats ? parseFeatGroups(flags.feats) : undefined,
     maxCells: flags.maxCells,
   };
 }
 
 function buildMatrixDisplayName(selection: BuildComponentSelection): string {
+  const weaponLabel = selection.weapons
+    ? (weaponGroupLabels.get(selection.weapons) ?? (selection.weapons.join('+') || 'none'))
+    : '';
   const parts = [
     selection.baseClass.charAt(0).toUpperCase() + selection.baseClass.slice(1),
-    selection.focus ? `${selection.focus[0]}/${selection.focus[1]}` : '',
+    selection.focusAttributes
+      ? `${selection.focusAttributes[0]}/${selection.focusAttributes[1]}`
+      : '',
     selection.archetypes && selection.archetypes.length > 0 ? selection.archetypes.join('+') : '',
     selection.bodyArmor ? `armor:${selection.bodyArmor}` : '',
     selection.shield ? `shield:${selection.shield}` : '',
-    selection.weapons ? `wpn:${selection.weapons.join('+') || 'none'}` : '',
+    selection.weapons ? `wpn:${weaponLabel}` : '',
     selection.abilities ? `ab:${selection.abilities}` : '',
   ].filter(Boolean);
   return parts.join(' | ');
@@ -199,9 +310,18 @@ export function expandComponentMatrix(options: ComponentMatrixOptions): MatrixSp
   const focusAxes: Array<readonly [RiseAttribute, RiseAttribute] | undefined> = options.focus
     ? [...options.focus]
     : [undefined];
-  const archetypeAxes: Array<readonly ClassArchetype[] | undefined> = options.archetypes
-    ? [...options.archetypes]
-    : [undefined];
+  const archetypesPerClass = new Map<StockClass, Array<readonly ClassArchetype[] | undefined>>();
+  let archetypeTotalCount = 0;
+  for (const baseClass of classes) {
+    const classArchAxes: Array<readonly ClassArchetype[] | undefined> =
+      options.archetypes === 'all'
+        ? getAllArchetypeCombinations(baseClass)
+        : options.archetypes
+          ? [...options.archetypes]
+          : [undefined];
+    archetypesPerClass.set(baseClass, classArchAxes);
+    archetypeTotalCount += classArchAxes.length;
+  }
   const bodyArmorAxes: Array<ArmorTier | undefined> = options.bodyArmor
     ? [...options.bodyArmor]
     : [undefined];
@@ -219,10 +339,9 @@ export function expandComponentMatrix(options: ComponentMatrixOptions): MatrixSp
     : [undefined];
 
   const totalCells =
-    classes.length *
+    archetypeTotalCount *
     levels.length *
     focusAxes.length *
-    archetypeAxes.length *
     bodyArmorAxes.length *
     shieldAxes.length *
     weaponAxes.length *
@@ -237,6 +356,7 @@ export function expandComponentMatrix(options: ComponentMatrixOptions): MatrixSp
 
   const entries: MatrixSpecEntry[] = [];
   for (const baseClass of classes) {
+    const archetypeAxes = archetypesPerClass.get(baseClass) ?? [undefined];
     for (const level of levels) {
       for (const focus of focusAxes) {
         for (const archetypes of archetypeAxes) {
@@ -248,7 +368,7 @@ export function expandComponentMatrix(options: ComponentMatrixOptions): MatrixSp
                     const baseSelection: BuildComponentSelection = {
                       baseClass,
                       level,
-                      ...(focus ? { focus } : {}),
+                      ...(focus ? { focusAttributes: focus } : {}),
                       ...(archetypes ? { archetypes } : {}),
                       ...(bodyArmor ? { bodyArmor } : {}),
                       ...(shield ? { shield } : {}),

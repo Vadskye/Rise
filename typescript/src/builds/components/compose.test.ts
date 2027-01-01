@@ -30,12 +30,12 @@ describe('build components composer', () => {
     }
   });
 
-  it('rejects duplicate focus attributes and out-of-range levels', () => {
+  it('rejects duplicate attributes and out-of-range levels', () => {
     expect(() =>
       composeBuildSpec({
         baseClass: 'fighter',
         level: 5,
-        focus: ['strength', 'strength'],
+        focusAttributes: ['strength', 'strength'],
       }),
     ).toThrow(/distinct/i);
 
