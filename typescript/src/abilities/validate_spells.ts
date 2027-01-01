@@ -981,7 +981,8 @@ export function validateSpellScaling(spheres: MysticSphere[]): SpellScalingValid
           spell.roles.includes('clear') ||
           spell.roles.includes('burn') ||
           spell.roles.includes('dive'));
-      const baseHasDamageScaling = baseSpell?.scaling === 'damage';
+      const baseHasDamageScaling =
+        baseSpell?.scaling === 'damage' || baseSpell?.scaling === 'strike_damage';
 
       const isDamaging = hasDamageRank || hasStrikeDamage || baseHasDamageScaling;
       const hasAttack = !!spell.attack || !!baseSpell?.attack;

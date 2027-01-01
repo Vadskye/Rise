@@ -240,7 +240,7 @@ function explainStrikeDamage(monster: Creature, ability: ActiveAbility, clone: A
 
   let scalingFlatDamage = 0;
   let excessRank = 0;
-  if (ability.scaling === 'damage') {
+  if (ability.scaling === 'strike_damage') {
     const monsterRank = typeof monster.calculateRank === 'function' ? monster.calculateRank() : 1;
     const abilityRank = ability.rank ?? 1;
     excessRank = Math.max(0, monsterRank - abilityRank);

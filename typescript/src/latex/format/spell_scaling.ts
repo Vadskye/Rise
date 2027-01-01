@@ -49,7 +49,7 @@ export function spellScaling(
       console.warn(`Spell ${spell.name} has double accuracy scaling, but does not make an attack.`);
     }
     return `The attack's \\glossterm{accuracy} increases by +2 for each rank beyond ${rank}.`;
-  } else if (spell.scaling === 'damage' || spell.scaling === 'damage_minus_one') {
+  } else if (spell.scaling === 'strike_damage') {
     let effectText = spell.effect || spell.functionsLike?.exceptThat || '';
     if (spell.functionsLike && !/\bstrikes?\b/i.test(effectText)) {
       const base = getSpellByName(spell.functionsLike.name);
@@ -59,9 +59,9 @@ export function spellScaling(
     }
     if (/\bmake[^.]+strikes\b/i.test(effectText) || /\btwo [^.]*strikes\b/i.test(effectText)) {
       return `Each strike deals 2 \\glossterm{extra damage} for each rank beyond ${rank}.`;
-    } else if (/\bstrikes?\b/i.test(effectText)) {
-      return `The strike deals 2 \\glossterm{extra damage} for each rank beyond ${rank}.`;
     }
+    return `The strike deals 2 \\glossterm{extra damage} for each rank beyond ${rank}.`;
+  } else if (spell.scaling === 'damage' || spell.scaling === 'damage_minus_one') {
     const scaling = calculateDieScaling(
       spell.attack?.hit || spell.functionsLike?.exceptThat || spell.effect,
       spell.scaling,

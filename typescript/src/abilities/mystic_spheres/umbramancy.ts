@@ -315,7 +315,7 @@ export const umbramancy: MysticSphere = {
       `,
       rank: 2,
       roles: ['burst'],
-      scaling: 'damage',
+      scaling: 'strike_damage',
     },
 
     {
@@ -332,7 +332,7 @@ export const umbramancy: MysticSphere = {
       `,
       rank: 5,
       roles: ['burst'],
-      scaling: 'damage',
+      scaling: 'strike_damage',
     },
 
     {
@@ -385,7 +385,7 @@ export const umbramancy: MysticSphere = {
       },
       roles: ['dive', 'burst'],
       rank: 3,
-      scaling: 'damage',
+      scaling: 'strike_damage',
     },
 
     {
@@ -403,7 +403,7 @@ export const umbramancy: MysticSphere = {
       },
       roles: ['dive', 'burst'],
       rank: 6,
-      scaling: 'damage',
+      scaling: 'strike_damage',
     },
     // Controlling movement is roughly 100% action denial for the turn, so 4 EA. Double
     // application is -2 EA??, so 2 EA. Damage is 3 EA, or r9, which drops to r7 with melee

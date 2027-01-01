@@ -260,7 +260,7 @@ function parseExtraDamageComponents(
     extraDamageFlat += Number(flatMatch[1]);
   }
 
-  if (ability.scaling === 'damage') {
+  if (ability.scaling === 'strike_damage') {
     const creatureRank = creature.calculateRank();
     const abilityRank = ability.rank ?? 1;
     const excessRank = Math.max(0, creatureRank - abilityRank);
@@ -572,7 +572,7 @@ export function adaptActiveAbilityToActionSpec(
       ? compiled.extraDamageDice
       : legacyExtraDamage!.extraDamageDice;
     const extraDamageFlat = compiled
-      ? ability.scaling === 'damage'
+      ? ability.scaling === 'strike_damage'
         ? 2 * excessRank
         : compiled.extraDamageFlat
       : legacyExtraDamage!.extraDamageFlat;
@@ -699,7 +699,7 @@ export function enrichCompiledAttackFromAbility(
   }
 
   let extraDamageFlat = spec.extraDamageFlat;
-  if (ability.scaling === 'damage' && excessRank > 0) {
+  if (ability.scaling === 'strike_damage' && excessRank > 0) {
     extraDamageFlat = 2 * excessRank;
   }
 

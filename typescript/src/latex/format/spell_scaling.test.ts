@@ -238,7 +238,7 @@ describe('spellScaling', () => {
     it('should handle strike damage scaling', () => {
       const singleStrikeSpell: Partial<ActiveAbility> = {
         name: 'Single Strike Spell',
-        scaling: 'damage',
+        scaling: 'strike_damage',
         rank: 2,
         effect: 'Make a \\glossterm{mundane} melee \\glossterm{strike}.',
       };
@@ -248,7 +248,7 @@ describe('spellScaling', () => {
 
       const multiStrikeSpell: Partial<ActiveAbility> = {
         name: 'Multi Strike Spell',
-        scaling: 'damage',
+        scaling: 'strike_damage',
         rank: 5,
         effect: 'Make two \\glossterm{mundane} \\glossterm{strikes}.',
       };

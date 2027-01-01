@@ -597,7 +597,7 @@ export class Creature implements CreaturePropertyMap {
     let scaling: ActiveAbilityScaling | null = baseManeuver.scaling ?? null;
     if (defaultScaling && !scaling) {
       if (isStrikeAbility({ weapon, effect: baseManeuver.effect })) {
-        scaling = 'damage';
+        scaling = 'strike_damage';
       } else if (/damagerank/.test(baseManeuver.effect || '')) {
         // Maneuvers that deal fixed damage should scale that.
         scaling = 'damage';

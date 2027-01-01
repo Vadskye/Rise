@@ -252,7 +252,7 @@ describe('adaptActiveAbilityToActionSpec', () => {
   it('omits implicit Mighty Maneuver scaling when addManeuver is called with defaultScaling: false', () => {
     const fighterDefault = makePc('fighter', 7); // Rank 3
     fighterDefault.addManeuver('Ground Slam'); // Rank 1 strike maneuver
-    expect(fighterDefault.getActiveAbility('Ground Slam')?.scaling).toBe('damage');
+    expect(fighterDefault.getActiveAbility('Ground Slam')?.scaling).toBe('strike_damage');
 
     const fighterOptOut = makePc('fighter', 7);
     fighterOptOut.addManeuver('Ground Slam', { defaultScaling: false });
@@ -380,7 +380,7 @@ describe('adaptActiveAbilityToActionSpec', () => {
       name: 'Scaling Strike',
       rank: 1,
       roles: ['burst'],
-      scaling: 'damage',
+      scaling: 'strike_damage',
       effect: 'Make a melee strike.',
     });
     const scalingSpec = adaptActiveAbilityToActionSpec(
@@ -422,9 +422,11 @@ describe('adaptActiveAbilityToActionSpec', () => {
     const spec = adaptActiveAbilityToActionSpec(spell, monster, []);
     expect(spec).not.toBeNull();
     expect(spec!.isStrike).toBe(false);
-    // Must include creature magical power / excess-rank bonus (not bare unscaled IR dice).
+    // Must include creature magical power / excess-rank bonus (not bare unscaled IR dice),
+    // and must NOT double-count +2 * excessRank flat strike scaling on top of damagerank scaling.
     expect(spec!.damageDice.flatModifier).toBeGreaterThan(0);
     expect(spec!.damageDice.dice.length).toBeGreaterThan(0);
+    expect(spec!.extraDamageFlat).toBe(0);
   });
 
   it('keeps strike abilities classified as strikes when effect has a secondary damagerank rider', () => {
