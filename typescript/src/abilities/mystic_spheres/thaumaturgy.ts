@@ -13,7 +13,7 @@ export const thaumaturgy: MysticSphere = {
       effect: `
         Choose an object you \\glossterm{touch}.
         You know whether any \\magical effects affect the object.
-        This includes active spell effects, intrinsically magical items, and any other magic that is currently affecting the objct.
+        This includes active spell effects, intrinsically magical items, and any other magic that is currently affecting the object.
         It also does not provide any information about the number or location of those magical effects.
       `,
       roles: ['narrative'],
