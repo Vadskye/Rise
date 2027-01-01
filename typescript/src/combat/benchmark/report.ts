@@ -8,16 +8,26 @@ import {
   type BenchmarkReport,
 } from './types';
 
+export const ATTRIBUTE_SHORTHAND: Record<string, string> = {
+  strength: 'Str',
+  dexterity: 'Dex',
+  constitution: 'Con',
+  intelligence: 'Int',
+  perception: 'Per',
+  willpower: 'Wil',
+  other: 'Other',
+};
+
 // Single source of truth for component build display names; intentionally avoids '|' so Markdown tables stay valid.
 export const BUILD_NAME_SEPARATOR = ' · ';
 
-export const MAX_ABILITIES_COLUMN_WIDTH = 60;
+export const MAX_ABILITIES_COLUMN_WIDTH = 70;
 
 export function formatBuildName(selection: BuildComponentSelection): string {
   const parts = [
     selection.baseClass.charAt(0).toUpperCase() + selection.baseClass.slice(1),
     selection.focusAttributes
-      ? `${selection.focusAttributes[0]}/${selection.focusAttributes[1]}`
+      ? `${ATTRIBUTE_SHORTHAND[selection.focusAttributes[0]]}/${ATTRIBUTE_SHORTHAND[selection.focusAttributes[1]]}`
       : '',
     selection.archetypes && selection.archetypes.length > 0 ? selection.archetypes.join('+') : '',
     selection.bodyArmor ? `armor:${selection.bodyArmor}` : '',
@@ -137,7 +147,7 @@ export function buildMarkdownSummary(report: BenchmarkReport): string {
     { header: 'Lvl', align: 'right' },
     { header: 'Encounter', align: 'left' },
     { header: 'Win%', align: 'right' },
-    { header: 'Avg Turns', align: 'right' },
+    { header: 'Turns', align: 'right' },
     { header: 'DPR', align: 'right' },
     { header: 'CV%', align: 'right' },
     { header: 'Acc%', align: 'right' },
