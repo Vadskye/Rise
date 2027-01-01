@@ -515,4 +515,24 @@ describe('enrichCompiledAttackFromAbility', () => {
       'powerMultiplier must be 0 to avoid double-counting power',
     ).toBe(0);
   });
+
+  it('does not add excess-rank damage dice to damage-rank abilities without scaling', () => {
+    const fighter = makePc('fighter', 11); // Rank 4 -> excessRank 3 over rank 1 Ground Stomp
+    fighter.addManeuver('Ground Stomp', { defaultScaling: false });
+    const groundStomp = fighter.getActiveAbility('Ground Stomp')!;
+    expect(groundStomp.scaling).toBeUndefined();
+
+    const adapted = adaptActiveAbilityToActionSpec(groundStomp, fighter, []);
+    expect(adapted, 'Ground Stomp should adapt').not.toBeNull();
+    // \damageranktwo base is 1d10; without scaling: 'damage', no +1d6 per excess rank.
+    expect(adapted!.damageDice.dice.map((d) => d.size)).toEqual([10]);
+
+    const enriched = enrichCompiledAttackFromAbility(adapted!, groundStomp, fighter, []);
+    expect(enriched.damageDice.dice.map((d) => d.size)).toEqual([10]);
+
+    // When scaling: 'damage' IS explicitly defined, excess-rank dice apply as expected.
+    const scaledStomp = { ...groundStomp, scaling: 'damage' as const };
+    const scaledAdapted = adaptActiveAbilityToActionSpec(scaledStomp, fighter, []);
+    expect(scaledAdapted!.damageDice.dice.map((d) => d.size)).toEqual([6, 6, 6, 10]);
+  });
 });
