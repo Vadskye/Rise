@@ -1,5 +1,5 @@
 import type { CompiledActionIR } from '@src/compiler/lower/ir';
-import type { BuildArchetypeChoice } from '@src/builds/build_spec_types';
+import type { BuildArchetypeChoice, BuildAugmentEntry } from '@src/builds/build_spec_types';
 import { CharacterSheet } from '@src/character_sheet/character_sheet';
 import {
   getCurrentCharacterSheet,
@@ -289,6 +289,7 @@ export class Creature implements CreaturePropertyMap {
   public simulatorAttacks?: SimulatorReadyAttack[];
   public compiledArchetypeActions?: readonly CompiledActionIR[];
   private archetypes: BuildArchetypeChoice[] = [];
+  private augments: BuildAugmentEntry[] = [];
   private cachedProperties: Partial<CreaturePropertyMap> = {};
 
   constructor(sheet: CharacterSheet) {
@@ -309,7 +310,16 @@ export class Creature implements CreaturePropertyMap {
       newCreature.compiledArchetypeActions = [...this.compiledArchetypeActions];
     }
     newCreature.archetypes = this.archetypes.map((entry) => ({ ...entry }));
+    newCreature.augments = this.augments.map((entry) => ({ ...entry }));
     return newCreature;
+  }
+
+  public getAugments(): readonly BuildAugmentEntry[] {
+    return this.augments.map((entry) => ({ ...entry }));
+  }
+
+  public setAugments(augments: readonly BuildAugmentEntry[]): void {
+    this.augments = augments.map((entry) => ({ ...entry }));
   }
 
   public getArchetypes(): readonly BuildArchetypeChoice[] {
@@ -489,12 +499,12 @@ export class Creature implements CreaturePropertyMap {
   }
 
   // This skips over existing weapons to make sure it's an additive process.
-  // Adding a copy of an existing weapon is a no-op.
-  addWeapon(weapon: MonsterWeapon) {
+  // Adding a copy of an existing weapon is a no-op unless `allowDuplicate` is true.
+  addWeapon(weapon: MonsterWeapon, options?: { allowDuplicate?: boolean }) {
     for (let weaponIndex = 0; weaponIndex <= 3; weaponIndex++) {
       const key = `weapon_${weaponIndex}_name`;
       const existingWeapon = this.sheet.getPropertyValue(key);
-      if (existingWeapon === weapon) {
+      if (existingWeapon === weapon && !options?.allowDuplicate) {
         return;
       } else if (!existingWeapon) {
         this.setProperties({ [key]: weapon });

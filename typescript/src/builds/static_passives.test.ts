@@ -306,4 +306,47 @@ describe('static_passives', () => {
     expect(updatedStrike!.weaponAccuracy).toBe(baseStrike!.weaponAccuracy + 1);
     expect(updatedStrike!.damageDice.toString()).toBe('1d6');
   });
+
+  it('applies weapon_override non-stackingly while preserving weaponDiceIncrement', () => {
+    clearAllCharacterSheets();
+
+    const spec = makeDualWieldSpec({
+      archetypes: [{ archetype: 'PerfectedForm', rank: 4 }],
+      equipment: {
+        weapons: ['punch/kick', 'punch/kick'],
+      },
+      abilities: {
+        maneuvers: [],
+        spells: [],
+      },
+    });
+    const { snapshot } = loadBuildSpec(spec);
+    expect(snapshot.weaponDiceIncrement).toBe(1);
+    expect(snapshot.weapons).toHaveLength(2);
+    for (const weapon of snapshot.weapons) {
+      expect(weapon.accuracy).toBe(1);
+      expect(weapon.damageDice.toString()).toBe('1d6');
+      expect(weapon.isLight).toBe(true);
+    }
+
+    // Duplicate rank-1 override does not stack; rank-7 override upgrades accuracy to 2 (not 3).
+    const reapplied = applySnapshotPassives(snapshot, [
+      {
+        kind: 'weapon_override',
+        weaponIndex: 0,
+        accuracy: 1,
+        damageDice: { count: 1, size: 4 },
+        sourceKey: 'feat:Brawler:Unarmed Warrior',
+      },
+      {
+        kind: 'weapon_override',
+        weaponIndex: 0,
+        accuracy: 2,
+        sourceKey: 'archetype:PerfectedForm:7:Unarmed Warrior++:0',
+      },
+    ]);
+    expect(reapplied.weapons[0].accuracy).toBe(2);
+    expect(reapplied.weapons[0].damageDice.toString()).toBe('1d6');
+    expect(reapplied.weapons[1].accuracy).toBe(1);
+  });
 });

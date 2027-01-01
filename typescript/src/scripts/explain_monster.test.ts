@@ -149,8 +149,8 @@ it('explainMonsterAttacks prunes rank scaling from Attack text and applies upgra
 
   expect(investedBlowSection).not.toContain('4 The monk 21 gains');
   expect(investedBlowSection).not.toContain('7 The strike deals triple damage.');
-  expect(investedBlowSection).toMatch(/Damage\s+:\s+18d6\+24 damage/);
-  expect(investedBlowSection).toContain('3x weapon damage -> 6d6, 3x global damage -> 18d6');
+  expect(investedBlowSection).toMatch(/Damage\s+:\s+9d4\+24 damage/);
+  expect(investedBlowSection).toContain('3x weapon damage -> 3d4, 3x global damage -> 9d4');
   expect(investedBlowSection).toContain('magical power 17 * 0.5 power mult * 3 global mult');
 
   const dfaStart = output.indexOf('* Death From Above');

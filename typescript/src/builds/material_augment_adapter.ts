@@ -502,7 +502,8 @@ export function applyCompiledAugmentsToSnapshot(
         actions[i] = {
           ...action,
           accuracyModifier: action.accuracyModifier + delta.accuracyBonus,
-          globalMultiplier: action.globalMultiplier * delta.damageMultiplier,
+          globalMultiplier:
+            action.globalMultiplier * delta.damageMultiplier * delta.strikeDamageMultiplier,
           ...(delta.extraStrikes > 0
             ? { strikeCount: (action.strikeCount ?? 1) + delta.extraStrikes }
             : {}),

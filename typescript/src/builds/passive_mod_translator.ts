@@ -402,6 +402,28 @@ export function translatePassiveMod(
         snapshotPassives.push(...buildConditionalWeaponTagMods(mod, ctx.weapons));
       }
       break;
+    case 'weapon_override': {
+      const targetIndices = findMatchingWeaponIndices(ctx.weapons ?? [], mod.weaponName);
+      for (const weaponIndex of targetIndices) {
+        if (mod.accuracy !== undefined || mod.damageDice !== undefined) {
+          snapshotPassives.push({
+            kind: 'weapon_override',
+            weaponIndex,
+            ...(mod.accuracy !== undefined ? { accuracy: mod.accuracy } : {}),
+            ...(mod.damageDice !== undefined ? { damageDice: mod.damageDice } : {}),
+            sourceKey: ctx.sourceKey,
+          });
+        }
+        if (mod.addTag !== undefined) {
+          snapshotPassives.push({
+            kind: 'weapon_tag',
+            weaponIndex,
+            addTag: mod.addTag,
+          });
+        }
+      }
+      break;
+    }
     case 'hp_attr_override':
       // Applied post-recalc via `resolveGhostbladeHpDelta` in `collectPostRecalcCompiledPassives`.
       break;
@@ -419,6 +441,13 @@ export function translatePassiveMod(
       // Other scoped_modifier targets are runtime-only until combat hook evaluation.
       break;
     case 'roll_rule':
+      if (mod.rule === 'power_attr_override' && mod.note === 'strike_as_magical') {
+        snapshotPassives.push({
+          kind: 'strike_higher_power',
+          sourceKey: ctx.sourceKey,
+        });
+      }
+      break;
     case 'rank_upgrade':
     case 'embedded_action_ref':
     case 'conditional_area_expand':

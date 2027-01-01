@@ -81,7 +81,15 @@ export type SnapshotPassiveMod =
   | { kind: 'crit_accuracy'; weaponIndex?: number; bonus: number; sourceKey: string }
   | { kind: 'weapon_dice_increment'; weaponIndex?: number; bonus: number; sourceKey: string }
   | { kind: 'strike_accuracy'; weaponIndex?: number; bonus: number; sourceKey: string }
-  | { kind: 'weapon_tag'; weaponIndex?: number; addTag?: string; removeTag?: string };
+  | { kind: 'weapon_tag'; weaponIndex?: number; addTag?: string; removeTag?: string }
+  | {
+      kind: 'weapon_override';
+      weaponIndex: number;
+      accuracy?: number;
+      damageDice?: { count: number; size: number };
+      sourceKey: string;
+    }
+  | { kind: 'strike_higher_power'; sourceKey: string };
 
 export interface BuildEquipment {
   bodyArmor?: BodyArmor;

@@ -5,6 +5,7 @@ import type {
   CombatantSnapshot,
   WeaponSnapshot,
 } from '@src/combat/combat_types';
+import { DicePool } from '@src/core_mechanics/dice_pool';
 import type { WeaponTag } from '@src/equipment/types';
 import { addDiceIncrementToPool } from '@src/equipment/weapons';
 import type { CreaturePassiveMod, SnapshotPassiveMod } from './build_spec_types';
@@ -166,6 +167,19 @@ export function applySnapshotPassives(
   const actions: CombatActionSpec[] = snapshot.actions.map((action) => ({ ...action }));
 
   for (const mod of mods) {
+    if (mod.kind === 'strike_higher_power') {
+      for (let i = 0; i < actions.length; i++) {
+        const action = actions[i];
+        if (action.kind === 'attack' && (action.isStrike || action.sourceKind === 'weapon')) {
+          actions[i] = {
+            ...action,
+            useHigherPower: true,
+          };
+        }
+      }
+      continue;
+    }
+
     if (mod.kind === 'crit_accuracy') {
       if (mod.weaponIndex !== undefined) {
         const target = weapons[mod.weaponIndex];
@@ -278,6 +292,38 @@ export function applySnapshotPassives(
               weaponAccuracy: action.weaponAccuracy + mod.bonus,
             };
           }
+        }
+      }
+      continue;
+    }
+
+    if (mod.kind === 'weapon_override') {
+      const target = weapons[mod.weaponIndex];
+      if (!target) {
+        continue;
+      }
+      const nextAccuracy =
+        mod.accuracy !== undefined ? Math.max(target.accuracy, mod.accuracy) : target.accuracy;
+      const nextDamageDice =
+        mod.damageDice !== undefined
+          ? addDiceIncrementToPool(
+              DicePool.xdy(mod.damageDice.count, mod.damageDice.size),
+              snapshot.weaponDiceIncrement,
+            )
+          : target.damageDice;
+      weapons[mod.weaponIndex] = {
+        ...target,
+        accuracy: nextAccuracy,
+        damageDice: nextDamageDice,
+      };
+      for (let i = 0; i < actions.length; i++) {
+        const action = actions[i];
+        if (matchesWeaponAction(action, target, mod.weaponIndex)) {
+          actions[i] = {
+            ...action,
+            weaponAccuracy: nextAccuracy,
+            damageDice: nextDamageDice,
+          };
         }
       }
       continue;

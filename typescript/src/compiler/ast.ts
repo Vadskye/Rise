@@ -289,6 +289,13 @@ export type PassiveModPayload =
       readonly upgradeIncrement: number;
     }
   | {
+      readonly kind: 'weapon_override';
+      readonly weaponName: string;
+      readonly accuracy?: number;
+      readonly damageDice?: { readonly count: number; readonly size: number };
+      readonly addTag?: string;
+    }
+  | {
       readonly kind: 'conditional_area_expand';
       readonly tag: string;
       readonly removesHalfOnMiss: true;

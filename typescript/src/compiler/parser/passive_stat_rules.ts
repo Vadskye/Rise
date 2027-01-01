@@ -153,9 +153,23 @@ const ARCHETYPE_PASSIVE_TABLE: Readonly<Record<string, readonly PassiveModPayloa
   'endless ki': [rr('action_economy', 'consecutive_different_ki_manifestation')],
   'versatile savagery': [pc('versatile_savagery_tag')],
   'primal rush': [rr('action_economy', 'free_sprint_once_per_turn')],
-  'unarmed warrior': [nc('unarmed_natural_weapon:+1_1d4_light')],
+  'unarmed warrior': [
+    {
+      kind: 'weapon_override',
+      weaponName: 'punch/kick',
+      accuracy: 1,
+      damageDice: { count: 1, size: 4 },
+      addTag: 'Light',
+    },
+  ],
   'unarmed warrior+': [{ kind: 'derived_stat', stat: 'weapon_dice_increment', value: 1 }],
-  'unarmed warrior++': [ru('unarmed_warrior', 'accuracy_2', 2)],
+  'unarmed warrior++': [
+    {
+      kind: 'weapon_override',
+      weaponName: 'punch/kick',
+      accuracy: 2,
+    },
+  ],
   'perfect body': [pc('physical_attribute:+1')],
   'perfect body+': [ru('perfect_body', 'all_physical_attributes')],
   'keen vision': [

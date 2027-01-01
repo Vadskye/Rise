@@ -180,10 +180,14 @@ export function creatureToBuildSpec(
     equipment.weaponMults = weaponMults;
   }
 
+  const augments = creature.getAugments();
   const abilities: RawBuildAbilities = {
     maneuvers,
     spells,
   };
+  if (augments.length > 0) {
+    abilities.augments = [...augments];
+  }
   if (unmappedRaw.length > 0) {
     abilities.unmappedRaw = unmappedRaw;
   }

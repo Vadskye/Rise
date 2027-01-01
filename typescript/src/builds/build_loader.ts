@@ -172,7 +172,7 @@ export function withBuiltCreature<T>(
 
     const addedWeapons = new Set<string>();
     for (const weapon of spec.equipment.weapons) {
-      creature.addWeapon(weapon as MonsterWeapon);
+      creature.addWeapon(weapon as MonsterWeapon, { allowDuplicate: true });
       addedWeapons.add(weapon.toLowerCase());
     }
     // Keep weaponMult weapons visible to buildWeaponSnapshots() when equipment.weapons is non-empty.

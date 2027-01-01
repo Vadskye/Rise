@@ -7,7 +7,11 @@ import { normalizeUnitText } from '@src/compiler/normalize';
 import { extractEmbeddedAbilities } from '@src/compiler/parser/passive_embedded';
 import type { BodyArmor, Shield } from '@src/equipment/armor';
 import { ARCHETYPE_REGISTRY } from './archetype_registry';
-import type { BuildArchetypeChoice, CharacterBuildSpec } from './build_spec_types';
+import type {
+  BuildArchetypeChoice,
+  BuildAugmentEntry,
+  CharacterBuildSpec,
+} from './build_spec_types';
 import {
   collectPostRecalcCompiledPassives,
   collectPreRecalcCompiledPassives,
@@ -18,6 +22,7 @@ import { applyStaticPassivesToCreature } from './static_passives';
 export interface StockAbilityGrants {
   readonly maneuvers?: readonly string[];
   readonly spells?: readonly string[];
+  readonly augments?: readonly BuildAugmentEntry[];
 }
 
 function buildEquipmentSpecStub(creature: Creature): CharacterBuildSpec {
@@ -152,5 +157,8 @@ export function applyCompiledArchetypeToCreature(
   }
   for (const spell of grants?.spells ?? []) {
     creature.addSpell(spell);
+  }
+  if (grants?.augments && grants.augments.length > 0) {
+    creature.setAugments(grants.augments);
   }
 }
