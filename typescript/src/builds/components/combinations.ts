@@ -93,6 +93,33 @@ export function getAllWeaponGroupLoadouts(): Array<Required<WeaponLoadout>> {
     .map(([group, weapons]) => ({ group, weapons }));
 }
 
+function normalizeWeaponGroupKey(raw: string): string {
+  return raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * Resolves a single weapon group name (case- and punctuation-insensitive, also
+ * accepting shorthand without a trailing `"weapons"` suffix such as `"clublike"`
+ * for `"Club-like weapons"`). Exact normalized matches take precedence over
+ * suffix-stripped matches so `"armor"` resolves to `"Armor"` rather than
+ * `"Armor weapons"`.
+ */
+export function resolveWeaponGroupLoadout(name: string): Required<WeaponLoadout> | undefined {
+  const key = normalizeWeaponGroupKey(name);
+  if (!key) {
+    return undefined;
+  }
+  const loadouts = getAllWeaponGroupLoadouts();
+  const exact = loadouts.find((loadout) => normalizeWeaponGroupKey(loadout.group) === key);
+  if (exact) {
+    return exact;
+  }
+  return loadouts.find((loadout) => {
+    const groupKey = normalizeWeaponGroupKey(loadout.group);
+    return groupKey.endsWith('weapons') && groupKey.slice(0, -'weapons'.length) === key;
+  });
+}
+
 export function getAllAbilitySources(): string[] {
   const opts = listComponentOptions();
   return [...opts.combatStyles, ...opts.mysticSpheres, 'generic_spells'];

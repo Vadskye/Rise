@@ -121,10 +121,25 @@ describe('run_benchmark_combats CLI parsers', () => {
     expect(() => parseComponentCombinationFlags({ feats: 'all' }, [11])).toThrow(/--feats "all"/i);
   });
 
-  it('formats component list with classes, styles, and generic_spells', () => {
+  it('resolves individual weapon groups mixed with direct weapons and none', () => {
+    const opts = parseComponentCombinationFlags(
+      { classes: 'fighter', weapons: 'clublike;axes;greataxe;none' },
+      [11],
+    );
+    expect(opts.weapons).toHaveLength(4);
+    expect(opts.weapons![0].group).toBe('Club-like weapons');
+    expect(opts.weapons![0].weapons.length).toBeGreaterThan(0);
+    expect(opts.weapons![1].group).toBe('Axes');
+    expect(opts.weapons![1].weapons).toContain('greataxe');
+    expect(opts.weapons![2]).toEqual({ weapons: ['greataxe'] });
+    expect(opts.weapons![3]).toEqual({ weapons: [] });
+  });
+
+  it('formats component list with classes, styles, weapon groups, and generic_spells', () => {
     const listing = formatComponentList();
     expect(listing).toContain('fighter');
     expect(listing).toContain('Brute Force');
+    expect(listing).toContain('Club-like weapons');
     expect(listing).toContain('generic_spells');
   });
 

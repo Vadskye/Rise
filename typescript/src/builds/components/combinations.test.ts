@@ -5,6 +5,7 @@ import {
   getAllArchetypeCombinations,
   getAllAttributePairs,
   getAllWeaponGroupLoadouts,
+  resolveWeaponGroupLoadout,
 } from './combinations';
 
 describe('component combinations helper', () => {
@@ -94,6 +95,20 @@ describe('component combinations helper', () => {
     });
     expect(clonedEntries[0].selection.weaponGroup).toBe('Axes');
     expect(clonedEntries[0].selection.name).toBeUndefined();
+  });
+
+  it('resolves individual weapon group loadouts by normalized name or shorthand', () => {
+    const clublike = resolveWeaponGroupLoadout('clublike');
+    expect(clublike).toBeDefined();
+    expect(clublike!.group).toBe('Club-like weapons');
+    expect(clublike!.weapons.length).toBeGreaterThan(0);
+
+    expect(resolveWeaponGroupLoadout('Club-like weapons')).toEqual(clublike);
+    expect(resolveWeaponGroupLoadout('axes')?.group).toBe('Axes');
+    expect(resolveWeaponGroupLoadout('armor')?.group).toBe('Armor weapons');
+    expect(resolveWeaponGroupLoadout('armor weapons')?.group).toBe('Armor weapons');
+    expect(resolveWeaponGroupLoadout('greataxe')).toBeUndefined();
+    expect(resolveWeaponGroupLoadout('   ')).toBeUndefined();
   });
 
   it('enumerates all ability sources (32, includes generic_spells, excludes none)', () => {

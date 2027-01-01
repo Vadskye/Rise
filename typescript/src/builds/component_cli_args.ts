@@ -5,6 +5,7 @@ import {
   getAllAbilitySources,
   getAllAttributePairs,
   getAllWeaponGroupLoadouts,
+  resolveWeaponGroupLoadout,
   type ComponentCombinationEntry,
   type ComponentCombinationOptions,
   type WeaponLoadout,
@@ -52,9 +53,12 @@ export function registerComponentCliOptions(program: Command): Command {
     .option('--shield <csv>', 'Shield tiers (none,light,medium,heavy), or "all"')
     .option(
       '--weapon <groups>',
-      'Weapon group(s) separated by ";" (e.g. "greataxe;none"), or "all"',
+      'Weapon loadout(s) or group name(s) separated by ";" (e.g. "clublike", "axes;none", "greataxe;handaxe,dagger"), or "all"',
     )
-    .option('--weapons <groups>', 'Alias for --weapon: weapon groups separated by ";", or "all"')
+    .option(
+      '--weapons <groups>',
+      'Alias for --weapon: weapon loadouts or group names separated by ";", or "all"',
+    )
     .option(
       '--ability <csv>',
       'Combat style, mystic sphere, generic_spells, none (comma-separated), or "all"',
@@ -178,9 +182,18 @@ function parseWeaponGroups(raw: string): WeaponLoadout[] {
     .split(';')
     .map((group) => group.trim())
     .filter(Boolean)
-    .map((group) => ({
-      weapons: group.toLowerCase() === 'none' ? [] : (parseCsvList(group) as CanonicalWeaponName[]),
-    }));
+    .map((group) => {
+      if (group.toLowerCase() === 'none') {
+        return { weapons: [] };
+      }
+      const matchedGroup = resolveWeaponGroupLoadout(group);
+      if (matchedGroup) {
+        return matchedGroup;
+      }
+      return {
+        weapons: parseCsvList(group) as CanonicalWeaponName[],
+      };
+    });
 }
 
 function parseFeatGroups(raw: string): BuildFeatChoice[][] {
@@ -293,6 +306,7 @@ export function parseComponentCombinationFlags(
 
 export function formatComponentList(): string {
   const opts = listComponentOptions();
+  const weaponGroups = getAllWeaponGroupLoadouts().map((entry) => entry.group);
   return [
     '# Available Composable Build Components',
     '',
@@ -305,6 +319,7 @@ export function formatComponentList(): string {
     `- Standard archetype augments: ${Object.entries(opts.standardArchetypeAugments)
       .map(([arch, aug]) => `${arch}=${aug}`)
       .join(', ')}`,
+    `- Weapon groups (${weaponGroups.length}): ${weaponGroups.join(', ')}`,
     `- Weapons (${opts.weapons.length}): ${opts.weapons.join(', ')}`,
   ].join('\n');
 }
