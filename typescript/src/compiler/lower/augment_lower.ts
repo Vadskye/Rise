@@ -68,6 +68,7 @@ export function lowerAugment(
       ...(parsed.conditionDoublesBonus !== undefined
         ? { conditionDoublesBonus: parsed.conditionDoublesBonus }
         : {}),
+      ...(parsed.eligibility ? { eligibility: parsed.eligibility } : {}),
       ...(parsed.eligibilityNote ? { eligibilityNote: parsed.eligibilityNote } : {}),
     };
     return {

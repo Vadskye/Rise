@@ -42,7 +42,6 @@ interface CompiledAbilityRecord {
   readonly name: string;
   readonly rank: number;
   readonly action: CompiledActionIR;
-  readonly rawText: string;
 }
 
 const abilitySelectionCache = new Map<string, SelectedAbilitiesResult>();
@@ -135,19 +134,6 @@ export function resolveArmorByTier(
   return candidates[0].id as BodyArmor | Shield;
 }
 
-function getManeuverRawText(maneuver: ManeuverDefinition): string {
-  const parts: string[] = [];
-  if (maneuver.attack) {
-    parts.push(
-      typeof maneuver.attack === 'string' ? maneuver.attack : JSON.stringify(maneuver.attack),
-    );
-  }
-  if (maneuver.effect) {
-    parts.push(maneuver.effect);
-  }
-  return parts.join(' ');
-}
-
 function compileAndCacheAbility(
   kind: 'maneuver' | 'spell',
   ability: ManeuverDefinition | SpellDefinition,
@@ -172,7 +158,6 @@ function compileAndCacheAbility(
     name: ability.name,
     rank: ability.rank,
     action: compiled.action,
-    rawText: kind === 'maneuver' ? getManeuverRawText(ability as ManeuverDefinition) : '',
   };
   compiledAbilityRecordCache.set(cacheKey, record);
   return record;
@@ -281,7 +266,7 @@ function isManeuverEligibleForStandardAugment(
     return false;
   }
   if (augmentName === 'Flurry Maneuver') {
-    return /\bstrikes?\b/i.test(record.rawText);
+    return Boolean(record.action.options.isStrike);
   }
   return true;
 }

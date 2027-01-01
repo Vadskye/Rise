@@ -486,6 +486,14 @@ export type CompiledSpellAugmentEffect =
   | { readonly kind: 'desperate_exertion_boost'; readonly staminaCost: 1 }
   | { readonly kind: 'incendiary_zone_repeat'; readonly repeatDamageMultiplier: 0.5 };
 
+/** Closed eligibility predicate for compiled maneuver augments. */
+export type ManeuverAugmentEligibility =
+  | 'strike'
+  | 'melee_strike'
+  | 'melee_strike_or_brawling'
+  | 'damaging'
+  | 'non_movement';
+
 /** Closed discriminated union of compiled maneuver and spell augments. */
 export type CompiledAugmentIR =
   | {
@@ -495,6 +503,7 @@ export type CompiledAugmentIR =
       readonly effects: readonly CompiledManeuverAugmentEffect[];
       readonly condition?: AugmentCondition;
       readonly conditionDoublesBonus?: boolean;
+      readonly eligibility?: ManeuverAugmentEligibility;
       readonly eligibilityNote?: string;
     }
   | {

@@ -10,6 +10,7 @@ import type {
   AugmentCondition,
   CompiledManeuverAugmentEffect,
   CompiledSpellAugmentEffect,
+  ManeuverAugmentEligibility,
 } from '@src/compiler/lower/ir';
 import { normalizeUnitText } from '@src/compiler/normalize';
 import type { CompileReasonCode, IntermediateUnit } from '@src/compiler/types';
@@ -22,6 +23,7 @@ export interface ParsedManeuverAugment {
   readonly effects: readonly CompiledManeuverAugmentEffect[];
   readonly condition?: AugmentCondition;
   readonly conditionDoublesBonus?: boolean;
+  readonly eligibility?: ManeuverAugmentEligibility;
   readonly eligibilityNote?: string;
 }
 
@@ -69,6 +71,7 @@ function okManeuver(
   extras: {
     readonly condition?: AugmentCondition;
     readonly conditionDoublesBonus?: boolean;
+    readonly eligibility?: ManeuverAugmentEligibility;
     readonly eligibilityNote?: string;
   } = {},
 ): AugmentParseResult {
@@ -83,6 +86,7 @@ function okManeuver(
       ...(extras.conditionDoublesBonus !== undefined
         ? { conditionDoublesBonus: extras.conditionDoublesBonus }
         : {}),
+      ...(extras.eligibility ? { eligibility: extras.eligibility } : {}),
       ...(extras.eligibilityNote ? { eligibilityNote: extras.eligibilityNote } : {}),
     },
   };
@@ -192,12 +196,13 @@ const MANEUVER_AUGMENT_PARSERS: Readonly<Record<string, ManeuverBodyParser>> = {
           { kind: 'accuracy_per_excess', perRank: 2 },
           { kind: 'damage_multiplier', multiplier: 0.5 },
         ],
-        { eligibilityNote: m[1] },
+        { eligibility: 'damaging', eligibilityNote: m[1] },
       ),
     ),
   'Defensive Maneuver': (text, unitKey, name) =>
     matchExact(text, DEFENSIVE_RE, name, (m) =>
       okManeuver(unitKey, name, [{ kind: 'brief_all_defenses_half_excess_min_1' }], {
+        eligibility: 'strike',
         eligibilityNote: m[1],
       }),
     ),
@@ -213,7 +218,7 @@ const MANEUVER_AUGMENT_PARSERS: Readonly<Record<string, ManeuverBodyParser>> = {
         unitKey,
         name,
         [{ kind: 'extra_strike', strikeDamageMultiplier: 0.5, extraDamagePerExcess: 1 }],
-        { eligibilityNote: m[1] },
+        { eligibility: 'strike', eligibilityNote: m[1] },
       ),
     ),
   'Mighty Maneuver': (text, unitKey, name) =>
@@ -229,7 +234,7 @@ const MANEUVER_AUGMENT_PARSERS: Readonly<Record<string, ManeuverBodyParser>> = {
           { kind: 'walk_feet_per_excess', feetPerRank: 5 },
           { kind: 'accuracy_per_excess', perRank: 1 },
         ],
-        { eligibilityNote: m[1] },
+        { eligibility: 'non_movement', eligibilityNote: m[1] },
       ),
     ),
   'Overpowering Maneuver': (text, unitKey, name) =>
@@ -255,7 +260,7 @@ const MANEUVER_AUGMENT_PARSERS: Readonly<Record<string, ManeuverBodyParser>> = {
           { kind: 'accuracy_per_excess', perRank: 2 },
           { kind: 'brief_all_defenses_flat', value: -2 },
         ],
-        { eligibilityNote: m[1] },
+        { eligibility: 'melee_strike_or_brawling', eligibilityNote: m[1] },
       ),
     ),
   'Slick Maneuver': (text, unitKey, name) =>
@@ -267,6 +272,7 @@ const MANEUVER_AUGMENT_PARSERS: Readonly<Record<string, ManeuverBodyParser>> = {
   'Spellfused Maneuver': (text, unitKey, name) =>
     matchExact(text, SPELLFUSED_RE, name, (m) =>
       okManeuver(unitKey, name, [{ kind: 'spellfused_reactive_spell' }], {
+        eligibility: 'melee_strike',
         eligibilityNote: m[1],
       }),
     ),

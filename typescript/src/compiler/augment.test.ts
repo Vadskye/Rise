@@ -207,6 +207,14 @@ describe('maneuver augments parser and lowerer', () => {
     expect(superior.extraDamageBonus).toBe(2);
     expect(superior.condition).toEqual({ kind: 'lower_rank_target' });
     expect(superior.conditionDoublesBonus).toBe(true);
+
+    expect(byName('Debilitating Maneuver').eligibility).toBe('damaging');
+    expect(byName('Defensive Maneuver').eligibility).toBe('strike');
+    expect(byName('Flurry Maneuver').eligibility).toBe('strike');
+    expect(byName('Mobile Maneuver').eligibility).toBe('non_movement');
+    expect(byName('Reckless Maneuver').eligibility).toBe('melee_strike_or_brawling');
+    expect(byName('Spellfused Maneuver').eligibility).toBe('melee_strike');
+    expect(byName('Mighty Maneuver').eligibility).toBeUndefined();
   });
 
   it('compiles Spellfused Maneuver despite the trailing \\sparkle macro', () => {
