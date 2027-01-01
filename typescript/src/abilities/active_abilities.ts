@@ -88,6 +88,7 @@ export type ActiveAbilityScaling =
   | 'accuracy'
   | 'double_accuracy'
   | 'damage'
+  | 'damage_minus_one'
   | 'healing'
   | ({ special?: string } & Record<string, string>);
 

@@ -63,6 +63,7 @@ export const bruteForce: CombatStyle = {
       },
       rank: 1,
       roles: ['clear'],
+      scaling: "damage_minus_one",
       tags: ['Earth', 'Physical'],
     },
 
@@ -77,6 +78,7 @@ export const bruteForce: CombatStyle = {
         `,
       },
       rank: 5,
+      scaling: "damage_minus_one",
       roles: ['clear'],
       tags: ['Earth', 'Physical'],
     },
@@ -108,6 +110,7 @@ export const bruteForce: CombatStyle = {
       },
       rank: 3,
       roles: ['clear', 'generator'],
+      scaling: "damage_minus_one",
       tags: ['Earth', 'Physical'],
     },
 
