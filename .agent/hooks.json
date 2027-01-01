@@ -13,20 +13,6 @@
       }
     ]
   },
-  "rise-bounded-read-guard": {
-    "PreToolUse": [
-      {
-        "matcher": "read_file",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node .agent/hooks/rise-pre-tool-hook.mjs",
-            "timeout": 5
-          }
-        ]
-      }
-    ]
-  },
   "rise-typescript-cwd-guard": {
     "PreToolUse": [
       {
