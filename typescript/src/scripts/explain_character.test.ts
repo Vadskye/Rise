@@ -322,6 +322,25 @@ describe('formatCombatantActions', () => {
     expect(lines[0]).toContain('extraDice=1d10 (if unaware_or_ally)');
   });
 
+  it('includes hybridPowerStrengthFactor in formatCombatantActions power and avgHit', () => {
+    const base = makeSnapshot([
+      makeAttack({
+        name: 'Smite',
+        isMagical: true,
+        hybridPowerStrengthFactor: 1,
+        damageDice: DicePool.xdy(1, 8),
+        powerMultiplier: 1,
+        extraDamagePowerFactor: 0.5,
+      }),
+    ]);
+    const snap = { ...base, magicalPower: 10, strength: 5 };
+
+    const lines = formatCombatantActions(snap);
+    expect(lines[0]).toContain('power=1x magical+str (+15)');
+    // 1d8 (4.5) + power (15) + floor(15 * 0.5) (7) = 26.5
+    expect(lines[0]).toContain('avgHit=26.5');
+  });
+
   it('formats ranked AI scoring preview lines for non-elite attacks', () => {
     const snap = makeSnapshot([
       makeAttack({

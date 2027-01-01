@@ -172,11 +172,46 @@ describe('embedded_overrides Step 3 coverage', () => {
     }
 
     const smite1 = EMBEDDED_STRIKE_OVERRIDES.smite!('Smite', ctx({ rank: 1 }));
+    const smite2 = EMBEDDED_STRIKE_OVERRIDES.smite!('Smite', ctx({ rank: 2 }));
+    const smite3 = EMBEDDED_STRIKE_OVERRIDES.smite!('Smite', ctx({ rank: 3 }));
+    const smite4 = EMBEDDED_STRIKE_OVERRIDES.smite!('Smite', ctx({ rank: 4 }));
+    const smite5 = EMBEDDED_STRIKE_OVERRIDES.smite!('Smite', ctx({ rank: 5 }));
+    const smite6 = EMBEDDED_STRIKE_OVERRIDES.smite!('Smite', ctx({ rank: 6 }));
     const smite7 = EMBEDDED_STRIKE_OVERRIDES.smite!('Smite', ctx({ rank: 7 }));
-    if (smite1.kind === 'attack' && smite7.kind === 'attack') {
+    if (
+      smite1.kind === 'attack' &&
+      smite2.kind === 'attack' &&
+      smite3.kind === 'attack' &&
+      smite4.kind === 'attack' &&
+      smite5.kind === 'attack' &&
+      smite6.kind === 'attack' &&
+      smite7.kind === 'attack'
+    ) {
       expect(smite1.hybridPowerStrengthFactor).toBe(0.5);
+      expect(smite1.options.weaponMultiplier).toBe(1);
+      expect(smite1.options.extraDamage).toBeUndefined();
+
+      expect(smite2.hybridPowerStrengthFactor).toBe(1);
+      expect(smite2.options.weaponMultiplier).toBe(1);
+      expect(smite2.options.extraDamage).toBeUndefined();
+
+      expect(smite3.options.weaponMultiplier).toBe(1);
+      expect(smite3.options.extraDamage).toEqual({ powerFactor: 0.5 });
+
+      expect(smite4.options.weaponMultiplier).toBe(2);
+      expect(smite4.options.extraDamage).toEqual({ powerFactor: 0.5 });
+
+      expect(smite5.options.weaponMultiplier).toBe(2);
+      expect(smite5.options.extraDamage).toEqual({ powerFactor: 1 });
+
+      expect(smite6.options.weaponMultiplier).toBe(4);
+      expect(smite6.options.extraDamage).toEqual({ powerFactor: 1 });
+
       expect(smite7.hybridPowerStrengthFactor).toBe(1);
-      expect(smite7.options.weaponMultiplier).toBe(3);
+      expect(smite7.options.weaponMultiplier).toBe(4);
+      expect(smite7.options.extraDamage).toEqual({
+        powerPerDie: { dieSize: 6, powerDivisor: 2 },
+      });
     }
 
     const claw3 = EMBEDDED_STRIKE_OVERRIDES.shifting_claw!('Shifting Claw', ctx({ rank: 3 }));

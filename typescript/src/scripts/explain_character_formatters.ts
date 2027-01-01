@@ -19,6 +19,7 @@ import {
   computeTotalAccuracy,
   evaluateUnconditionalExtraDamage,
   floorAwayFromZero,
+  getRelevantPower,
 } from '@src/combat/combat_math';
 import { createSeededRng } from '@src/combat/dice';
 import { DicePool } from '@src/core_mechanics/dice_pool';
@@ -219,16 +220,24 @@ function getPreviewLeaderTarget(level: number): CombatantSnapshot | null {
 function resolveAttackPowerSource(
   combatant: CombatantSnapshot,
   action: AttackActionSpec,
-): { powerSource: 'mundane' | 'magical'; rawPower: number } {
+): { powerSource: 'mundane' | 'magical' | 'magical+str' | 'magical+half str'; rawPower: number } {
+  const rawPower = getRelevantPower(combatant, action);
+  if (action.hybridPowerStrengthFactor !== undefined) {
+    return {
+      powerSource: action.hybridPowerStrengthFactor === 1 ? 'magical+str' : 'magical+half str',
+      rawPower,
+    };
+  }
   if (action.useHigherPower) {
-    return combatant.magicalPower > combatant.mundanePower
-      ? { powerSource: 'magical', rawPower: combatant.magicalPower }
-      : { powerSource: 'mundane', rawPower: combatant.mundanePower };
+    return {
+      powerSource: combatant.magicalPower > combatant.mundanePower ? 'magical' : 'mundane',
+      rawPower,
+    };
   }
-  if (action.isMagical) {
-    return { powerSource: 'magical', rawPower: combatant.magicalPower };
-  }
-  return { powerSource: 'mundane', rawPower: combatant.mundanePower };
+  return {
+    powerSource: action.isMagical ? 'magical' : 'mundane',
+    rawPower,
+  };
 }
 
 function computeActionEffectiveAccuracy(
