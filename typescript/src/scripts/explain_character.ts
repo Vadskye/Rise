@@ -1,12 +1,22 @@
 import { withLoadedBuild } from '@src/builds/build_loader';
+import { parseBuildSpec } from '@src/builds/build_validator';
 import type { BuildCombatState } from '@src/builds/build_spec_types';
+import type { ComponentCombinationEntry } from '@src/builds/components/combinations';
 import { stockCharacterToBuildSpec } from '@src/builds/creature_to_build_spec';
 import { readBuildFile } from '@src/builds/read_build_file';
 import type { Creature } from '@src/character_sheet/creature';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
+import { formatBuildName } from '@src/combat/benchmark/report';
+import { DEFAULT_LEVELS } from '@src/combat/benchmark/types';
 import { buildSnapshotForCreature } from '@src/combat/combat_scenario';
 import { explainCreatureAttacks } from '@src/scripts/explain_monster';
 import cli from 'commander';
+import {
+  formatComponentList,
+  parseLevelsCsv,
+  registerComponentCliOptions,
+  resolveComponentSelectionsFromCli,
+} from '@src/builds/component_cli_args';
 import {
   formatBuildDiagnosticsLines,
   formatCharacterReportLines,
@@ -79,37 +89,109 @@ export function explainBuildFile(
   );
 }
 
+function parseCombatState(raw: string): BuildCombatState {
+  const trimmed = raw.trim();
+  if (trimmed !== 'baseline' && trimmed !== 'in_combat') {
+    throw new Error(`Invalid --combat-state "${trimmed}". Expected "baseline" or "in_combat".`);
+  }
+  return trimmed;
+}
+
+export function explainComponentEntry(
+  entry: ComponentCombinationEntry,
+  options: { combatState?: BuildCombatState; verbose?: boolean; legacyAttacks?: boolean } = {},
+): void {
+  const combatState = options.combatState ?? 'in_combat';
+  const buildName = entry.selection.name ?? formatBuildName(entry.selection);
+  const parsed = parseBuildSpec(entry.draft);
+  const initialDiagnostics = [...entry.warnings, ...parsed.diagnostics];
+
+  if (!parsed.spec) {
+    console.error(`Failed to parse component build "${buildName}":`);
+    for (const line of formatBuildDiagnosticsLines(
+      initialDiagnostics,
+      false,
+      Boolean(options.verbose),
+    )) {
+      console.log(line);
+    }
+    process.exit(1);
+  }
+
+  withLoadedBuild(
+    parsed.spec,
+    {
+      combatState,
+      throwOnError: false,
+      initialDiagnostics,
+    },
+    ({ creature, loaded, compiled }) => {
+      explainCharacter(creature, {
+        label: `Component Build: ${buildName} (${combatState})`,
+        verbose: Boolean(options.verbose),
+        legacyAttacks: Boolean(options.legacyAttacks),
+        buildContext: {
+          spec: loaded.spec,
+          diagnostics: loaded.diagnostics,
+          parityDiffs: loaded.parityDiffs,
+          combatant: loaded.snapshot,
+          augmentMetadata: loaded.augmentMetadata,
+          compiled,
+          combatState,
+        },
+      });
+    },
+  );
+}
+
 async function main() {
-  cli
-    .option('-b, --build <path>', 'Path to a character build JSON file (e.g. custom/sevrin.json)')
-    .option(
-      '--combat-state <state>',
-      'Combat state for build evaluation (baseline or in_combat)',
-      'in_combat',
-    )
-    .option(
-      '-v, --verbose',
-      'Show verbose sheetSnapshot, modifier, diagnostic, and compiler details',
-    )
-    .option('--legacy-attacks', 'Include legacy explainCreatureAttacks breakdown')
-    .option('-c, --character <name>', 'Stock character name (e.g. "Sorcerer 4" or "Fighter 1")')
-    .option('--class <string>', 'Filter stock character by class (e.g. "sorcerer")', 'sorcerer')
-    .option('-l, --level <number>', 'Filter stock character by level (e.g. 4)', (val) =>
-      parseInt(val, 10),
-    )
-    .parse(process.argv);
+  registerComponentCliOptions(
+    cli
+      .option('-b, --build <path>', 'Path to a character build JSON file (e.g. custom/sevrin.json)')
+      .option(
+        '--combat-state <state>',
+        'Combat state for build evaluation (baseline or in_combat)',
+        'in_combat',
+      )
+      .option(
+        '-v, --verbose',
+        'Show verbose sheetSnapshot, modifier, diagnostic, and compiler details',
+      )
+      .option('--legacy-attacks', 'Include legacy explainCreatureAttacks breakdown')
+      .option('-c, --character <name>', 'Stock character name (e.g. "Sorcerer 4" or "Fighter 1")')
+      .option('--class <string>', 'Filter stock character by class (e.g. "sorcerer")', 'sorcerer')
+      .option('-l, --level <number>', 'Filter stock character by level (e.g. 4)', (val) =>
+        parseInt(val, 10),
+      ),
+  ).parse(process.argv);
+
+  if (cli.listComponents) {
+    console.log(formatComponentList());
+    return;
+  }
 
   const verbose = Boolean(cli.verbose);
   const legacyAttacks = Boolean(cli.legacyAttacks);
 
-  if (cli.build) {
-    const rawState = String(cli.combatState).trim();
-    if (rawState !== 'baseline' && rawState !== 'in_combat') {
-      console.error(`Invalid --combat-state "${rawState}". Expected "baseline" or "in_combat".`);
-      process.exit(1);
+  const componentLevels =
+    cli.levels !== undefined
+      ? parseLevelsCsv(String(cli.levels))
+      : cli.level !== undefined
+        ? [cli.level]
+        : DEFAULT_LEVELS;
+  const componentSelections = resolveComponentSelectionsFromCli(cli, componentLevels);
+  if (componentSelections) {
+    const combatState = parseCombatState(String(cli.combatState));
+    for (const entry of componentSelections) {
+      explainComponentEntry(entry, { combatState, verbose, legacyAttacks });
     }
+    return;
+  }
+
+  if (cli.build) {
+    const combatState = parseCombatState(String(cli.combatState));
     explainBuildFile(cli.build, {
-      combatState: rawState,
+      combatState,
       verbose,
       legacyAttacks,
     });

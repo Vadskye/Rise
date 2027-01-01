@@ -3,11 +3,10 @@ import {
   formatComponentList,
   hasComponentCombinationFlag,
   parseArchetypeTuple,
-  parseBenchmarkSort,
   parseComponentCombinationFlags,
-  parseEncounterKind,
-  parseMonsterRoles,
-} from './run_benchmark_combats';
+  parseLevelsCsv,
+} from '@src/builds/component_cli_args';
+import { parseBenchmarkSort, parseEncounterKind, parseMonsterRoles } from './run_benchmark_combats';
 
 describe('run_benchmark_combats CLI parsers', () => {
   it('parses encounter kinds case-insensitively and rejects invalid names', () => {
@@ -125,5 +124,10 @@ describe('run_benchmark_combats CLI parsers', () => {
     expect(listing).toContain('fighter');
     expect(listing).toContain('Brute Force');
     expect(listing).toContain('generic_spells');
+  });
+
+  it('parses comma-separated positive integer levels and rejects invalid values', () => {
+    expect(parseLevelsCsv('5, 11, 17')).toEqual([5, 11, 17]);
+    expect(() => parseLevelsCsv('0, -1, abc')).toThrow(/Invalid --levels value/i);
   });
 });
