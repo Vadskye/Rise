@@ -802,6 +802,110 @@ describe('species registry, Winged Agility+, and barding', () => {
     }
   });
 
+  it('temporarily suppresses equipped shield when carrying a Heavy weapon', () => {
+    clearAllCharacterSheets();
+
+    const loaded = loadBuildSpec(
+      makeBaseFighterSpec({
+        equipment: {
+          bodyArmor: 'full plate',
+          shield: 'standard shield',
+          weapons: ['greatsword'],
+          weaponMults: [],
+        },
+      }),
+    );
+
+    expect(loaded.snapshot.hasShield).toBe(false);
+    expect(loaded.snapshot.weapons.some((w) => w.name === 'standard shield')).toBe(false);
+    expect(
+      loaded.diagnostics.some(
+        (d) =>
+          d.severity === 'warning' &&
+          d.code === 'COMPONENT_COMPATIBILITY_WARNING' &&
+          d.path === 'equipment.shield' &&
+          /greatsword/i.test(d.message),
+      ),
+    ).toBe(true);
+  });
+
+  it('temporarily suppresses equipped shield for dual-wielded weapons only when Dex >= 2', () => {
+    clearAllCharacterSheets();
+
+    const highDex = loadBuildSpec(
+      makeBaseFighterSpec({
+        baseAttributes: {
+          strength: 2,
+          dexterity: 2,
+          constitution: 1,
+          intelligence: 1,
+          perception: 1,
+          willpower: 1,
+        },
+        equipment: {
+          bodyArmor: 'mail shirt',
+          shield: 'standard shield',
+          weapons: ['smallswords'],
+          weaponMults: [],
+        },
+      }),
+    );
+
+    expect(highDex.snapshot.hasShield).toBe(false);
+    expect(highDex.snapshot.weapons.some((w) => w.name === 'standard shield')).toBe(false);
+    expect(
+      highDex.diagnostics.some(
+        (d) =>
+          d.severity === 'warning' &&
+          d.code === 'COMPONENT_COMPATIBILITY_WARNING' &&
+          d.path === 'equipment.shield' &&
+          /dual-wielded/i.test(d.message),
+      ),
+    ).toBe(true);
+
+    clearAllCharacterSheets();
+
+    const lowDex = loadBuildSpec(
+      makeBaseFighterSpec({
+        baseAttributes: {
+          strength: 2,
+          dexterity: 1,
+          constitution: 1,
+          intelligence: 1,
+          perception: 1,
+          willpower: 1,
+        },
+        equipment: {
+          bodyArmor: 'mail shirt',
+          shield: 'standard shield',
+          weapons: ['smallswords'],
+          weaponMults: [],
+        },
+      }),
+    );
+
+    expect(lowDex.snapshot.hasShield).toBe(true);
+    expect(lowDex.snapshot.weapons.some((w) => w.name === 'standard shield')).toBe(true);
+  });
+
+  it('keeps equipped shield when wielding a Versatile Grip weapon', () => {
+    clearAllCharacterSheets();
+
+    const loaded = loadBuildSpec(
+      makeBaseFighterSpec({
+        equipment: {
+          bodyArmor: 'mail shirt',
+          shield: 'standard shield',
+          weapons: ['battleaxe'],
+          weaponMults: [],
+        },
+      }),
+    );
+
+    expect(loaded.snapshot.hasShield).toBe(true);
+    expect(loaded.snapshot.weapons.some((w) => w.name === 'standard shield')).toBe(true);
+  });
+
   it('compiles Stanky archetype abilities at rank 4/3 and selects Adaptive Blow (Impact) via action AI', () => {
     clearAllCharacterSheets();
 
@@ -816,7 +920,7 @@ describe('species registry, Winged Agility+, and barding', () => {
       (a): a is AttackActionSpec => a.kind === 'attack' && a.name === 'Adaptive Blow (Impact)',
     );
     expect(adaptiveImpact).toBeDefined();
-    expect(adaptiveImpact?.weaponIndex).toBe(1);
+    expect(adaptiveImpact?.weaponIndex).toBe(0); // heavy pick shifts to 0 while standard shield is temporarily suppressed
     expect(adaptiveImpact?.weaponMultiplier).toBe(3);
     expect(adaptiveImpact?.impactMissThreshold).toBe(5);
     expect(adaptiveImpact?.critAccuracyBonus).toBe(2); // inherited from Keen heavy pick

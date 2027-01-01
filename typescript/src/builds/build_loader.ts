@@ -10,7 +10,9 @@ import { rebindUnboundStrikeActions } from '@src/combat/weapon_selection';
 import { compileBuildUnits } from '@src/compiler/compile_build';
 import type { PassiveModPayload } from '@src/compiler/ast';
 import type { CompiledBuildIR } from '@src/compiler/lower/ir';
-import type { MonsterWeapon } from '@src/monsters/weapons';
+import { expandPluralWeapon } from '@src/core_mechanics/weapon_names';
+import { SHIELDS, type Shield } from '@src/equipment/armor';
+import { isHeavyWeapon, type MonsterWeapon } from '@src/monsters/weapons';
 import { lookupManeuverCanonicalName, lookupSpellCanonicalName } from './ability_index';
 import { diffSheetSnapshot } from './build_parity';
 import type {
@@ -59,6 +61,37 @@ let stagingCounter = 0;
 function nextStagingSheetId(): string {
   stagingCounter += 1;
   return `__build_loader_${stagingCounter}`;
+}
+
+// Temporary approach until per-action hand tracking is implemented:
+// disable the equipped shield whenever the build carries a Heavy (two-handed) weapon
+// or can make dual strikes (>= 2 expanded non-shield weapons and Dex >= 2).
+// Versatile Grip weapons remain treated as one-handed for shield compatibility.
+function getShieldSuppressionReason(
+  spec: CharacterBuildSpec,
+  dexterity: number,
+): string | undefined {
+  if (!spec.equipment.shield) {
+    return undefined;
+  }
+
+  const expandedNonShieldWeapons: string[] = [];
+  for (const weaponName of spec.equipment.weapons) {
+    if (isHeavyWeapon(weaponName as MonsterWeapon)) {
+      return `two-handed/heavy weapon '${weaponName}'`;
+    }
+    for (const singular of expandPluralWeapon(weaponName)) {
+      if (!SHIELDS.has(singular as Shield)) {
+        expandedNonShieldWeapons.push(singular);
+      }
+    }
+  }
+
+  if (expandedNonShieldWeapons.length >= 2 && dexterity >= 2) {
+    return `dual-wielded weapons (${expandedNonShieldWeapons.join(', ')}) with Dex ${dexterity}`;
+  }
+
+  return undefined;
 }
 
 function resolveFeatSubChoice(
@@ -270,6 +303,21 @@ export function withBuiltCreature<T>(
     }
 
     sheet.triggerRecalculation();
+
+    // Temporary approach until per-action hand tracking is implemented:
+    // suppress the equipped shield's armor defense and weapon snapshot if the build
+    // carries a Heavy (two-handed) weapon or can make dual strikes (>= 2 non-shield weapons, Dex >= 2).
+    const shieldSuppressionReason = getShieldSuppressionReason(spec, creature.dexterity);
+    if (shieldSuppressionReason) {
+      creature.setProperties({ shield_name: '', shield_defense: 0 });
+      diagnostics.push({
+        severity: 'warning',
+        code: 'COMPONENT_COMPATIBILITY_WARNING',
+        path: 'equipment.shield',
+        message: `Shield '${spec.equipment.shield}' disabled temporarily (until per-action hand tracking is implemented) due to ${shieldSuppressionReason}.`,
+      });
+      sheet.triggerRecalculation();
+    }
 
     const postMods: CreaturePassiveMod[] = [];
     if (compiled) {

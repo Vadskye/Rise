@@ -345,7 +345,10 @@ function scoreAttackActionsAgainstTarget(
 }
 
 /** Formats build-file identity, archetypes, feats, and equipment lines. */
-export function formatBuildMetadataLines(spec: CharacterBuildSpec): string[] {
+export function formatBuildMetadataLines(
+  spec: CharacterBuildSpec,
+  hasShield?: boolean,
+): string[] {
   const lines: string[] = [];
   if (spec.identity.species) {
     lines.push(`  Species: ${spec.identity.species}`);
@@ -373,7 +376,8 @@ export function formatBuildMetadataLines(spec: CharacterBuildSpec): string[] {
     lines.push(`  Body Armor: ${spec.equipment.bodyArmor}`);
   }
   if (spec.equipment.shield) {
-    lines.push(`  Shield: ${spec.equipment.shield}`);
+    const suffix = hasShield === false ? ' (disabled)' : '';
+    lines.push(`  Shield: ${spec.equipment.shield}${suffix}`);
   }
   if (spec.equipment.weapons.length > 0) {
     lines.push(`  Weapons: ${spec.equipment.weapons.join(', ')}`);
@@ -990,7 +994,7 @@ export function formatCharacterReportLines(
     lines.push(`  Monster Type: ${creature.monster_type}`);
   }
   if (options.buildContext) {
-    lines.push(...formatBuildMetadataLines(options.buildContext.spec));
+    lines.push(...formatBuildMetadataLines(options.buildContext.spec, combatant.hasShield));
   }
 
   lines.push(`\n  Attributes: ${ATTRIBUTE_NAMES.map((attr) => creature[attr] ?? '-').join('/')}`);
