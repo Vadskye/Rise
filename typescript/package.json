@@ -37,6 +37,7 @@
     "benchmark_combats": "node scripts/run_compiled.mjs run_benchmark_combats",
     "check:patterns": "tsx src/scripts/check_patterns.ts",
     "explain_monster": "tsx src/scripts/explain_monster.ts",
+    "extract:all": "npm run extract:armor && npm run extract:feats && npm run extract:materials && npm run extract:weapons",
     "extract:armor": "tsx src/scripts/extract_armor.ts",
     "extract:armor:check": "tsx src/scripts/extract_armor.ts --check",
     "extract:feats": "tsx src/scripts/extract_feats.ts",
