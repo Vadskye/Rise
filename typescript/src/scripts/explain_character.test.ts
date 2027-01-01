@@ -346,11 +346,74 @@ describe('formatCombatantActions', () => {
     expect(lines[0]).toContain('Action AI Scoring Preview');
     expect(lines[1]).toContain('Acc');
     expect(lines[1]).toContain('AvgHit');
+    expect(lines[1]).toContain('Damage');
+    expect(lines[1]).not.toContain('Dice');
     expect(lines[2]).toContain('* Power Strike');
     expect(lines[2]).toContain('talon');
-    expect(lines[2]).toContain('2x(2d8)');
+    expect(lines[2]).toContain('4d8+7');
     expect(lines[2]).toContain('critAcc=+2');
     expect(lines[2]).not.toContain('targets=');
+  });
+
+  it('includes weapon multiplier, power, augment flat, unconditional extra, and global multiplier in Damage column', () => {
+    const snap = makeSnapshot(
+      [
+        makeAttack({
+          name: 'Wild Swing',
+          damageDice: DicePool.d8(),
+          weaponMultiplier: 2,
+          powerMultiplier: 1,
+          hooks: [
+            {
+              trigger: 'onHit',
+              effect: { kind: 'extra_damage', source: 'augment', flat: 6 },
+            },
+          ],
+        }),
+        makeAttack({
+          name: 'Ground Stomp',
+          isStrike: false,
+          weaponIndex: undefined,
+          damageDice: new DicePool([{ size: 6 }, { size: 6 }, { size: 6 }, { size: 10 }], 5),
+          powerMultiplier: 0,
+          hooks: [
+            {
+              trigger: 'onHit',
+              effect: { kind: 'extra_damage', source: 'augment', flat: 6 },
+            },
+          ],
+        }),
+        makeAttack({
+          name: 'Big Slam',
+          damageDice: DicePool.d8(),
+          powerMultiplier: 1,
+          globalMultiplier: 2,
+        }),
+        makeAttack({
+          name: 'Power Pulse',
+          isStrike: false,
+          weaponIndex: undefined,
+          damageDice: DicePool.d6(),
+          powerMultiplier: 0,
+          extraDamagePowerFactor: 0.5,
+          extraDamagePowerPerDie: { powerDivisor: 5, dieSize: 4 },
+        }),
+        makeAttack({
+          name: 'Fractional Mult',
+          damageDice: DicePool.d8(),
+          powerMultiplier: 1,
+          globalMultiplier: 1.5,
+        }),
+      ],
+      { mundanePower: 10 },
+    );
+
+    const lines = formatActionAiPreviewLines(snap);
+    expect(lines.find((l) => l.includes('Wild Swing'))).toContain('2d8+16');
+    expect(lines.find((l) => l.includes('Ground Stomp'))).toContain('3d6+1d10+11');
+    expect(lines.find((l) => l.includes('Big Slam'))).toContain('2d8+20');
+    expect(lines.find((l) => l.includes('Power Pulse'))).toContain('2d4+1d6+5');
+    expect(lines.find((l) => l.includes('Fractional Mult'))).toContain('1.5x(1d8+10)');
   });
 
   it('shows assumed simulator target counts for sweeping weapons and area spells, omitting single-target attacks', () => {
@@ -484,7 +547,7 @@ describe('formatCombatantActions', () => {
     const previewLines = formatActionAiPreviewLines(snap);
     expect(previewLines[0]).toContain('1v1 no allies');
     expect(previewLines[2]).toContain('smallsword x2 (dual)');
-    expect(previewLines[2]).toContain('2x(2d4)');
+    expect(previewLines[2]).toContain('4d4+2 (+1d10)');
     expect(previewLines[2]).toContain('12 (+5.5)');
     expect(previewLines[2]).toContain('+9');
   });

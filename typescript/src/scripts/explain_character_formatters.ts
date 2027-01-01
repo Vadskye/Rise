@@ -21,6 +21,7 @@ import {
   floorAwayFromZero,
 } from '@src/combat/combat_math';
 import { createSeededRng } from '@src/combat/dice';
+import { DicePool } from '@src/core_mechanics/dice_pool';
 import type {
   AttackActionSpec,
   CombatantRuntimeState,
@@ -246,6 +247,86 @@ function computeActionEffectiveAccuracy(
     scalingAccuracyBonus: action.scalingAccuracyBonus,
     modifiers: [],
   });
+}
+
+function expandDicePool(pool: DicePool, factor = 1): { dice: { size: number }[]; flat: number } {
+  const effectiveMult = pool.multiplier * factor;
+  const count = Number.isInteger(effectiveMult) && effectiveMult >= 0 ? effectiveMult : 1;
+  const dice: { size: number }[] = [];
+  for (let i = 0; i < count; i++) {
+    dice.push(...pool.dice);
+  }
+  let flat = pool.flatModifier * effectiveMult;
+  if (pool.weak) {
+    flat *= 0.5;
+  }
+  return { dice, flat: Math.floor(flat) };
+}
+
+function buildActionDamageFormula(
+  combatant: CombatantSnapshot,
+  action: AttackActionSpec,
+): { basePool: DicePool; conditionalPool?: DicePool; globalMult: number } {
+  const { rawPower } = resolveAttackPowerSource(combatant, action);
+  const resolvedPower =
+    action.powerMultiplier > 0 ? floorAwayFromZero(rawPower * action.powerMultiplier) : 0;
+  const uncondExtra = evaluateUnconditionalExtraDamage(rawPower, action);
+  const augmentFlat = action.hooks.reduce(
+    (sum, h) =>
+      h.effect.kind === 'extra_damage' && h.effect.source === 'augment'
+        ? sum + (h.effect.flat ?? 0)
+        : sum,
+    0,
+  );
+  const hasConditionalExtra = action.extraDamageRequires !== undefined;
+
+  const baseWeapon = expandDicePool(action.damageDice, action.weaponMultiplier);
+  const powerExtra = expandDicePool(uncondExtra.extraDice);
+  const rawExtra = expandDicePool(action.extraDamageDice);
+
+  const baseDice = [
+    ...baseWeapon.dice,
+    ...powerExtra.dice,
+    ...(hasConditionalExtra ? [] : rawExtra.dice),
+  ].sort((a, b) => a.size - b.size);
+  const baseFlat =
+    baseWeapon.flat +
+    resolvedPower +
+    uncondExtra.flatBonus +
+    augmentFlat +
+    (hasConditionalExtra ? 0 : rawExtra.flat + action.extraDamageFlat);
+
+  const condDice = hasConditionalExtra ? [...rawExtra.dice].sort((a, b) => a.size - b.size) : [];
+  const condFlat = hasConditionalExtra ? rawExtra.flat + action.extraDamageFlat : 0;
+  const hasCond = condDice.length > 0 || condFlat !== 0;
+
+  return {
+    basePool: new DicePool(baseDice, baseFlat),
+    conditionalPool: hasCond ? new DicePool(condDice, condFlat) : undefined,
+    globalMult: action.globalMultiplier,
+  };
+}
+
+function formatActionDamage(combatant: CombatantSnapshot, action: AttackActionSpec): string {
+  const { basePool, conditionalPool, globalMult } = buildActionDamageFormula(combatant, action);
+  const applyGlobal = (pool: DicePool): string => {
+    if (globalMult === 1) {
+      return pool.toString();
+    }
+    if (Number.isInteger(globalMult) && globalMult >= 1) {
+      const scaled = expandDicePool(pool, globalMult);
+      return new DicePool(
+        scaled.dice.sort((a, b) => a.size - b.size),
+        scaled.flat,
+      ).toString();
+    }
+    return `${globalMult}x(${pool.toString()})`;
+  };
+  const baseStr = applyGlobal(basePool);
+  if (!conditionalPool) {
+    return baseStr;
+  }
+  return `${baseStr} (+${applyGlobal(conditionalPool)})`;
 }
 
 function computeAverageHitDamage(
@@ -579,10 +660,7 @@ export function formatActionAiPreviewLines(combatant: CombatantSnapshot): string
         : displayAction.sourceKind === 'default'
           ? 'default'
           : '-');
-    const multPrefix =
-      displayAction.weaponMultiplier !== 1 ? `${displayAction.weaponMultiplier}x(` : '';
-    const multSuffix = displayAction.weaponMultiplier !== 1 ? ')' : '';
-    const diceLabel = `${multPrefix}${displayAction.damageDice.toString()}${multSuffix}`;
+    const damageLabel = formatActionDamage(combatant, displayAction);
     const effAcc = computeActionEffectiveAccuracy(combatant, displayAction);
     const hitAvgLabel = formatHitDamageShort(computeAverageHitDamage(combatant, displayAction));
     const flags = formatAttackFlags(displayAction);
@@ -600,7 +678,7 @@ export function formatActionAiPreviewLines(combatant: CombatantSnapshot): string
       effAccLabel: formatSigned(effAcc),
       hitAvgLabel,
       weaponLabel,
-      diceLabel,
+      damageLabel,
       flagsLabel: flags.join(', '),
     };
   });
@@ -615,17 +693,17 @@ export function formatActionAiPreviewLines(combatant: CombatantSnapshot): string
   const out: string[] = ['\n--- Action AI Scoring Preview (Expected Value, 1v1 no allies) ---'];
   const nameWidth = Math.min(32, Math.max(20, ...rows.map((r) => r.name.length)));
   const weaponWidth = Math.min(24, Math.max(8, ...rows.map((r) => r.weaponLabel.length)));
-  const diceWidth = Math.min(16, Math.max(8, ...rows.map((r) => r.diceLabel.length)));
+  const damageWidth = Math.min(24, Math.max(8, ...rows.map((r) => r.damageLabel.length)));
   const hitWidth = Math.max(6, ...rows.map((r) => r.hitAvgLabel.length));
   const leaderHeader = leaderCol ? `${leaderCol.padStart(14)}  ` : '';
   out.push(
-    `    ${'Action'.padEnd(nameWidth)}  ${leaderHeader}${twinCol.padStart(12)}  ${'Acc'.padStart(4)}  ${'AvgHit'.padStart(hitWidth)}  ${'Weapon'.padEnd(weaponWidth)}  ${'Dice'.padEnd(diceWidth)}  Flags`,
+    `    ${'Action'.padEnd(nameWidth)}  ${leaderHeader}${twinCol.padStart(12)}  ${'Acc'.padStart(4)}  ${'AvgHit'.padStart(hitWidth)}  ${'Weapon'.padEnd(weaponWidth)}  ${'Damage'.padEnd(damageWidth)}  Flags`,
   );
   for (const row of rows) {
     const marker = row.name === bestName ? '*' : ' ';
     const leaderCell = leaderCol ? `${formatEv(row.leaderEv).padStart(14)}  ` : '';
     out.push(
-      `  ${marker} ${row.name.slice(0, nameWidth).padEnd(nameWidth)}  ${leaderCell}${formatEv(row.twinEv).padStart(12)}  ${row.effAccLabel.padStart(4)}  ${row.hitAvgLabel.padStart(hitWidth)}  ${row.weaponLabel.slice(0, weaponWidth).padEnd(weaponWidth)}  ${row.diceLabel.slice(0, diceWidth).padEnd(diceWidth)}  ${row.flagsLabel}`,
+      `  ${marker} ${row.name.slice(0, nameWidth).padEnd(nameWidth)}  ${leaderCell}${formatEv(row.twinEv).padStart(12)}  ${row.effAccLabel.padStart(4)}  ${row.hitAvgLabel.padStart(hitWidth)}  ${row.weaponLabel.slice(0, weaponWidth).padEnd(weaponWidth)}  ${row.damageLabel.slice(0, damageWidth).padEnd(damageWidth)}  ${row.flagsLabel}`,
     );
   }
   return out;
