@@ -153,7 +153,7 @@ export function applyCompiledArchetypeToCreature(
   }
 
   for (const maneuver of grants?.maneuvers ?? []) {
-    creature.addManeuver(maneuver);
+    creature.addManeuver(maneuver, { defaultScaling: false });
   }
   for (const spell of grants?.spells ?? []) {
     creature.addSpell(spell);
