@@ -36,10 +36,25 @@ export function calculateDamage(
   lowPowerScaling: boolean,
 ): DicePool {
   const excessRank =
-    ability.scaling === 'damage' || ability.scaling === 'healing'
+    ability.scaling === 'damage' ||
+    ability.scaling === 'damage_minus_one' ||
+    ability.scaling === 'healing'
       ? Math.max(0, monster.calculateRank() - ability.rank)
       : 0;
-  const scaling = lowPowerScaling ? DamageScaling.drl(damageRank) : DamageScaling.dr(damageRank);
+  const baseScaling = lowPowerScaling
+    ? DamageScaling.drl(damageRank)
+    : DamageScaling.dr(damageRank);
+  const scaling =
+    ability.scaling === 'damage_minus_one'
+      ? new DamageScaling(
+          baseScaling.baseDice,
+          baseScaling.powerScalings,
+          (lowPowerScaling
+            ? DamageScaling.drl(damageRank - 1)
+            : DamageScaling.dr(damageRank - 1)
+          ).excessRankScaling,
+        )
+      : baseScaling;
   const relevantPower = monster.getRelevantPower(ability.isMagical);
 
   return scaling.scaledPool(relevantPower, excessRank);
