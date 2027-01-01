@@ -1,5 +1,5 @@
 #!/usr/bin/env fish
-rgen
+rgen; or exit 1
 g rise; or exit 1
 cd core_book
 latexrun --clean-all

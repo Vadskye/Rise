@@ -1,6 +1,7 @@
 #!/usr/bin/env fish
 # Generate only the Typescript code, which is faster
 g rts
+npm run extract:all; or exit 1
 cd monster_ui
 npm run monster_ts; or exit 1
 tsc --incremental; or exit 1

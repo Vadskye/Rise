@@ -29,7 +29,7 @@ import {
   RiseAbilityDefinitionTag,
 } from '@src/character_sheet/rise_data';
 import { SphereName } from '@src/abilities/mystic_spheres';
-import { BodyArmor, Shield } from '@src/monsters/equipment';
+import { BodyArmor, Shield } from '@src/equipment/armor';
 import { MonsterWeapon } from '@src/monsters/weapons';
 import { showDetailedTiming } from './timing';
 import { getManeuverByName } from '@src/abilities/combat_styles';

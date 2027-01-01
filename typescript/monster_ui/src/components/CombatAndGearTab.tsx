@@ -1,6 +1,6 @@
 import { SharedEditableProperties } from '../types/monster';
 import { PillListInput } from './PillListInput';
-import { BODY_ARMORS, SHIELDS } from '@src/monsters/equipment';
+import { BODY_ARMORS, SHIELDS } from '@src/equipment/armor';
 
 const STANDARD_ARMORS = Array.from(BODY_ARMORS);
 

@@ -59,7 +59,7 @@ mkdir -p core_book/generated
 rm -rf comprehensive_codex/generated
 mkdir -p comprehensive_codex/generated
 
-rtgen
+rtgen; or exit 1
 
 g rise
 # Make sure the directory exists so we can safely remove it with rm -r
