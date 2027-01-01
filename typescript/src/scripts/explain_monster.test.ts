@@ -5,8 +5,13 @@ import {
   explainMonsterAttacks,
   stripRankScalingText,
 } from '@src/scripts/explain_monster';
-import { StockCharacters } from '@src/character_sheet/stock_characters';
-import { clearAllCharacterSheets } from '@src/character_sheet/current_character_sheet';
+import { Creature } from '@src/character_sheet/creature';
+import { applyCompiledArchetypeToCreature } from '@src/builds/stock_character_grants';
+import { getArchetypeRanks } from '@src/classes/archetypes/apply_archetypes';
+import {
+  clearAllCharacterSheets,
+  createCharacterSheet,
+} from '@src/character_sheet/current_character_sheet';
 
 beforeEach(() => {
   clearAllCharacterSheets();
@@ -121,10 +126,39 @@ it('stripRankScalingText removes normalized and LaTeX rank scaling clauses', () 
 });
 
 it('explainMonsterAttacks prunes rank scaling from Attack text and applies upgraded global multiplier', () => {
-  const stockCharacters = new StockCharacters();
-  stockCharacters.addAllCharacters();
-  const monk21 = stockCharacters.getCharacter('Monk 21')!;
-  expect(monk21, 'Monk 21 exists').toBeTruthy();
+  const sheet = createCharacterSheet('Monk 21');
+  sheet.setProperties({ name: 'Monk 21' });
+  const monk21 = new Creature(sheet);
+  monk21.setRequiredProperties({
+    alignment: 'lawful neutral',
+    base_class: 'monk',
+    elite: false,
+    creature_origin: 'natural',
+    creature_types: ['humanoid'],
+    level: 21,
+    size: 'medium',
+  });
+  monk21.setProperties({
+    dexterity_at_creation: 3,
+    willpower_at_creation: 2,
+    perception_at_creation: 2,
+    constitution_at_creation: 1,
+    intelligence_at_creation: 0,
+    strength_at_creation: 0,
+  });
+  monk21.setCharacterAttributeScaling('dexterity', 'willpower');
+  monk21.setEquippedArmorName({ bodyArmor: 'ki barrier' });
+  monk21.setEquippedArmorEffects({ bodyArmor: 'ki barrier' });
+  monk21.addWeapon('punch/kick');
+  monk21.addWeapon('punch/kick', { allowDuplicate: true });
+
+  const [rank1, rank2, rank3] = getArchetypeRanks(21);
+  applyCompiledArchetypeToCreature(monk21, [
+    { archetype: 'EsotericWarrior', rank: rank1 },
+    { archetype: 'Ki', rank: rank2 },
+    { archetype: 'Airdancer', rank: rank3 },
+  ]);
+  sheet.triggerRecalculation();
 
   const logs: string[] = [];
   const originalLog = console.log;
@@ -149,8 +183,8 @@ it('explainMonsterAttacks prunes rank scaling from Attack text and applies upgra
 
   expect(investedBlowSection).not.toContain('4 The monk 21 gains');
   expect(investedBlowSection).not.toContain('7 The strike deals triple damage.');
-  expect(investedBlowSection).toMatch(/Damage\s+:\s+9d4\+24 damage/);
-  expect(investedBlowSection).toContain('3x weapon damage -> 3d4, 3x global damage -> 9d4');
+  expect(investedBlowSection).toMatch(/Damage\s+:\s+9d3\+24 damage/);
+  expect(investedBlowSection).toContain('3x weapon damage -> 3d3, 3x global damage -> 9d3');
   expect(investedBlowSection).toContain('magical power 17 * 0.5 power mult * 3 global mult');
 
   const dfaStart = output.indexOf('* Death From Above');
