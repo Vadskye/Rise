@@ -45,7 +45,7 @@ function healingPotions(): Tool[] {
       short_description: 'Restores $dr4l hit points and mitigates vital wounds',
       description: `
         When you drink this \\glossterm{potion}, you regain $dr4l hit points and reduce your \\glossterm{stamina} by one.
-        In addition, you can increase one of your \\glossterm{vital wounds} with a \\glossterm{vital roll} of 0 to be equal to 1 instead (see \\pcref{Weight Limits}).
+        In addition, you can increase one of your \\glossterm{vital wounds} with a \\glossterm{vital roll} of 0 to be equal to 1 instead (see \\pcref{Vital Wounds}).
       `,
       upgrades: [
         {
