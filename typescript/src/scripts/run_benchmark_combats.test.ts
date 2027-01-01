@@ -115,7 +115,7 @@ describe('run_benchmark_combats CLI parsers', () => {
     expect(allArchetypes.archetypes).toBe('all');
 
     const allWeapons = parseComponentCombinationFlags({ classes: 'fighter', weapons: 'all' }, [11]);
-    expect(allWeapons.weapons).toHaveLength(12);
+    expect(allWeapons.weapons).toHaveLength(11);
     expect(allWeapons.weapons!.some((w) => w.group === 'Axes')).toBe(true);
 
     expect(() => parseComponentCombinationFlags({ feats: 'all' }, [11])).toThrow(/--feats "all"/i);

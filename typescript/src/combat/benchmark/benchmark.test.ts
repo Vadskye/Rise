@@ -155,7 +155,7 @@ describe('formatBuildName', () => {
         abilities: 'Pyromancy',
       }),
     ).toBe(
-      'Druid · intelligence/willpower · Elementalist+Shifter · armor:light · shield:none · wpn:quarterstaff · ab:Pyromancy',
+      'Druid · Int/Wil · Elementalist+Shifter · armor:light · shield:none · wpn:quarterstaff · ab:Pyromancy',
     );
   });
 });
@@ -603,16 +603,16 @@ describe('buildMarkdownSummary', () => {
       expect(pipePositions(line)).toEqual(expectedPipes);
     }
     expect(tableLines[0]).toBe(
-      '| Build    | Lvl | Encounter     |  Win% | Avg Turns |   DPR |  CV% |  Acc% | Abilities                                   |',
+      '| Build    | Lvl | Encounter     |  Win% | Turns |   DPR |  CV% |  Acc% | Abilities                                   |',
     );
     expect(tableLines[1]).toBe(
-      '| :------- | --: | :------------ | ----: | --------: | ----: | ---: | ----: | :------------------------------------------ |',
+      '| :------- | --: | :------------ | ----: | ----: | ----: | ---: | ----: | :------------------------------------------ |',
     );
     expect(tableLines[2]).toBe(
-      '| Loonette |  10 | average_stock | 46.0% |      2.92 | 20.95 |  60% | 62.5% | Aggravated Violence (80%), Banestrike (20%) |',
+      '| Loonette |  10 | average_stock | 46.0% |  2.92 | 20.95 |  60% | 62.5% | Aggravated Violence (80%), Banestrike (20%) |',
     );
     expect(tableLines[3]).toBe(
-      '| Stanky   |  10 | average_stock | 44.5% |     57.16 |  1.70 | 150% |     - | Strike (99%), Rare Buff (1%)                |',
+      '| Stanky   |  10 | average_stock | 44.5% | 57.16 |  1.70 | 150% |     - | Strike (99%), Rare Buff (1%)                |',
     );
   });
 

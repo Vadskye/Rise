@@ -49,7 +49,7 @@ export function spellScaling(
       console.warn(`Spell ${spell.name} has double accuracy scaling, but does not make an attack.`);
     }
     return `The attack's \\glossterm{accuracy} increases by +2 for each rank beyond ${rank}.`;
-  } else if (spell.scaling === 'damage') {
+  } else if (spell.scaling === 'damage' || spell.scaling === 'damage_minus_one') {
     let effectText = spell.effect || spell.functionsLike?.exceptThat || '';
     if (spell.functionsLike && !/\bstrikes?\b/i.test(effectText)) {
       const base = getSpellByName(spell.functionsLike.name);
@@ -64,7 +64,7 @@ export function spellScaling(
     }
     const scaling = calculateDieScaling(
       spell.attack?.hit || spell.functionsLike?.exceptThat || spell.effect,
-      'damage',
+      spell.scaling,
     );
     if (!scaling) {
       console.warn(`Unable to calculate damage scaling for ${spell.name}`);
@@ -113,14 +113,15 @@ function getExcessRankScalingString(scaling: DamageScaling): string | undefined 
 
 function calculateDieScaling(
   effect: string | undefined,
-  damageOrHealing: 'damage' | 'healing',
+  scaling: 'damage' | 'damage_minus_one' | 'healing',
 ): string | undefined {
-  const lowPattern = damageOrHealing === 'damage' ? damageRankLowPattern : healingRankLowPattern;
+  const rankModifier = scaling === 'damage_minus_one' ? -1 : 0;
+  const lowPattern = scaling.includes('damage') ? damageRankLowPattern : healingRankLowPattern;
   // First, check for damageranklow, which uses different scaling.
   const drLowMatches = effect?.match(lowPattern);
   if (drLowMatches && drLowMatches[1]) {
     try {
-      const rank = parseDamageRank(drLowMatches[1]);
+      const rank = parseDamageRank(drLowMatches[1]) + rankModifier;
       const scaling = DamageScaling.drl(rank);
       return getExcessRankScalingString(scaling);
     } catch {
@@ -128,11 +129,11 @@ function calculateDieScaling(
     }
   }
 
-  const normalPattern = damageOrHealing === 'damage' ? damageRankPattern : healingRankPattern;
+  const normalPattern = scaling.includes('damage') ? damageRankPattern : healingRankPattern;
   const drMatches = effect?.match(normalPattern);
   if (drMatches && drMatches[1]) {
     try {
-      const rank = parseDamageRank(drMatches[1]);
+      const rank = parseDamageRank(drMatches[1]) + rankModifier;
       const scaling = DamageScaling.dr(rank);
       return getExcessRankScalingString(scaling);
     } catch {

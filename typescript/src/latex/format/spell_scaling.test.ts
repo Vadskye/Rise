@@ -223,6 +223,18 @@ describe('spellScaling', () => {
       expect(warnSpy.mock.calls).toStrictEqual([]);
     });
 
+    it('should support damage_minus_one', () => {
+      const spell: Partial<ActiveAbility> = {
+        name: 'Test Spell',
+        scaling: 'damage_minus_one',
+        rank: 1,
+        effect: 'damagerankthree',
+      };
+      expect(spellScaling(spell as ActiveAbility)).toBe(
+        'The damage increases by 1d6 for each rank beyond 1.',
+      );
+    });
+
     it('should handle strike damage scaling', () => {
       const singleStrikeSpell: Partial<ActiveAbility> = {
         name: 'Single Strike Spell',

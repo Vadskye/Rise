@@ -67,9 +67,9 @@ describe('component combinations helper', () => {
     expect(entries.filter((e) => e.selection.baseClass === 'wizard')).toHaveLength(10);
   });
 
-  it('enumerates all weapon group loadouts (12) and preserves weaponGroup explicitly', () => {
+  it('enumerates all weapon group loadouts (11) and preserves weaponGroup explicitly', () => {
     const loadouts = getAllWeaponGroupLoadouts();
-    expect(loadouts).toHaveLength(12);
+    expect(loadouts).toHaveLength(11);
     const axesLoadout = loadouts.find((entry) => entry.group === 'Axes');
     expect(axesLoadout).toBeDefined();
     expect(axesLoadout!.weapons.filter((w) => w === 'handaxe')).toHaveLength(2);
@@ -80,7 +80,7 @@ describe('component combinations helper', () => {
       levels: [11],
       weapons: loadouts,
     });
-    expect(entries).toHaveLength(12);
+    expect(entries).toHaveLength(11);
     const axesEntry = entries.find((e) => e.selection.weaponGroup === 'Axes');
     expect(axesEntry).toBeDefined();
     expect(axesEntry!.selection.name).toBeUndefined();
