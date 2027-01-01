@@ -171,6 +171,7 @@ export function validateNormalizedBuildSpec(normalized: unknown): ParseBuildResu
   const cleanSpec: Record<string, unknown> = { ...normalized };
   delete cleanSpec.rawArchetypes;
   delete cleanSpec.unmappedEntries;
+  delete cleanSpec.components;
   if (isPlainObject(cleanSpec.abilities) && 'unmappedRaw' in cleanSpec.abilities) {
     const cleanAbilities: Record<string, unknown> = { ...cleanSpec.abilities };
     delete cleanAbilities.unmappedRaw;

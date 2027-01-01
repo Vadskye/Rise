@@ -2,8 +2,16 @@ import * as fs from 'fs';
 import * as path from 'path';
 import cli from 'commander';
 import {
+  DEFAULT_MAX_MATRIX_CELLS,
+  expandComponentMatrix,
+  formatComponentList,
+  hasComponentMatrixFlag,
+  parseComponentMatrixFlags,
+} from '@src/builds/components/matrix';
+import {
   buildMarkdownSummary,
   DEFAULT_BALANCE_SORT,
+  DEFAULT_LEVELS,
   DEFAULT_OUTLIER_THRESHOLDS,
   ENCOUNTER_KINDS,
   parseBalanceSort,
@@ -85,8 +93,33 @@ async function main() {
       'Average metric values per (build, level) so fights stay clustered together',
       false,
     )
+    .option('--classes <csv>', 'Comma-separated stock classes for component matrix')
+    .option(
+      '--focus <pairs>',
+      'Attribute focus pairs e.g. "strength,constitution;dexterity,willpower"',
+    )
+    .option('--archetypes <csv>', 'Archetype tuples (default, A, A+B, A+B+C)')
+    .option('--body-armor <csv>', 'Body armor tiers (none,light,medium,heavy)')
+    .option('--shield <csv>', 'Shield tiers (none,light,medium,heavy)')
+    .option('--weapons <groups>', 'Weapon groups separated by ";" (e.g. "greataxe;none")')
+    .option(
+      '--abilities <csv>',
+      'Comma-separated combat styles, mystic spheres, generic_spells, or none',
+    )
+    .option('--feats <groups>', 'Feat groups separated by ";"')
+    .option('--list-components', 'Print available composable build components and exit', false)
+    .option(
+      '--max-cells <n>',
+      'Maximum allowed component matrix expansion cells',
+      String(DEFAULT_MAX_MATRIX_CELLS),
+    )
     .option('-v, --verbose', 'Enable verbose combat logging', false)
     .parse(process.argv);
+
+  if (cli.listComponents) {
+    console.log(formatComponentList());
+    return;
+  }
 
   const iterations = parsePositiveInt(String(cli.iterations), '--iterations');
   const seed = cli.seed ? parsePositiveInt(String(cli.seed), '--seed') : randomSeed();
@@ -98,11 +131,28 @@ async function main() {
   const highDprRatio = parsePositiveFloat(String(cli.highDprRatio), '--high-dpr-ratio');
   const severeDprRatio = parsePositiveFloat(String(cli.severeDprRatio), '--severe-dpr-ratio');
   const fastTtkRatio = parsePositiveFloat(String(cli.fastTtkRatio), '--fast-ttk-ratio');
+  const maxCells = parsePositiveInt(String(cli.maxCells), '--max-cells');
 
   const workers =
     cli.workers !== undefined ? parsePositiveInt(String(cli.workers), '--workers') : undefined;
   const sort = parseBalanceSort(String(cli.sort));
   const sortByBuild = Boolean(cli.sortByBuild);
+
+  const matrixFlagValues = {
+    classes: cli.classes !== undefined ? String(cli.classes) : undefined,
+    focus: cli.focus !== undefined ? String(cli.focus) : undefined,
+    archetypes: cli.archetypes !== undefined ? String(cli.archetypes) : undefined,
+    bodyArmor: cli.bodyArmor !== undefined ? String(cli.bodyArmor) : undefined,
+    shield: cli.shield !== undefined ? String(cli.shield) : undefined,
+    weapons: cli.weapons !== undefined ? String(cli.weapons) : undefined,
+    abilities: cli.abilities !== undefined ? String(cli.abilities) : undefined,
+    feats: cli.feats !== undefined ? String(cli.feats) : undefined,
+    maxCells,
+  };
+
+  const matrixSpecs = hasComponentMatrixFlag(matrixFlagValues)
+    ? expandComponentMatrix(parseComponentMatrixFlags(matrixFlagValues, levels ?? DEFAULT_LEVELS))
+    : undefined;
 
   const report = await runBalanceMatrixParallel({
     iterations,
@@ -111,6 +161,7 @@ async function main() {
       ? cli.buildGroups.split(',').map((g: string) => g.trim())
       : undefined,
     levels,
+    matrixSpecs,
     encounter,
     monsterRoles,
     thresholds: {

@@ -9,6 +9,7 @@ import type {
 import type { ClassArchetype } from '@src/classes/types';
 import type { CombatantSnapshot, SimHints } from '@src/combat/combat_types';
 import type { BodyArmor, Shield } from '@src/equipment/armor';
+import type { BuildComponentSelection } from './components/types';
 
 /**
  * Evaluation mode for combat-active toggles such as Barbarian/Battlerager Rage.
@@ -238,6 +239,8 @@ export interface NormalizedBuildDraft extends Omit<CharacterBuildSpec, 'abilitie
 export interface RawBuildDraft extends NormalizedBuildDraft {
   /** Roll20 draft archetype slots resolved by `normalizeBuildSpec()` before validation. */
   rawArchetypes?: RawArchetypeEntry[];
+  /** Optional composable build component selection resolved by `normalizeBuildSpec()`. */
+  components?: Omit<BuildComponentSelection, 'baseClass' | 'level' | 'name'>;
 }
 
 export interface ParseBuildResult {
@@ -272,7 +275,8 @@ export interface BuildDiagnostic {
     | 'PARITY_MISMATCH'
     | 'COMPILER_ACTION_FALLBACK'
     | 'COMPILER_ACTION_DROPPED'
-    | 'UNBOUND_STRIKE_ACTION';
+    | 'UNBOUND_STRIKE_ACTION'
+    | 'COMPONENT_COMPATIBILITY_WARNING';
   path: string;
   message: string;
 }

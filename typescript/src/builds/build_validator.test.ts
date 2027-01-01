@@ -829,4 +829,69 @@ describe('abilities.augments validation', () => {
       { name: 'Weapon Focus (heavy pick)', subChoice: 'longsword' },
     ]);
   });
+
+  it('resolves optional JSON components block and strips components key from final spec', () => {
+    const result = parseBuildSpec({
+      identity: { baseClass: 'fighter', level: 11 },
+      components: {
+        focus: ['strength', 'constitution'],
+        bodyArmor: 'heavy',
+        shield: 'none',
+        weapons: ['greataxe'],
+        abilities: 'Brute Force',
+      },
+    });
+    expect(result.spec).not.toBeNull();
+    expect('components' in result.spec!).toBe(false);
+    expect(result.spec?.equipment.bodyArmor).toBe('full plate');
+    expect(result.spec?.equipment.shield).toBeUndefined();
+    expect(result.spec?.equipment.weapons).toEqual(['greataxe']);
+    expect(result.spec?.baseAttributes.strength).toBe(3);
+    expect(result.spec?.baseAttributes.constitution).toBe(3);
+  });
+
+  it('lets explicit inline fields override resolved component defaults', () => {
+    const result = parseBuildSpec({
+      identity: { baseClass: 'wizard', level: 11 },
+      components: {
+        bodyArmor: 'heavy',
+        shield: 'none',
+        weapons: ['greataxe'],
+        abilities: 'generic_spells',
+      },
+      equipment: {
+        weapons: ['dagger'],
+      },
+    });
+    expect(result.spec).not.toBeNull();
+    expect(result.spec?.equipment.bodyArmor).toBe('full plate');
+    expect(result.spec?.equipment.weapons).toEqual(['dagger']);
+  });
+
+  it('emits diagnostic error on invalid component values and warns on cross-class mismatches', () => {
+    const bad = parseBuildSpec({
+      identity: { baseClass: 'fighter', level: 11 },
+      components: {
+        abilities: 'Not A Real Sphere',
+      },
+    });
+    expect(bad.spec).toBeNull();
+    expect(bad.diagnostics.some((d) => d.code === 'SCHEMA_ERROR' && d.path === 'components')).toBe(
+      true,
+    );
+
+    const mismatch = parseBuildSpec({
+      identity: { baseClass: 'fighter', level: 11 },
+      components: {
+        archetypes: ['WizardArcaneMagic'],
+        abilities: 'generic_spells',
+      },
+    });
+    expect(mismatch.spec).not.toBeNull();
+    expect(
+      mismatch.diagnostics.some(
+        (d) => d.severity === 'warning' && d.code === 'COMPONENT_COMPATIBILITY_WARNING',
+      ),
+    ).toBe(true);
+  });
 });

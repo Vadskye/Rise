@@ -2,6 +2,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { Worker } from 'node:worker_threads';
+import type { MatrixSpecEntry } from '@src/builds/components/matrix';
+import type { BuildComponentSelection } from '@src/builds/components/types';
 import type { RiseBaseClass, RiseMonsterRole } from '@src/character_sheet/rise_data';
 import { StockCharacters } from '@src/character_sheet/stock_characters';
 import { loadBuildSpec, loadRawBuild, LoadBuildOptions } from '@src/builds/build_loader';
@@ -65,7 +67,7 @@ export const DEFAULT_LEVELS: readonly number[] = [2, 5, 8, 11, 14, 17, 20];
 
 export interface BalanceCellResult {
   buildName: string;
-  kind: 'stock_party' | 'stock_solo' | 'outlier_solo';
+  kind: 'stock_party' | 'stock_solo' | 'outlier_solo' | 'matrix_solo';
   baseClass: RiseBaseClass;
   level: number;
   encounter: EncounterKind;
@@ -83,6 +85,8 @@ export interface BalanceCellResult {
   standardActionHitRate?: number;
   topAbilities: Array<{ ability: string; dpr: number; sharePct: number }>;
   standardActions?: Array<{ ability: string; count: number; usagePct: number }>;
+  components?: BuildComponentSelection;
+  warningCount?: number;
   dprRatioVsBaseline?: number;
   ttkRatioVsBaseline?: number;
   flags: Array<{ kind: 'high_dpr' | 'severe_dpr' | 'fast_kill'; detail: string }>;
@@ -107,6 +111,7 @@ export interface BalanceMatrixOptions {
   encounter?: EncounterKind;
   iterations?: number;
   levels?: readonly number[];
+  matrixSpecs?: readonly MatrixSpecEntry[];
   monsterRoles?: readonly RiseMonsterRole[];
   seed: number;
   thresholds?: Partial<OutlierThresholds>;
@@ -305,6 +310,7 @@ export function classifyOutliers(
 function collectBalanceCellJobs(options: {
   levels?: readonly number[];
   buildGroups?: string[];
+  matrixSpecs?: readonly MatrixSpecEntry[];
   encounter?: EncounterKind;
   monsterRoles?: readonly RiseMonsterRole[];
   iterations: number;
@@ -329,6 +335,32 @@ function collectBalanceCellJobs(options: {
   };
 
   let jobs: SnapshotCellJob[] = [];
+  if (options.matrixSpecs && options.matrixSpecs.length > 0) {
+    for (const entry of options.matrixSpecs) {
+      try {
+        const loaded = loadRawBuild(entry.draft, {
+          throwOnError: true,
+          combatState: 'in_combat',
+        });
+        jobs = jobs.concat(
+          collectEncounterCellJobsForTeam(sharedOptions, {
+            buildName: entry.selection.name ?? entry.draft.name,
+            kind: 'matrix_solo',
+            baseClass: entry.selection.baseClass,
+            level: entry.selection.level,
+            partyMembers: [loaded.snapshot],
+            components: entry.selection,
+            warningCount: entry.warningCount,
+          }),
+        );
+      } catch (err) {
+        options.warnings.push(
+          `Warning: Failed to load matrix build "${entry.selection.name ?? entry.draft.name}": ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
+    return jobs;
+  }
   if (options.levels) {
     jobs = jobs.concat(collectLevelBasedCellJobs({ levels: options.levels, ...sharedOptions }));
   }
@@ -370,6 +402,7 @@ export function runBalanceMatrix(options: BalanceMatrixOptions): BalanceMatrixRe
   const jobs = collectBalanceCellJobs({
     levels,
     buildGroups: options.buildGroups,
+    matrixSpecs: options.matrixSpecs,
     encounter,
     monsterRoles,
     iterations,
@@ -515,6 +548,7 @@ export async function runBalanceMatrixParallel(
   const jobs = collectBalanceCellJobs({
     levels,
     buildGroups: options.buildGroups,
+    matrixSpecs: options.matrixSpecs,
     encounter,
     monsterRoles,
     iterations,
@@ -622,6 +656,8 @@ function collectEncounterCellJobsForTeam(
     level: number;
     partyMembers: readonly CombatantSnapshot[];
     dprDivisor?: number;
+    components?: BuildComponentSelection;
+    warningCount?: number;
   },
 ): SnapshotCellJob[] {
   const jobs: SnapshotCellJob[] = [];
@@ -637,6 +673,8 @@ function collectEncounterCellJobsForTeam(
     seed: shared.seed,
     dprDivisor: team.dprDivisor,
     verbose: shared.verbose,
+    ...(team.components !== undefined ? { components: team.components } : {}),
+    ...(team.warningCount !== undefined ? { warningCount: team.warningCount } : {}),
   };
 
   // 1. Average Stock (1-4 random stock characters vs 1-4 party members per fight)
@@ -1072,6 +1110,7 @@ export function sortBalanceCells(
  * Renders a concise markdown summary of the balance matrix and flagged outliers.
  */
 export function buildMarkdownSummary(report: BalanceMatrixReport): string {
+  const totalCompatWarnings = report.cells.reduce((sum, c) => sum + (c.warningCount ?? 0), 0);
   const lines: string[] = [
     '# Balance Diagnostics Matrix',
     '',
@@ -1086,7 +1125,7 @@ export function buildMarkdownSummary(report: BalanceMatrixReport): string {
     `- Pipeline: \`compiler\``,
     `- DPR: damage per acting combatant turn`,
     `- Thresholds: high DPR >= \`${report.thresholds.highDprRatio}\`, severe DPR >= \`${report.thresholds.severeDprRatio}\`, fast kill <= \`${report.thresholds.fastTtkRatio}\``,
-    `- Cells: \`${report.cells.length}\` | Flagged outlier cells: \`${report.outliers.length}\``,
+    `- Cells: \`${report.cells.length}\` | Flagged outlier cells: \`${report.outliers.length}\`${totalCompatWarnings > 0 ? ` | Compatibility warnings: \`${totalCompatWarnings}\`` : ''}`,
     `- Runtime: \`${(report.durationMs / 1000).toFixed(2)}s\``,
     '',
   ].filter(Boolean);

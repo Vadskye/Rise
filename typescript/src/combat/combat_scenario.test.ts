@@ -304,9 +304,9 @@ it('Characters with equipped weapons use weapon stats for accuracy and damage', 
   expect(result.averageHitRates['Barbarian Team'], 'Barbarian should hit 100% of the time').toBe(
     100,
   );
-  // 1.1x hit damage per turn, 3 power, so 1d8+3 damage per hit (~12.1–14.1 turns depending on seed).
-  // Updated from 10.8 -> 14.12 after removing legacy permanent Rage +2 accuracy_with_strikes (.tex-wins).
-  assertExpectedTurnsCount(result, 14.12);
+  // Updated from 14.12 -> 8.54 after switching stock Barbarian to composeBuildSpec
+  // ([3,3,1,1,1,1] base attributes + Brute Force combat-style abilities).
+  assertExpectedTurnsCount(result, 8.54);
 });
 
 // This is demonstrating correct behavior. Now that maneuver details are parsed, high level characters

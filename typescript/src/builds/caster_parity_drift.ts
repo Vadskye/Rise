@@ -67,7 +67,7 @@ const DRACONIC_HIDE_DUR =
 const INNATE_ARC_STR =
   'Legacy hardcodes Arcane Infusion (Strength) (+1 str, cascading to brawn/brawling_accuracy/mundane_power).';
 const MAGE_ARMOR_DUR =
-  'Mage Armor .tex-wins: legacy grants +2 durability; compiled grants +1 durability (+1 armor + optional free-hand buckler).';
+  'Mage Armor .tex-wins: legacy grants +2 durability; compiled grants +1 durability (body armor gated on no table armor; buckler gated on no physical shield).';
 const COVENANT_STAMINA =
   'Legacy hardcodes Covenant of Power (Stamina) (+2 R2-4, +4 R5-7 maximum_stamina).';
 const PACT_SURVIVAL =

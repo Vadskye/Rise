@@ -6,6 +6,10 @@ import { resolveArchetypeKey } from './archetype_registry';
 import { ensureFeatMaps } from './build_domain_validators';
 import type { BuildDiagnostic } from './build_spec_types';
 import { isPlainObject, pushUniqueString } from './build_validation_utils';
+import { checkBuildComponentCompatibility } from './components/compatibility';
+import { composeBuildSpec } from './components/compose';
+import { STOCK_CLASS_PRESETS } from './components/registry';
+import type { BuildComponentSelection, StockClass } from './components/types';
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -123,6 +127,88 @@ export function normalizeBuildSpec(raw: unknown, diagnostics?: BuildDiagnostic[]
       ? (identity.baseClass as RiseBaseClass)
       : undefined;
 
+  // Resolve optional composable `components` block as defaults beneath explicit inline overrides
+  if (
+    isPlainObject(raw.components) &&
+    baseClass &&
+    identity &&
+    typeof identity.level === 'number'
+  ) {
+    if (baseClass in STOCK_CLASS_PRESETS) {
+      const componentOverrides = raw.components as Omit<
+        BuildComponentSelection,
+        'baseClass' | 'level' | 'name'
+      >;
+      try {
+        const compatDiagnostics: BuildDiagnostic[] = [];
+        const composed = composeBuildSpec(
+          {
+            ...componentOverrides,
+            baseClass: baseClass as StockClass,
+            level: identity.level,
+            ...(typeof raw.name === 'string' ? { name: raw.name } : {}),
+          },
+          compatDiagnostics,
+        );
+        if (clone.schemaVersion === undefined) {
+          clone.schemaVersion = composed.schemaVersion;
+        }
+        if (clone.name === undefined) {
+          clone.name = composed.name;
+        }
+        if (clone.source === undefined) {
+          clone.source = 'authored';
+        }
+        clone.identity = { ...composed.identity, ...identity };
+        if (clone.baseAttributes === undefined) {
+          clone.baseAttributes = composed.baseAttributes;
+        }
+        if (clone.attributeScaling === undefined) {
+          clone.attributeScaling = composed.attributeScaling;
+        }
+        if (clone.archetypes === undefined) {
+          clone.archetypes = composed.archetypes;
+        }
+        if (clone.feats === undefined) {
+          clone.feats = composed.feats;
+        }
+        clone.equipment = isPlainObject(raw.equipment)
+          ? { ...composed.equipment, ...raw.equipment }
+          : composed.equipment;
+        clone.abilities = isPlainObject(raw.abilities)
+          ? { ...composed.abilities, ...raw.abilities }
+          : composed.abilities;
+
+        if (diagnostics) {
+          diagnostics.push(...compatDiagnostics);
+          diagnostics.push(
+            ...checkBuildComponentCompatibility(
+              {
+                identity: clone.identity as typeof composed.identity,
+                archetypes: clone.archetypes as typeof composed.archetypes,
+                equipment: clone.equipment as typeof composed.equipment,
+                abilities: clone.abilities as typeof composed.abilities,
+              },
+              componentOverrides,
+            ),
+          );
+        }
+      } catch (err) {
+        if (diagnostics) {
+          diagnostics.push({
+            severity: 'error',
+            code: 'SCHEMA_ERROR',
+            path: 'components',
+            message: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+    }
+  }
+
+  const effectiveEquipment = clone.equipment;
+  const effectiveAbilities = clone.abilities;
+
   // Resolve draft Roll20 rawArchetypes -> archetypes / unmappedEntries
   if (Array.isArray(raw.rawArchetypes)) {
     const archetypes = Array.isArray(raw.archetypes) ? [...raw.archetypes] : [];
@@ -181,11 +267,11 @@ export function normalizeBuildSpec(raw: unknown, diagnostics?: BuildDiagnostic[]
   }
 
   // Silently canonicalize equipment names (exact lowercase then longest token-boundary match)
-  if (isPlainObject(raw.equipment)) {
-    const nextEquipment: Record<string, unknown> = { ...raw.equipment };
-    if (typeof raw.equipment.bodyArmor === 'string') {
+  if (isPlainObject(effectiveEquipment)) {
+    const nextEquipment: Record<string, unknown> = { ...effectiveEquipment };
+    if (typeof effectiveEquipment.bodyArmor === 'string') {
       const match = matchEquipmentCanonicalName(
-        raw.equipment.bodyArmor,
+        effectiveEquipment.bodyArmor,
         BODY_ARMORS,
         BODY_ARMOR_CANDIDATES,
       );
@@ -195,24 +281,24 @@ export function normalizeBuildSpec(raw: unknown, diagnostics?: BuildDiagnostic[]
           severity: 'warning',
           code: 'EQUIPMENT_MODIFIER_STRIPPED',
           path: 'equipment.bodyArmor',
-          message: `Equipment modifier text stripped from "${raw.equipment.bodyArmor}" -> "${match.canonical}".`,
+          message: `Equipment modifier text stripped from "${effectiveEquipment.bodyArmor}" -> "${match.canonical}".`,
         });
       }
     }
-    if (typeof raw.equipment.shield === 'string') {
-      const match = resolveShieldCanonicalMatch(raw.equipment.shield);
+    if (typeof effectiveEquipment.shield === 'string') {
+      const match = resolveShieldCanonicalMatch(effectiveEquipment.shield);
       nextEquipment.shield = match.canonical;
       if (match.stripped && diagnostics) {
         diagnostics.push({
           severity: 'warning',
           code: 'EQUIPMENT_MODIFIER_STRIPPED',
           path: 'equipment.shield',
-          message: `Equipment modifier text stripped from "${raw.equipment.shield}" -> "${match.canonical}".`,
+          message: `Equipment modifier text stripped from "${effectiveEquipment.shield}" -> "${match.canonical}".`,
         });
       }
     }
-    if (Array.isArray(raw.equipment.weapons)) {
-      nextEquipment.weapons = raw.equipment.weapons.map((w, idx) => {
+    if (Array.isArray(effectiveEquipment.weapons)) {
+      nextEquipment.weapons = effectiveEquipment.weapons.map((w, idx) => {
         if (typeof w !== 'string') {
           return w;
         }
@@ -228,8 +314,8 @@ export function normalizeBuildSpec(raw: unknown, diagnostics?: BuildDiagnostic[]
         return match.canonical;
       });
     }
-    if (Array.isArray(raw.equipment.weaponMults)) {
-      nextEquipment.weaponMults = raw.equipment.weaponMults.map((w) =>
+    if (Array.isArray(effectiveEquipment.weaponMults)) {
+      nextEquipment.weaponMults = effectiveEquipment.weaponMults.map((w) =>
         typeof w === 'string' ? resolveWeaponCanonicalMatch(w).canonical : w,
       );
     }
@@ -237,25 +323,25 @@ export function normalizeBuildSpec(raw: unknown, diagnostics?: BuildDiagnostic[]
   }
 
   // Resolve known Roll20 abilities.unmappedRaw entries & canonicalize maneuvers / spells
-  if (isPlainObject(raw.abilities)) {
-    const nextAbilities: Record<string, unknown> = { ...raw.abilities };
-    const maneuvers = Array.isArray(raw.abilities.maneuvers)
-      ? raw.abilities.maneuvers.map((m) =>
+  if (isPlainObject(effectiveAbilities)) {
+    const nextAbilities: Record<string, unknown> = { ...effectiveAbilities };
+    const maneuvers = Array.isArray(effectiveAbilities.maneuvers)
+      ? effectiveAbilities.maneuvers.map((m) =>
           typeof m === 'string' ? (lookupManeuverCanonicalName(sanitizeRawName(m)) ?? m) : m,
         )
-      : raw.abilities.maneuvers;
-    const spells = Array.isArray(raw.abilities.spells)
-      ? raw.abilities.spells.map((s) =>
+      : effectiveAbilities.maneuvers;
+    const spells = Array.isArray(effectiveAbilities.spells)
+      ? effectiveAbilities.spells.map((s) =>
           typeof s === 'string' ? (lookupSpellCanonicalName(sanitizeRawName(s)) ?? s) : s,
         )
-      : raw.abilities.spells;
+      : effectiveAbilities.spells;
 
-    if (Array.isArray(raw.abilities.unmappedRaw)) {
+    if (Array.isArray(effectiveAbilities.unmappedRaw)) {
       const resolvedManeuvers = Array.isArray(maneuvers) ? [...(maneuvers as string[])] : [];
       const resolvedSpells = Array.isArray(spells) ? [...(spells as string[])] : [];
       const remainingUnmapped: string[] = [];
 
-      for (const entry of raw.abilities.unmappedRaw) {
+      for (const entry of effectiveAbilities.unmappedRaw) {
         if (typeof entry !== 'string') {
           remainingUnmapped.push(String(entry));
           continue;

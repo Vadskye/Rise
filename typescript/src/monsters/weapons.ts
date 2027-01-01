@@ -17,7 +17,53 @@ interface MonsterOnlyWeaponDef {
   isNatural: boolean;
 }
 
-const MONSTER_ONLY_WEAPONS: Record<string, MonsterOnlyWeaponDef> = {
+export const MONSTER_ONLY_WEAPON_NAMES = ['fist', 'giant boulder', 'horns'] as const;
+export type MonsterOnlyWeaponName = (typeof MONSTER_ONLY_WEAPON_NAMES)[number];
+
+export type LowercaseStandardWeaponName =
+  | Lowercase<StandardWeapon>
+  | 'standard shield'
+  | 'spiked standard shield'
+  | "shepherd's axe"
+  | 'cavalry mace'
+  | 'morning star'
+  | 'heavy crossbow'
+  | 'light crossbow'
+  | 'pellet crossbow'
+  | 'heavy flail'
+  | 'two-section staff'
+  | 'light hammer'
+  | 'tower shield'
+  | 'spiked tower shield'
+  | 'dwarven throwing axe'
+  | 'dwarven waraxe'
+  | 'head axe'
+  | 'orcish greataxe'
+  | 'boot dagger'
+  | 'recurve bow'
+  | 'takedown bow'
+  | 'trick mace'
+  | 'pistol crossbow'
+  | 'repeating crossbow'
+  | 'bladed whip'
+  | 'chain whip'
+  | 'meteor hammer'
+  | 'three-section staff'
+  | 'dwarven shorthammer'
+  | 'heavy pick'
+  | 'hook sword'
+  | 'war fan'
+  | 'cavalry lance'
+  | 'war scythe'
+  | 'punch/kick';
+
+export type CanonicalWeaponName =
+  | `${StandardWeapon}`
+  | LowercaseStandardWeaponName
+  | MonsterOnlyWeaponName
+  | keyof typeof PLURAL_WEAPONS;
+
+const MONSTER_ONLY_WEAPONS: Record<MonsterOnlyWeaponName, MonsterOnlyWeaponDef> = {
   fist: {
     accuracy: 0,
     damage_dice: { count: 1, size: 6 },
@@ -66,10 +112,11 @@ function resolveBaseWeapon(weaponName: MonsterWeapon) {
   const singularName = toSingularWeaponName(normalized);
   const isPlural = singularName !== normalized;
 
-  const monsterOnly = MONSTER_ONLY_WEAPONS[normalized] ?? MONSTER_ONLY_WEAPONS[singularName];
+  const monsterOnlyLookup: Readonly<Record<string, MonsterOnlyWeaponDef>> = MONSTER_ONLY_WEAPONS;
+  const monsterOnly = monsterOnlyLookup[normalized] ?? monsterOnlyLookup[singularName];
   if (monsterOnly) {
     return {
-      baseName: MONSTER_ONLY_WEAPONS[normalized] ? normalized : singularName,
+      baseName: monsterOnlyLookup[normalized] ? normalized : singularName,
       accuracy: monsterOnly.accuracy,
       damage_dice: monsterOnly.damage_dice,
       tags: monsterOnly.tags,

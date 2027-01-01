@@ -25,7 +25,11 @@ import type { CompiledBuildIR } from '@src/compiler/lower/ir';
 import { normalizeUnitText } from '@src/compiler/normalize';
 import type { IntermediateUnit } from '@src/compiler/types';
 import { toSingularWeaponName } from '@src/core_mechanics/weapon_names';
-import { getArmorBaseDefinition, lookupArmorKindByName } from '@src/equipment/armor';
+import {
+  getArmorBaseDefinition,
+  lookupArmorKindByName,
+  NON_TABLE_BODY_ARMORS,
+} from '@src/equipment/armor';
 import { ARCHETYPE_REGISTRY } from './archetype_registry';
 import type {
   BuildArchetypeChoice,
@@ -125,24 +129,32 @@ export function resolveArmorExpertiseDelta(
 }
 
 /**
- * Evaluates `Mage Armor`: when the character has a free hand (`weapons.length === 0` and
- * no equipped shield), adds the optional conjured buckler (+1 Armor Defense, 0 durability)
- * on top of base Mage Armor (+1 Armor Defense, +1 durability), totaling +2 Armor / +1 durability.
- * Fixes legacy `wizard.ts:614-621`'s +2 durability bug.
+ * Evaluates `Mage Armor` / `Ki Barrier` separately for body armor vs. buckler:
+ * - Body armor (`armorBonus`, `durabilityBonus`): granted only when no table body armor is worn.
+ * - Optional magical buckler (`optionalShieldBonus`): granted whenever no physical shield is equipped.
+ * Intentional simplification vs. `.tex` "free hand" wording so weaponless/natural-weapon builds compose cleanly.
  */
 export function resolveMageArmorDelta(
   spec: CharacterBuildSpec,
   mod: Extract<PassiveModPayload, { kind: 'optional_shield_armor' }>,
   sourceKey: string,
 ): CreaturePassiveMod[] {
-  const hasFreeHand = spec.equipment.weapons.length === 0 && !spec.equipment.shield;
-  const armorDefense = mod.armorBonus + (hasFreeHand ? mod.optionalShieldBonus : 0);
+  const bodyArmorLower = spec.equipment.bodyArmor?.trim().toLowerCase();
+  const hasTableBodyArmor =
+    Boolean(bodyArmorLower) &&
+    !(NON_TABLE_BODY_ARMORS as readonly string[]).includes(bodyArmorLower!);
+  const hasPhysicalShield = Boolean(spec.equipment.shield);
+
+  const armorDefense =
+    (hasTableBodyArmor ? 0 : mod.armorBonus) + (hasPhysicalShield ? 0 : mod.optionalShieldBonus);
+  const durabilityBonus = hasTableBodyArmor ? 0 : mod.durabilityBonus;
+
   const mods: CreaturePassiveMod[] = [];
   if (armorDefense !== 0) {
     mods.push({ kind: 'derived_stat', stat: 'armor_defense', value: armorDefense, sourceKey });
   }
-  if (mod.durabilityBonus !== 0) {
-    mods.push({ kind: 'derived_stat', stat: 'durability', value: mod.durabilityBonus, sourceKey });
+  if (durabilityBonus !== 0) {
+    mods.push({ kind: 'derived_stat', stat: 'durability', value: durabilityBonus, sourceKey });
   }
   return mods;
 }

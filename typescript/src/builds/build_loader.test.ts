@@ -894,4 +894,42 @@ describe('species registry, Winged Agility+, and barding', () => {
     const best = selectBestAction(state, stankySnap.id, stankySnap.actions, [leaderSnapshot.id]);
     expect(best?.action.name).toBe('Adaptive Blow (Impact)');
   });
+
+  it('splits Mage Armor / Ki Barrier body armor vs buckler independently of weapons', async () => {
+    const { resolveMageArmorDelta } = await import('./passive_mod_translator');
+    const mod = {
+      kind: 'optional_shield_armor' as const,
+      armorBonus: 1,
+      durabilityBonus: 1,
+      optionalShieldBonus: 1,
+    };
+
+    const wizardNoArmorNoShield = {
+      equipment: { weapons: [] },
+    } as unknown as CharacterBuildSpec;
+    expect(resolveMageArmorDelta(wizardNoArmorNoShield, mod, 'Mage Armor')).toEqual([
+      { kind: 'derived_stat', stat: 'armor_defense', value: 2, sourceKey: 'Mage Armor' },
+      { kind: 'derived_stat', stat: 'durability', value: 1, sourceKey: 'Mage Armor' },
+    ]);
+
+    const wizardPlateNoShield = {
+      equipment: { bodyArmor: 'full plate', weapons: [] },
+    } as unknown as CharacterBuildSpec;
+    expect(resolveMageArmorDelta(wizardPlateNoShield, mod, 'Mage Armor')).toEqual([
+      { kind: 'derived_stat', stat: 'armor_defense', value: 1, sourceKey: 'Mage Armor' },
+    ]);
+
+    const wizardPlateWithShield = {
+      equipment: { bodyArmor: 'full plate', shield: 'standard shield', weapons: [] },
+    } as unknown as CharacterBuildSpec;
+    expect(resolveMageArmorDelta(wizardPlateWithShield, mod, 'Mage Armor')).toEqual([]);
+
+    const monkUnarmedNoShield = {
+      equipment: { weapons: ['punch/kick', 'punch/kick'] },
+    } as unknown as CharacterBuildSpec;
+    expect(resolveMageArmorDelta(monkUnarmedNoShield, mod, 'Ki Barrier')).toEqual([
+      { kind: 'derived_stat', stat: 'armor_defense', value: 2, sourceKey: 'Ki Barrier' },
+      { kind: 'derived_stat', stat: 'durability', value: 1, sourceKey: 'Ki Barrier' },
+    ]);
+  });
 });

@@ -6,6 +6,7 @@ import {
   scaleDprAttribution,
 } from '@src/combat/combat_scenario';
 import type { CombatantSnapshot } from '@src/combat/combat_types';
+import type { BuildComponentSelection } from '@src/builds/components/types';
 import type { BalanceCellResult, EncounterKind } from './balance_diagnostics';
 
 export interface SnapshotCellJob {
@@ -25,6 +26,8 @@ export interface SnapshotCellJob {
   dprDivisor?: number;
   randomizeTeamSizes?: { min: number; max: number };
   verbose: boolean;
+  components?: BuildComponentSelection;
+  warningCount?: number;
 }
 
 export function buildCellFromResult(params: {
@@ -40,6 +43,8 @@ export function buildCellFromResult(params: {
   seed: number;
   dprDivisor?: number;
   result: CombatSimulationResult;
+  components?: BuildComponentSelection;
+  warningCount?: number;
 }): BalanceCellResult {
   const { teamName, result } = params;
   const dprDivisor = params.dprDivisor ?? 1;
@@ -109,6 +114,8 @@ export function buildCellFromResult(params: {
       : {}),
     topAbilities,
     standardActions,
+    ...(params.components !== undefined ? { components: params.components } : {}),
+    ...(params.warningCount !== undefined ? { warningCount: params.warningCount } : {}),
     flags: [],
   };
 }
@@ -141,5 +148,7 @@ export function runSnapshotCell(params: SnapshotCellJob): BalanceCellResult {
     seed: params.seed,
     dprDivisor: params.dprDivisor,
     result,
+    components: params.components,
+    warningCount: params.warningCount,
   });
 }

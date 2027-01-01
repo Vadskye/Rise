@@ -4,6 +4,7 @@ import { allMysticSpheres } from '@src/abilities/mystic_spheres';
 export interface AbilityIndexEntry {
   readonly name: string;
   readonly rank: number; // 0 for cantrips
+  readonly sourceName?: string; // Combat style or mystic sphere name
 }
 
 let maneuverIndex: Map<string, AbilityIndexEntry> | null = null;
@@ -16,7 +17,11 @@ function ensureManeuverIndex(): Map<string, AbilityIndexEntry> {
       for (const maneuver of combatStyle.maneuvers) {
         const key = maneuver.name.trim().toLowerCase();
         if (!maneuverIndex.has(key)) {
-          maneuverIndex.set(key, { name: maneuver.name, rank: maneuver.rank });
+          maneuverIndex.set(key, {
+            name: maneuver.name,
+            rank: maneuver.rank,
+            sourceName: combatStyle.name,
+          });
         }
       }
     }
@@ -31,14 +36,22 @@ function ensureSpellIndex(): Map<string, AbilityIndexEntry> {
       for (const spell of mysticSphere.spells) {
         const key = spell.name.trim().toLowerCase();
         if (!spellIndex.has(key)) {
-          spellIndex.set(key, { name: spell.name, rank: spell.rank });
+          spellIndex.set(key, {
+            name: spell.name,
+            rank: spell.rank,
+            sourceName: mysticSphere.name,
+          });
         }
       }
       if (mysticSphere.cantrips) {
         for (const cantrip of mysticSphere.cantrips) {
           const key = cantrip.name.trim().toLowerCase();
           if (!spellIndex.has(key)) {
-            spellIndex.set(key, { name: cantrip.name, rank: 0 });
+            spellIndex.set(key, {
+              name: cantrip.name,
+              rank: 0,
+              sourceName: mysticSphere.name,
+            });
           }
         }
       }

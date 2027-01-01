@@ -14,6 +14,8 @@ import type {
   SheetSnapshot,
 } from './build_spec_types';
 import { pushUniqueString } from './build_validation_utils';
+import { composeBuildSpec } from './components/compose';
+import type { StockClass } from './components/types';
 
 export const STOCK_CLASSES: readonly string[] = [
   'barbarian',
@@ -275,17 +277,11 @@ export function generateStockBuildSpecs(
     }
   }
 
-  let stock = options.stock;
-  if (!stock) {
-    stock = new StockCharacters();
-    stock.addAllCharacters();
-  }
-
-  return classes.map((baseClass) => {
-    const name = `${format.titleCase(baseClass)} ${level}`;
-    return stockCharacterToBuildSpec(stock, name, {
-      includeSheetSnapshot: false,
-      source: 'stock',
-    });
-  });
+  return classes.map((baseClass) =>
+    composeBuildSpec({
+      baseClass: baseClass as StockClass,
+      level,
+      name: `${format.titleCase(baseClass)} ${level}`,
+    }),
+  );
 }
