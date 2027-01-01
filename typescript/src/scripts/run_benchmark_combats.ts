@@ -18,10 +18,10 @@ import { randomSeed } from '@src/combat/random_seed';
 import { STOCK_MONSTER_ROLES } from '@src/monsters/stock_monsters';
 import {
   formatComponentList,
-  parseLevelsCsv,
   parsePositiveInt,
   registerComponentCliOptions,
   resolveComponentSelectionsFromCli,
+  resolveLevelsFromCli,
 } from '@src/builds/component_cli_args';
 
 export function parseEncounterKind(value: string): EncounterKind {
@@ -120,7 +120,7 @@ async function main() {
 
   const iterations = parsePositiveInt(String(cli.iterations), '--iterations');
   const seed = cli.seed ? parsePositiveInt(String(cli.seed), '--seed') : randomSeed();
-  const levels = cli.levels && parseLevelsCsv(String(cli.levels));
+  const levels = resolveLevelsFromCli(cli);
   const encounter =
     cli.encounter !== undefined ? parseEncounterKind(String(cli.encounter)) : undefined;
   const monsterRoles =

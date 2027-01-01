@@ -31,21 +31,37 @@ export interface ComponentCliFlagValues {
 
 export function registerComponentCliOptions(program: Command): Command {
   return program
-    .option('--levels <csv>', 'Comma-separated levels for component builds or benchmarks')
-    .option('--classes <csv>', 'Comma-separated stock classes for component combinations, or "all"')
     .option(
-      '--attributes <pairs>',
-      'Attribute focus pairs e.g. "strength,constitution;dexterity,willpower", or "all"',
+      '-l, --level <csv>',
+      'Level (or comma-separated levels) for component builds or benchmarks',
     )
-    .option('--archetypes <csv>', 'Archetype tuples (default, A, A+B, A+B+C), or "all"')
+    .option('--levels <csv>', 'Alias for --level: comma-separated levels')
+    .option(
+      '--class <csv>',
+      'Stock class (or comma-separated classes) for component combinations, or "all"',
+    )
+    .option('--classes <csv>', 'Alias for --class: comma-separated stock classes, or "all"')
+    .option(
+      '--attribute <pairs>',
+      'Attribute focus pair(s) e.g. "strength,constitution;dexterity,willpower", or "all"',
+    )
+    .option('--attributes <pairs>', 'Alias for --attribute: attribute focus pairs, or "all"')
+    .option('--archetype <csv>', 'Archetype tuple(s) (default, A, A+B, A+B+C), or "all"')
+    .option('--archetypes <csv>', 'Alias for --archetype: archetype tuples, or "all"')
     .option('--body-armor <csv>', 'Body armor tiers (none,light,medium,heavy), or "all"')
     .option('--shield <csv>', 'Shield tiers (none,light,medium,heavy), or "all"')
-    .option('--weapons <groups>', 'Weapon groups separated by ";" (e.g. "greataxe;none"), or "all"')
     .option(
-      '--abilities <csv>',
-      'Comma-separated combat styles, mystic spheres, generic_spells, none, or "all"',
+      '--weapon <groups>',
+      'Weapon group(s) separated by ";" (e.g. "greataxe;none"), or "all"',
     )
-    .option('--feats <groups>', 'Feat groups separated by ";"')
+    .option('--weapons <groups>', 'Alias for --weapon: weapon groups separated by ";", or "all"')
+    .option(
+      '--ability <csv>',
+      'Combat style, mystic sphere, generic_spells, none (comma-separated), or "all"',
+    )
+    .option('--abilities <csv>', 'Alias for --ability: comma-separated ability sources, or "all"')
+    .option('--feat <groups>', 'Feat group(s) separated by ";"')
+    .option('--feats <groups>', 'Alias for --feat: feat groups separated by ";"')
     .option('--list-components', 'Print available composable build components and exit', false)
     .option(
       '--max-combinations <n>',
@@ -54,20 +70,41 @@ export function registerComponentCliOptions(program: Command): Command {
     );
 }
 
+function resolveAliasFlag(
+  program: Record<string, unknown>,
+  singularKey: string,
+  pluralKey: string,
+  singularFlag: string,
+  pluralFlag: string,
+): string | undefined {
+  const singularVal = program[singularKey];
+  const pluralVal = program[pluralKey];
+  if (singularVal !== undefined && pluralVal !== undefined) {
+    throw new Error(`Cannot specify both ${singularFlag} and ${pluralFlag}.`);
+  }
+  const value = pluralVal !== undefined ? pluralVal : singularVal;
+  return value !== undefined ? String(value) : undefined;
+}
+
+export function resolveLevelsFromCli(program: Record<string, unknown>): number[] | undefined {
+  const raw = resolveAliasFlag(program, 'level', 'levels', '--level', '--levels');
+  return raw !== undefined ? parseLevelsCsv(raw) : undefined;
+}
+
 export function extractComponentCliFlags(program: Record<string, unknown>): ComponentCliFlagValues {
   const maxCombinations =
     program.maxCombinations !== undefined
       ? parsePositiveInt(String(program.maxCombinations), '--max-combinations')
       : undefined;
   return {
-    classes: program.classes !== undefined ? String(program.classes) : undefined,
-    attributes: program.attributes !== undefined ? String(program.attributes) : undefined,
-    archetypes: program.archetypes !== undefined ? String(program.archetypes) : undefined,
+    classes: resolveAliasFlag(program, 'class', 'classes', '--class', '--classes'),
+    attributes: resolveAliasFlag(program, 'attribute', 'attributes', '--attribute', '--attributes'),
+    archetypes: resolveAliasFlag(program, 'archetype', 'archetypes', '--archetype', '--archetypes'),
     bodyArmor: program.bodyArmor !== undefined ? String(program.bodyArmor) : undefined,
     shield: program.shield !== undefined ? String(program.shield) : undefined,
-    weapons: program.weapons !== undefined ? String(program.weapons) : undefined,
-    abilities: program.abilities !== undefined ? String(program.abilities) : undefined,
-    feats: program.feats !== undefined ? String(program.feats) : undefined,
+    weapons: resolveAliasFlag(program, 'weapon', 'weapons', '--weapon', '--weapons'),
+    abilities: resolveAliasFlag(program, 'ability', 'abilities', '--ability', '--abilities'),
+    feats: resolveAliasFlag(program, 'feat', 'feats', '--feat', '--feats'),
     maxCombinations,
   };
 }

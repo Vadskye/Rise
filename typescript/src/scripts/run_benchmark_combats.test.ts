@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  extractComponentCliFlags,
   formatComponentList,
   hasComponentCombinationFlag,
   parseArchetypeTuple,
   parseComponentCombinationFlags,
   parseLevelsCsv,
+  resolveLevelsFromCli,
 } from '@src/builds/component_cli_args';
 import { parseBenchmarkSort, parseEncounterKind, parseMonsterRoles } from './run_benchmark_combats';
 
@@ -129,5 +131,38 @@ describe('run_benchmark_combats CLI parsers', () => {
   it('parses comma-separated positive integer levels and rejects invalid values', () => {
     expect(parseLevelsCsv('5, 11, 17')).toEqual([5, 11, 17]);
     expect(() => parseLevelsCsv('0, -1, abc')).toThrow(/Invalid --levels value/i);
+  });
+
+  it('supports singular and plural component flag aliases and rejects conflicting pairs', () => {
+    expect(resolveLevelsFromCli({ level: '11' })).toEqual([11]);
+    expect(resolveLevelsFromCli({ levels: '5,11' })).toEqual([5, 11]);
+    expect(() => resolveLevelsFromCli({ level: '5', levels: '11' })).toThrow(
+      /Cannot specify both --level and --levels/,
+    );
+
+    const flags = extractComponentCliFlags({
+      class: 'fighter',
+      attribute: 'strength,constitution',
+      archetype: 'Sentinel',
+      weapon: 'greataxe',
+      ability: 'Brute Force',
+      feat: 'Power Attack',
+      maxCombinations: '50',
+    });
+    expect(flags).toEqual({
+      classes: 'fighter',
+      attributes: 'strength,constitution',
+      archetypes: 'Sentinel',
+      bodyArmor: undefined,
+      shield: undefined,
+      weapons: 'greataxe',
+      abilities: 'Brute Force',
+      feats: 'Power Attack',
+      maxCombinations: 50,
+    });
+
+    expect(() => extractComponentCliFlags({ class: 'fighter', classes: 'wizard' })).toThrow(
+      /Cannot specify both --class and --classes/,
+    );
   });
 });

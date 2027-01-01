@@ -13,9 +13,9 @@ import { explainCreatureAttacks } from '@src/scripts/explain_monster';
 import cli from 'commander';
 import {
   formatComponentList,
-  parseLevelsCsv,
   registerComponentCliOptions,
   resolveComponentSelectionsFromCli,
+  resolveLevelsFromCli,
 } from '@src/builds/component_cli_args';
 import {
   formatBuildDiagnosticsLines,
@@ -158,11 +158,7 @@ async function main() {
         'Show verbose sheetSnapshot, modifier, diagnostic, and compiler details',
       )
       .option('--legacy-attacks', 'Include legacy explainCreatureAttacks breakdown')
-      .option('-c, --character <name>', 'Stock character name (e.g. "Sorcerer 4" or "Fighter 1")')
-      .option('--class <string>', 'Filter stock character by class (e.g. "sorcerer")', 'sorcerer')
-      .option('-l, --level <number>', 'Filter stock character by level (e.g. 4)', (val) =>
-        parseInt(val, 10),
-      ),
+      .option('-c, --character <name>', 'Stock character name (e.g. "Sorcerer 4" or "Fighter 1")'),
   ).parse(process.argv);
 
   if (cli.listComponents) {
@@ -173,13 +169,26 @@ async function main() {
   const verbose = Boolean(cli.verbose);
   const legacyAttacks = Boolean(cli.legacyAttacks);
 
-  const componentLevels =
-    cli.levels !== undefined
-      ? parseLevelsCsv(String(cli.levels))
-      : cli.level !== undefined
-        ? [cli.level]
-        : DEFAULT_LEVELS;
-  const componentSelections = resolveComponentSelectionsFromCli(cli, componentLevels);
+  const parsedLevels = resolveLevelsFromCli(cli);
+  const hasExplicitComponentFlag = Boolean(
+    cli.classes !== undefined ||
+    cli.attribute !== undefined ||
+    cli.attributes !== undefined ||
+    cli.archetype !== undefined ||
+    cli.archetypes !== undefined ||
+    cli.bodyArmor !== undefined ||
+    cli.shield !== undefined ||
+    cli.weapon !== undefined ||
+    cli.weapons !== undefined ||
+    cli.ability !== undefined ||
+    cli.abilities !== undefined ||
+    cli.feat !== undefined ||
+    cli.feats !== undefined ||
+    cli.levels !== undefined,
+  );
+  const componentSelections = hasExplicitComponentFlag
+    ? resolveComponentSelectionsFromCli(cli, parsedLevels ?? DEFAULT_LEVELS)
+    : undefined;
   if (componentSelections) {
     const combatState = parseCombatState(String(cli.combatState));
     for (const entry of componentSelections) {
@@ -204,9 +213,10 @@ async function main() {
   let targetName: string;
   if (cli.character) {
     targetName = cli.character;
-  } else if (cli.level !== undefined) {
-    const className = cli.class.charAt(0).toUpperCase() + cli.class.slice(1).toLowerCase();
-    targetName = `${className} ${cli.level}`;
+  } else if (parsedLevels !== undefined && parsedLevels.length > 0) {
+    const rawClass = cli.class !== undefined ? String(cli.class) : 'sorcerer';
+    const className = rawClass.charAt(0).toUpperCase() + rawClass.slice(1).toLowerCase();
+    targetName = `${className} ${parsedLevels[0]}`;
   } else {
     cli.help();
     return;
