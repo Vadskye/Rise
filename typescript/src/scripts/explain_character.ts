@@ -13,6 +13,7 @@ import { explainCreatureAttacks } from '@src/scripts/explain_monster';
 import cli from 'commander';
 import {
   formatComponentList,
+  parseCombatState,
   registerComponentCliOptions,
   resolveComponentSelectionsFromCli,
   resolveLevelsFromCli,
@@ -46,9 +47,16 @@ export function explainCharacter(creature: Creature, options: ExplainCharacterOp
 
 export function explainBuildFile(
   buildPath: string,
-  options: { combatState?: BuildCombatState; verbose?: boolean; legacyAttacks?: boolean } = {},
+  options: {
+    combatState?: BuildCombatState;
+    passiveOnly?: boolean;
+    verbose?: boolean;
+    legacyAttacks?: boolean;
+  } = {},
 ): void {
   const combatState = options.combatState ?? 'in_combat';
+  const passiveOnly = Boolean(options.passiveOnly);
+  const labelSuffix = passiveOnly ? ' (passive-only)' : '';
   const entry = readBuildFile(buildPath, { throwOnError: false });
 
   if (!entry.spec) {
@@ -67,12 +75,13 @@ export function explainBuildFile(
     entry.spec,
     {
       combatState,
+      passiveOnly,
       throwOnError: false,
       initialDiagnostics: entry.diagnostics,
     },
     ({ creature, loaded, compiled }) => {
       explainCharacter(creature, {
-        label: `Compiled Build Character (${combatState})`,
+        label: `Compiled Build Character (${combatState})${labelSuffix}`,
         verbose: Boolean(options.verbose),
         legacyAttacks: Boolean(options.legacyAttacks),
         buildContext: {
@@ -89,19 +98,18 @@ export function explainBuildFile(
   );
 }
 
-function parseCombatState(raw: string): BuildCombatState {
-  const trimmed = raw.trim();
-  if (trimmed !== 'baseline' && trimmed !== 'in_combat') {
-    throw new Error(`Invalid --combat-state "${trimmed}". Expected "baseline" or "in_combat".`);
-  }
-  return trimmed;
-}
-
 export function explainComponentEntry(
   entry: ComponentCombinationEntry,
-  options: { combatState?: BuildCombatState; verbose?: boolean; legacyAttacks?: boolean } = {},
+  options: {
+    combatState?: BuildCombatState;
+    passiveOnly?: boolean;
+    verbose?: boolean;
+    legacyAttacks?: boolean;
+  } = {},
 ): void {
   const combatState = options.combatState ?? 'in_combat';
+  const passiveOnly = Boolean(options.passiveOnly);
+  const labelSuffix = passiveOnly ? ' (passive-only)' : '';
   const buildName = entry.selection.name ?? formatBuildName(entry.selection);
   const parsed = parseBuildSpec(entry.draft);
   const initialDiagnostics = [...entry.warnings, ...parsed.diagnostics];
@@ -122,12 +130,13 @@ export function explainComponentEntry(
     parsed.spec,
     {
       combatState,
+      passiveOnly,
       throwOnError: false,
       initialDiagnostics,
     },
     ({ creature, loaded, compiled }) => {
       explainCharacter(creature, {
-        label: `Component Build: ${buildName} (${combatState})`,
+        label: `Component Build: ${buildName} (${combatState})${labelSuffix}`,
         verbose: Boolean(options.verbose),
         legacyAttacks: Boolean(options.legacyAttacks),
         buildContext: {
@@ -154,6 +163,11 @@ async function main() {
         'in_combat',
       )
       .option(
+        '--passive-only',
+        'Load build with passive effects only (strip active/non-default actions)',
+        false,
+      )
+      .option(
         '-v, --verbose',
         'Show verbose sheetSnapshot, modifier, diagnostic, and compiler details',
       )
@@ -168,6 +182,8 @@ async function main() {
 
   const verbose = Boolean(cli.verbose);
   const legacyAttacks = Boolean(cli.legacyAttacks);
+  const passiveOnly = Boolean(cli.passiveOnly);
+  const combatState = parseCombatState(String(cli.combatState));
 
   const parsedLevels = resolveLevelsFromCli(cli);
   const hasExplicitComponentFlag = Boolean(
@@ -190,17 +206,16 @@ async function main() {
     ? resolveComponentSelectionsFromCli(cli, parsedLevels ?? DEFAULT_LEVELS)
     : undefined;
   if (componentSelections) {
-    const combatState = parseCombatState(String(cli.combatState));
     for (const entry of componentSelections) {
-      explainComponentEntry(entry, { combatState, verbose, legacyAttacks });
+      explainComponentEntry(entry, { combatState, passiveOnly, verbose, legacyAttacks });
     }
     return;
   }
 
   if (cli.build) {
-    const combatState = parseCombatState(String(cli.combatState));
     explainBuildFile(cli.build, {
       combatState,
+      passiveOnly,
       verbose,
       legacyAttacks,
     });
@@ -231,16 +246,18 @@ async function main() {
     includeSheetSnapshot: false,
     source: 'stock',
   });
+  const labelSuffix = passiveOnly ? ' (passive-only)' : '';
   withLoadedBuild(
     spec,
     {
-      combatState: 'in_combat',
+      combatState,
+      passiveOnly,
       throwOnError: false,
       strict: false,
     },
     ({ creature, loaded, compiled }) => {
       explainCharacter(creature, {
-        label: 'Stock Character (compiler)',
+        label: `Stock Character (compiler)${labelSuffix}`,
         combatant: loaded.snapshot,
         verbose,
         legacyAttacks,
@@ -251,7 +268,7 @@ async function main() {
           combatant: loaded.snapshot,
           augmentMetadata: loaded.augmentMetadata,
           compiled,
-          combatState: 'in_combat',
+          combatState,
         },
       });
     },

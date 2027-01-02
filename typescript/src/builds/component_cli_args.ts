@@ -1,9 +1,10 @@
-import type { BuildFeatChoice } from '@src/builds/build_spec_types';
+import type { BuildCombatState, BuildFeatChoice } from '@src/builds/build_spec_types';
 import {
   DEFAULT_MAX_COMBINATIONS,
   expandComponentCombinations,
   getAllAbilitySources,
   getAllAttributePairs,
+  getAllFeatChoices,
   getAllWeaponGroupLoadouts,
   resolveWeaponGroupLoadout,
   type ComponentCombinationEntry,
@@ -22,6 +23,7 @@ export interface ComponentCliFlagValues {
   classes?: string;
   attributes?: string;
   archetypes?: string;
+  isolateArchetypes?: boolean;
   bodyArmor?: string;
   shield?: string;
   weapons?: string;
@@ -49,6 +51,11 @@ export function registerComponentCliOptions(program: Command): Command {
     .option('--attributes <pairs>', 'Alias for --attribute: attribute focus pairs, or "all"')
     .option('--archetype <csv>', 'Archetype tuple(s) (default, A, A+B, A+B+C), or "all"')
     .option('--archetypes <csv>', 'Alias for --archetype: archetype tuples, or "all"')
+    .option(
+      '--isolate-archetypes',
+      'Pad unused archetype slots with Blank instead of class defaults',
+      false,
+    )
     .option('--body-armor <csv>', 'Body armor tiers (none,light,medium,heavy), or "all"')
     .option('--shield <csv>', 'Shield tiers (none,light,medium,heavy), or "all"')
     .option(
@@ -104,6 +111,7 @@ export function extractComponentCliFlags(program: Record<string, unknown>): Comp
     classes: resolveAliasFlag(program, 'class', 'classes', '--class', '--classes'),
     attributes: resolveAliasFlag(program, 'attribute', 'attributes', '--attribute', '--attributes'),
     archetypes: resolveAliasFlag(program, 'archetype', 'archetypes', '--archetype', '--archetypes'),
+    isolateArchetypes: program.isolateArchetypes === true ? true : undefined,
     bodyArmor: program.bodyArmor !== undefined ? String(program.bodyArmor) : undefined,
     shield: program.shield !== undefined ? String(program.shield) : undefined,
     weapons: resolveAliasFlag(program, 'weapon', 'weapons', '--weapon', '--weapons'),
@@ -236,12 +244,6 @@ export function parseComponentCombinationFlags(
   flags: ComponentCliFlagValues,
   levels: readonly number[],
 ): ComponentCombinationOptions {
-  if (flags.feats !== undefined && isAllToken(flags.feats)) {
-    throw new Error(
-      '--feats "all" is not supported because feats do not yet have a registered component list.',
-    );
-  }
-
   const classes =
     flags.classes !== undefined
       ? isAllToken(flags.classes)
@@ -275,6 +277,7 @@ export function parseComponentCombinationFlags(
           ? 'all'
           : parseCsvList(flags.archetypes).map(parseArchetypeTuple)
         : undefined,
+    isolateArchetypes: flags.isolateArchetypes === true ? true : undefined,
     bodyArmor:
       flags.bodyArmor !== undefined
         ? isAllToken(flags.bodyArmor)
@@ -299,7 +302,12 @@ export function parseComponentCombinationFlags(
           ? getAllAbilitySources()
           : parseCsvList(flags.abilities)
         : undefined,
-    feats: flags.feats ? parseFeatGroups(flags.feats) : undefined,
+    feats:
+      flags.feats !== undefined
+        ? isAllToken(flags.feats)
+          ? getAllFeatChoices()
+          : parseFeatGroups(flags.feats)
+        : undefined,
     maxCombinations: flags.maxCombinations,
   };
 }
@@ -321,6 +329,7 @@ export function formatComponentList(): string {
       .join(', ')}`,
     `- Weapon groups (${weaponGroups.length}): ${weaponGroups.join(', ')}`,
     `- Weapons (${opts.weapons.length}): ${opts.weapons.join(', ')}`,
+    `- Feats (${opts.feats.length}): ${opts.feats.join(', ')}`,
   ].join('\n');
 }
 
@@ -341,4 +350,12 @@ export function parsePositiveInt(value: string, flagName: string): number {
     throw new Error(`Invalid ${flagName} value: "${value}". Expected a positive integer.`);
   }
   return parsed;
+}
+
+export function parseCombatState(raw: string): BuildCombatState {
+  const trimmed = raw.trim();
+  if (trimmed !== 'baseline' && trimmed !== 'in_combat') {
+    throw new Error(`Invalid --combat-state "${trimmed}". Expected "baseline" or "in_combat".`);
+  }
+  return trimmed;
 }

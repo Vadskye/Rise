@@ -1,3 +1,4 @@
+import { resolveFeatSubChoice } from '@src/builds/build_loader';
 import { sanitizeRawName } from '@src/builds/build_normalizer';
 import type {
   AugmentRuntimeMetadata,
@@ -168,19 +169,6 @@ function formatAttackFlags(action: AttackActionSpec): string[] {
     flags.push(`targets=${maxTargets}`);
   }
   return flags;
-}
-
-function getFeatSubChoice(spec: CharacterBuildSpec, unitKey: string): string | undefined {
-  if (!unitKey.startsWith('feat_feature:')) {
-    return undefined;
-  }
-  const rest = unitKey.slice('feat_feature:'.length);
-  for (const feat of spec.feats) {
-    if (rest.startsWith(`${feat.name}:`)) {
-      return feat.subChoice;
-    }
-  }
-  return undefined;
 }
 
 function makePreviewRuntimeState(combatant: CombatantSnapshot): CombatantRuntimeState {
@@ -435,10 +423,7 @@ function scoreAttackActionsAgainstTarget(
 }
 
 /** Formats build-file identity, archetypes, feats, and equipment lines. */
-export function formatBuildMetadataLines(
-  spec: CharacterBuildSpec,
-  hasShield?: boolean,
-): string[] {
+export function formatBuildMetadataLines(spec: CharacterBuildSpec, hasShield?: boolean): string[] {
   const lines: string[] = [];
   if (spec.identity.species) {
     lines.push(`  Species: ${spec.identity.species}`);
@@ -925,11 +910,11 @@ export function formatCompilerSummaryLines(ctx: BuildExplainContext, verbose = f
   const skippedPassives: string[] = [];
 
   for (const passive of compiled.passives) {
-    const subChoice = getFeatSubChoice(ctx.spec, passive.unitKey);
     const activeKinds: string[] = [];
     const droppedKinds: string[] = [];
     const skippedKinds: string[] = [];
     for (const mod of passive.mods) {
+      const subChoice = resolveFeatSubChoice(ctx.spec, passive.unitKey, mod);
       if (NON_APPLIED_PASSIVE_KINDS.has(mod.kind)) {
         skippedKinds.push(mod.kind);
       } else if ('requiresSubChoice' in mod && mod.requiresSubChoice && !subChoice) {

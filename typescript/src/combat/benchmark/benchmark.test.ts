@@ -159,6 +159,37 @@ describe('formatBuildName', () => {
       'Druid · Int/Wil · Elementalist+Shifter · armor:light · shield:none · wpn:quarterstaff · ab:Pyromancy',
     );
   });
+
+  it('renders feat:none for an empty feats array', () => {
+    expect(
+      formatBuildName({
+        baseClass: 'fighter',
+        level: 5,
+        feats: [],
+      }),
+    ).toBe('Fighter · feat:none');
+  });
+
+  it('renders feat sub-choice when present', () => {
+    expect(
+      formatBuildName({
+        baseClass: 'fighter',
+        level: 5,
+        feats: [{ name: 'Weapon Focus', subChoice: 'greataxe' }],
+      }),
+    ).toBe('Fighter · feat:Weapon Focus(greataxe)');
+  });
+
+  it('prefixes archetype token with iso: when isolateArchetypes is true', () => {
+    expect(
+      formatBuildName({
+        baseClass: 'fighter',
+        level: 5,
+        archetypes: ['BattleforgedResilience'],
+        isolateArchetypes: true,
+      }),
+    ).toBe('Fighter · iso:BattleforgedResilience');
+  });
 });
 
 describe('classifyOutliers', () => {

@@ -1036,4 +1036,63 @@ describe('species registry, Winged Agility+, and barding', () => {
       { kind: 'derived_stat', stat: 'durability', value: 1, sourceKey: 'Ki Barrier' },
     ]);
   });
+
+  it('strips archetype/feat actions under passiveOnly while keeping Rage and Amplified Anger', () => {
+    clearAllCharacterSheets();
+
+    const battleragerSpec = makeBaseFighterSpec({
+      archetypes: [{ archetype: 'Battlerager', rank: 3 }],
+      identity: { baseClass: 'barbarian', level: 8, size: 'medium' },
+      equipment: {
+        bodyArmor: 'mail shirt',
+        weapons: ['greataxe'],
+        weaponMults: [],
+      },
+    });
+    const noArchetypeSpec = makeBaseFighterSpec({
+      archetypes: [],
+      identity: { baseClass: 'barbarian', level: 8, size: 'medium' },
+      equipment: {
+        bodyArmor: 'mail shirt',
+        weapons: ['greataxe'],
+        weaponMults: [],
+      },
+    });
+
+    const baseline = loadBuildSpec(battleragerSpec, {
+      combatState: 'baseline',
+      throwOnError: false,
+    }).snapshot;
+    const inCombat = loadBuildSpec(battleragerSpec, {
+      combatState: 'in_combat',
+      throwOnError: false,
+    }).snapshot;
+    const passiveOnly = loadBuildSpec(battleragerSpec, {
+      combatState: 'in_combat',
+      passiveOnly: true,
+      throwOnError: false,
+    }).snapshot;
+    const noArchetype = loadBuildSpec(noArchetypeSpec, {
+      combatState: 'in_combat',
+      throwOnError: false,
+    }).snapshot;
+
+    expect(inCombat.actions.some((a) => a.sourceKind === 'archetype')).toBe(true);
+    expect(
+      passiveOnly.actions.some(
+        (a) => a.sourceKind === 'archetype' || a.sourceKind === 'feat_feature',
+      ),
+    ).toBe(false);
+
+    // Rage penalties and accuracy bonus stay active under passiveOnly + in_combat.
+    expect(passiveOnly.defenses.armor_defense).toBe(baseline.defenses.armor_defense - 2);
+    expect(passiveOnly.defenses.reflex).toBe(baseline.defenses.reflex - 2);
+    expect(passiveOnly.mundaneNonProjectileAccuracy).toBe(
+      (baseline.mundaneNonProjectileAccuracy ?? 0) + 2,
+    );
+
+    // Amplified Anger passive stays active under passiveOnly.
+    expect(passiveOnly.mundanePower).toBe(inCombat.mundanePower);
+    expect(passiveOnly.mundanePower).toBeGreaterThan(noArchetype.mundanePower);
+  });
 });

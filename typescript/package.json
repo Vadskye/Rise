@@ -33,6 +33,7 @@
     "clean": "node -e \"['dist', 'tsconfig.tsbuildinfo'].forEach(d => require('fs').rmSync(d, { recursive: true, force: true }))\"",
     "build": "node scripts/run_compiled.mjs --build",
     "run:compiled": "node scripts/run_compiled.mjs",
+    "audit:passives": "tsx src/scripts/audit_passives.ts",
     "audit:rules": "tsx src/scripts/audit_rules_corpus.ts",
     "benchmark_combats": "node scripts/run_compiled.mjs run_benchmark_combats",
     "check:generated": "tsx src/scripts/check_generated_inputs.ts",

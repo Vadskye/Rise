@@ -44,6 +44,7 @@ export interface LoadBuildOptions {
   throwOnError?: boolean;
   strict?: boolean;
   combatState?: BuildCombatState;
+  passiveOnly?: boolean;
   creaturePassives?: readonly CreaturePassiveMod[];
   snapshotPassives?: readonly SnapshotPassiveMod[];
   initialDiagnostics?: readonly BuildDiagnostic[];
@@ -94,7 +95,7 @@ function getShieldSuppressionReason(
   return undefined;
 }
 
-function resolveFeatSubChoice(
+export function resolveFeatSubChoice(
   spec: CharacterBuildSpec,
   unitKey: string,
   mod?: PassiveModPayload,
@@ -480,6 +481,15 @@ export function withLoadedBuild<T>(
       snapshot = {
         ...snapshot,
         mundaneNonProjectileAccuracy: (snapshot.mundaneNonProjectileAccuracy ?? 0) + 2,
+      };
+    }
+    // Keep combatState intact ('in_combat' Rage stays active when passiveOnly: true unless caller also passes combatState: 'baseline').
+    if (options.passiveOnly === true) {
+      snapshot = {
+        ...snapshot,
+        actions: snapshot.actions.filter(
+          (a) => a.sourceKind !== 'archetype' && a.sourceKind !== 'feat_feature',
+        ),
       };
     }
     const { parityDiffs, diagnostics: parityDiagnostics } = diffSheetSnapshot(

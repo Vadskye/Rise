@@ -1,6 +1,6 @@
 # Reference Ledger: Analysis Script Improvements (Passive Archetype & Feat Auditing)
 
-- **Status:** Draft
+- **Status:** Completed (uncommitted changes on `f48d03a76`)
 - **Plan Date:** 2027-01-01
 - **Baseline `HEAD`:** `Rise` `36e28feae` (clean working tree; baseline `npm.cmd run verify -- --gates eol,feats-lock,typecheck,lint` passed: 621 LF files, `feats-lock` OK with 89 feats / 428 features / 32 embedded abilities / `sha256=75ee0440953a`, 0 typecheck errors, 0 lint errors/warnings)
 - **Summary:** Adds first-class support for passive-only archetype and feat auditing across `compileFeatFeature`, `composeBuildSpec`/`expandComponentCombinations`, `withLoadedBuild`, `formatBuildName`, `explain_character`, `run_benchmark_combats`, and a new `audit_passives.ts` diff-table script. Retain permanently even if the paired plan is later deleted.

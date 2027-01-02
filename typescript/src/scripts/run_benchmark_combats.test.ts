@@ -4,6 +4,7 @@ import {
   formatComponentList,
   hasComponentCombinationFlag,
   parseArchetypeTuple,
+  parseCombatState,
   parseComponentCombinationFlags,
   parseLevelsCsv,
   resolveLevelsFromCli,
@@ -92,7 +93,7 @@ describe('run_benchmark_combats CLI parsers', () => {
     );
   });
 
-  it('expands "all" for supported flags and rejects --feats "all"', () => {
+  it('expands "all" for supported flags including --feats "all"', () => {
     const allClasses = parseComponentCombinationFlags({ classes: 'all' }, [11]);
     expect(allClasses.classes).toHaveLength(11);
 
@@ -118,7 +119,8 @@ describe('run_benchmark_combats CLI parsers', () => {
     expect(allWeapons.weapons).toHaveLength(11);
     expect(allWeapons.weapons!.some((w) => w.group === 'Axes')).toBe(true);
 
-    expect(() => parseComponentCombinationFlags({ feats: 'all' }, [11])).toThrow(/--feats "all"/i);
+    const allFeats = parseComponentCombinationFlags({ feats: 'all' }, [11]);
+    expect(allFeats.feats).toHaveLength(89);
   });
 
   it('resolves individual weapon groups mixed with direct weapons and none', () => {
@@ -168,6 +170,7 @@ describe('run_benchmark_combats CLI parsers', () => {
       classes: 'fighter',
       attributes: 'strength,constitution',
       archetypes: 'Sentinel',
+      isolateArchetypes: undefined,
       bodyArmor: undefined,
       shield: undefined,
       weapons: 'greataxe',
@@ -179,5 +182,26 @@ describe('run_benchmark_combats CLI parsers', () => {
     expect(() => extractComponentCliFlags({ class: 'fighter', classes: 'wizard' })).toThrow(
       /Cannot specify both --class and --classes/,
     );
+  });
+
+  it('extracts and parses isolateArchetypes flag', () => {
+    const flags = extractComponentCliFlags({ archetype: 'Sentinel', isolateArchetypes: true });
+    expect(flags.isolateArchetypes).toBe(true);
+
+    const opts = parseComponentCombinationFlags(flags, [12]);
+    expect(opts.isolateArchetypes).toBe(true);
+
+    const disabledOpts = parseComponentCombinationFlags(
+      extractComponentCliFlags({ archetype: 'Sentinel', isolateArchetypes: false }),
+      [12],
+    );
+    expect(disabledOpts.isolateArchetypes).toBeUndefined();
+  });
+
+  it('parses combatState values and rejects invalid states', () => {
+    expect(parseCombatState('baseline')).toBe('baseline');
+    expect(parseCombatState('in_combat')).toBe('in_combat');
+    expect(parseCombatState('  baseline  ')).toBe('baseline');
+    expect(() => parseCombatState('invalid')).toThrow(/Invalid --combat-state/i);
   });
 });

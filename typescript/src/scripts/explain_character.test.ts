@@ -292,6 +292,51 @@ describe('formatCombatantActions', () => {
     expect(withoutLegacy.some((l) => l.includes('used the legacy parser'))).toBe(false);
   });
 
+  it('reports 0 missing subChoice for single-weapon Weapon Focus without explicit subChoice', () => {
+    const lines = formatCompilerSummaryLines({
+      spec: {
+        schemaVersion: 1 as const,
+        name: 'Test',
+        identity: { baseClass: 'fighter' as const, level: 12, size: 'medium' as const },
+        baseAttributes: {
+          strength: 4,
+          dexterity: 2,
+          constitution: 2,
+          intelligence: 0,
+          perception: 0,
+          willpower: 0,
+        },
+        attributeScaling: {},
+        archetypes: [],
+        feats: [{ name: 'Weapon Focus' }],
+        equipment: { weapons: ['greataxe'] },
+        abilities: { maneuvers: [], spells: [] },
+      },
+      diagnostics: [],
+      parityDiffs: [],
+      compiled: {
+        passives: [
+          {
+            unitKey: 'feat_feature:Weapon Focus:accuracy',
+            mods: [
+              {
+                kind: 'weapon_accuracy_bonus',
+                bonus: 1,
+                requiresSubChoice: true,
+              },
+            ],
+          } as unknown as NonNullable<
+            Parameters<typeof formatCompilerSummaryLines>[0]['compiled']
+          >['passives'][number],
+        ],
+        actions: [],
+        escapeHatchUnitKeys: [],
+        excludedUnitKeys: [],
+      },
+    });
+    expect(lines.some((l) => l.includes('0 missing subChoice'))).toBe(true);
+  });
+
   it('flags unbound strike actions explicitly in formatCombatantActions', () => {
     const snap = makeSnapshot([
       makeAttack({

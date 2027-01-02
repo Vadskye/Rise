@@ -17,6 +17,7 @@ import { compileActiveAbilityResult } from '@src/compiler/lower/action_lower';
 import type { CompiledActionIR } from '@src/compiler/lower/ir';
 import type { BodyArmor, Shield } from '@src/equipment/armor';
 import { ARMOR_DATA } from '@src/generated/armor.generated';
+import { FEATS_DATA } from '@src/generated/feats.generated';
 import { isWeapon, MONSTER_WEAPONS } from '@src/monsters/weapons';
 import { STANDARD_ARCHETYPE_AUGMENTS, STOCK_CLASS_NAMES, STOCK_CLASS_PRESETS } from './registry';
 import type { ArmorTier, BuildComponentSelection, StockClass } from './types';
@@ -53,11 +54,13 @@ function formatClassLabel(baseClass: StockClass): string {
 
 /**
  * Resolves the 3 ordered archetype slots for a class, preserving caller overrides
- * and padding unused slots from `preset.standardArchetypes`.
+ * and padding unused slots from `preset.standardArchetypes` (or `'Blank'` when
+ * `isolate` is `true`).
  */
 export function resolveArchetypeTuple(
   baseClass: StockClass,
   overrides?: readonly ClassArchetype[],
+  isolate?: boolean,
 ): [ClassArchetype, ClassArchetype, ClassArchetype] {
   const preset = STOCK_CLASS_PRESETS[baseClass];
   if (!preset) {
@@ -75,11 +78,18 @@ export function resolveArchetypeTuple(
   const seen = new Set<ClassArchetype>();
 
   for (const arch of chosen) {
-    if (seen.has(arch)) {
+    if (arch !== 'Blank' && seen.has(arch)) {
       throw new Error(`Duplicate archetype '${arch}' in archetypes override for '${baseClass}'.`);
     }
     seen.add(arch);
     result.push(arch);
+  }
+
+  if (isolate === true) {
+    while (result.length < 3) {
+      result.push('Blank');
+    }
+    return result as [ClassArchetype, ClassArchetype, ClassArchetype];
   }
 
   for (const fallback of preset.standardArchetypes) {
@@ -380,7 +390,11 @@ export function composeBuildSpec(
   const focusAttributes = selection.focusAttributes ?? preset.defaultFocus;
   const { baseAttributes, attributeScaling } = buildAttributes(focusAttributes, selection.level);
 
-  const archetypeTuple = resolveArchetypeTuple(selection.baseClass, selection.archetypes);
+  const archetypeTuple = resolveArchetypeTuple(
+    selection.baseClass,
+    selection.archetypes,
+    selection.isolateArchetypes,
+  );
   const archetypeRanks = getArchetypeRanks(selection.level);
   const archetypes: BuildArchetypeChoice[] = archetypeTuple.map((archetype, idx) => ({
     archetype,
@@ -456,5 +470,6 @@ export function listComponentOptions() {
       .map((s) => s.name),
     standardArchetypeAugments: { ...STANDARD_ARCHETYPE_AUGMENTS },
     weapons: [...MONSTER_WEAPONS].sort(),
+    feats: FEATS_DATA.map((f) => f.name).sort(),
   };
 }

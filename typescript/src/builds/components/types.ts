@@ -29,7 +29,8 @@ export interface BuildComponentSelection {
   readonly baseClass: StockClass;
   readonly level: number; // Integer 1..21
   readonly focusAttributes?: readonly [RiseAttribute, RiseAttribute]; // Two distinct attributes; defaults to class stock pair
-  readonly archetypes?: readonly ClassArchetype[]; // Length 0..3; padded from standardArchetypes
+  readonly archetypes?: readonly ClassArchetype[]; // Length 0..3; padded from standardArchetypes (or 'Blank' when isolateArchetypes)
+  readonly isolateArchetypes?: boolean; // When true, pad unused archetype slots with 'Blank' instead of standardArchetypes
   readonly bodyArmor?: ArmorTier; // Defaults to class stock tier
   readonly shield?: ArmorTier; // Defaults to class stock tier
   readonly weapons?: readonly CanonicalWeaponName[]; // Direct canonical weapon names (includes PLURAL_WEAPONS keys)

@@ -18,6 +18,7 @@ import { randomSeed } from '@src/combat/random_seed';
 import { STOCK_MONSTER_ROLES } from '@src/monsters/stock_monsters';
 import {
   formatComponentList,
+  parseCombatState,
   parsePositiveInt,
   registerComponentCliOptions,
   resolveComponentSelectionsFromCli,
@@ -110,6 +111,16 @@ async function main() {
         'Average metric values per (build, level) so fights stay clustered together',
         false,
       )
+      .option(
+        '--combat-state <state>',
+        'Combat state for build evaluation (baseline or in_combat)',
+        'in_combat',
+      )
+      .option(
+        '--passive-only',
+        'Load builds with passive effects only (strip active/non-default actions)',
+        false,
+      )
       .option('-v, --verbose', 'Enable verbose combat logging', false),
   ).parse(process.argv);
 
@@ -134,6 +145,9 @@ async function main() {
   const sort = parseBenchmarkSort(String(cli.sort));
   const sortByBuild = Boolean(cli.sortByBuild);
 
+  const combatState = parseCombatState(String(cli.combatState));
+  const passiveOnly = Boolean(cli.passiveOnly);
+
   const componentSelections = resolveComponentSelectionsFromCli(cli, levels ?? DEFAULT_LEVELS);
 
   const report = await runBenchmarkParallel({
@@ -144,6 +158,8 @@ async function main() {
       : undefined,
     levels,
     componentSelections,
+    combatState,
+    passiveOnly,
     encounter,
     monsterRoles,
     thresholds: {

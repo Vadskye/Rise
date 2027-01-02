@@ -97,6 +97,23 @@ describe('build components composer', () => {
     ).toThrow(/at most 3/i);
   });
 
+  it('pads unused archetype slots with Blank when isolate is true', () => {
+    expect(resolveArchetypeTuple('fighter', ['Sentinel'], true)).toEqual([
+      'Sentinel',
+      'Blank',
+      'Blank',
+    ]);
+    expect(resolveArchetypeTuple('fighter', [], true)).toEqual(['Blank', 'Blank', 'Blank']);
+    expect(resolveArchetypeTuple('fighter', ['Blank', 'Blank'], true)).toEqual([
+      'Blank',
+      'Blank',
+      'Blank',
+    ]);
+    expect(() => resolveArchetypeTuple('fighter', ['Sentinel', 'Sentinel'], true)).toThrow(
+      /duplicate/i,
+    );
+  });
+
   it('resolves armor and shield tiers with deterministic tie-breaking across ranks', () => {
     expect(resolveArmorByTier('body_armor', 'none', 1)).toBeUndefined();
     expect(resolveArmorByTier('body_armor', 'light', 1)).toBe('rawhide');

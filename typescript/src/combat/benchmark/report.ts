@@ -29,13 +29,20 @@ export function formatBuildName(selection: BuildComponentSelection): string {
     selection.focusAttributes
       ? `${ATTRIBUTE_SHORTHAND[selection.focusAttributes[0]]}/${ATTRIBUTE_SHORTHAND[selection.focusAttributes[1]]}`
       : '',
-    selection.archetypes && selection.archetypes.length > 0 ? selection.archetypes.join('+') : '',
+    selection.archetypes && selection.archetypes.length > 0
+      ? `${selection.isolateArchetypes === true ? 'iso:' : ''}${selection.archetypes.join('+')}`
+      : '',
     selection.bodyArmor ? `armor:${selection.bodyArmor}` : '',
     selection.shield ? `shield:${selection.shield}` : '',
     selection.weapons !== undefined
       ? `wpn:${selection.weaponGroup?.replace(' weapons', '') ?? (selection.weapons.join('+') || 'none')}`
       : '',
     selection.abilities ? `ab:${selection.abilities}` : '',
+    selection.feats !== undefined
+      ? selection.feats.length === 0
+        ? 'feat:none'
+        : `feat:${selection.feats.map((f) => (f.subChoice ? `${f.name}(${f.subChoice})` : f.name)).join('+')}`
+      : '',
   ].filter(Boolean);
   return parts.join(BUILD_NAME_SEPARATOR);
 }
@@ -126,6 +133,10 @@ export function buildMarkdownSummary(report: BenchmarkReport): string {
     report.monsterRoles
       ? `- Monster roles: \`${report.monsterRoles.join(', ')}\``
       : `- Monster roles: \`standard party (${STANDARD_MONSTER_PARTY_ROLES.join(', ')}) + elite ${DEFAULT_ELITE_ROLE}\``,
+    report.combatState !== undefined && report.combatState !== 'in_combat'
+      ? `- Combat state: \`${report.combatState}\``
+      : '',
+    report.passiveOnly === true ? `- Passive only: \`true\`` : '',
     `- Pipeline: \`compiler\``,
     `- DPR: damage per acting combatant turn`,
     `- Thresholds: high DPR >= \`${report.thresholds.highDprRatio}\`, severe DPR >= \`${report.thresholds.severeDprRatio}\`, fast kill <= \`${report.thresholds.fastTtkRatio}\``,

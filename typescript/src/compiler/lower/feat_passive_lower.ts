@@ -181,6 +181,32 @@ export const EXCLUDED_STAGE_5G2B_FEAT_KEYS: ReadonlySet<string> = new Set([
   'feat_feature:Telepath:18:1',
 ]);
 
+/** Non-combat skill/crafting/social or item-dependent feat features explicitly excluded from combat compilation. */
+export const EXCLUDED_NON_COMBAT_FEAT_KEYS: ReadonlySet<string> = new Set([
+  'feat_feature:Awareness Specialization:6:0',
+  'feat_feature:Awareness Specialization:18:0',
+  'feat_feature:Craft Specialization:6:0',
+  'feat_feature:Craft Specialization:18:0',
+  'feat_feature:Creature Handling Specialization:6:0',
+  'feat_feature:Creature Handling Specialization:6:1',
+  'feat_feature:Creature Handling Specialization:18:0',
+  'feat_feature:Deception Specialization:6:1',
+  'feat_feature:Devices Specialization:6:0',
+  'feat_feature:Devices Specialization:18:0',
+  'feat_feature:Disguise Specialization:6:0',
+  'feat_feature:Disguise Specialization:18:0',
+  'feat_feature:Legacy Item:1:0',
+  'feat_feature:Legacy Item:6:0',
+  'feat_feature:Legacy Item:12:0',
+  'feat_feature:Legacy Item:18:0',
+  'feat_feature:Might Specialization:6:0',
+  'feat_feature:Might Specialization:18:0',
+  'feat_feature:Perform Specialization:18:0',
+  'feat_feature:Persuasion Specialization:6:0',
+  'feat_feature:Sleight of Hand Specialization:6:0',
+  'feat_feature:Social Insight Specialization:18:0',
+]);
+
 /** Canonical set of all compiled feats across Stage 5c, 5g-1, and 5g-2b. */
 export const COMPILED_FEATS: ReadonlySet<string> = new Set([
   ...STAGE_5C_FEATS,
@@ -348,7 +374,8 @@ export function compileFeatFeature(
   if (
     EXCLUDED_FEAT_FEATURE_KEYS.has(unit.unitKey) ||
     EXCLUDED_STAGE_5G1_FEAT_KEYS.has(unit.unitKey) ||
-    EXCLUDED_STAGE_5G2B_FEAT_KEYS.has(unit.unitKey)
+    EXCLUDED_STAGE_5G2B_FEAT_KEYS.has(unit.unitKey) ||
+    EXCLUDED_NON_COMBAT_FEAT_KEYS.has(unit.unitKey)
   ) {
     return {
       corpus: unit.corpus,

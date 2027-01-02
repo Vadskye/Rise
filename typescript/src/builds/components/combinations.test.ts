@@ -4,6 +4,7 @@ import {
   getAllAbilitySources,
   getAllArchetypeCombinations,
   getAllAttributePairs,
+  getAllFeatChoices,
   getAllWeaponGroupLoadouts,
   resolveWeaponGroupLoadout,
 } from './combinations';
@@ -116,5 +117,27 @@ describe('component combinations helper', () => {
     expect(abilities).toHaveLength(32);
     expect(abilities).toContain('generic_spells');
     expect(abilities).not.toContain('none');
+  });
+
+  it('enumerates all feat choices (89 unique sorted) and forwards isolateArchetypes', () => {
+    const featChoices = getAllFeatChoices();
+    expect(featChoices).toHaveLength(89);
+    const names = featChoices.map((group) => group[0].name);
+    expect(new Set(names).size).toBe(89);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+
+    const entries = expandComponentCombinations({
+      classes: ['fighter'],
+      levels: [12],
+      archetypes: [['Sentinel']],
+      isolateArchetypes: true,
+    });
+    expect(entries).toHaveLength(1);
+    expect(entries[0].selection.isolateArchetypes).toBe(true);
+    expect(entries[0].draft.archetypes.map((a) => a.archetype)).toEqual([
+      'Sentinel',
+      'Blank',
+      'Blank',
+    ]);
   });
 });

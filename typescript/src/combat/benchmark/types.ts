@@ -1,3 +1,4 @@
+import type { BuildCombatState } from '@src/builds/build_spec_types';
 import type { ComponentCombinationEntry } from '@src/builds/components/combinations';
 import type { BuildComponentSelection } from '@src/builds/components/types';
 import type { RiseBaseClass, RiseMonsterRole } from '@src/character_sheet/rise_data';
@@ -84,12 +85,14 @@ export interface BenchmarkCellResult {
 export interface BenchmarkReport {
   buildGroups?: string[];
   cells: BenchmarkCellResult[];
+  combatState?: BuildCombatState;
   durationMs: number;
   encounter?: EncounterKind;
   iterations: number;
   levels?: readonly number[];
   monsterRoles?: readonly RiseMonsterRole[];
   outliers: BenchmarkCellResult[];
+  passiveOnly?: boolean;
   seed: number;
   thresholds: OutlierThresholds;
   warnings: string[];
@@ -97,11 +100,13 @@ export interface BenchmarkReport {
 
 export interface BenchmarkOptions {
   buildGroups?: string[];
+  combatState?: BuildCombatState;
   encounter?: EncounterKind;
   iterations?: number;
   levels?: readonly number[];
   componentSelections?: readonly ComponentCombinationEntry[];
   monsterRoles?: readonly RiseMonsterRole[];
+  passiveOnly?: boolean;
   seed: number;
   thresholds?: Partial<OutlierThresholds>;
   verbose?: boolean;

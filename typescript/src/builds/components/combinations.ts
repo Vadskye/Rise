@@ -5,6 +5,7 @@ import type {
 } from '@src/builds/build_spec_types';
 import type { RiseAttribute } from '@src/character_sheet/rise_data';
 import type { ClassArchetype } from '@src/classes/types';
+import { FEATS_DATA } from '@src/generated/feats.generated';
 import { WEAPONS_DATA } from '@src/generated/weapons.generated';
 import { isWeapon, type CanonicalWeaponName } from '@src/monsters/weapons';
 import { checkBuildComponentCompatibility } from './compatibility';
@@ -29,6 +30,7 @@ export interface ComponentCombinationOptions {
   readonly levels: readonly number[];
   readonly focusAttributes?: readonly (readonly [RiseAttribute, RiseAttribute])[];
   readonly archetypes?: readonly (readonly ClassArchetype[])[] | 'all';
+  readonly isolateArchetypes?: boolean;
   readonly bodyArmor?: readonly ArmorTier[];
   readonly shield?: readonly ArmorTier[];
   readonly weapons?: readonly WeaponLoadout[];
@@ -125,6 +127,12 @@ export function getAllAbilitySources(): string[] {
   return [...opts.combatStyles, ...opts.mysticSpheres, 'generic_spells'];
 }
 
+export function getAllFeatChoices(): BuildFeatChoice[][] {
+  return FEATS_DATA.map((f) => [{ name: f.name }]).sort((a, b) =>
+    a[0].name.localeCompare(b[0].name),
+  );
+}
+
 /**
  * Expands the Cartesian product of requested component axes into composed build drafts,
  * enforcing `maxCombinations` (default `DEFAULT_MAX_COMBINATIONS`).
@@ -203,6 +211,7 @@ export function expandComponentCombinations(
                       level,
                       ...(focusAttributes ? { focusAttributes } : {}),
                       ...(archetypes ? { archetypes } : {}),
+                      ...(options.isolateArchetypes === true ? { isolateArchetypes: true } : {}),
                       ...(bodyArmor ? { bodyArmor } : {}),
                       ...(shield ? { shield } : {}),
                       ...(loadout ? { weapons: loadout.weapons } : {}),

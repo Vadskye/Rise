@@ -472,6 +472,21 @@ describe('corpus ratchet', () => {
     expect(casterFeatRows).toBeGreaterThanOrEqual(MIN_CASTER_FEAT_ROWS);
     expect(martialFeatRows + casterFeatRows).toBe(337);
 
+    // Full FEATS_DATA sweep: all 89 feats compile as 'complete' or 'excluded_non_combat'
+    expect(FEATS_DATA).toHaveLength(89);
+    const allFeatUnits = extractFeatUnits(FEATS_DATA);
+    for (const unit of allFeatUnits) {
+      const result = compileFeatFeature(unit, { level: unit.level ?? 21 });
+      expect(
+        result.status === 'complete' || result.status === 'excluded_non_combat',
+        `${unit.unitKey}: unexpected status ${result.status} (${result.diagnostics[0]?.clauseText ?? ''})`,
+      ).toBe(true);
+      expect(
+        result.diagnostics.some((d) => d.reasonCode === 'UNPARSED_CLAUSE'),
+        `${unit.unitKey} UNPARSED_CLAUSE`,
+      ).toBe(false);
+    }
+
     // Stage 5f: cantrip (11/11) & spell disjoint partition (924/926 parsed; 2 bespoke deltas pinned fail-closed)
     let cantripsParsed = 0;
     let spellsParsed = 0;

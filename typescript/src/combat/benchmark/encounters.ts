@@ -1,5 +1,5 @@
 import { loadBuildSpec, loadRawBuild, type LoadBuildOptions } from '@src/builds/build_loader';
-import type { LoadedBuild } from '@src/builds/build_spec_types';
+import type { BuildCombatState, LoadedBuild } from '@src/builds/build_spec_types';
 import type { ComponentCombinationEntry } from '@src/builds/components/combinations';
 import type { BuildComponentSelection } from '@src/builds/components/types';
 import {
@@ -110,9 +110,11 @@ interface AverageStockSquad {
 }
 
 interface SharedBenchmarkOptions {
+  combatState: BuildCombatState;
   encounter?: EncounterKind;
   enemyTeamName: string;
   monsterRoles?: readonly RiseMonsterRole[];
+  passiveOnly: boolean;
   stockMonsters: StockMonsters;
   iterations: number;
   partyTeamName: string;
@@ -146,6 +148,7 @@ function getAverageStockSquad(shared: SharedBenchmarkOptions, level: number): Av
       loadRawBuild(spec, {
         teamName: shared.enemyTeamName,
         combatState: 'in_combat',
+        passiveOnly: false,
       }).snapshot,
   );
   const members = withUniqueMemberIds(rawSnapshots, '_avg_', shared.enemyTeamName);
@@ -346,7 +349,8 @@ function collectLevelBasedCellJobs(options: LevelBasedBenchmarkOptions): Snapsho
       (spec) =>
         loadRawBuild(spec, {
           teamName: options.partyTeamName,
-          combatState: 'in_combat',
+          combatState: options.combatState,
+          passiveOnly: options.passiveOnly,
         }).snapshot,
     );
 
@@ -384,14 +388,16 @@ function collectBuildGroupCellJobs(options: BuildGroupBenchmarkOptions): Snapsho
             generateStockBuildSpecs({ level, stock }).map((spec) =>
               loadRawBuild(spec, {
                 teamName: options.partyTeamName,
-                combatState: 'in_combat',
+                combatState: options.combatState,
+                passiveOnly: options.passiveOnly,
               }),
             ),
           );
         })()
       : loadBuildsFromBuildGroup(options.buildGroup, {
           teamName: options.partyTeamName,
-          combatState: 'in_combat',
+          combatState: options.combatState,
+          passiveOnly: options.passiveOnly,
         });
 
   for (const build of builds) {
@@ -426,8 +432,10 @@ export function collectBenchmarkCellJobs(options: {
   levels?: readonly number[];
   buildGroups?: string[];
   componentSelections?: readonly ComponentCombinationEntry[];
+  combatState?: BuildCombatState;
   encounter?: EncounterKind;
   monsterRoles?: readonly RiseMonsterRole[];
+  passiveOnly?: boolean;
   iterations: number;
   seed: number;
   verbose: boolean;
@@ -436,10 +444,14 @@ export function collectBenchmarkCellJobs(options: {
   const stockMonsters = getSharedStockMonsters();
   const partyTeamName = 'Party';
   const enemyTeamName = 'Enemies';
+  const combatState = options.combatState ?? 'in_combat';
+  const passiveOnly = options.passiveOnly ?? false;
   const sharedOptions: SharedBenchmarkOptions = {
     stockMonsters,
+    combatState,
     encounter: options.encounter,
     monsterRoles: options.monsterRoles,
+    passiveOnly,
     partyTeamName,
     enemyTeamName,
     iterations: options.iterations,
@@ -457,7 +469,8 @@ export function collectBenchmarkCellJobs(options: {
         const loaded = loadRawBuild(entry.draft, {
           teamName: partyTeamName,
           throwOnError: true,
-          combatState: 'in_combat',
+          combatState,
+          passiveOnly,
         });
         const squadSnapshots = withUniqueMemberIds(
           Array.from({ length: SQUAD_SIZE }, () => loaded.snapshot),
