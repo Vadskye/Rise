@@ -268,21 +268,18 @@ Every benchmark CLI emits structured JSON + concise human-readable summary cover
   - Starter benchmark library of **stock baseline** builds + **high-damage specialization** builds (e.g., max-crit/expanded-explosion striker, Dual Strike / stacked extra-damage maneuver build, buff-stacking caster, stamina-burn burst build).
 - **Exit gate:** Schema validation tests, Roll20 export draft + `sheetSnapshot` parity tests, and CLI smoke test running a JSON build through Phase 2's engine pass cleanly.
 
-### Phase 5: Rules-Text Compiler (Staged `5a`–`5h`, 6 Corpora) — In Progress
+### Phase 5: Rules-Text Compiler (Staged `5a`–`5h`, 6 Corpora) — Done
 
-> **Single source of truth:** See [rules_compiler_plan.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/rules_compiler_plan.md) for the full `5a`–`5h` stage plan (spell coverage Parts 1–3 are completed and removed from `.agent/planning/`).
+> **Single source of truth:** See [rules_compiler_plan.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/rules_compiler_plan.md) for the full `5a`–`5h` stage plan (all stage sub-plans, Spell Coverage Parts 1–3, `rules_compiler_retirement`, and `rules_compiler_hardening` are completed and removed from `.agent/planning/`).
 >
-> - **Completed:** Stages `5a` (audit & core), `5b` (engine hooks), `5c` (outlier slice), `5d` (materials & augments), `5e` (maneuvers `302/302`), `5g` (archetypes `456/456` + feats passives), `5h-a` (practical cutover, `be5b9ed86`), and **Spell Coverage Parts 1–3** (`866/866` `100.0%` combat spells, `0` escape hatches).
-> - **Remaining:**
->   1. **Feat embedded/standard-action abilities:** `25` `feat_feature` `UNPARSED_CLAUSE` items (`312/337` combat-relevant complete, `92.6%`).
->   2. **Cantrip gaps (optional):** `5` `cantrip` `unsupported_engine_gap` items (`6/11` combat-relevant complete, `54.5%`): `aquatic freedom`, `bramblepatch`, `crystal growth`, `feather fall`, `natural weapon`.
->   3. **Stage `5h-b` (legacy retirement & cutover):** remove `parse_attack_effect.ts`, `parse_archetype_active_ability.ts`, `applyArchetypeActiveAbilities()`, and `*Modifiers()` with negative `rg` gates and full `stock_characters` parity.
+> - **Completed:** Stages `5a` (audit & core), `5b` (engine hooks), `5c` (outlier slice), `5d` (materials & augments), `5e` (maneuvers `302/302`), `5f` (spells `866/866` `100.0%`, `5` cantrip gaps allowlisted), `5g` (archetypes `456/456` + feats passives + `rules_compiler_hardening` closing the `25` `UNPARSED_CLAUSE` tail), `5h-a` (practical cutover, `be5b9ed86`), and `5h-b` (legacy retirement, `2016/2046` `98.5%` combat-relevant complete, `0` escape hatches).
+> - **Deferred follow-ups:** The `14` `embedded_action_ref` abilities and `5` allowlisted cantrips are tracked in [consolidated_followups_reference.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/consolidated_followups_reference.md).
 
 ### Phase 6: Balance Diagnostics, Outlier Tracking & Damage Investigation — In Progress (`6a` Done, `6b` Pending)
 
-> **Completed (`6a`, `c510151cd`):** Early outlier diagnostic pass shipped in [damage_balance_audit.md](file:///c:/Users/vadsk/github/Rise/.agent/reports/damage_balance_audit.md), [balance_matrix_6a.json](file:///c:/Users/vadsk/github/Rise/.agent/reports/balance_matrix_6a.json), and [coverage_audit_6a.json](file:///c:/Users/vadsk/github/Rise/.agent/reports/coverage_audit_6a.json) (`--seed 42 --iterations 200`). Stock monsters (`2eb90bb5e`), combat engine realism improvements (`255ceb546`), and build/performance updates have since landed.
+> **Completed (`6a`, `c510151cd`):** Early outlier diagnostic pass shipped in [damage_balance_audit.md](file:///c:/Users/vadsk/github/Rise/.agent/reports/damage_balance_audit.md), [balance_matrix_6a.json](file:///c:/Users/vadsk/github/Rise/.agent/reports/balance_matrix_6a.json), and [coverage_audit_6a.json](file:///c:/Users/vadsk/github/Rise/.agent/reports/coverage_audit_6a.json) (`--seed 42 --iterations 200`). Stock monsters (`2eb90bb5e`), combat engine realism improvements (`255ceb546`), all 11 stock classes (`stock_builds_all_classes`, completed), and build/performance updates have since landed.
 >
-> **Remaining (`6b`):** Re-run the full seeded matrix & coverage audit after Stage `5h-b` retirement (and any remaining feat/cantrip work), covering all 11 stock classes (see [stock_builds_all_classes.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/stock_builds_all_classes.md)), imported builds, and outliers, and refresh `damage_balance_audit.md`.
+> **Remaining (`6b`):** Re-run the full seeded matrix & coverage audit across all 11 stock classes, imported builds, and outliers, and refresh `damage_balance_audit.md` (tracked in [consolidated_followups.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/consolidated_followups.md) Step 5).
 
 - **Goal:** Turn the upgraded simulator into a decision-making instrument that isolates _why_ Rise characters deal too much damage and validates fixes.
 - **Sub-plan needed:** Yes (1–2 sessions; runs as **6a Early Outlier Pass** after `5c` + `5d`, then **6b Full Audit** after `5h`).
@@ -298,12 +295,12 @@ Every benchmark CLI emits structured JSON + concise human-readable summary cover
 
 ## §4 Remaining Work & Active Sub-Plans
 
-Active sub-plans in `Rise/.agent/planning/` (unrelated or follow-up tracks alongside the roadmap):
-- [stock_builds_all_classes.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/stock_builds_all_classes.md) — expand stock combat benchmark from 5 to all 11 classes.
-- [stock_monsters_plan.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/stock_monsters_plan.md) — stock monster coverage for missing level/role encounter slots.
-- [standardized_compiled_script_runner.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/standardized_compiled_script_runner.md) — follow-up tooling track.
+Active sub-plans in `Rise/.agent/planning/`:
+- [analysis_script_improvements.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/analysis_script_improvements.md) — passive archetype & feat auditing tooling (`audit_passives.ts`, `--isolate-archetypes`, `--passive-only`, `--feats all`, `resolveFeatSubChoice` reuse).
+- [monster_explicit_augments.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/monster_explicit_augments.md) — explicit `augment?: string` replacing `defaultScaling` on monster maneuvers.
+- [consolidated_followups.md](file:///c:/Users/vadsk/github/Rise/.agent/planning/consolidated_followups.md) — verified remaining follow-ups from completed plans, culminating in Phase `6b`.
 
 ### Recommended Execution Order to Close This Roadmap
-1. Finish remaining `feat_feature` `UNPARSED_CLAUSE` items (`25` remaining) and decide whether to address or defer the `5` `cantrip` `gap` items.
-2. Author and execute **`rules_compiler_retirement.md` (Stage `5h-b`)**: remove `parse_attack_effect.ts`, `parse_archetype_active_ability.ts`, `applyArchetypeActiveAbilities()`, and retired `*Modifiers()`, with negative `rg` gates and `stock_characters` active-ability parity checks.
-3. Run **Phase `6b`**: execute the full seeded balance matrix across all stock classes, imported builds, and outliers against the retired-legacy codebase, and update [damage_balance_audit.md](file:///c:/Users/vadsk/github/Rise/.agent/reports/damage_balance_audit.md).
+1. Execute `analysis_script_improvements.md` and `monster_explicit_augments.md` (draft plans).
+2. Execute `consolidated_followups.md` Steps 1–4.
+3. Run **Phase `6b`** (`consolidated_followups.md` Step 5): execute the full seeded balance matrix across all 11 stock classes, imported builds, and outliers, and update [damage_balance_audit.md](file:///c:/Users/vadsk/github/Rise/.agent/reports/damage_balance_audit.md).
